@@ -8,6 +8,7 @@
     "dev:web": "vite",
     "build": "vite build",
     "geo:update": "bun --env-file=../../.env scripts/update-country-database.ts",
+    "import:dub": "bun --env-file=../../.env scripts/import-dub.ts",
     "check-types": "tsc --noEmit && bun scripts/check-web-types.ts"
   },
   "dependencies": {

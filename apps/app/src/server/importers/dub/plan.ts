@@ -1,0 +1,437 @@
+import { z } from "zod"
+import { parseHostname } from "~/server/domains/hostname"
+import type { DubLink, DubSnapshot } from "~/server/importers/dub/client"
+import { urlSchema } from "~/server/rpc/domains"
+import { destinationSchema, notesSchema, slugSchema, titleSchema } from "~/server/rpc/links"
+import { nameSchema as tagNameSchema } from "~/server/rpc/tags"
+
+// Dub keeps a domain's root URL and its click total on a link with this key.
+const ROOT_KEY = "_root"
+
+const MAX_TAGS_PER_LINK = 50
+
+/** Runs a Dub link through the same rules as the link endpoints. */
+const linkSchema = z.object({
+  slug: slugSchema,
+  destination: destinationSchema,
+  title: titleSchema,
+  notes: notesSchema,
+  tags: z.array(tagNameSchema).max(MAX_TAGS_PER_LINK),
+})
+
+/** Dub features that Wend does not have, so a link that uses one behaves differently here. */
+const UNSUPPORTED_FEATURES = {
+  expiry: link => Boolean(link.expiresAt),
+  password: link => Boolean(link.password),
+  geoTargeting: link => Object.keys(link.geo ?? {}).length > 0,
+  deviceTargeting: link => [link.ios, link.android].some(Boolean),
+  cloaking: link => Boolean(link.rewrite),
+  customPreview: link => Boolean(link.proxy),
+  conversionTracking: link => Boolean(link.trackConversion),
+  abTesting: link => Boolean(link.testVariants?.length),
+  folder: link => Boolean(link.folderId),
+} satisfies Record<string, (link: DubLink) => boolean>
+
+type UnsupportedFeature = keyof typeof UNSUPPORTED_FEATURES
+
+/** The rows in Wend that an import has to respect. */
+export interface WendState {
+  domains: {
+    id: string
+    workspaceId: string | null
+    hostname: string
+    shared: boolean
+    rootUrl: string | null
+    notFoundUrl: string | null
+  }[]
+  links: {
+    id: string
+    workspaceId: string
+    domainId: string
+    slug: string
+    destination: string
+    status: string
+    importedClicks: number
+  }[]
+  tags: { id: string; name: string }[]
+}
+
+interface PlanOptions {
+  snapshot: DubSnapshot
+  state: WendState
+  workspaceId: string | null // Null previews a workspace that does not exist yet.
+  dashboardHostname?: string
+}
+
+interface DomainReport {
+  hostname: string
+  action: "create" | "update"
+  activeLinks: number
+  archivedLinks: number
+  linkClicks: number
+  rootClicks: number | null // Null when Dub returned no root link for the domain.
+}
+
+interface SkippedDomain {
+  hostname: string
+  reason: string
+  links: number
+  clicks: number
+}
+
+interface LinkProblem {
+  shortLink: string
+  clicks: number
+  reason: string
+}
+
+interface ArchivedLink {
+  shortLink: string
+  clicks: number
+}
+
+/** What an import did or would do. It holds no destinations, so it is safe to print or share. */
+export interface ImportReport {
+  workspace: { name: string; slug: string } | null
+  dubRows: number
+  domains: DomainReport[]
+  skippedDomains: SkippedDomain[]
+  links: { create: number; updateClicks: number; unchanged: number }
+  tags: { create: number; existing: number }
+  collisions: LinkProblem[]
+  invalid: LinkProblem[]
+  archived: ArchivedLink[]
+  repaired: string[] // Links whose destination needed rewriting to pass validation.
+  unsupported: Partial<Record<UnsupportedFeature, string[]>>
+  domainsWithoutRootUrl: string[]
+}
+
+export interface PlannedDomain {
+  id: string | null // Null on a domain the import creates.
+  hostname: string
+  importedClicks: number | null // Null leaves the stored total alone.
+  rootUrl: string | null
+  notFoundUrl: string | null
+}
+
+export interface PlannedLink {
+  hostname: string
+  slug: string
+  destination: string
+  title: string | null
+  notes: string | null
+  status: "active" | "archived"
+  importedClicks: number
+  createdAt: Date
+  tags: string[]
+}
+
+export interface ImportPlan {
+  domains: PlannedDomain[]
+  tags: string[]
+  newLinks: PlannedLink[]
+  clickUpdates: { id: string; importedClicks: number }[]
+  report: ImportReport
+}
+
+function getShortLink({ domain, key }: DubLink) {
+  return `${domain}/${key}`
+}
+
+/** Dub sends an empty string for some empty fields, and the link endpoints refuse that. */
+function getTextOrNull(value: string | null | undefined) {
+  if (!value) {
+    return null
+  }
+
+  return value
+}
+
+function formatIssues(error: z.ZodError) {
+  return error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join(" ")
+}
+
+/** Finds why a domain cannot be imported into this workspace, if anything stops it. */
+function getDomainBlock(
+  hostname: string,
+  existing: WendState["domains"][number] | undefined,
+  { workspaceId, dashboardHostname }: PlanOptions,
+) {
+  if (hostname === dashboardHostname) {
+    return "This hostname serves the dashboard."
+  }
+
+  if (existing && (existing.shared || existing.workspaceId !== workspaceId)) {
+    return "Another Wend workspace holds this hostname."
+  }
+}
+
+/**
+ * Dub stores some destinations that browsers accept and the link endpoints refuse, such as
+ * `https:/acme.com` with one slash. Parsing gives the address a browser would visit. Anything else
+ * stays as it is, so the link endpoints' rules still decide.
+ */
+function getRepairedDestination(url: string) {
+  const repaired = URL.parse(url)?.href
+
+  return repaired && !destinationSchema.safeParse(url).success ? repaired : url
+}
+
+/** Keeps the link with the most clicks when Dub holds slugs that differ only by case. */
+function sortByClicks(links: DubLink[]) {
+  return links.toSorted(
+    (first, second) => second.clicks - first.clicks || first.id.localeCompare(second.id),
+  )
+}
+
+/**
+ * Decides what an import does, without touching anything. A rerun finds its own links by domain,
+ * slug and destination, and totals are replaced rather than added, so it doubles nothing.
+ */
+export function planImport(options: PlanOptions): ImportPlan {
+  const { snapshot, state } = options
+  const existingDomains = new Map(
+    state.domains.map(domain => [domain.hostname.toLowerCase(), domain]),
+  )
+  const existingLinks = new Map(
+    state.links.map(link => [`${link.domainId}/${link.slug.toLowerCase()}`, link]),
+  )
+  const existingTags = new Set(state.tags.map(tag => tag.name))
+
+  const domains: PlannedDomain[] = []
+  const skippedDomains: SkippedDomain[] = []
+  const domainReports = new Map<string, DomainReport>()
+  const newLinks: PlannedLink[] = []
+  const clickUpdates: ImportPlan["clickUpdates"] = []
+  const collisions: LinkProblem[] = []
+  const invalid: LinkProblem[] = []
+  const archived: ArchivedLink[] = []
+  const repaired: string[] = []
+  const unsupported: ImportReport["unsupported"] = {}
+  const domainsWithoutRootUrl: string[] = []
+  const tags = new Set<string>()
+  let unchanged = 0
+
+  function addTags(names: string[]) {
+    for (const name of names) {
+      if (!existingTags.has(name)) {
+        tags.add(name)
+      }
+    }
+  }
+
+  for (const tag of snapshot.tags) {
+    const parsed = tagNameSchema.safeParse(tag.name)
+
+    if (parsed.success) {
+      addTags([parsed.data])
+    } else {
+      invalid.push({
+        shortLink: `tag ${tag.name}`,
+        clicks: 0,
+        reason: formatIssues(parsed.error),
+      })
+    }
+  }
+
+  // A link on a domain that Dub does not list belongs to a domain the user does not own.
+  const ownedHostnames = new Set(snapshot.domains.map(domain => domain.slug.toLowerCase()))
+  const unownedLinks = snapshot.links.filter(link => !ownedHostnames.has(link.domain.toLowerCase()))
+
+  for (const hostname of new Set(unownedLinks.map(link => link.domain))) {
+    const links = unownedLinks.filter(link => link.domain === hostname)
+
+    skippedDomains.push({
+      hostname,
+      reason: "The Dub workspace does not own this domain.",
+      links: links.length,
+      clicks: links.reduce((total, link) => total + link.clicks, 0),
+    })
+  }
+
+  for (const dubDomain of snapshot.domains) {
+    const rows = snapshot.links.filter(
+      link => link.domain.toLowerCase() === dubDomain.slug.toLowerCase(),
+    )
+    const hostname = parseHostname(dubDomain.slug)
+    const existing = hostname ? existingDomains.get(hostname) : undefined
+    const block = hostname
+      ? getDomainBlock(hostname, existing, options)
+      : "This is not a public hostname."
+
+    if (!hostname || block) {
+      skippedDomains.push({
+        hostname: dubDomain.slug,
+        reason: block ?? "",
+        links: rows.length,
+        clicks: rows.reduce((total, link) => total + link.clicks, 0),
+      })
+      continue
+    }
+
+    const root = rows.find(link => link.key === ROOT_KEY)
+    const report: DomainReport = {
+      hostname,
+      action: existing ? "update" : "create",
+      activeLinks: 0,
+      archivedLinks: 0,
+      linkClicks: 0,
+      rootClicks: root?.clicks ?? null,
+    }
+
+    function parseDomainUrl(value: string | null | undefined, field: string) {
+      const parsed = urlSchema.safeParse(getTextOrNull(value))
+
+      if (parsed.success) {
+        return parsed.data ?? null
+      }
+
+      invalid.push({
+        shortLink: `${hostname}/${field}`,
+        clicks: 0,
+        reason: formatIssues(parsed.error),
+      })
+
+      return null
+    }
+
+    // Values set in Wend win, so a rerun only fills in what is still empty.
+    const rootUrl = existing?.rootUrl ?? parseDomainUrl(root?.url, ROOT_KEY)
+    const notFoundUrl =
+      existing?.notFoundUrl ?? parseDomainUrl(dubDomain.notFoundUrl, "notFoundUrl")
+
+    if (!rootUrl) {
+      domainsWithoutRootUrl.push(hostname)
+    }
+
+    domains.push({
+      id: existing?.id ?? null,
+      hostname,
+      importedClicks: root?.clicks ?? null,
+      rootUrl,
+      notFoundUrl,
+    })
+    domainReports.set(hostname, report)
+
+    const seenSlugs = new Set<string>()
+
+    for (const link of sortByClicks(rows.filter(row => row.key !== ROOT_KEY))) {
+      const shortLink = getShortLink(link)
+      const { clicks } = link
+      const destination = getRepairedDestination(link.url)
+
+      if (destination !== link.url) {
+        repaired.push(shortLink)
+      }
+
+      const parsed = linkSchema.safeParse({
+        slug: link.key,
+        destination,
+        title: getTextOrNull(link.title),
+        notes: getTextOrNull(link.comments),
+        tags: link.tags?.map(tag => tag.name) ?? [],
+      })
+
+      if (!parsed.success) {
+        invalid.push({ shortLink, clicks, reason: formatIssues(parsed.error) })
+        continue
+      }
+
+      const slugKey = parsed.data.slug.toLowerCase()
+
+      if (seenSlugs.has(slugKey)) {
+        collisions.push({
+          shortLink,
+          clicks,
+          reason: "Dub holds another link with this slug in a different case.",
+        })
+        continue
+      }
+
+      seenSlugs.add(slugKey)
+
+      for (const [feature, isUsed] of Object.entries(UNSUPPORTED_FEATURES)) {
+        if (isUsed(link)) {
+          ;(unsupported[feature as UnsupportedFeature] ??= []).push(shortLink)
+        }
+      }
+
+      // A disabled link on Dub goes to the not found URL, which is what archived means in Wend.
+      const isArchived = [link.archived, link.disabledAt].some(Boolean)
+      const current = existing && existingLinks.get(`${existing.id}/${slugKey}`)
+
+      if (current && current.status === "blocked") {
+        collisions.push({ shortLink, clicks, reason: "A blocked Wend link holds this slug." })
+        continue
+      }
+
+      if (current && current.destination !== parsed.data.destination) {
+        collisions.push({
+          shortLink,
+          clicks,
+          reason: "A Wend link holds this slug with another destination.",
+        })
+        continue
+      }
+
+      if (current && current.workspaceId !== options.workspaceId) {
+        collisions.push({ shortLink, clicks, reason: "Another workspace's link holds this slug." })
+        continue
+      }
+
+      report.linkClicks += clicks
+      report[isArchived ? "archivedLinks" : "activeLinks"] += 1
+
+      if (isArchived) {
+        archived.push({ shortLink, clicks })
+      }
+
+      if (current) {
+        if (current.importedClicks === clicks) {
+          unchanged += 1
+        } else {
+          clickUpdates.push({ id: current.id, importedClicks: clicks })
+        }
+
+        continue
+      }
+
+      addTags(parsed.data.tags)
+      newLinks.push({
+        hostname,
+        slug: parsed.data.slug,
+        destination: parsed.data.destination,
+        title: parsed.data.title,
+        notes: parsed.data.notes,
+        status: isArchived ? "archived" : "active",
+        importedClicks: clicks,
+        createdAt: new Date(link.createdAt),
+        tags: [...new Set(parsed.data.tags)],
+      })
+    }
+  }
+
+  return {
+    domains,
+    tags: [...tags],
+    newLinks,
+    clickUpdates,
+    report: {
+      workspace: snapshot.workspace && {
+        name: snapshot.workspace.name,
+        slug: snapshot.workspace.slug,
+      },
+      dubRows: snapshot.links.length,
+      domains: [...domainReports.values()],
+      skippedDomains,
+      links: { create: newLinks.length, updateClicks: clickUpdates.length, unchanged },
+      tags: { create: tags.size, existing: existingTags.size },
+      collisions,
+      invalid,
+      archived,
+      repaired,
+      unsupported,
+      domainsWithoutRootUrl,
+    },
+  }
+}

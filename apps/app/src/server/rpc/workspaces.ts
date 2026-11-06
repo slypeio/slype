@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server"
+import type { PrismaClient } from "@wend/database/client"
 import {
   authedProcedure,
   isUniqueConflict,
@@ -6,6 +7,40 @@ import {
   workspaceInput,
 } from "~/server/rpc/procedures"
 import { newWorkspaceSchema, workspaceNameSchema } from "~/shared/workspace"
+
+interface WorkspaceCreator {
+  db: PrismaClient
+  session: { id: string }
+  user: { id: string }
+}
+
+interface WorkspaceInput {
+  name: string
+  slug: string
+}
+
+/** Creates a workspace with the caller as its owner, and switches their session to it. */
+export async function createOwnedWorkspace(
+  { db, session, user }: WorkspaceCreator,
+  input: WorkspaceInput,
+) {
+  try {
+    // One nested write, so a workspace never exists without its owner.
+    return await db.workspace.create({
+      data: {
+        ...input,
+        memberships: { create: { userId: user.id, role: "owner" } },
+        sessions: { connect: { id: session.id } },
+      },
+    })
+  } catch (error) {
+    if (isUniqueConflict(error)) {
+      throw new ORPCError("CONFLICT", { message: "That workspace slug is taken." })
+    }
+
+    throw error
+  }
+}
 
 const list = authedProcedure.handler(async ({ context }) => {
   const memberships = await context.db.membership.findMany({
@@ -28,24 +63,9 @@ const list = authedProcedure.handler(async ({ context }) => {
   }))
 })
 
-const create = authedProcedure.input(newWorkspaceSchema).handler(async ({ context, input }) => {
-  try {
-    // One nested write, so a workspace never exists without its owner.
-    return await context.db.workspace.create({
-      data: {
-        ...input,
-        memberships: { create: { userId: context.user.id, role: "owner" } },
-        sessions: { connect: { id: context.session.id } },
-      },
-    })
-  } catch (error) {
-    if (isUniqueConflict(error)) {
-      throw new ORPCError("CONFLICT", { message: "That workspace slug is taken." })
-    }
-
-    throw error
-  }
-})
+const create = authedProcedure
+  .input(newWorkspaceSchema)
+  .handler(({ context, input }) => createOwnedWorkspace(context, input))
 
 const get = authedProcedure
   .input(workspaceInput)

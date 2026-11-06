@@ -31,7 +31,7 @@ const domains: DomainServices = {
   invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
   dashboardHostname,
 }
-const app = createApp({ db, auth, linkLookup, domains })
+const app = createApp({ db, auth, linkLookup, domains, dubFetch: fetch })
 const server = Bun.serve({
   port: API_PORT,
   fetch: createServerFetch({
