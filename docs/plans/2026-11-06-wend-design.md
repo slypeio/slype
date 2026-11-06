@@ -58,7 +58,7 @@ Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before bu
 
 - `Workspace`: name, slug, plan
 - `Membership`: user, workspace, role (owner, admin or member)
-- `Domain`: workspace, hostname, verification status, root URL, 404 URL, `shared` flag, `importedClicks`
+- `Domain`: workspace, hostname, verification status, verified time, last check time, failed check count, root URL, 404 URL, `shared` flag, `importedClicks`
 - `Link`: workspace, domain, slug, destination, title, notes, status (`active`, `archived` or `blocked`), `importedClicks`
 - `Tag` and `LinkTag`: tags belong to a workspace
 - `ApiKey`: hashed key, scopes, optional domain limit
@@ -74,7 +74,7 @@ Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before bu
 Delete rules:
 
 - Deleting a workspace removes its memberships, domains, links, tags and API keys. A shared domain stays, and only that workspace's links leave it.
-- Deleting a domain removes its links, all of its clicks and the API keys limited to it.
+- Deleting a domain removes its links, all of its clicks and the API keys limited to it. The caller must type the hostname to confirm.
 - Deleting a link removes its clicks, tag assignments and link checks. Keeping those clicks with no link would turn them into root clicks.
 - Deleting a link keeps its abuse reports and clears their link.
 
@@ -94,6 +94,18 @@ Slugs are unique per domain and case-insensitive. The importer flags collisions.
 
 Only a visit to an active link or a root URL records a click. A `GET` counts and a `HEAD` does not. A click from a known bot or with no user agent is stored with the bot flag, and stays out of all stats.
 
+### Domain verification
+
+1. A workspace adds a hostname, and it starts as `pending`.
+2. The owner publishes a TXT record at `_wend-challenge.<hostname>`. Its value is derived from the workspace ID and hostname, so each workspace has its own. It uses no secret, so rotating a secret unverifies nothing.
+3. The domain becomes `verified` when the owner asks for a check, or at the next background check.
+4. Caddy calls `/.well-known/wend/tls-check` before it issues a certificate. The endpoint answers 200 only for a verified domain, and it reads the database rather than the lookup cache. It needs no credentials, because it reveals only what a TLS handshake reveals. It answers on every host, because Caddy in another container calls the app by a service name.
+5. The TXT record stays in place. A background check looks at each domain hourly. Two checks in a row that find no record return the domain to `pending`. A DNS failure such as a timeout counts as neither result.
+
+`Domain.hostname` is globally unique, so a workspace could block the real owner by adding a hostname first. A workspace that publishes its own record for a hostname that another workspace holds as `pending` takes the hostname over, as long as that row was never verified. The old row is deleted with its links, its clicks and the API keys limited to it. They are deleted rather than moved, because those links would otherwise start serving on the new owner's domain.
+
+A row that was verified once can never be taken over, even while it is `pending`. It belongs to a real owner who lost a DNS record, and it holds their data. If a hostname really has changed hands, the old workspace must delete the domain first. A verified hostname cannot be taken over either.
+
 ### Link write
 
 1. Validate the link. In cloud, scan the destination with Google Web Risk. Self-hosters can add their own key, and scanning is off by default.
@@ -109,7 +121,7 @@ Only a visit to an active link or a root URL records a click. A `GET` counts and
 | Database down, self-hosted | Cached links work, unbuffered clicks are lost, uncached links return 503 |
 | KV miss | The Worker asks the app |
 | Web Risk down | Shared domain creation fails. Custom domain creation proceeds and rescans later |
-| DNS removed from a domain | The domain returns to `pending` and the owner gets an alert |
+| DNS removed from a domain | After two checks the domain returns to `pending`. The domain API sets `isDnsLost` so the dashboard can alert the owner, and the server logs a warning |
 | Plan cap exceeded | Redirects and tracking continue, and the dashboard asks for an upgrade |
 | Dead link check fails | An alert needs two failed checks. `403` and `429` count as unknown |
 

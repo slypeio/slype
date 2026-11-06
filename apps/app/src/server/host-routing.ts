@@ -1,5 +1,6 @@
 import { getRequestHostname } from "@wend/redirect"
 import { createFetch, type Fetchable } from "~/server/client-ip"
+import { TLS_CHECK_PATH } from "~/server/domains/tls-check"
 
 type RequestHandler<Server> = (request: Request, server: Server) => Response | Promise<Response>
 
@@ -20,7 +21,14 @@ interface ServerFetchOptions {
 // A loopback host cannot be a custom domain, and health checks inside a container use one.
 const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"])
 
-/** Sends the dashboard host to the app, and every other host to the redirect handler. */
+function isTlsCheck(request: Request) {
+  return URL.parse(request.url)?.pathname === TLS_CHECK_PATH
+}
+
+/**
+ * Sends the dashboard host to the app, and every other host to the redirect handler. The TLS check
+ * reaches the app on any host, because Caddy in another container calls it by a service name.
+ */
 export function createHostRouter<Server>({
   dashboardHostname,
   getHostname,
@@ -30,7 +38,10 @@ export function createHostRouter<Server>({
   return function routeByHost(request: Request, server: Server) {
     const hostname = getHostname(request)
 
-    if (hostname === dashboardHostname || (hostname && LOOPBACK_HOSTNAMES.has(hostname))) {
+    const isAppHost =
+      hostname === dashboardHostname || (hostname && LOOPBACK_HOSTNAMES.has(hostname))
+
+    if (isAppHost || isTlsCheck(request)) {
       return handleApp(request, server)
     }
 

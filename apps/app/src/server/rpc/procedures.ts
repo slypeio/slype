@@ -10,11 +10,13 @@ import type { PostgresLinkLookup } from "@wend/redirect/postgres"
 import { z } from "zod"
 import { type ApiKeyScope, hashApiKey } from "~/server/api-keys"
 import type { Auth } from "~/server/auth"
+import type { DomainServices } from "~/server/domains/verification"
 
 export interface Context {
   db: PrismaClient
   auth: Auth
   linkLookup: PostgresLinkLookup
+  domains: DomainServices
   headers: Headers
   apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
 }
