@@ -6,6 +6,7 @@ const DOMAIN_PAGE_SIZE = 50 // Dub answers 422 to anything larger on `/domains`.
 const MAX_PAGES = 1000
 const MAX_RATE_LIMIT_RETRIES = 3
 const MAX_RATE_LIMIT_WAIT_MS = 60_000
+const REQUEST_TIMEOUT_MS = 30_000
 
 // A `Retry-After` above this is a timestamp in milliseconds, which is what Dub sends.
 const MIN_TIMESTAMP_MS = 1_000_000_000_000
@@ -17,6 +18,7 @@ export interface DubRequestInit {
   method: "GET"
   headers: Record<string, string>
   redirect: "error"
+  signal: AbortSignal
 }
 
 interface DubClientOptions {
@@ -24,6 +26,17 @@ interface DubClientOptions {
   fetch: DubFetch
   wait?: (milliseconds: number) => Promise<unknown>
 }
+
+/**
+ * Printable ASCII only. `fetch` quotes a header it refuses in its error message, so a key that is
+ * not a legal header value must never get as far as a request.
+ */
+export const dubApiKeySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^[\x21-\x7e]+$/, "An API key holds only printable ASCII characters.")
 
 const workspaceSchema = z.object({ id: z.string(), name: z.string(), slug: z.string() })
 
@@ -83,6 +96,19 @@ export class DubApiError extends Error {
   }
 }
 
+/** Checks keys from the environment. The error names the position, so it never quotes a key. */
+export function parseDubApiKeys(keys: string[]) {
+  return keys.map((key, index) => {
+    const parsed = dubApiKeySchema.safeParse(key)
+
+    if (!parsed.success) {
+      throw new Error(`Key ${index + 1} in DUB_API_KEYS is not a valid API key.`)
+    }
+
+    return parsed.data
+  })
+}
+
 /** Dub sends a timestamp in `Retry-After`, where the HTTP standard uses a number of seconds. */
 function getRetryDelay(retryAfter: string | null) {
   const value = Number(retryAfter)
@@ -101,6 +127,29 @@ function getRetryDelay(retryAfter: string | null) {
  * read-only by construction: its only request is a `GET`, and it exposes no other way to call Dub.
  */
 export function createDubClient({ apiKey, fetch, wait = Bun.sleep }: DubClientOptions) {
+  // The original errors stay here on purpose. One from `fetch` can quote the Authorization header,
+  // so neither its message nor a `cause` may travel towards a log.
+  async function send(url: string, path: string) {
+    try {
+      return await fetch(url, {
+        method: "GET",
+        headers: { authorization: `Bearer ${apiKey}` },
+        redirect: "error",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      })
+    } catch {
+      throw new DubApiError(`Could not reach Dub for ${path}.`)
+    }
+  }
+
+  async function readJson(response: Response, path: string): Promise<unknown> {
+    try {
+      return await response.json()
+    } catch {
+      throw new DubApiError(`Dub sent an unreadable response for ${path}.`)
+    }
+  }
+
   async function get<Schema extends z.ZodType>(
     path: string,
     query: Record<string, string | number | boolean>,
@@ -113,11 +162,7 @@ export function createDubClient({ apiKey, fetch, wait = Bun.sleep }: DubClientOp
     }
 
     for (let attempt = 0; ; attempt += 1) {
-      const response = await fetch(url.href, {
-        method: "GET",
-        headers: { authorization: `Bearer ${apiKey}` },
-        redirect: "error",
-      })
+      const response = await send(url.href, path)
 
       if (response.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
         const delay = getRetryDelay(response.headers.get("retry-after"))
@@ -132,7 +177,7 @@ export function createDubClient({ apiKey, fetch, wait = Bun.sleep }: DubClientOp
         throw new DubApiError(`Dub answered ${response.status} for ${path}.`, response.status)
       }
 
-      const parsed = schema.safeParse(await response.json())
+      const parsed = schema.safeParse(await readJson(response, path))
 
       if (!parsed.success) {
         throw new DubApiError(`Dub sent an unexpected response for ${path}.`)

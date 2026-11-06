@@ -23,7 +23,7 @@ const app = createApp({
     invalidateDomain() {},
     dashboardHostname: "localhost",
   },
-  dubFetch: fetch,
+  dubFetch: async () => new Response(null, { status: 500 }),
 })
 
 describe("GET /api/health", () => {

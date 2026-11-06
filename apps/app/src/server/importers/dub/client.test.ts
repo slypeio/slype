@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test"
 import {
   createDubClient,
   DubApiError,
+  parseDubApiKeys,
   type DubFetch,
   type DubRequestInit,
 } from "~/server/importers/dub/client"
@@ -23,6 +24,31 @@ function withLinkCount(fetch: DubFetch, count: number) {
 function createClient(fetch: DubFetch, wait: (delay: number) => Promise<unknown> = async () => {}) {
   return createDubClient({ apiKey: "dub_test", fetch, wait })
 }
+
+describe("parseDubApiKeys", () => {
+  it("should accept printable keys and trim them", () => {
+    expect(parseDubApiKeys(["dub_first", " dub_second\n"])).toEqual(["dub_first", "dub_second"])
+  })
+
+  it.each([
+    ["a newline", "dub_se\ncret"],
+    ["a carriage return", "dub_se\r\ncret"],
+    ["a NUL", "dub_se\0cret"],
+    ["a space", "dub_se cret"],
+    ["non-Latin text", "dub_sekret\u0416"],
+  ])("should refuse %s without quoting the key", (_name, key) => {
+    let message = ""
+
+    try {
+      parseDubApiKeys(["dub_fine", key])
+    } catch (error) {
+      message = String(error)
+    }
+
+    expect(message).toContain("Key 2 in DUB_API_KEYS")
+    expect(message).not.toContain("dub_se")
+  })
+})
 
 describe("createDubClient", () => {
   describe("happy paths", () => {
@@ -126,6 +152,53 @@ describe("createDubClient", () => {
       expect(createClient(withLinkCount(dub.fetch, 5)).getSnapshot()).rejects.toThrow(
         "Dub listed 3 links but counts 5",
       )
+    })
+
+    it("should hide the original error when `fetch` fails", async () => {
+      async function fetch(): Promise<Response> {
+        throw new TypeError("Header 'Authorization' has invalid value: 'Bearer dub_test'")
+      }
+
+      const error = await createClient(fetch)
+        .getSnapshot()
+        .catch(caught => caught)
+
+      expect(error).toBeInstanceOf(DubApiError)
+      expect(error.status).toBeUndefined()
+      expect(error.cause).toBeUndefined()
+      expect(error.message).toBe("Could not reach Dub for /domains.")
+    })
+
+    it("should throw a clean error on a body that is not JSON", async () => {
+      async function fetch() {
+        return new Response("<html>Bad gateway</html>")
+      }
+
+      const error = await createClient(fetch)
+        .getSnapshot()
+        .catch(caught => caught)
+
+      expect(error).toBeInstanceOf(DubApiError)
+      expect(error.cause).toBeUndefined()
+      expect(error.message).toBe("Dub sent an unreadable response for /domains.")
+    })
+
+    it("should give every request a timeout", async () => {
+      const dub = createFakeDub()
+      const signals: AbortSignal[] = []
+
+      dub.workspaces.set("dub_test", {})
+
+      async function fetch(url: string, init: DubRequestInit) {
+        signals.push(init.signal)
+
+        return dub.fetch(url, init)
+      }
+
+      await createClient(fetch).getSnapshot()
+
+      expect(signals.length).toBeGreaterThan(0)
+      expect(signals.every(signal => signal instanceof AbortSignal)).toBe(true)
     })
 
     it("should throw on a response it cannot read", async () => {

@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util"
 import { db } from "@wend/database"
 import { BETTER_AUTH_URL, DUB_API_KEYS } from "~/server/env"
-import { createDubClient, type DubSnapshot } from "~/server/importers/dub/client"
+import { createDubClient, type DubSnapshot, parseDubApiKeys } from "~/server/importers/dub/client"
 import type { ImportReport } from "~/server/importers/dub/plan"
 import { previewDubImport } from "~/server/importers/dub/run"
 
@@ -50,12 +50,12 @@ function printReport(report: ImportReport) {
   printProblems("Collisions", report.collisions)
   printProblems("Invalid", report.invalid)
 
-  for (const { shortLink, clicks } of report.archived) {
-    console.log(`  Archived, so Wend treats it as a missing slug: ${shortLink} (${clicks} clicks)`)
+  for (const { shortLink, clicks, reason } of report.archived) {
+    console.log(`  Imports as archived: ${shortLink} (${clicks} clicks). ${reason}`)
   }
 
   for (const shortLink of report.repaired) {
-    console.log(`  Destination repaired to pass validation: ${shortLink}`)
+    console.log(`  Destination repaired, so check it by hand: ${shortLink}`)
   }
 
   for (const [feature, shortLinks] of Object.entries(report.unsupported)) {
@@ -99,7 +99,7 @@ const dashboardHostname = BETTER_AUTH_URL && new URL(BETTER_AUTH_URL).hostname
 const snapshots: DubSnapshot[] = []
 const reports: ImportReport[] = []
 
-for (const apiKey of DUB_API_KEYS) {
+for (const apiKey of parseDubApiKeys(DUB_API_KEYS)) {
   const snapshot = await createDubClient({ apiKey, fetch }).getSnapshot()
 
   snapshots.push(snapshot)
@@ -129,5 +129,8 @@ console.log(
   `  Domains with no root URL from Dub: ${reports.flatMap(report => report.domainsWithoutRootUrl).join(", ") || "none"}`,
 )
 console.log("\nDry run: nothing was written to Dub or to Wend.")
+console.log(
+  "A rerun brings back any imported link you renamed or deleted in Wend, under its old slug.",
+)
 
 await db.$disconnect()
