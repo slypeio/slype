@@ -80,6 +80,18 @@ Every procedure that touches workspace data takes `workspaceInput` and uses `req
 authedProcedure.input(workspaceInput.extend({ name })).use(requireRole("admin"))
 ```
 
+A procedure that API keys may also call uses `accessProcedure` and `requireAccess` instead. A session needs the role and a key needs the scope. Both give the handler `context.workspace` and `context.domainLimit`:
+
+```ts
+accessProcedure.input(workspaceInput).use(requireAccess({ role: "member", scope: "links:read" }))
+```
+
+Call `requireDomainAccess` before any read or write of one domain's data. Pass `workspaceWide: true` for a change that crosses domains, such as renaming a tag. API key management stays session-only, so a leaked key cannot create a wider one.
+
+Check ownership of every ID in the input. The schema lets a `Link`, `ApiKey` or `LinkTag` point at another workspace's domain or tag. A `Link` on a shared domain is the one valid exception.
+
+Links and tags are also the public REST API under `/api/v1`, authenticated with `Authorization: Bearer wend_...`. A procedure joins it through `.route()` and an entry in `restRouter`. That API ignores cookies, because it has no CSRF check. The database stores only the SHA-256 hash of a key.
+
 Scope every query in the handler to `context.workspace.id`, never to an ID from the input. The active workspace on the session is only the dashboard's default, so a procedure never reads it to decide access.
 
 ## Verification checklist

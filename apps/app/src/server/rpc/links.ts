@@ -1,0 +1,343 @@
+import { randomInt } from "node:crypto"
+import { ORPCError } from "@orpc/server"
+import { LinkStatus, type Prisma } from "@wend/database/client"
+import { z } from "zod"
+import {
+  type Access,
+  accessProcedure,
+  createTextSchema,
+  isUniqueConflict,
+  requireAccess,
+  requireDomainAccess,
+  workspaceInput,
+} from "~/server/rpc/procedures"
+
+const MAX_PAGE_SIZE = 100
+const GENERATED_SLUG_LENGTH = 7
+const GENERATED_SLUG_ATTEMPTS = 5
+
+// Lowercase only, because slugs compare without case.
+const GENERATED_SLUG_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+const linkInclude = {
+  domain: { select: { hostname: true } },
+  tags: { select: { tag: { select: { id: true, name: true } } } },
+} as const
+
+type LinkWithRelations = Prisma.LinkGetPayload<{ include: typeof linkInclude }>
+
+// A slug with a `.` or `..` segment could never match, because URL parsing removes those segments.
+const slugSchema = z
+  .string()
+  .max(255)
+  .regex(
+    /^[\p{L}\p{N}_.~-]+(\/[\p{L}\p{N}_.~-]+)*$/u,
+    "Use letters, numbers, `-`, `_`, `.`, `~` and single inner slashes.",
+  )
+  .refine(
+    slug => slug.split("/").every(segment => segment !== "." && segment !== ".."),
+    "A slug cannot have `.` or `..` as a path segment.",
+  )
+
+// The transform stores what the redirect sends, and removes characters that URL parsing drops.
+const destinationSchema = z
+  .url({ protocol: /^https?$/ })
+  .max(4096)
+  .transform(url => new URL(url).href)
+
+const titleSchema = createTextSchema(200).nullable()
+const notesSchema = createTextSchema(2000).nullable()
+
+const tagIdsSchema = z
+  .array(z.uuid())
+  .max(50)
+  .transform(tagIds => [...new Set(tagIds)])
+
+const linkInput = workspaceInput.extend({ linkId: z.uuid() })
+
+function generateSlug() {
+  return Array.from(
+    { length: GENERATED_SLUG_LENGTH },
+    () => GENERATED_SLUG_ALPHABET[randomInt(GENERATED_SLUG_ALPHABET.length)],
+  ).join("")
+}
+
+function createSlugConflictError() {
+  return new ORPCError("CONFLICT", { message: "That slug is taken on this domain." })
+}
+
+function serializeLink({ domain, tags, ...link }: LinkWithRelations) {
+  return { ...link, hostname: domain.hostname, tags: tags.map(({ tag }) => tag) }
+}
+
+/** Loads a link in the workspace. Another workspace's link looks the same as a missing one. */
+async function getLink(db: Prisma.TransactionClient, access: Access, linkId: string) {
+  const link = await db.link.findFirst({
+    where: { id: linkId, workspaceId: access.workspace.id },
+    include: linkInclude,
+  })
+
+  if (!link) {
+    throw new ORPCError("NOT_FOUND", { message: "That link does not exist." })
+  }
+
+  requireDomainAccess(access, link.domainId)
+
+  return link
+}
+
+/** Loads a link for a write. A blocked link stays as it is, so its owner cannot undo the block. */
+async function getWritableLink(db: Prisma.TransactionClient, access: Access, linkId: string) {
+  const link = await getLink(db, access, linkId)
+
+  if (link.status === "blocked") {
+    throw new ORPCError("FORBIDDEN", { message: "This link is blocked and cannot change." })
+  }
+
+  return link
+}
+
+/** Checks that a domain can hold this workspace's links: its own, or a shared one. */
+async function requireLinkDomain(db: Prisma.TransactionClient, access: Access, domainId: string) {
+  requireDomainAccess(access, domainId)
+
+  const domain = await db.domain.findFirst({
+    where: { id: domainId, OR: [{ workspaceId: access.workspace.id }, { shared: true }] },
+  })
+
+  if (!domain) {
+    throw new ORPCError("FORBIDDEN", { message: "That domain is not in this workspace." })
+  }
+}
+
+async function requireWorkspaceTags(
+  db: Prisma.TransactionClient,
+  { workspace }: Access,
+  tagIds: string[],
+) {
+  const count = await db.tag.count({ where: { id: { in: tagIds }, workspaceId: workspace.id } })
+
+  if (count !== tagIds.length) {
+    throw new ORPCError("FORBIDDEN", { message: "Those tags are not all in this workspace." })
+  }
+}
+
+/** Queues a link for KV. Keys are lowercase, because hostnames and slugs compare without case. */
+function queueUpsert(db: Prisma.TransactionClient, link: LinkWithRelations) {
+  const { id, destination, status } = link
+
+  return db.outbox.create({
+    data: {
+      action: "upsert",
+      hostname: link.domain.hostname.toLowerCase(),
+      slug: link.slug.toLowerCase(),
+      payload: { id, destination, status },
+    },
+  })
+}
+
+function queueDelete(db: Prisma.TransactionClient, hostname: string, slug: string) {
+  return db.outbox.create({
+    data: { action: "delete", hostname: hostname.toLowerCase(), slug: slug.toLowerCase() },
+  })
+}
+
+const list = accessProcedure
+  .route({ method: "GET", path: "/workspaces/{workspaceId}/links" })
+  .input(
+    workspaceInput.extend({
+      domainId: z.uuid().optional(),
+      tagId: z.uuid().optional(),
+      status: z.enum(LinkStatus).optional(),
+      search: createTextSchema(200).optional(),
+      cursor: z.uuid().optional(),
+      limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
+    }),
+  )
+  .use(requireAccess({ role: "member", scope: "links:read" }))
+  .handler(async ({ context, input }) => {
+    const { cursor, domainId, limit, search, status, tagId } = input
+
+    if (domainId) {
+      requireDomainAccess(context, domainId)
+    }
+
+    // `citext` columns stay case-sensitive under `contains`, so every field sets the mode.
+    const contains = { contains: search, mode: "insensitive" } as const
+
+    // IDs are UUIDv7, so they sort by creation time and stay stable when a link is deleted.
+    const links = await context.db.link.findMany({
+      where: {
+        workspaceId: context.workspace.id,
+        domainId: context.domainLimit ?? domainId,
+        status,
+        id: cursor ? { lt: cursor } : undefined,
+        tags: tagId ? { some: { tagId } } : undefined,
+        OR: search
+          ? [{ slug: contains }, { destination: contains }, { title: contains }]
+          : undefined,
+      },
+      include: linkInclude,
+      orderBy: { id: "desc" },
+      take: limit + 1,
+    })
+    const page = links.slice(0, limit)
+
+    return {
+      links: page.map(serializeLink),
+      nextCursor: links.length > limit ? (page.at(-1)?.id ?? null) : null,
+    }
+  })
+
+const get = accessProcedure
+  .route({ method: "GET", path: "/workspaces/{workspaceId}/links/{linkId}" })
+  .input(linkInput)
+  .use(requireAccess({ role: "member", scope: "links:read" }))
+  .handler(async ({ context, input }) => {
+    return serializeLink(await getLink(context.db, context, input.linkId))
+  })
+
+const create = accessProcedure
+  .route({ method: "POST", path: "/workspaces/{workspaceId}/links", successStatus: 201 })
+  .input(
+    workspaceInput.extend({
+      domainId: z.uuid(),
+      slug: slugSchema.optional(),
+      destination: destinationSchema,
+      title: titleSchema.optional(),
+      notes: notesSchema.optional(),
+      tagIds: tagIdsSchema.optional(),
+    }),
+  )
+  .use(requireAccess({ role: "member", scope: "links:write" }))
+  .handler(async ({ context, input }) => {
+    const { domainId, slug, destination, title, notes, tagIds = [] } = input
+
+    await requireLinkDomain(context.db, context, domainId)
+    await requireWorkspaceTags(context.db, context, tagIds)
+
+    function save(linkSlug: string) {
+      return context.db.$transaction(async transaction => {
+        const link = await transaction.link.create({
+          data: {
+            workspaceId: context.workspace.id,
+            domainId,
+            slug: linkSlug,
+            destination,
+            title,
+            notes,
+            tags: { create: tagIds.map(tagId => ({ tagId })) },
+          },
+          include: linkInclude,
+        })
+
+        await queueUpsert(transaction, link)
+
+        return link
+      })
+    }
+
+    const attempts = slug ? 1 : GENERATED_SLUG_ATTEMPTS
+
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        const link = await save(slug ?? generateSlug())
+
+        // A recent visit may have cached this slug as missing.
+        context.linkLookup.invalidateLink(link.domainId, link.slug)
+
+        return serializeLink(link)
+      } catch (error) {
+        if (!isUniqueConflict(error)) {
+          throw error
+        }
+      }
+    }
+
+    throw createSlugConflictError()
+  })
+
+const update = accessProcedure
+  .route({ method: "PATCH", path: "/workspaces/{workspaceId}/links/{linkId}" })
+  .input(
+    linkInput.extend({
+      slug: slugSchema.optional(),
+      destination: destinationSchema.optional(),
+      title: titleSchema.optional(),
+      notes: notesSchema.optional(),
+      status: z.enum(["active", "archived"]).optional(),
+      tagIds: tagIdsSchema.optional(),
+    }),
+  )
+  .use(requireAccess({ role: "member", scope: "links:write" }))
+  .handler(async ({ context, input }) => {
+    const { linkId, slug, destination, title, notes, status, tagIds } = input
+
+    try {
+      const { link, previousSlug } = await context.db.$transaction(async transaction => {
+        const current = await getWritableLink(transaction, context, linkId)
+
+        if (tagIds) {
+          await requireWorkspaceTags(transaction, context, tagIds)
+        }
+
+        const link = await transaction.link.update({
+          where: { id: current.id },
+          data: {
+            slug,
+            destination,
+            title,
+            notes,
+            status,
+            tags: tagIds && {
+              deleteMany: {},
+              create: tagIds.map(tagId => ({ tagId })),
+            },
+          },
+          include: linkInclude,
+        })
+
+        if (current.slug.toLowerCase() !== link.slug.toLowerCase()) {
+          await queueDelete(transaction, current.domain.hostname, current.slug)
+        }
+
+        await queueUpsert(transaction, link)
+
+        return { link, previousSlug: current.slug }
+      })
+
+      context.linkLookup.invalidateLink(link.domainId, previousSlug)
+      context.linkLookup.invalidateLink(link.domainId, link.slug)
+
+      return serializeLink(link)
+    } catch (error) {
+      if (isUniqueConflict(error)) {
+        throw createSlugConflictError()
+      }
+
+      throw error
+    }
+  })
+
+const remove = accessProcedure
+  .route({
+    method: "DELETE",
+    path: "/workspaces/{workspaceId}/links/{linkId}",
+    successStatus: 204,
+  })
+  .input(linkInput)
+  .use(requireAccess({ role: "member", scope: "links:write" }))
+  .handler(async ({ context, input }) => {
+    const link = await context.db.$transaction(async transaction => {
+      const current = await getWritableLink(transaction, context, input.linkId)
+
+      await transaction.link.delete({ where: { id: current.id } })
+      await queueDelete(transaction, current.domain.hostname, current.slug)
+
+      return current
+    })
+
+    context.linkLookup.invalidateLink(link.domainId, link.slug)
+  })
+
+export const linksRouter = { list, get, create, update, delete: remove }

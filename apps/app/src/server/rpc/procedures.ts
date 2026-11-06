@@ -1,17 +1,53 @@
 import { ORPCError, os } from "@orpc/server"
-import type { MembershipRole, PrismaClient } from "@wend/database/client"
+import {
+  type ApiKeyModel,
+  type MembershipRole,
+  Prisma,
+  type PrismaClient,
+  type WorkspaceModel,
+} from "@wend/database/client"
+import type { PostgresLinkLookup } from "@wend/redirect/postgres"
 import { z } from "zod"
+import { type ApiKeyScope, hashApiKey } from "~/server/api-keys"
 import type { Auth } from "~/server/auth"
 
 export interface Context {
   db: PrismaClient
   auth: Auth
+  linkLookup: PostgresLinkLookup
   headers: Headers
 }
 
 type Session = NonNullable<Awaited<ReturnType<Auth["api"]["getSession"]>>>
 
 interface AuthedContext extends Context, Session {}
+
+interface SessionCaller extends Session {
+  kind: "session"
+}
+
+interface ApiKeyCaller {
+  kind: "apiKey"
+  apiKey: ApiKeyModel & { workspace: WorkspaceModel }
+}
+
+type Caller = SessionCaller | ApiKeyCaller
+
+interface CallerContext extends Context {
+  caller: Caller
+}
+
+interface AccessRule {
+  role: MembershipRole // What a session needs.
+  scope: ApiKeyScope // What an API key needs.
+  workspaceWide?: boolean // Refuses a key limited to one domain, for a change that crosses domains.
+}
+
+/** What a caller may reach once `requireAccess` has passed, however the caller signed in. */
+export interface Access {
+  workspace: WorkspaceModel
+  domainLimit: string | null // Null allows every domain in the workspace.
+}
 
 const ROLE_RANKS: Record<MembershipRole, number> = { member: 0, admin: 1, owner: 2 }
 
@@ -32,33 +68,143 @@ export const authedProcedure = publicProcedure.use(async ({ context, next }) => 
   return next({ context: session })
 })
 
+/** Reads the caller from the request. A sent API key never falls back to the session. */
+async function resolveCaller({ db, auth, headers }: Context): Promise<Caller> {
+  const authorization = headers.get("authorization")
+
+  if (authorization) {
+    const key = authorization.match(/^Bearer (\S+)$/i)?.[1]
+    const apiKey =
+      key &&
+      (await db.apiKey.findUnique({
+        where: { hashedKey: hashApiKey(key) },
+        include: { workspace: true },
+      }))
+
+    if (!apiKey) {
+      throw new ORPCError("UNAUTHORIZED", { message: "That API key is not valid." })
+    }
+
+    return { kind: "apiKey", apiKey }
+  }
+
+  const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
+
+  if (!session) {
+    throw new ORPCError("UNAUTHORIZED", { message: "Sign in or send an API key to continue." })
+  }
+
+  return { kind: "session", ...session }
+}
+
+/** A procedure that answers 401 unless the caller has a valid session or API key. */
+export const accessProcedure = publicProcedure.use(async ({ context, next }) => {
+  return next({ context: { caller: await resolveCaller(context) } })
+})
+
 /** The input every workspace procedure starts from. Extend it for procedures that take more. */
 export const workspaceInput = z.object({ workspaceId: z.uuid() })
+
+async function getMembership(
+  db: PrismaClient,
+  workspaceId: string,
+  userId: string,
+  minimumRole: MembershipRole,
+) {
+  const membership = await db.membership.findUnique({
+    where: { workspaceId_userId: { workspaceId, userId } },
+    include: { workspace: true },
+  })
+
+  if (!membership) {
+    throw new ORPCError("FORBIDDEN", { message: "You do not have access to this workspace." })
+  }
+
+  if (ROLE_RANKS[membership.role] < ROLE_RANKS[minimumRole]) {
+    throw new ORPCError("FORBIDDEN", { message: `This action needs the ${minimumRole} role.` })
+  }
+
+  return membership
+}
+
+function getApiKeyAccess(
+  { apiKey }: ApiKeyCaller,
+  workspaceId: string,
+  { scope, workspaceWide }: AccessRule,
+): Access {
+  if (apiKey.workspaceId !== workspaceId) {
+    throw new ORPCError("FORBIDDEN", { message: "You do not have access to this workspace." })
+  }
+
+  if (!apiKey.scopes.includes(scope)) {
+    throw new ORPCError("FORBIDDEN", { message: `This action needs the ${scope} scope.` })
+  }
+
+  if (workspaceWide && apiKey.domainId) {
+    throw new ORPCError("FORBIDDEN", { message: "This API key is limited to one domain." })
+  }
+
+  return { workspace: apiKey.workspace, domainLimit: apiKey.domainId }
+}
 
 /**
  * Loads the workspace named in the input and answers 403 unless the caller holds `minimumRole` or
  * higher. A workspace that does not exist gets the same 403, so an ID reveals nothing to a stranger.
- * Use it after `.input()`, on every procedure that reads or writes workspace data.
+ * Use it after `.input()`, on a session-only procedure that reads or writes workspace data.
  */
 export function requireRole(minimumRole: MembershipRole) {
   return os
     .$context<AuthedContext>()
     .middleware(async ({ context, next }, input: z.infer<typeof workspaceInput>) => {
-      const membership = await context.db.membership.findUnique({
-        where: {
-          workspaceId_userId: { workspaceId: input.workspaceId, userId: context.user.id },
-        },
-        include: { workspace: true },
-      })
+      const { workspace, role } = await getMembership(
+        context.db,
+        input.workspaceId,
+        context.user.id,
+        minimumRole,
+      )
 
-      if (!membership) {
-        throw new ORPCError("FORBIDDEN", { message: "You do not have access to this workspace." })
-      }
-
-      if (ROLE_RANKS[membership.role] < ROLE_RANKS[minimumRole]) {
-        throw new ORPCError("FORBIDDEN", { message: `This action needs the ${minimumRole} role.` })
-      }
-
-      return next({ context: { workspace: membership.workspace, role: membership.role } })
+      return next({ context: { workspace, role } })
     })
+}
+
+/**
+ * The same check as `requireRole` for a procedure that also takes API keys, so it follows
+ * `accessProcedure`. A session needs the rule's role and a key needs its scope. Both come out as
+ * one `Access`, so a handler never asks which kind of caller it has.
+ */
+export function requireAccess(rule: AccessRule) {
+  return os
+    .$context<CallerContext>()
+    .middleware(async ({ context, next }, input: z.infer<typeof workspaceInput>) => {
+      const { caller, db } = context
+
+      if (caller.kind === "apiKey") {
+        return next({ context: getApiKeyAccess(caller, input.workspaceId, rule) })
+      }
+
+      const { workspace } = await getMembership(db, input.workspaceId, caller.user.id, rule.role)
+
+      return next({ context: { workspace, domainLimit: null } satisfies Access })
+    })
+}
+
+/** Answers 403 when a key limited to one domain reaches for another. */
+export function requireDomainAccess({ domainLimit }: Access, domainId: string) {
+  if (domainLimit && domainLimit !== domainId) {
+    throw new ORPCError("FORBIDDEN", { message: "This API key is limited to another domain." })
+  }
+}
+
+export function isUniqueConflict(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
+}
+
+/** Text a person typed. Postgres rejects a NUL byte, so that would fail as a server error. */
+export function createTextSchema(maxLength: number) {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(maxLength)
+    .refine(value => !value.includes("\0"), "Remove the NUL character.")
 }
