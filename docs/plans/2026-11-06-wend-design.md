@@ -14,7 +14,7 @@ The first user is Piotr: 3 Dub workspaces, 5 domains, 344 links and 182,880 life
 
 - AGPLv3, with every feature open. Cloud sells hosting only.
 - A contributor agreement from day one, so relicensing stays possible.
-- `@dirstack/ui` must be public under an open license before self-hosters can build from source. It is currently `private` inside the Highseat repo.
+- `@dirstack/ui` must be public under an open license before self-hosters can build from source. It is currently `private` inside the Highseat repo. The MVP links it locally until 2.0 is published, so the dashboard only builds on Piotr's machine for now.
 - No code is copied from Dub.
 
 ## Version 1 scope
