@@ -6,6 +6,7 @@ interface PostgresLinkLookupOptions {
   maxEntries?: number
   ttlMs?: number
   missTtlMs?: number
+  loadTimeoutMs?: number
 }
 
 export interface PostgresLinkLookup extends LinkLookup {
@@ -26,10 +27,16 @@ function getLinkKey(domainId: string, slug: string) {
  */
 export function createPostgresLinkLookup(
   db: Prisma.TransactionClient,
-  { maxEntries = 10_000, ttlMs = 60_000, missTtlMs = 5000 }: PostgresLinkLookupOptions = {},
+  {
+    maxEntries = 10_000,
+    ttlMs = 60_000,
+    missTtlMs = 5000,
+    loadTimeoutMs = 1500,
+  }: PostgresLinkLookupOptions = {},
 ): PostgresLinkLookup {
-  const domains = createLookupCache<RedirectDomain>({ maxEntries, ttlMs, missTtlMs })
-  const links = createLookupCache<RedirectLink>({ maxEntries, ttlMs, missTtlMs })
+  const cacheOptions = { maxEntries, ttlMs, missTtlMs, loadTimeoutMs }
+  const domains = createLookupCache<RedirectDomain>(cacheOptions)
+  const links = createLookupCache<RedirectLink>(cacheOptions)
 
   return {
     findDomain(hostname) {
