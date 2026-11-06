@@ -2,7 +2,7 @@ import { fieldComponents, fieldContext, formComponents, formContext } from "@dir
 import { createFormHook } from "@tanstack/react-form"
 import { getFormOptions } from "~/web/lib/forms"
 
-export { submit } from "~/web/lib/forms"
+export { setFieldError, submit } from "~/web/lib/forms"
 
 const formHook = createFormHook({ fieldContext, formContext, fieldComponents, formComponents })
 
