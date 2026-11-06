@@ -70,12 +70,13 @@ model Membership {
 
 model Domain {
   id                 String                   @id @default(uuid(7))
-  workspaceId        String? // Null on a shared domain, which no single workspace owns.
+  workspaceId        String? // Null only on a shared domain. A CHECK in the migration enforces this.
   hostname           String                   @unique @db.Citext
   verificationStatus DomainVerificationStatus @default(pending)
   rootUrl            String?
   notFoundUrl        String?
   shared             Boolean                  @default(false)
+  importedClicks     Int                      @default(0) // The lifetime root click total brought over from another service.
   createdAt          DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
 
