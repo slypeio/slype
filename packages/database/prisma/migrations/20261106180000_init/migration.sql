@@ -54,10 +54,13 @@ CREATE TABLE "Domain" (
     "rootUrl" TEXT,
     "notFoundUrl" TEXT,
     "shared" BOOLEAN NOT NULL DEFAULT false,
+    "importedClicks" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "Domain_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "Domain_pkey" PRIMARY KEY ("id"),
+    -- Prisma cannot express this rule, so it lives only in the migrations.
+    CONSTRAINT "Domain_workspaceId_required" CHECK ("shared" OR "workspaceId" IS NOT NULL)
 );
 
 -- CreateTable
