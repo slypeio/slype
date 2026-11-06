@@ -10,11 +10,10 @@ import {
   spyOn,
 } from "bun:test"
 import { skipWithoutPostgres } from "@wend/database/test-database"
-import { createRedirectHandler, getRequestHostname } from "@wend/redirect"
+import { createRedirectHandler } from "@wend/redirect"
 import { createPostgresClickStorage, createPostgresLinkLookup } from "@wend/redirect/postgres"
-import { createFetch } from "~/server/client-ip"
 import { createCountryLookup } from "~/server/country-lookup"
-import { createHostRouter } from "~/server/host-routing"
+import { createServerFetch } from "~/server/host-routing"
 import { createBackgroundTasks } from "~/server/shutdown"
 import { createTestApp } from "~/server/test-app"
 
@@ -52,6 +51,34 @@ describe.skipIf(skipWithoutPostgres)("click flow", () => {
     return response
   }
 
+  /** Starts the production server wiring on a random port, with this test's database. */
+  function startServer(trustedProxies: string[]) {
+    const { db } = testApp
+    const linkLookup = createPostgresLinkLookup(db)
+    const clickStorage = createPostgresClickStorage(db, { flushIntervalMs: 60_000 })
+    const backgroundTasks = createBackgroundTasks()
+    const countryLookup = createCountryLookup({ path: DATABASE_PATH, trustedProxies })
+    const handler = createRedirectHandler({ linkLookup, clickStorage, countryLookup })
+
+    return {
+      server: Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch: createServerFetch({
+          dashboardHostname: "localhost",
+          app: testApp.app,
+          handleRedirect: request => handler(request, backgroundTasks.waitUntil),
+          trustedProxies,
+        }),
+      }),
+      settleClicks: async () => {
+        await backgroundTasks.settle()
+        await clickStorage.flush()
+      },
+      closeClicks: () => clickStorage.close(),
+    }
+  }
+
   /** Dumps every row of every table as text. */
   async function dumpDatabase() {
     const tables = await testApp.db.$queryRaw<{ tablename: string }[]>`
@@ -70,34 +97,10 @@ describe.skipIf(skipWithoutPostgres)("click flow", () => {
     testApp = await createTestApp()
     const { db } = testApp
 
-    const linkLookup = createPostgresLinkLookup(db)
-    const clickStorage = createPostgresClickStorage(db, { flushIntervalMs: 60_000 })
-    const backgroundTasks = createBackgroundTasks()
-    const countryLookup = createCountryLookup({
-      path: DATABASE_PATH,
-      trustedProxies: TRUSTED_PROXIES,
-    })
-    const handler = createRedirectHandler({ linkLookup, clickStorage, countryLookup })
-
-    settleClicks = async () => {
-      await backgroundTasks.settle()
-      await clickStorage.flush()
-    }
-    closeClicks = () => clickStorage.close()
-
-    server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch: createHostRouter({
-        dashboardHostname: "localhost",
-        getHostname: getRequestHostname,
-        handleApp: () => new Response(null, { status: 404 }),
-        handleRedirect: createFetch(
-          { fetch: request => handler(request, backgroundTasks.waitUntil) },
-          TRUSTED_PROXIES,
-        ),
-      }),
-    })
+    const proxied = startServer(TRUSTED_PROXIES)
+    server = proxied.server
+    settleClicks = proxied.settleClicks
+    closeClicks = proxied.closeClicks
 
     const signUp = await testApp.signUp("owner@acme.com")
     cookie = signUp.cookie
@@ -174,35 +177,15 @@ describe.skipIf(skipWithoutPostgres)("click flow", () => {
   })
 
   it("should not let a client forge its country with no trusted proxy", async () => {
-    const database = testApp.db
-    const clickStorage = createPostgresClickStorage(database)
-    const handler = createRedirectHandler({
-      linkLookup: createPostgresLinkLookup(database),
-      clickStorage,
-      countryLookup: createCountryLookup({ path: DATABASE_PATH, trustedProxies: [] }),
-    })
-    const tasks: Promise<unknown>[] = []
-    const directServer = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch: createFetch(
-        {
-          fetch: request =>
-            handler(request, task => {
-              tasks.push(task)
-            }),
-        },
-        [],
-      ),
-    })
+    const direct = startServer([])
 
-    await fetch(new URL("/launch", directServer.url), {
+    await fetch(new URL("/launch", direct.server.url), {
       redirect: "manual",
       headers: { host: HOSTNAME, "user-agent": CHROME, "x-forwarded-for": VISITOR_IP },
     })
-    await Promise.all(tasks)
-    await clickStorage.close()
-    await directServer.stop(true)
+    await direct.settleClicks()
+    await direct.closeClicks()
+    await direct.server.stop(true)
 
     expect(await testApp.db.click.findMany()).toMatchObject([{ country: null }])
   })

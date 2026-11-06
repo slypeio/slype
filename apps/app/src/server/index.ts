@@ -1,10 +1,8 @@
 import { db } from "@wend/database"
-import { getRequestHostname } from "@wend/redirect"
 import { createApp } from "~/server/app"
 import { createAuth } from "~/server/auth"
-import { createFetch } from "~/server/client-ip"
 import { API_PORT, BETTER_AUTH_SECRET, BETTER_AUTH_URL, TRUSTED_PROXIES } from "~/server/env"
-import { createHostRouter } from "~/server/host-routing"
+import { createServerFetch } from "~/server/host-routing"
 import { backgroundTasks, clickStorage, handleRedirect, linkLookup } from "~/server/redirect"
 import { createShutdown } from "~/server/shutdown"
 
@@ -25,11 +23,11 @@ const auth = createAuth({
 const app = createApp({ db, auth, linkLookup })
 const server = Bun.serve({
   port: API_PORT,
-  fetch: createHostRouter({
+  fetch: createServerFetch({
     dashboardHostname: new URL(BETTER_AUTH_URL).hostname,
-    getHostname: getRequestHostname,
-    handleApp: createFetch(app, TRUSTED_PROXIES),
-    handleRedirect: createFetch({ fetch: handleRedirect }, TRUSTED_PROXIES),
+    app,
+    handleRedirect,
+    trustedProxies: TRUSTED_PROXIES,
   }),
 })
 
