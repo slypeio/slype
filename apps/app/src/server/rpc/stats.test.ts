@@ -30,6 +30,14 @@ interface Stats {
   devices: Breakdown[]
   browsers: Breakdown[]
   referrers: Breakdown[]
+  link?: {
+    slug: string
+    title: string | null
+    destination: string
+    domainId: string
+    hostname: string
+  }
+  domain?: { hostname: string; shared: boolean }
 }
 
 const RANGE = { from: "2026-11-01", to: "2026-11-03" }
@@ -117,6 +125,31 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const stats = await getStats("link", { workspaceId, linkId: link.id }, cookie)
 
       expect(stats).toMatchObject({ lifetimeClicks: 1001, importedClicks: 1000, clicks: 1 })
+    })
+
+    it("should name the link it reports on", async () => {
+      const { cookie, workspaceId } = await createOwner()
+      const domain = await createDomain(workspaceId)
+      const link = await createLink(workspaceId, domain.id)
+
+      const stats = await getStats("link", { workspaceId, linkId: link.id }, cookie)
+
+      expect(stats.link).toEqual({
+        slug: link.slug,
+        title: null,
+        destination: "https://acme.com/launch",
+        domainId: domain.id,
+        hostname: domain.hostname,
+      })
+    })
+
+    it("should name the domain it reports on", async () => {
+      const { cookie, workspaceId } = await createOwner()
+      const domain = await createDomain(workspaceId)
+
+      const stats = await getStats("domain", { workspaceId, domainId: domain.id }, cookie)
+
+      expect(stats.domain).toEqual({ hostname: domain.hostname, shared: false })
     })
 
     it("should total a domain's links, root clicks and both imported counts", async () => {
@@ -400,6 +433,16 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const stats = await getStats("workspace", { workspaceId }, cookie)
 
       expect(stats).toMatchObject({ lifetimeClicks: 4, clicks: 2 })
+    })
+
+    it("should name a shared domain and mark it as shared", async () => {
+      const { cookie, workspaceId } = await createOwner()
+      const shared = await createDomain(null)
+      await createLink(workspaceId, shared.id)
+
+      const stats = await getStats("domain", { workspaceId, domainId: shared.id }, cookie)
+
+      expect(stats.domain).toEqual({ hostname: shared.hostname, shared: true })
     })
 
     it("should show a workspace only its own part of a shared domain", async () => {
