@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { type AnyFormApi, FieldApi, FormApi } from "@tanstack/react-form"
 import { z } from "zod"
-import { getFormOptions, submit } from "~/web/lib/forms"
+import { getFormOptions, setFieldError, submit } from "~/web/lib/forms"
 
 const schema = z.object({ name: z.string().min(1, "Enter a name.") })
 
@@ -23,7 +23,10 @@ function createForm(attempt: (form: AnyFormApi) => void, name = "acme") {
   )
 
   form.mount()
-  new FieldApi({ form, name: "name" }).mount()
+
+  const field = new FieldApi({ form, name: "name" })
+
+  field.mount()
 
   /** Submits the way `Form` from `@dirstack/ui` does. */
   async function press() {
@@ -31,7 +34,7 @@ function createForm(attempt: (form: AnyFormApi) => void, name = "acme") {
     await form.handleSubmit()
   }
 
-  return { form, press, requests }
+  return { field, form, press, requests }
 }
 
 describe("getFormOptions", () => {
@@ -51,15 +54,39 @@ describe("getFormOptions", () => {
 
   it("should send the same values again after a field error", async () => {
     const { press, requests } = createForm(formApi => {
-      formApi.setErrorMap({
-        onSubmit: { form: undefined, fields: { name: "That name is taken." } },
-      })
+      setFieldError(formApi, "name", "That name is taken.")
     })
 
     await press()
     await press()
 
     expect(requests).toHaveLength(2)
+  })
+
+  it("should keep a field error through a blur, so the layout holds still for the click", async () => {
+    const { field, press, requests } = createForm(formApi => {
+      setFieldError(formApi, "name", "That name is taken.")
+    })
+
+    await press()
+    field.handleBlur()
+
+    expect(field.state.meta.errors).toEqual(["That name is taken."])
+
+    await press()
+
+    expect(requests).toHaveLength(2)
+  })
+
+  it("should clear a field error when the value changes", async () => {
+    const { field, press } = createForm(formApi => {
+      setFieldError(formApi, "name", "That name is taken.")
+    })
+
+    await press()
+    field.handleChange("other")
+
+    expect(field.state.meta.errors).toEqual([])
   })
 
   it("should clear the old error when a resubmit succeeds", async () => {
