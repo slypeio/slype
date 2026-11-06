@@ -1,6 +1,6 @@
 # Wend: agent guidelines
 
-Wend is an open source link shortener with self-hosting as the first-class option and a paid cloud version. Self-hosting is one Docker container plus Postgres. The approved design is in [`docs/plans/2026-11-06-wend-design.md`](docs/plans/2026-11-06-wend-design.md). Read it before you change scope, the data model or the redirect path.
+Wend is an open source link shortener with self-hosting as the first-class option and a paid cloud version. Self-hosting is one Docker container plus Postgres. The approved design is in [`docs/plans/2026-11-06-wend-design.md`](docs/plans/2026-11-06-wend-design.md). Read it before you change scope, the data model or the redirect path. The build order is in [`docs/plans/2026-11-06-wend-mvp-plan.md`](docs/plans/2026-11-06-wend-mvp-plan.md).
 
 The repo is private for now and will become public under AGPLv3. Write every file as if it were public already.
 
@@ -27,7 +27,7 @@ The repo is private for now and will become public under AGPLv3. Write every fil
 
 ## Stack
 
-Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Postgres, React and `@dirstack/ui`. Use `@dirstack/ui` 2.0 from npm, not 1.x. Linting and formatting use Oxlint and Oxfmt. Tests use `bun test`.
+Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Postgres, React and `@dirstack/ui`. Never use `@dirstack/ui` 1.x from npm. Until 2.0 is published, the app links `~/sites/highseat/packages/ui` locally, as the MVP plan describes. Make UI fixes in Highseat. Linting and formatting use Oxlint and Oxfmt. Tests use `bun test`.
 
 ## Project structure
 
