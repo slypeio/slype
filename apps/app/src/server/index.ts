@@ -5,7 +5,7 @@ import { createAuth } from "~/server/auth"
 import { createFetch } from "~/server/client-ip"
 import { API_PORT, BETTER_AUTH_SECRET, BETTER_AUTH_URL, TRUSTED_PROXIES } from "~/server/env"
 import { createHostRouter } from "~/server/host-routing"
-import { backgroundTasks, clickStorage, handleRedirect } from "~/server/redirect"
+import { backgroundTasks, clickStorage, handleRedirect, linkLookup } from "~/server/redirect"
 import { createShutdown } from "~/server/shutdown"
 
 if (!BETTER_AUTH_SECRET) {
@@ -22,7 +22,7 @@ const auth = createAuth({
   baseURL: BETTER_AUTH_URL,
   trustedProxies: TRUSTED_PROXIES,
 })
-const app = createApp({ db, auth })
+const app = createApp({ db, auth, linkLookup })
 const server = Bun.serve({
   port: API_PORT,
   fetch: createHostRouter({

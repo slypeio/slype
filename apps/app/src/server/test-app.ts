@@ -1,4 +1,5 @@
 import { createTestDatabase } from "@wend/database/test-database"
+import { createPostgresLinkLookup } from "@wend/redirect/postgres"
 import { createApp } from "~/server/app"
 import { createAuth } from "~/server/auth"
 import { createFetch } from "~/server/client-ip"
@@ -22,6 +23,12 @@ interface SignUpOptions {
   headers?: Record<string, string>
 }
 
+interface RestOptions {
+  key?: string
+  cookie?: string
+  body?: unknown
+}
+
 function getCookie(response: Response) {
   return response.headers
     .getSetCookie()
@@ -35,6 +42,7 @@ export async function createTestApp({
   rateLimitEnabled,
 }: TestAppOptions = {}) {
   const database = await createTestDatabase()
+  let sequence = 0
   const auth = createAuth({
     db: database.db,
     secret: "test-secret-that-is-long-enough-to-pass",
@@ -42,7 +50,8 @@ export async function createTestApp({
     trustedProxies,
     rateLimitEnabled,
   })
-  const app = createApp({ db: database.db, auth })
+  const linkLookup = createPostgresLinkLookup(database.db)
+  const app = createApp({ db: database.db, auth, linkLookup })
   const serverFetch = createFetch(app, trustedProxies)
 
   function postAuth(path: string, body: unknown, headers: Record<string, string> = {}) {
@@ -92,9 +101,70 @@ export async function createTestApp({
     return { status: response.status, body: body.json }
   }
 
+  /** Calls the REST API under `/api/v1`, the way a script with an API key does. */
+  async function rest<T = Record<string, unknown>>(
+    method: string,
+    path: string,
+    { key, cookie, body }: RestOptions = {},
+  ) {
+    const response = await app.request(`/api/v1${path}`, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        ...(key && { authorization: `Bearer ${key}` }),
+        ...(cookie && { cookie }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    const text = await response.text()
+
+    return { status: response.status, body: (text ? JSON.parse(text) : undefined) as T }
+  }
+
+  /** Signs up a new user with a workspace of their own, so every test owns its data. */
+  async function createOwner() {
+    sequence += 1
+    const { cookie } = await signUp(`owner-${sequence}@acme.com`)
+    const { body } = await call(
+      "workspaces/create",
+      { name: "Acme", slug: `acme-${sequence}` },
+      cookie,
+    )
+
+    return { cookie, workspaceId: String(body.id) }
+  }
+
+  function createDomain(workspaceId: string | null, shared = false) {
+    sequence += 1
+
+    return database.db.domain.create({
+      data: { workspaceId, hostname: `go-${sequence}.acme.com`, shared },
+    })
+  }
+
+  /** Creates an API key through the real procedure, and returns its plain value. */
+  async function createKey(
+    { cookie, workspaceId }: { cookie: string; workspaceId: string },
+    options: { scopes?: string[]; domainId?: string } = {},
+  ) {
+    const { scopes = ["links:read", "links:write", "tags:read", "tags:write"], domainId } = options
+    const { body } = await call(
+      "apiKeys/create",
+      { workspaceId, name: "Deploy script", scopes, domainId },
+      cookie,
+    )
+
+    return String(body.key)
+  }
+
   return {
     app,
     db: database.db,
+    linkLookup,
+    rest,
+    createOwner,
+    createDomain,
+    createKey,
     drop: database.drop,
     serverFetch,
     postAuth,

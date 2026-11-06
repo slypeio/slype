@@ -1,7 +1,19 @@
+import { apiKeysRouter } from "~/server/rpc/api-keys"
+import { linksRouter } from "~/server/rpc/links"
+import { tagsRouter } from "~/server/rpc/tags"
 import { workspacesRouter } from "~/server/rpc/workspaces"
 
 export const appRouter = {
+  apiKeys: apiKeysRouter,
+  links: linksRouter,
+  tags: tagsRouter,
   workspaces: workspacesRouter,
+}
+
+/** The public REST API. A procedure joins it by declaring a `.route()`. */
+export const restRouter = {
+  links: linksRouter,
+  tags: tagsRouter,
 }
 
 export type AppRouter = typeof appRouter
