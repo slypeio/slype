@@ -2,10 +2,12 @@
 set -eu
 
 # Killing a migration halfway leaves it marked as failed, and every later boot refuses to start.
-# `docker stop` signals only this shell, so a migration finishes before the container exits.
+# `docker stop` signals only this shell, so a migration can finish before the container exits. That
+# holds only until Docker's stop timeout sends SIGKILL, so installs need a timeout longer than their
+# slowest migration. docs/self-hosting.md sets one.
 trap 'exit 143' INT TERM
 
-if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+if [ "${RUN_MIGRATIONS:-true}" != "false" ]; then
   bun run --cwd packages/database db:deploy
 fi
 
