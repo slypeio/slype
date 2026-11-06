@@ -15,6 +15,7 @@ import {
   requireRole,
   workspaceInput,
 } from "~/server/rpc/procedures"
+import { domainUrlSchema } from "~/shared/domain"
 
 interface DomainScope {
   db: PrismaClient
@@ -32,11 +33,7 @@ const hostnameSchema = z.string().transform((value, context) => {
   return hostname
 })
 
-export const urlSchema = z
-  .url({ protocol: /^https?$/ })
-  .max(2048)
-  .nullable()
-  .optional()
+export const urlSchema = domainUrlSchema.nullable().optional()
 
 const domainInput = workspaceInput.extend({ domainId: z.uuid() })
 

@@ -8,10 +8,12 @@ import {
 } from "@wend/database/client"
 import type { PostgresLinkLookup } from "@wend/redirect/postgres"
 import { z } from "zod"
-import { type ApiKeyScope, hashApiKey } from "~/server/api-keys"
+import { hashApiKey } from "~/server/api-keys"
 import type { Auth } from "~/server/auth"
 import type { DomainServices } from "~/server/domains/verification"
 import type { DubFetch } from "~/server/importers/dub/client"
+import type { ApiKeyScope } from "~/shared/api-keys"
+import { hasRole } from "~/shared/members"
 
 export interface Context {
   db: PrismaClient
@@ -54,8 +56,6 @@ export interface Access {
   workspace: WorkspaceModel
   domainLimit: string | null // Null allows every domain in the workspace.
 }
-
-const ROLE_RANKS: Record<MembershipRole, number> = { member: 0, admin: 1, owner: 2 }
 
 export const publicProcedure = os.$context<Context>()
 
@@ -132,7 +132,7 @@ async function getMembership(
     throw new ORPCError("FORBIDDEN", { message: "You do not have access to this workspace." })
   }
 
-  if (ROLE_RANKS[membership.role] < ROLE_RANKS[minimumRole]) {
+  if (!hasRole(membership.role, minimumRole)) {
     throw new ORPCError("FORBIDDEN", { message: `This action needs the ${minimumRole} role.` })
   }
 
@@ -204,6 +204,39 @@ export function requireAccess(rule: AccessRule) {
 export function requireDomainAccess({ domainLimit }: Access, domainId: string) {
   if (domainLimit && domainLimit !== domainId) {
     throw new ORPCError("FORBIDDEN", { message: "This API key is limited to another domain." })
+  }
+}
+
+/**
+ * Holds the workspace until the transaction ends, so changes to its members run one at a time. Two
+ * owners who demote each other at once would otherwise both see a second owner. The lock leaves
+ * foreign key checks alone, so it never blocks a link or tag write. A deleted workspace answers 404.
+ */
+export async function lockWorkspace(transaction: Prisma.TransactionClient, workspaceId: string) {
+  const rows = await transaction.$queryRaw<unknown[]>`
+    SELECT "id" FROM "Workspace" WHERE "id" = ${workspaceId} FOR NO KEY UPDATE`
+
+  if (rows.length === 0) {
+    throw new ORPCError("NOT_FOUND", { message: "That workspace no longer exists." })
+  }
+}
+
+/**
+ * Answers 403 unless the user still holds `minimumRole`, and holds their membership until the
+ * transaction ends, so a removal waits for this write and then sees it.
+ */
+export async function lockMembership(
+  transaction: Prisma.TransactionClient,
+  workspaceId: string,
+  userId: string,
+  minimumRole: MembershipRole,
+) {
+  const [membership] = await transaction.$queryRaw<{ role: MembershipRole }[]>`
+    SELECT "role" FROM "Membership"
+    WHERE "workspaceId" = ${workspaceId} AND "userId" = ${userId} FOR SHARE`
+
+  if (!membership || !hasRole(membership.role, minimumRole)) {
+    throw new ORPCError("FORBIDDEN", { message: `This action needs the ${minimumRole} role.` })
   }
 }
 

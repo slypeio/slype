@@ -11,6 +11,8 @@ import { createFakeDub } from "~/server/importers/dub/test-dub"
 const BASE_URL = "http://localhost:6773"
 const PASSWORD = "correct-horse-battery"
 
+export const TEST_AUTH_SECRET = "test-secret-that-is-long-enough-to-pass"
+
 interface TestAppOptions {
   trustedProxies?: string[]
   rateLimitEnabled?: boolean
@@ -71,7 +73,7 @@ export async function createTestApp({
   let sequence = 0
   const auth = createAuth({
     db: database.db,
-    secret: "test-secret-that-is-long-enough-to-pass",
+    secret: TEST_AUTH_SECRET,
     baseURL: BASE_URL,
     trustedProxies,
     rateLimitEnabled,

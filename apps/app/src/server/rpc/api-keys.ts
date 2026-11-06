@@ -1,12 +1,14 @@
 import { ORPCError } from "@orpc/server"
 import { z } from "zod"
-import { API_KEY_SCOPES, generateApiKey, hashApiKey } from "~/server/api-keys"
+import { generateApiKey, hashApiKey } from "~/server/api-keys"
 import {
   authedProcedure,
   createTextSchema,
+  lockMembership,
   requireRole,
   workspaceInput,
 } from "~/server/rpc/procedures"
+import { API_KEY_SCOPES } from "~/shared/api-keys"
 
 // These procedures take a session only, so a leaked key can never create a wider one.
 
@@ -16,6 +18,7 @@ const apiKeyFields = {
   scopes: true,
   domainId: true,
   createdAt: true,
+  createdBy: { select: { name: true } },
 } as const
 
 const list = authedProcedure
@@ -53,15 +56,21 @@ const create = authedProcedure
     }
 
     const key = generateApiKey()
-    const apiKey = await context.db.apiKey.create({
-      data: {
-        workspaceId: context.workspace.id,
-        domainId,
-        name,
-        scopes: [...new Set(scopes)],
-        hashedKey: hashApiKey(key),
-      },
-      select: apiKeyFields,
+    const apiKey = await context.db.$transaction(async transaction => {
+      // A removal deletes the keys its member created, so it must not miss one made right now.
+      await lockMembership(transaction, context.workspace.id, context.user.id, "admin")
+
+      return transaction.apiKey.create({
+        data: {
+          workspaceId: context.workspace.id,
+          domainId,
+          createdById: context.user.id,
+          name,
+          scopes: [...new Set(scopes)],
+          hashedKey: hashApiKey(key),
+        },
+        select: apiKeyFields,
+      })
     })
 
     // The only time the key leaves the server. The database holds its hash.

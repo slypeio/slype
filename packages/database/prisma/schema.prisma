@@ -53,6 +53,7 @@ model User {
   sessions    Session[]
   accounts    Account[]
   memberships Membership[]
+  apiKeys     ApiKey[]
 }
 
 model Session {
@@ -209,6 +210,7 @@ model ApiKey {
   id          String   @id @default(uuid(7))
   workspaceId String
   domainId    String? // Null allows every domain in the workspace.
+  createdById String? // Null on a key older than this column, which no member's removal can reach.
   name        String
   hashedKey   String   @unique
   scopes      String[]
@@ -217,9 +219,12 @@ model ApiKey {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   // A key limited to a domain dies with it. Clearing the limit would widen the key to every domain.
   domain    Domain?   @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  // A key leaves with the person who holds it, so removing a member also ends what they copied.
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: Cascade)
 
   @@index([workspaceId])
   @@index([domainId])
+  @@index([createdById])
 }
 
 // Raw IP addresses are never stored, so this table has no IP column.
