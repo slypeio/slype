@@ -1,0 +1,26 @@
+# The pinned project name makes every git worktree share one stack.
+name: wend
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: wend-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-wend}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wend}
+      POSTGRES_DB: ${POSTGRES_DB:-wend}
+    ports:
+      # Loopback only, because Docker publishes to 0.0.0.0 by default. Port 6770 sits in Wend's
+      # dev port band, on an offset that `devport` never assigns.
+      - "127.0.0.1:${POSTGRES_PORT:-6770}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wend}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

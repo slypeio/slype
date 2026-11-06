@@ -33,14 +33,30 @@ Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Pos
 
 ```
 packages/redirect   Shared redirect handler with no Cloudflare imports
+packages/tsconfig   Shared TypeScript config
 apps/app            Bun server, the only thing in the Docker image
 apps/edge           Cloudflare Worker, deployed only for cloud
 ```
 
-None of these exist yet. Phase 1 creates them.
+`apps/app` and `packages/tsconfig` exist. `packages/redirect` and `apps/edge` arrive with their issues. In `apps/app`, `src/server` holds the Hono API and `src/web` holds the React dashboard.
 
 ## Running the app
 
 Start dev servers with `devport run`, not `bun run dev`, and print this checkout's URLs with `devport`. Each worktree gets its own ports. Check whether the URL already answers before you start a server, and stop only what you started.
 
 Docker Compose must pin `name: wend`, so every worktree shares one Postgres. Never bind mount a path from the repo directory: deleting that worktree breaks the container.
+
+`docker compose up -d` starts Postgres on `127.0.0.1:6770`. Copy `.env.example` to `.env` to point the app at it.
+
+## Verification checklist
+
+Run these before you open a pull request. CI runs steps 1 to 5.
+
+1. `bun install --frozen-lockfile`
+2. `bun run check-types`
+3. `bunx oxlint --deny-warnings .`
+4. `bunx oxfmt --check .`
+5. `bun run test`
+6. `devport run`, then confirm both processes start.
+7. `curl <api URL>/api/health` and `curl <app URL>/api/health`, using the URLs from `devport`. Both return `{"status":"ok"}`. The second request goes through the Vite proxy. The main checkout uses ports 6771 and 6773.
+8. Stop the server with Ctrl+C, or send `SIGTERM` to the `devport` process by its exact PID. Confirm nothing still listens on those ports.
