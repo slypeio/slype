@@ -13,7 +13,12 @@ export function getSafeRedirect(redirect: string | undefined) {
   try {
     const url = new URL(redirect, PROBE_ORIGIN)
 
-    return url.origin === PROBE_ORIGIN ? `${url.pathname}${url.search}${url.hash}` : HOME
+    // Dot segments collapse during parsing, so `/.//evil.example` only shows its `//` here.
+    if (url.origin !== PROBE_ORIGIN || url.pathname.startsWith("//")) {
+      return HOME
+    }
+
+    return `${url.pathname}${url.search}${url.hash}`
   } catch {
     return HOME
   }

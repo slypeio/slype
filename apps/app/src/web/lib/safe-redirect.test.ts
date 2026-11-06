@@ -21,4 +21,10 @@ describe("getSafeRedirect", () => {
   it("should reject a backslash URL that browsers read as protocol-relative", () => {
     expect(getSafeRedirect("/\\evil.example/links")).toBe("/")
   })
+
+  it("should reject a path that turns protocol-relative once its dot segments collapse", () => {
+    expect(getSafeRedirect("/.//evil.example")).toBe("/")
+    expect(getSafeRedirect("/..//evil.example")).toBe("/")
+    expect(getSafeRedirect("/./\\evil.example")).toBe("/")
+  })
 })
