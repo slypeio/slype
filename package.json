@@ -16,7 +16,8 @@
     "db:generate": "bun run --cwd packages/database db:generate",
     "db:migrate": "bun run --cwd packages/database db:migrate",
     "db:deploy": "bun run --cwd packages/database db:deploy",
-    "geo:update": "bun run --cwd apps/app geo:update"
+    "geo:update": "bun run --cwd apps/app geo:update",
+    "postinstall": "test ! -f scripts/link-ui.ts || bun scripts/link-ui.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

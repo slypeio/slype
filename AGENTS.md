@@ -39,7 +39,7 @@ apps/app            Bun server, the only thing in the Docker image
 apps/edge           Cloudflare Worker, deployed only for cloud
 ```
 
-`apps/edge` arrives with its issue, and the other packages exist. In `apps/app`, `src/server` holds the Hono API and `src/web` holds the React dashboard.
+`apps/edge` arrives with its issue, and the other packages exist. In `apps/app`, `src/server` holds the Hono API, `src/web` holds the React dashboard and `src/shared` holds the schemas both use.
 
 `packages/redirect` has three entry points. `@wend/redirect` holds the handler and interfaces, and must stay free of Prisma and Bun APIs so a Worker can import it. `@wend/redirect/postgres` holds the self-hosted adapters. `@wend/redirect/contract` holds the test suite that every adapter must pass.
 
@@ -118,6 +118,19 @@ The flow and its reasons are in the design doc, and the setup steps are in [`doc
 - Any other write to a domain must call `context.domains.invalidateDomain(hostname)`.
 - `context.domains.resolver` is the only way to reach DNS, so tests can use the fake one in `test-app.ts`.
 - A `verified` domain with no TXT record returns to `pending` at the background check. An importer must create domains as `pending`.
+
+## Dashboard
+
+The dashboard uses TanStack Router and Query. Routes live in `src/web/routes`. Vite regenerates `src/web/routeTree.gen.ts`, and that file is committed.
+
+The root `postinstall` script links `~/sites/highseat/packages/ui` into `apps/app/node_modules/@dirstack/ui`, and it skips the link when that folder is missing. CI has no link, so the code splits in two:
+
+- **`apps/app/tsconfig.json`** covers `src/server`, `src/shared` and `src/web/lib`, and it runs in CI. Keep `src/web/lib` free of `@dirstack/ui` imports. Tests of dashboard code belong there too.
+- **`apps/app/src/web/tsconfig.json`** covers all of `src/web`. `check-types` runs it only when the link exists, and prints a warning when it skips it.
+
+The linked package resolves its imports from the Highseat checkout. A dependency that holds module state and is shared with the app must be in `resolve.dedupe` in `vite.config.ts`.
+
+Read the current workspace with `useCurrentWorkspace` and pass its `id` to procedures. After a mutation that changes what a route guard reads, invalidate with `refetchType: "all"`: a plain invalidation skips a query no mounted component observes, and the guard then reads the old answer.
 
 ## Verification checklist
 
