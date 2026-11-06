@@ -7,17 +7,22 @@ import { SectionHeader } from "@dirstack/ui/section-header"
 import { Skeleton } from "@dirstack/ui/skeleton"
 import { getErrorMessage } from "@dirstack/utils"
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
+import { ConfirmDialog } from "~/web/components/confirm-dialog"
 import { AlertIcon, LinkIcon, PlusIcon, RefreshIcon } from "~/web/components/icons"
-import { ConfirmDialog } from "~/web/components/links/confirm-dialog"
 import { LinkDialog } from "~/web/components/links/link-dialog"
 import { LinkRow } from "~/web/components/links/link-row"
 import { LinkToolbar } from "~/web/components/links/link-toolbar"
 import { orpc } from "~/web/lib/api"
-import { isStaleWrite } from "~/web/lib/errors"
-import { domainsQuery, linksQuery, tagsQuery, useInvalidateLinks } from "~/web/lib/link-queries"
+import {
+  domainsQuery,
+  linksQuery,
+  tagsQuery,
+  useInvalidateLinks,
+  useRefreshStaleRows,
+} from "~/web/lib/link-queries"
 import {
   getKnownFilters,
   getLinkLabel,
@@ -65,6 +70,7 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const invalidate = useInvalidateLinks()
+  const refreshStaleRows = useRefreshStaleRows()
 
   const domains = useQuery(domainsQuery(workspaceId))
   const tags = useQuery(tagsQuery(workspaceId))
@@ -101,10 +107,7 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
   function restore(link: LinkItem) {
     setStatus(link, "active").catch(async (error: unknown) => {
       toast.error(getErrorMessage(error))
-
-      if (isStaleWrite(error)) {
-        await invalidate()
-      }
+      await refreshStaleRows(error)
     })
   }
 
@@ -158,6 +161,11 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
                 hasNoDomain
                   ? "Links live on a domain. Add a domain to this workspace first."
                   : "Create a link, then share it to start counting clicks."
+              }
+              action={
+                hasNoDomain && (
+                  <Button render={<Link to="/settings/domains" />}>Open domain settings</Button>
+                )
               }
             />
           )}
@@ -244,6 +252,7 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
         tone="neutral"
         onClose={() => setArchiving(null)}
         onConfirm={link => setStatus(link, "archived")}
+        onFailure={refreshStaleRows}
       />
 
       <ConfirmDialog
@@ -255,6 +264,7 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
         action="Delete link"
         onClose={() => setDeleting(null)}
         onConfirm={deleteLink}
+        onFailure={refreshStaleRows}
       />
     </Page>
   )

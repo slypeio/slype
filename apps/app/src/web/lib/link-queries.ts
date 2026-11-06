@@ -1,5 +1,6 @@
 import { keepPreviousData, type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { orpc } from "~/web/lib/api"
+import { isForbidden, isRecordMissing } from "~/web/lib/errors"
 import type { LinkFilters } from "~/web/lib/links"
 
 const PAGE_SIZE = 50
@@ -41,4 +42,22 @@ export function useInvalidateLinks() {
   const queryClient = useQueryClient()
 
   return () => invalidateLinksAndTags(queryClient)
+}
+
+/**
+ * Reloads links and tags when the API refused a write because a row changed or left, so the screen
+ * stops showing it. Answers whether that was the reason.
+ */
+export function useRefreshStaleRows() {
+  const invalidate = useInvalidateLinks()
+
+  return async (error: unknown) => {
+    const isStale = isForbidden(error) || isRecordMissing(error)
+
+    if (isStale) {
+      await invalidate()
+    }
+
+    return isStale
+  }
 }

@@ -10,6 +10,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useState } from "react"
 import { toast } from "sonner"
+import { ConfirmDialog } from "~/web/components/confirm-dialog"
 import {
   AlertIcon,
   DeleteIcon,
@@ -19,10 +20,9 @@ import {
   RefreshIcon,
   TagIcon,
 } from "~/web/components/icons"
-import { ConfirmDialog } from "~/web/components/links/confirm-dialog"
 import { TagDialog } from "~/web/components/links/tag-dialog"
 import { orpc } from "~/web/lib/api"
-import { tagsQuery, useInvalidateLinks } from "~/web/lib/link-queries"
+import { tagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/web/lib/link-queries"
 import { formatLinkCount, type TagItem } from "~/web/lib/links"
 import { useCurrentWorkspace } from "~/web/lib/workspaces"
 
@@ -46,6 +46,7 @@ function TagList({ workspaceId }: { workspaceId: string }) {
   const tags = useQuery(tagsQuery(workspaceId))
   const remove = useMutation(orpc.tags.delete.mutationOptions())
   const invalidate = useInvalidateLinks()
+  const refreshStaleRows = useRefreshStaleRows()
 
   const [dialog, setDialog] = useState<{ tag?: TagItem } | null>(null)
   const [deleting, setDeleting] = useState<TagItem | null>(null)
@@ -180,6 +181,7 @@ function TagList({ workspaceId }: { workspaceId: string }) {
         action="Delete tag"
         onClose={() => setDeleting(null)}
         onConfirm={deleteTag}
+        onFailure={refreshStaleRows}
       />
     </Page>
   )
