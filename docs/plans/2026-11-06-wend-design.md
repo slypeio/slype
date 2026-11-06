@@ -89,6 +89,10 @@ Slugs are unique per domain and case-insensitive. The importer flags collisions.
 3. Record the click after the response.
 4. Send a missing slug to the domain's 404 URL, and the root path to its root URL.
 5. Return 410 for a blocked link, with no link to the destination.
+6. Treat an archived link as a missing slug.
+7. Return 404 for an unknown hostname, and for a domain that is still `pending`. A `pending` domain serves nothing, so nobody can claim a hostname and serve links on it before proving ownership.
+
+Only a visit to an active link or a root URL records a click. A `GET` counts and a `HEAD` does not.
 
 ### Link write
 

@@ -1,0 +1,22 @@
+{
+  "name": "@wend/redirect",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./src/contract.ts",
+    "./postgres": "./src/postgres/index.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@wend/database": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.3",
+    "@wend/tsconfig": "workspace:*",
+    "typescript": "^7.0.2"
+  }
+}
