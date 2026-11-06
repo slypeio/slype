@@ -86,8 +86,16 @@ async function getLink(db: Prisma.TransactionClient, access: Access, linkId: str
   return link
 }
 
-/** Loads a link for a write. A blocked link stays as it is, so its owner cannot undo the block. */
+/**
+ * Locks and loads a link for a write, so call it first in a transaction. Without the lock, an
+ * overlapping write could change the row after this read. A blocked link stays as it is, so its
+ * owner cannot undo the block.
+ */
 async function getWritableLink(db: Prisma.TransactionClient, access: Access, linkId: string) {
+  await db.$queryRaw`
+    SELECT id FROM "Link" WHERE id = ${linkId} AND "workspaceId" = ${access.workspace.id} FOR UPDATE
+  `
+
   const link = await getLink(db, access, linkId)
 
   if (link.status === "blocked") {

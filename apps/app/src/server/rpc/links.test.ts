@@ -570,6 +570,65 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     })
   })
 
+  describe("concurrent writes", () => {
+    /** Waits until a query on this database is stuck behind a lock. */
+    async function waitForLockWait() {
+      for (;;) {
+        const [row] = await testApp.db.$queryRaw<{ waiting: boolean }[]>`
+          SELECT count(*) > 0 AS waiting FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+        `
+
+        if (row?.waiting) {
+          return
+        }
+
+        await Bun.sleep(10)
+      }
+    }
+
+    it("should refuse an edit that overlaps a block", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+
+      const { pending } = await testApp.db.$transaction(async transaction => {
+        await transaction.link.update({ where: { id: link.id }, data: { status: "blocked" } })
+
+        const pending = testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+          key: setup.key,
+          body: { status: "active", destination: "https://acme.com/plans" },
+        })
+
+        await waitForLockWait()
+
+        return { pending }
+      })
+      const { status } = await pending
+      const stored = await testApp.db.link.findUniqueOrThrow({ where: { id: link.id } })
+
+      expect(status).toBe(403)
+      expect(stored).toMatchObject({ status: "blocked", destination: DESTINATION })
+    })
+
+    it("should queue a delete for every slug that two overlapping renames leave", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup, { slug: "a" })
+      const path = `${setup.path}/links/${link.id}`
+
+      const responses = await Promise.all([
+        testApp.rest("PATCH", path, { key: setup.key, body: { slug: "b" } }),
+        testApp.rest("PATCH", path, { key: setup.key, body: { slug: "c" } }),
+      ])
+      const { slug } = await testApp.db.link.findUniqueOrThrow({ where: { id: link.id } })
+      const rows = await getOutbox(setup.domain.hostname)
+      const deleted = rows.filter(({ action }) => action === "delete").map(row => row.slug)
+
+      expect(responses.map(({ status }) => status)).toEqual([200, 200])
+      expect(deleted).toHaveLength(2)
+      expect(new Set(deleted)).toEqual(new Set(["a", slug === "b" ? "c" : "b"]))
+    })
+  })
+
   describe("domain-limited keys", () => {
     async function createLimitedSetup() {
       const setup = await createSetup()
