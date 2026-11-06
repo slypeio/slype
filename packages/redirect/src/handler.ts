@@ -1,24 +1,35 @@
 import type {
   ClickEvent,
   ClickStorage,
+  CountryLookup,
   LinkLookup,
   RedirectDomain,
   RedirectLink,
   WaitUntil,
 } from "./types"
+import { parseUserAgent } from "./user-agent"
 
 // Lookups for missing slugs and hostnames are cached, so these limits also bound that memory.
 const MAX_SLUG_LENGTH = 2048
 const MAX_HOSTNAME_LENGTH = 253
 
+// A client can send a far longer header, and the click buffer holds thousands of these in memory.
+const MAX_REFERRER_LENGTH = 2048
+
 interface RedirectHandlerOptions {
   linkLookup: LinkLookup
   clickStorage: ClickStorage
+  countryLookup?: CountryLookup // Without one, every click has an empty country.
+}
+
+interface ClickTarget {
+  domain: RedirectDomain
+  link: RedirectLink | null
 }
 
 interface RedirectResult {
   response: Response
-  clickTarget?: { domain: RedirectDomain; link: RedirectLink | null }
+  clickTarget?: ClickTarget
 }
 
 function createTextResponse(body: string, status: number, headers?: Record<string, string>) {
@@ -56,22 +67,6 @@ function parseSlug(pathname: string) {
   } catch {}
 }
 
-function createClick(
-  request: Request,
-  { domain, link }: NonNullable<RedirectResult["clickTarget"]>,
-): ClickEvent {
-  return {
-    linkId: link?.id ?? null,
-    domainId: domain.id,
-    clickedAt: new Date(),
-    country: null,
-    device: null,
-    browser: null,
-    referrer: request.headers.get("referer"),
-    isBot: false,
-  }
-}
-
 function waitForNextTask() {
   return new Promise(resolve => {
     setTimeout(resolve, 0)
@@ -86,11 +81,38 @@ export function getRequestHostname(request: Request) {
   return URL.parse(request.url)?.hostname.replace(/\.$/, "")
 }
 
-export function createRedirectHandler({ linkLookup, clickStorage }: RedirectHandlerOptions) {
-  function recordClick(click: ClickEvent, waitUntil?: WaitUntil) {
-    // The timer lets the response leave first, whatever the storage does when it is called.
+export function createRedirectHandler({
+  linkLookup,
+  clickStorage,
+  countryLookup,
+}: RedirectHandlerOptions) {
+  function findCountry(request: Request) {
+    try {
+      return countryLookup?.findCountry(request) ?? null
+    } catch {
+      // The error can quote the visitor's IP address, so it stays out of the log.
+      console.error("Could not find the country of a click")
+      return null
+    }
+  }
+
+  function createClick(request: Request, target: ClickTarget, clickedAt: Date): ClickEvent {
+    return {
+      linkId: target.link?.id ?? null,
+      domainId: target.domain.id,
+      clickedAt,
+      country: findCountry(request),
+      referrer: request.headers.get("referer")?.slice(0, MAX_REFERRER_LENGTH) ?? null,
+      ...parseUserAgent(request.headers.get("user-agent")),
+    }
+  }
+
+  function recordClick(request: Request, target: ClickTarget, waitUntil?: WaitUntil) {
+    const clickedAt = new Date()
+
+    // The timer lets the response leave first, so parsing and storage cannot delay it.
     const task = waitForNextTask()
-      .then(() => clickStorage.record(click))
+      .then(() => clickStorage.record(createClick(request, target, clickedAt)))
       .catch((error: unknown) => {
         console.error("Could not record a click", error)
       })
@@ -155,7 +177,7 @@ export function createRedirectHandler({ linkLookup, clickStorage }: RedirectHand
 
       // A HEAD request comes from a tool checking the link, not from a visitor.
       if (clickTarget && request.method === "GET") {
-        recordClick(createClick(request, clickTarget), waitUntil)
+        recordClick(request, clickTarget, waitUntil)
       }
 
       return response

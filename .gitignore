@@ -6,3 +6,5 @@ dist
 .turbo
 .DS_Store
 .generated
+*.mmdb
+!apps/app/src/server/testdata/*.mmdb

@@ -15,7 +15,8 @@
     "test": "bun test",
     "db:generate": "bun run --cwd packages/database db:generate",
     "db:migrate": "bun run --cwd packages/database db:migrate",
-    "db:deploy": "bun run --cwd packages/database db:deploy"
+    "db:deploy": "bun run --cwd packages/database db:deploy",
+    "geo:update": "bun run --cwd apps/app geo:update"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

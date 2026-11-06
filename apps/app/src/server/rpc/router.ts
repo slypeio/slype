@@ -1,11 +1,13 @@
 import { apiKeysRouter } from "~/server/rpc/api-keys"
 import { linksRouter } from "~/server/rpc/links"
+import { statsRouter } from "~/server/rpc/stats"
 import { tagsRouter } from "~/server/rpc/tags"
 import { workspacesRouter } from "~/server/rpc/workspaces"
 
 export const appRouter = {
   apiKeys: apiKeysRouter,
   links: linksRouter,
+  stats: statsRouter,
   tags: tagsRouter,
   workspaces: workspacesRouter,
 }

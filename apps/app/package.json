@@ -7,15 +7,18 @@
     "dev:api": "bun --watch --env-file=../../.env src/server/index.ts",
     "dev:web": "vite",
     "build": "vite build",
+    "geo:update": "bun --env-file=../../.env scripts/update-country-database.ts",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@better-auth/core": "1.7.18",
     "@orpc/openapi": "1.16.2",
     "@orpc/server": "1.16.2",
     "@wend/database": "workspace:*",
     "@wend/redirect": "workspace:*",
     "better-auth": "1.7.18",
     "hono": "^4.13.13",
+    "mmdb-lib": "3.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "4.6.7"

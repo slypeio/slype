@@ -119,6 +119,126 @@ describe("createRedirectHandler", () => {
       expect(clicks).toEqual([])
     })
 
+    it("should fill the click from the request headers", async () => {
+      const { clicks } = await runRequest("https://go.acme.com/launch", {
+        headers: {
+          Referer: "https://news.example.org/post",
+          "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
+        },
+      })
+
+      expect(clicks).toMatchObject([
+        {
+          device: "desktop",
+          browser: "Firefox",
+          referrer: "https://news.example.org/post",
+          isBot: false,
+        },
+      ])
+    })
+
+    it("should cut a long referrer to 2048 characters", async () => {
+      const { clicks } = await runRequest("https://go.acme.com/launch", {
+        headers: { Referer: `https://news.example.org/${"a".repeat(14_000)}` },
+      })
+
+      expect(clicks[0]?.referrer).toHaveLength(2048)
+      expect(clicks[0]?.referrer).toStartWith("https://news.example.org/aaa")
+    })
+
+    it("should keep a referrer at the length limit whole", async () => {
+      const referrer = `https://news.example.org/${"a".repeat(2023)}`
+
+      const { clicks } = await runRequest("https://go.acme.com/launch", {
+        headers: { Referer: referrer },
+      })
+
+      expect(clicks[0]?.referrer).toBe(referrer)
+    })
+
+    it("should flag a click from a known bot", async () => {
+      const { response, clicks } = await runRequest("https://go.acme.com/launch", {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" },
+      })
+
+      expect(response.status).toBe(302)
+      expect(clicks).toMatchObject([{ isBot: true }])
+    })
+
+    it("should not parse the click until the response is ready", async () => {
+      const findCountry = mock(() => "PL")
+      const handleRedirect = createRedirectHandler({
+        linkLookup,
+        clickStorage: createRecordingStorage().clickStorage,
+        countryLookup: { findCountry },
+      })
+
+      await handleRedirect(new Request("https://go.acme.com/launch"))
+      const callsAtResponse = findCountry.mock.calls.length
+      await Bun.sleep(5)
+
+      expect(callsAtResponse).toBe(0)
+      expect(findCountry).toHaveBeenCalledTimes(1)
+    })
+
+    it("should store the country the lookup finds", async () => {
+      const { clicks, clickStorage } = createRecordingStorage()
+      const handleRedirect = createRedirectHandler({
+        linkLookup,
+        clickStorage,
+        countryLookup: { findCountry: () => "PL" },
+      })
+      const tasks: Promise<unknown>[] = []
+
+      await handleRedirect(new Request("https://go.acme.com/launch"), task => {
+        tasks.push(task)
+      })
+      await Promise.all(tasks)
+
+      expect(clicks).toMatchObject([{ country: "PL" }])
+    })
+
+    it("should leave the country empty with no lookup", async () => {
+      const { clicks } = await runRequest("https://go.acme.com/launch")
+
+      expect(clicks).toMatchObject([{ country: null }])
+    })
+
+    it("should keep the click and log no IP when the lookup throws", async () => {
+      const { clicks, clickStorage } = createRecordingStorage()
+      const handleRedirect = createRedirectHandler({
+        linkLookup,
+        clickStorage,
+        countryLookup: {
+          findCountry: () => {
+            throw new Error("Bad address 203.0.113.7")
+          },
+        },
+      })
+      const tasks: Promise<unknown>[] = []
+
+      await handleRedirect(new Request("https://go.acme.com/launch"), task => {
+        tasks.push(task)
+      })
+      await Promise.all(tasks)
+
+      expect(clicks).toMatchObject([{ country: null }])
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain("203.0.113.7")
+    })
+
+    it("should stamp the click with the time of the request", async () => {
+      const { clicks, clickStorage } = createRecordingStorage()
+      const handleRedirect = createRedirectHandler({ linkLookup, clickStorage })
+      const before = Date.now()
+
+      await handleRedirect(new Request("https://go.acme.com/launch"))
+      const after = Date.now()
+      await Bun.sleep(20)
+
+      expect(clicks[0]?.clickedAt.getTime()).toBeGreaterThanOrEqual(before)
+      expect(clicks[0]?.clickedAt.getTime()).toBeLessThanOrEqual(after)
+    })
+
     it("should give the click no IP address", async () => {
       const { clicks } = await runRequest("https://go.acme.com/launch", {
         headers: { "X-Forwarded-For": "203.0.113.7", "CF-Connecting-IP": "203.0.113.7" },

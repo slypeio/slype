@@ -72,7 +72,7 @@ Tests that need Postgres use `createTestDatabase` from `@wend/database/test-data
 
 `better-auth` serves `/api/auth/*` and oRPC serves `/api/rpc/*`. `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` are the app's own settings, and the server refuses to boot without them. An older `.env` needs `BETTER_AUTH_SECRET` copied from `.env.example`.
 
-`better-auth` rate limits by `x-forwarded-for`, so `createFetch` in `client-ip.ts` sets that header from the TCP peer. Behind a reverse proxy, set the optional `TRUSTED_PROXIES` to the proxy's address, or every client shares one limit. The limiter runs only under `NODE_ENV=production`.
+`better-auth` rate limits by `x-forwarded-for`, so `createFetch` in `client-ip.ts` sets that header from the TCP peer. Behind a reverse proxy, set the optional `TRUSTED_PROXIES` to the proxy's address, or every client shares one limit and every click gets an empty country. The limiter runs only under `NODE_ENV=production`.
 
 Every procedure that touches workspace data takes `workspaceInput` and uses `requireRole`, which answers 403 to anyone without that role in that workspace:
 
@@ -95,6 +95,20 @@ Links and tags are also the public REST API under `/api/v1`, authenticated with 
 Every link write calls `getWritableLink` first inside its transaction. That call takes a row lock, so an overlapping block or rename cannot be overwritten. A link on a shared domain can be archived, but its slug cannot change and it cannot be deleted, because those slugs are never reused. `.well-known` is refused as a first slug segment on every domain, and shared domains also refuse the paths in `SHARED_DOMAIN_RESERVED_SLUGS`.
 
 Scope every query in the handler to `context.workspace.id`, never to an ID from the input. The active workspace on the session is only the dashboard's default, so a procedure never reads it to decide access.
+
+## Clicks and stats
+
+The redirect handler fills `device`, `browser`, `isBot` and `referrer` from the request, and asks `CountryLookup` for the country. All of that runs after the response. The handler passes the request to the lookup and never reads an IP itself, so an address cannot reach a click. Never log an error from a lookup: it can quote the address.
+
+The self-hosted lookup reads a local MMDB file. `bun run geo:update` downloads DB-IP's IP to Country Lite database to `COUNTRY_DATABASE_PATH`, with no account, and the server loads it at boot. A missing or corrupt file leaves the country empty and is never a boot error. The file is gitignored. The database is licensed under CC BY 4.0, so any page that shows country data must credit DB-IP with a link to `https://db-ip.com`.
+
+The address comes from `getClientIp` in `client-ip.ts`, so any new entry point must wrap its handler in `createFetch`. Never read `cf-connecting-ip` or `cf-ipcountry` in `apps/app`, because a client can forge both.
+
+A click is a bot when `isbot` matches its user agent or it has no user agent. Bots stay in `Click` and out of all stats. Stats days are UTC.
+
+Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the recorded clicks. Imported clicks have no dates, so they never appear in a date range. On a shared domain, a workspace sees only its own links, and root clicks and `Domain.importedClicks` belong to no workspace.
+
+`Click` has no workspace column. Start any query on it from `linkId` or `domainId`, as `selectClicks` in `rpc/stats.ts` does, so it uses an index.
 
 ## Verification checklist
 
