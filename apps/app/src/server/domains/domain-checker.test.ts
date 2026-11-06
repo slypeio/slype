@@ -77,6 +77,20 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
       expect(afterSecondCheck).toMatchObject({ verificationStatus: "pending", failedChecks: 0 })
     })
 
+    it("should mark a domain created as verified as proven when it returns to pending", async () => {
+      const warn = spyOn(console, "warn").mockImplementation(() => {})
+      const domain = await createDomain("verified")
+
+      await checkDomains()
+      await checkDomains()
+      warn.mockRestore()
+
+      expect(await reload(domain.id)).toMatchObject({
+        verificationStatus: "pending",
+        verifiedAt: expect.any(Date),
+      })
+    })
+
     it("should stop a domain's redirects once it returns to pending", async () => {
       const warn = spyOn(console, "warn").mockImplementation(() => {})
       const domain = await createDomain("verified")

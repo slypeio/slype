@@ -15,6 +15,10 @@ interface DomainRef {
   hostname: string
 }
 
+interface VerifiedDomainRef extends DomainRef {
+  verifiedAt: Date | null
+}
+
 /** Marks a pending domain verified. It does nothing when another writer got there first. */
 export async function markVerified(
   db: Prisma.TransactionClient,
@@ -38,15 +42,24 @@ export async function markVerified(
   }
 }
 
-/** Returns a verified domain to pending. It keeps `verifiedAt`, which marks the DNS as lost. */
+/**
+ * Returns a verified domain to pending. `verifiedAt` stays set, because it marks the DNS as lost and
+ * protects the domain from a takeover, even on a row that was created as verified.
+ */
 export async function markPending(
   db: Prisma.TransactionClient,
   services: DomainServices,
-  { id, hostname }: DomainRef,
+  { id, hostname, verifiedAt }: VerifiedDomainRef,
 ) {
+  const now = new Date()
   const { count } = await db.domain.updateMany({
     where: { id, verificationStatus: "verified" },
-    data: { verificationStatus: "pending", lastCheckedAt: new Date(), failedChecks: 0 },
+    data: {
+      verificationStatus: "pending",
+      verifiedAt: verifiedAt ?? now,
+      lastCheckedAt: now,
+      failedChecks: 0,
+    },
   })
 
   if (count > 0) {

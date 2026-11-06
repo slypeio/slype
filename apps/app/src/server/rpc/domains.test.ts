@@ -283,6 +283,31 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       expect(squatterLink.status).toBe(404)
     })
 
+    it("should refuse to take over a once-verified domain, even with proof", async () => {
+      const previousOwner = await createWorkspace()
+      const other = await createWorkspace()
+      const { id, hostname } = await createVerifiedDomain(previousOwner)
+      const link = await createLink(previousOwner, id)
+      await testApp.db.domain.update({ where: { id }, data: { verificationStatus: "pending" } })
+      publishRecord(other, hostname)
+
+      const { status, body } = await testApp.call(
+        "domains/create",
+        { workspaceId: other.id, hostname },
+        other.cookie,
+      )
+      const domain = await testApp.db.domain.findUnique({ where: { id } })
+      const remainingLink = await testApp.db.link.findUnique({ where: { id: link.id } })
+
+      expect(status).toBe(409)
+      expect(body.message).toBe(
+        "That domain belongs to another workspace, which must delete it first.",
+      )
+      expect(body.data).toBeUndefined()
+      expect(domain?.workspaceId).toBe(previousOwner.id)
+      expect(remainingLink).not.toBeNull()
+    })
+
     it("should keep the claim when DNS fails", async () => {
       const squatter = await createWorkspace()
       const owner = await createWorkspace()

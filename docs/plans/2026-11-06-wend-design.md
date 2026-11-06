@@ -102,7 +102,9 @@ Only a visit to an active link or a root URL records a click. A `GET` counts and
 4. Caddy calls `/.well-known/wend/tls-check` before it issues a certificate. The endpoint answers 200 only for a verified domain, and it reads the database rather than the lookup cache. It needs no credentials, because it reveals only what a TLS handshake reveals. It answers on every host, because Caddy in another container calls the app by a service name.
 5. The TXT record stays in place. A background check looks at each domain hourly. Two checks in a row that find no record return the domain to `pending`. A DNS failure such as a timeout counts as neither result.
 
-`Domain.hostname` is globally unique, so a workspace could block the real owner by adding a hostname first. A workspace that publishes its own record for a hostname that another workspace holds as `pending` takes the hostname over. The old row and its links are deleted rather than moved, because those links would otherwise start serving on the new owner's domain. A verified hostname cannot be taken over until its record is gone and it has returned to `pending`.
+`Domain.hostname` is globally unique, so a workspace could block the real owner by adding a hostname first. A workspace that publishes its own record for a hostname that another workspace holds as `pending` takes the hostname over, as long as that row was never verified. The old row is deleted with its links, its clicks and the API keys limited to it. They are deleted rather than moved, because those links would otherwise start serving on the new owner's domain.
+
+A row that was verified once can never be taken over, even while it is `pending`. It belongs to a real owner who lost a DNS record, and it holds their data. If a hostname really has changed hands, the old workspace must delete the domain first. A verified hostname cannot be taken over either.
 
 ### Link write
 
