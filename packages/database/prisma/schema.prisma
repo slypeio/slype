@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/.generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MembershipRole {
+  owner
+  admin
+  member
+}
+
+enum WorkspacePlan {
+  pro
+  team
+}
+
+enum DomainVerificationStatus {
+  pending
+  verified
+}
+
+enum LinkStatus {
+  active
+  archived
+  blocked
+}
+
+enum LinkCheckResult {
+  ok
+  failed
+  unknown // A 403 or 429 says nothing about whether the destination is alive.
+}
+
+enum OutboxAction {
+  upsert
+  delete
+}
+
+model Workspace {
+  id        String         @id @default(uuid(7))
+  name      String
+  slug      String         @unique
+  plan      WorkspacePlan? // Null on self-hosted workspaces, which have no plan limits.
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  memberships Membership[]
+  domains     Domain[]
+  links       Link[]
+  tags        Tag[]
+  apiKeys     ApiKey[]
+}
+
+model Membership {
+  id          String         @id @default(uuid(7))
+  userId      String // References the user table, which `better-auth` owns.
+  workspaceId String
+  role        MembershipRole @default(member)
+  createdAt   DateTime       @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Domain {
+  id                 String                   @id @default(uuid(7))
+  workspaceId        String? // Null on a shared domain, which no single workspace owns.
+  hostname           String                   @unique @db.Citext
+  verificationStatus DomainVerificationStatus @default(pending)
+  rootUrl            String?
+  notFoundUrl        String?
+  shared             Boolean                  @default(false)
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  links     Link[]
+  apiKeys   ApiKey[]
+  clicks    Click[]
+
+  @@index([workspaceId])
+}
+
+model Link {
+  id             String     @id @default(uuid(7))
+  workspaceId    String // Set directly, because links on a shared domain belong to many workspaces.
+  domainId       String
+  slug           String     @db.Citext // Keeps the case as typed and compares without it.
+  destination    String
+  title          String?
+  notes          String?
+  status         LinkStatus @default(active)
+  importedClicks Int        @default(0) // The lifetime total brought over from another service.
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  domain       Domain        @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  tags         LinkTag[]
+  clicks       Click[]
+  checks       LinkCheck[]
+  abuseReports AbuseReport[]
+
+  @@unique([domainId, slug])
+  @@index([workspaceId, createdAt])
+}
+
+model Tag {
+  id          String   @id @default(uuid(7))
+  workspaceId String
+  name        String
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  links     LinkTag[]
+
+  @@unique([workspaceId, name])
+}
+
+model LinkTag {
+  linkId String
+  tagId  String
+
+  link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([linkId, tagId])
+  @@index([tagId])
+}
+
+model ApiKey {
+  id          String   @id @default(uuid(7))
+  workspaceId String
+  domainId    String? // Null allows every domain in the workspace.
+  name        String
+  hashedKey   String   @unique
+  scopes      String[]
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // A key limited to a domain dies with it. Clearing the limit would widen the key to every domain.
+  domain    Domain?   @relation(fields: [domainId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([domainId])
+}
+
+// Raw IP addresses are never stored, so this table has no IP column.
+model Click {
+  id        String   @id @default(uuid(7))
+  linkId    String? // Null on a click on the domain's root URL.
+  domainId  String
+  clickedAt DateTime @default(now())
+  country   String?  @db.Char(2)
+  device    String?
+  browser   String?
+  referrer  String?
+  isBot     Boolean  @default(false)
+
+  // A deleted link takes its clicks along. Clearing the link would turn them into root clicks.
+  link   Link?  @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  domain Domain @relation(fields: [domainId], references: [id], onDelete: Cascade)
+
+  @@index([linkId, clickedAt])
+  @@index([domainId, clickedAt])
+}
+
+model LinkCheck {
+  id         String          @id @default(uuid(7))
+  linkId     String
+  result     LinkCheckResult
+  statusCode Int?
+  error      String?
+  checkedAt  DateTime        @default(now())
+
+  link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([linkId, checkedAt])
+}
+
+model AbuseReport {
+  id            String    @id @default(uuid(7))
+  linkId        String?
+  url           String // The address as the reporter typed it, which may match no link.
+  reason        String
+  details       String?
+  reporterEmail String?
+  createdAt     DateTime  @default(now())
+  resolvedAt    DateTime?
+
+  link Link? @relation(fields: [linkId], references: [id], onDelete: SetNull)
+
+  @@index([linkId])
+  @@index([resolvedAt, createdAt])
+}
+
+// Rows name the hostname and slug, not the link, so a delete can still reach KV after the link is gone.
+model Outbox {
+  id          String       @id @default(uuid(7))
+  action      OutboxAction
+  hostname    String
+  slug        String? // Null on a change to the domain's own settings.
+  payload     Json?
+  attempts    Int          @default(0)
+  lastError   String?
+  createdAt   DateTime     @default(now())
+  processedAt DateTime?
+
+  @@index([processedAt, createdAt])
+}
