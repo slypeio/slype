@@ -54,6 +54,7 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
 
       expect(tables.map(table => table.tablename)).toEqual([
         "AbuseReport",
+        "Account",
         "ApiKey",
         "Click",
         "Domain",
@@ -62,7 +63,10 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
         "LinkTag",
         "Membership",
         "Outbox",
+        "Session",
         "Tag",
+        "User",
+        "Verification",
         "Workspace",
       ])
     })
@@ -100,6 +104,56 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
         "linkId",
         "referrer",
       ])
+    })
+  })
+
+  describe("Membership", () => {
+    function createUser(email: string) {
+      return database.db.user.create({ data: { name: "Test User", email } })
+    }
+
+    it("should refuse a membership for a user that does not exist", async () => {
+      const error = await database.db.membership
+        .create({ data: { userId: "019a0000-0000-7000-8000-000000000000", workspaceId } })
+        .catch((error: unknown) => error)
+
+      expect(error).toMatchObject({ code: "P2003" })
+    })
+
+    it("should remove memberships with their user", async () => {
+      const user = await createUser("leaver@acme.com")
+      await database.db.membership.create({ data: { userId: user.id, workspaceId } })
+
+      await database.db.user.delete({ where: { id: user.id } })
+
+      const count = await database.db.membership.count({ where: { userId: user.id } })
+
+      expect(count).toBe(0)
+    })
+  })
+
+  describe("Session", () => {
+    it("should clear the active workspace when that workspace is deleted", async () => {
+      const user = await database.db.user.create({
+        data: { name: "Test User", email: "session@acme.com" },
+      })
+      const workspace = await database.db.workspace.create({
+        data: { name: "Temporary", slug: "temporary" },
+      })
+      const session = await database.db.session.create({
+        data: {
+          userId: user.id,
+          token: "session-token",
+          expiresAt: new Date("2030-01-01"),
+          activeWorkspaceId: workspace.id,
+        },
+      })
+
+      await database.db.workspace.delete({ where: { id: workspace.id } })
+
+      const updated = await database.db.session.findFirstOrThrow({ where: { id: session.id } })
+
+      expect(updated.activeWorkspaceId).toBeNull()
     })
   })
 
