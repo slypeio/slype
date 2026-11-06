@@ -13,6 +13,9 @@ import { parseUserAgent } from "./user-agent"
 const MAX_SLUG_LENGTH = 2048
 const MAX_HOSTNAME_LENGTH = 253
 
+// A client can send a far longer header, and the click buffer holds thousands of these in memory.
+const MAX_REFERRER_LENGTH = 2048
+
 interface RedirectHandlerOptions {
   linkLookup: LinkLookup
   clickStorage: ClickStorage
@@ -99,7 +102,7 @@ export function createRedirectHandler({
       domainId: target.domain.id,
       clickedAt,
       country: findCountry(request),
-      referrer: request.headers.get("referer"),
+      referrer: request.headers.get("referer")?.slice(0, MAX_REFERRER_LENGTH) ?? null,
       ...parseUserAgent(request.headers.get("user-agent")),
     }
   }
