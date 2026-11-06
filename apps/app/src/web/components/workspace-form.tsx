@@ -58,7 +58,10 @@ export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormP
         listeners={{
           onChange: ({ value }) => {
             if (!form.getFieldMeta("slug")?.isDirty) {
-              form.setFieldValue("slug", slugify(value).slice(0, 48), { dontUpdateMeta: true })
+              // Cutting at the limit can leave a trailing hyphen, which the slug rule rejects.
+              const slug = slugify(value).slice(0, 48).replace(/-+$/, "")
+
+              form.setFieldValue("slug", slug, { dontUpdateMeta: true })
             }
           },
         }}
