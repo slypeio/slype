@@ -53,6 +53,12 @@ Docker Compose must pin `name: wend`, so every worktree shares one Postgres. Nev
 
 `docker compose up -d` starts Postgres on `127.0.0.1:6770`. Copy `.env.example` to `.env` to point the app at it.
 
+## Docker image
+
+The root `Dockerfile` builds the self-hosted image, and [`docs/self-hosting.md`](docs/self-hosting.md) is the operator guide. `bun run test:docker` builds the image and runs it with only `DATABASE_URL` and the app's own secrets, against an empty database. It signs up, creates a link, follows the redirect and stops the container during live traffic. CI runs it in the `docker` job. Run it before you open a pull request that touches the image, the entrypoint or shutdown.
+
+The image bundles the server into one file and keeps only the Prisma CLI in `node_modules`, so a package the server needs at runtime must be bundleable. The entrypoint applies migrations and then `exec`s Bun, so Bun is PID 1 and receives `SIGTERM` directly. Never wrap the server in `bun run` or a shell that stays alive. A new workspace package needs its `package.json` copied in the `Dockerfile`, or `bun install --frozen-lockfile` fails there.
+
 ## Database
 
 `bun install` generates the Prisma client. Change `packages/database/prisma/schema.prisma`, then run `bun run db:migrate` to create the migration, and commit it. Read the generated SQL first.
@@ -149,7 +155,7 @@ The steps are in [`docs/importing-from-dub.md`](docs/importing-from-dub.md). The
 
 ## Verification checklist
 
-Run these before you open a pull request. CI runs steps 1 to 5.
+Run these before you open a pull request. CI runs steps 1 to 5 and step 9.
 
 1. `bun install --frozen-lockfile`
 2. `bun run check-types`
@@ -159,3 +165,4 @@ Run these before you open a pull request. CI runs steps 1 to 5.
 6. `devport run`, then confirm both processes start.
 7. `curl <api URL>/api/health` and `curl <app URL>/api/health`, using the URLs from `devport`. Both return `{"status":"ok"}`. The second request goes through the Vite proxy. The main checkout uses ports 6771 and 6773.
 8. Stop the server with Ctrl+C, or send `SIGTERM` to the `devport` process by its exact PID. Confirm nothing still listens on those ports.
+9. `bun run test:docker` if the change touches the image, the entrypoint or shutdown. CI runs this in its `docker` job.
