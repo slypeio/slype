@@ -14,8 +14,8 @@ import { z } from "zod"
 import { tagNameSchema } from "~/shared/links"
 import { setFieldError, submit, useAppForm } from "~/web/components/form"
 import { orpc } from "~/web/lib/api"
-import { isConflict, isStaleWrite } from "~/web/lib/errors"
-import { useInvalidateLinks } from "~/web/lib/link-queries"
+import { isConflict } from "~/web/lib/errors"
+import { useInvalidateLinks, useRefreshStaleRows } from "~/web/lib/link-queries"
 import type { TagItem } from "~/web/lib/links"
 
 const tagFormSchema = z.object({ name: tagNameSchema })
@@ -34,6 +34,7 @@ interface TagDialogProps extends Omit<TagFormProps, "tag"> {
 
 function TagForm({ workspaceId, tag, onClose }: TagFormProps) {
   const invalidate = useInvalidateLinks()
+  const refreshStaleRows = useRefreshStaleRows()
   const create = useMutation(orpc.tags.create.mutationOptions())
   const update = useMutation(orpc.tags.update.mutationOptions())
 
@@ -51,9 +52,7 @@ function TagForm({ workspaceId, tag, onClose }: TagFormProps) {
             await create.mutateAsync({ workspaceId, name })
           }
         } catch (error) {
-          if (isStaleWrite(error)) {
-            await invalidate()
-          }
+          await refreshStaleRows(error)
 
           if (!isConflict(error)) {
             throw error

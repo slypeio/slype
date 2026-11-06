@@ -49,11 +49,6 @@ export function isRecordMissing(error: unknown) {
   return error instanceof ORPCError && (error.status === 404 || error.status === 400)
 }
 
-/** Whether the API refused a write because the row changed or left: the screen is out of date. */
-export function isStaleWrite(error: unknown) {
-  return error instanceof ORPCError && (error.status === 403 || error.status === 404)
-}
-
 /** Whether the API refused a request because the value already exists. */
 export function isConflict(error: unknown) {
   return error instanceof ORPCError && error.status === 409

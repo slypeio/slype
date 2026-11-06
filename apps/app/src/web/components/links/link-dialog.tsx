@@ -14,8 +14,8 @@ import { toast } from "sonner"
 import { setFieldError, submit, useAppForm } from "~/web/components/form"
 import { TagField } from "~/web/components/links/tag-field"
 import { orpc } from "~/web/lib/api"
-import { isConflict, isStaleWrite } from "~/web/lib/errors"
-import { tagsQuery, useInvalidateLinks } from "~/web/lib/link-queries"
+import { isConflict } from "~/web/lib/errors"
+import { tagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/web/lib/link-queries"
 import {
   type DomainItem,
   editLinkFormSchema,
@@ -50,6 +50,7 @@ interface LinkDialogProps extends Omit<LinkFormProps, "link"> {
 /** The fields of a new or existing link. The form is a child of the popup, so it opens fresh. */
 function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: LinkFormProps) {
   const invalidate = useInvalidateLinks()
+  const refreshStaleRows = useRefreshStaleRows()
   const tags = useQuery(tagsQuery(workspaceId)).data
   const create = useMutation(orpc.links.create.mutationOptions())
   const update = useMutation(orpc.links.update.mutationOptions())
@@ -82,9 +83,7 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
           }
         } catch (error) {
           // A tag or the link itself changed elsewhere, so the next try needs the current rows.
-          if (isStaleWrite(error)) {
-            await invalidate()
-          }
+          await refreshStaleRows(error)
 
           if (!isConflict(error)) {
             throw error
