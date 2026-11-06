@@ -139,6 +139,9 @@ model Domain {
   workspaceId        String? // Null only on a shared domain. A CHECK in the migration enforces this.
   hostname           String                   @unique @db.Citext
   verificationStatus DomainVerificationStatus @default(pending)
+  verifiedAt         DateTime? // Set on every successful proof. On a pending domain it means the DNS record was lost.
+  lastCheckedAt      DateTime? // When the background check last looked up the DNS record.
+  failedChecks       Int                      @default(0) // Consecutive checks that found the record missing.
   rootUrl            String?
   notFoundUrl        String?
   shared             Boolean                  @default(false)
@@ -152,6 +155,7 @@ model Domain {
   clicks    Click[]
 
   @@index([workspaceId])
+  @@index([lastCheckedAt])
 }
 
 model Link {

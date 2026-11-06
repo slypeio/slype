@@ -1,0 +1,213 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test"
+import { skipWithoutPostgres } from "@wend/database/test-database"
+import { getVerificationRecord } from "~/server/domains/dns"
+import { createDomainChecker } from "~/server/domains/domain-checker"
+import { createTestApp } from "~/server/test-app"
+
+describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
+  let testApp: Awaited<ReturnType<typeof createTestApp>>
+  let workspaceId: string
+  let sequence = 0
+
+  /** Checks every domain, however recently it was checked. */
+  function checkDomains() {
+    const { db, domains } = testApp
+
+    return createDomainChecker({ db, domains, recheckAfterMs: -60_000 })()
+  }
+
+  async function createDomain(verificationStatus: "pending" | "verified") {
+    sequence += 1
+
+    return testApp.db.domain.create({
+      data: { workspaceId, hostname: `go-${sequence}.acme.com`, verificationStatus },
+    })
+  }
+
+  function publishRecord(hostname: string) {
+    const { name, value } = getVerificationRecord(workspaceId, hostname)
+    testApp.dns.records.set(name, [value])
+  }
+
+  function reload(id: string) {
+    return testApp.db.domain.findUniqueOrThrow({ where: { id } })
+  }
+
+  beforeAll(async () => {
+    testApp = await createTestApp()
+    const workspace = await testApp.db.workspace.create({ data: { name: "Acme", slug: "acme" } })
+    workspaceId = workspace.id
+  }, 60_000)
+
+  beforeEach(async () => {
+    testApp.dns.records.clear()
+    testApp.dns.state.failure = undefined
+    await testApp.db.domain.deleteMany()
+  })
+
+  afterAll(async () => {
+    await testApp?.drop()
+  })
+
+  describe("happy paths", () => {
+    it("should keep a verified domain whose record is present", async () => {
+      const domain = await createDomain("verified")
+      publishRecord(domain.hostname)
+
+      await checkDomains()
+
+      expect(await reload(domain.id)).toMatchObject({
+        verificationStatus: "verified",
+        failedChecks: 0,
+        lastCheckedAt: expect.any(Date),
+      })
+    })
+
+    it("should return a domain to pending after two checks find no record", async () => {
+      const warn = spyOn(console, "warn").mockImplementation(() => {})
+      const domain = await createDomain("verified")
+
+      await checkDomains()
+      const afterFirstCheck = await reload(domain.id)
+      await checkDomains()
+      const afterSecondCheck = await reload(domain.id)
+      warn.mockRestore()
+
+      expect(afterFirstCheck).toMatchObject({ verificationStatus: "verified", failedChecks: 1 })
+      expect(afterSecondCheck).toMatchObject({ verificationStatus: "pending", failedChecks: 0 })
+    })
+
+    it("should stop a domain's redirects once it returns to pending", async () => {
+      const warn = spyOn(console, "warn").mockImplementation(() => {})
+      const domain = await createDomain("verified")
+      await testApp.db.domain.update({
+        where: { id: domain.id },
+        data: { rootUrl: "https://acme.com" },
+      })
+      const url = `http://${domain.hostname}/`
+      const before = await testApp.handleRedirect(new Request(url))
+
+      await checkDomains()
+      await checkDomains()
+      const after = await testApp.handleRedirect(new Request(url))
+      warn.mockRestore()
+
+      expect(before.status).toBe(302)
+      expect(after.status).toBe(404)
+    })
+
+    it("should verify a pending domain whose record has appeared", async () => {
+      const domain = await createDomain("pending")
+      publishRecord(domain.hostname)
+
+      await checkDomains()
+
+      expect(await reload(domain.id)).toMatchObject({
+        verificationStatus: "verified",
+        verifiedAt: expect.any(Date),
+      })
+    })
+  })
+
+  describe("sad paths", () => {
+    it("should leave a pending domain alone when its record is missing", async () => {
+      const domain = await createDomain("pending")
+
+      await checkDomains()
+
+      expect(await reload(domain.id)).toMatchObject({
+        verificationStatus: "pending",
+        verifiedAt: null,
+        failedChecks: 0,
+      })
+    })
+
+    it("should keep checking other domains when one check throws", async () => {
+      const error = spyOn(console, "error").mockImplementation(() => {})
+      const addDomain = spyOn(testApp.domains.setup, "addDomain")
+      addDomain.mockRejectedValueOnce(new Error("The provider refused"))
+      const first = await createDomain("pending")
+      const second = await createDomain("pending")
+      publishRecord(first.hostname)
+      publishRecord(second.hostname)
+
+      await checkDomains()
+      addDomain.mockRestore()
+      error.mockRestore()
+
+      expect(await reload(second.id)).toMatchObject({ verificationStatus: "verified" })
+    })
+  })
+
+  describe("edge cases", () => {
+    it("should not count a DNS failure against a domain", async () => {
+      const domain = await createDomain("verified")
+      testApp.dns.state.failure = "ESERVFAIL"
+
+      await checkDomains()
+      await checkDomains()
+      await checkDomains()
+
+      expect(await reload(domain.id)).toMatchObject({
+        verificationStatus: "verified",
+        failedChecks: 0,
+      })
+    })
+
+    it("should clear the failure count when the record returns", async () => {
+      const domain = await createDomain("verified")
+
+      await checkDomains()
+      publishRecord(domain.hostname)
+      await checkDomains()
+
+      expect(await reload(domain.id)).toMatchObject({
+        verificationStatus: "verified",
+        failedChecks: 0,
+      })
+    })
+
+    it("should skip a domain checked within the recheck window", async () => {
+      const domain = await createDomain("verified")
+      await testApp.db.domain.update({
+        where: { id: domain.id },
+        data: { lastCheckedAt: new Date() },
+      })
+      const { db, domains } = testApp
+
+      const checked = await createDomainChecker({ db, domains })()
+
+      expect(checked).toBe(0)
+    })
+
+    it("should skip a shared domain", async () => {
+      const domain = await testApp.db.domain.create({
+        data: { hostname: "wend.link", shared: true, verificationStatus: "verified" },
+      })
+
+      await checkDomains()
+      await checkDomains()
+
+      expect(await reload(domain.id)).toMatchObject({ verificationStatus: "verified" })
+    })
+
+    it("should check the domains that waited longest first", async () => {
+      const older = await createDomain("verified")
+      const newer = await createDomain("verified")
+      await testApp.db.domain.update({
+        where: { id: older.id },
+        data: { lastCheckedAt: new Date("2026-11-01T00:00:00Z") },
+      })
+      await testApp.db.domain.update({
+        where: { id: newer.id },
+        data: { lastCheckedAt: new Date("2026-11-02T00:00:00Z") },
+      })
+      const { db, domains } = testApp
+
+      await createDomainChecker({ db, domains, batchSize: 1 })()
+
+      expect(await reload(older.id)).toMatchObject({ failedChecks: 1 })
+      expect(await reload(newer.id)).toMatchObject({ failedChecks: 0 })
+    })
+  })
+})

@@ -44,6 +44,12 @@ describe("createHostRouter", () => {
     expect(await getTarget("https://go.acme.com/api/health")).toBe("redirect")
   })
 
+  it("should send the TLS check to the app on any host", async () => {
+    const target = await getTarget("http://wend:6771/.well-known/wend/tls-check?domain=go.acme.com")
+
+    expect(target).toBe("app")
+  })
+
   it("should treat a subdomain of the dashboard host as another host", async () => {
     expect(await getTarget("https://go.app.wend.example/launch")).toBe("redirect")
   })

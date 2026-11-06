@@ -110,6 +110,15 @@ Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the rec
 
 `Click` has no workspace column. Start any query on it from `linkId` or `domainId`, as `selectClicks` in `rpc/stats.ts` does, so it uses an index.
 
+## Custom domains
+
+The flow and its reasons are in the design doc, and the setup steps are in [`docs/custom-domains.md`](docs/custom-domains.md). Domain code lives in `apps/app/src/server/domains`, and `rpc/domains.ts` holds the procedures.
+
+- Go through `markVerified` and `markPending` to change a domain's status. They clear the redirect cache and call domain setup.
+- Any other write to a domain must call `context.domains.invalidateDomain(hostname)`.
+- `context.domains.resolver` is the only way to reach DNS, so tests can use the fake one in `test-app.ts`.
+- A `verified` domain with no TXT record returns to `pending` at the background check. An importer must create domains as `pending`.
+
 ## Verification checklist
 
 Run these before you open a pull request. CI runs steps 1 to 5.

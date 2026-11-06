@@ -1,8 +1,11 @@
 import { createTestDatabase } from "@wend/database/test-database"
+import { createRedirectHandler } from "@wend/redirect"
 import { createPostgresLinkLookup } from "@wend/redirect/postgres"
 import { createApp } from "~/server/app"
 import { createAuth } from "~/server/auth"
 import { createFetch } from "~/server/client-ip"
+import { caddyDomainSetup } from "~/server/domains/caddy-setup"
+import type { DomainServices } from "~/server/domains/verification"
 
 const BASE_URL = "http://localhost:6773"
 const PASSWORD = "correct-horse-battery"
@@ -21,6 +24,28 @@ interface SignInFromOptions {
 interface SignUpOptions {
   password?: string
   headers?: Record<string, string>
+}
+
+/** A DNS server held in memory. A name with no entry has no record, and `failure` breaks every lookup. */
+function createFakeDns() {
+  const records = new Map<string, string[]>()
+  const state = { failure: undefined as string | undefined }
+
+  async function resolveTxt(name: string) {
+    if (state.failure) {
+      throw Object.assign(new Error(`queryTxt ${state.failure}`), { code: state.failure })
+    }
+
+    const values = records.get(name)
+
+    if (!values) {
+      throw Object.assign(new Error("queryTxt ENOTFOUND"), { code: "ENOTFOUND" })
+    }
+
+    return values.map(value => [value])
+  }
+
+  return { records, state, resolveTxt }
 }
 
 interface RestOptions {
@@ -50,8 +75,16 @@ export async function createTestApp({
     trustedProxies,
     rateLimitEnabled,
   })
+  const dns = createFakeDns()
   const linkLookup = createPostgresLinkLookup(database.db)
-  const app = createApp({ db: database.db, auth, linkLookup })
+  const domains: DomainServices = {
+    resolver: dns,
+    setup: caddyDomainSetup,
+    invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
+    dashboardHostname: "app.wend.example",
+  }
+  const app = createApp({ db: database.db, auth, linkLookup, domains })
+  const handleRedirect = createRedirectHandler({ linkLookup, clickStorage: { record() {} } })
   const serverFetch = createFetch(app, trustedProxies)
 
   function postAuth(path: string, body: unknown, headers: Record<string, string> = {}) {
@@ -165,6 +198,9 @@ export async function createTestApp({
     createOwner,
     createDomain,
     createKey,
+    dns,
+    domains,
+    handleRedirect,
     drop: database.drop,
     serverFetch,
     postAuth,
