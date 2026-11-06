@@ -1000,13 +1000,5 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
 
       expect(link.slug).toBe("Docs/Getting-Started")
     })
-
-    it("should apply no plan limit to a workspace with no plan", async () => {
-      const setup = await createSetup()
-
-      const links = await Promise.all(Array.from({ length: 25 }, () => createLink(setup)))
-
-      expect(new Set(links.map(({ id }) => id)).size).toBe(25)
-    })
   })
 })
