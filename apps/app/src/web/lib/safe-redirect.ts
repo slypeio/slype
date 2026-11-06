@@ -23,3 +23,8 @@ export function getSafeRedirect(redirect: string | undefined) {
     return HOME
   }
 }
+
+/** The sign-in page, which returns to `path` afterwards. Home needs no `redirect` value. */
+export function getSignInUrl(path: string) {
+  return path === HOME ? "/sign-in" : `/sign-in?redirect=${encodeURIComponent(path)}`
+}

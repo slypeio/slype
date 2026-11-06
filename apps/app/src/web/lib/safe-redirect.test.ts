@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { getSafeRedirect } from "~/web/lib/safe-redirect"
+import { getSafeRedirect, getSignInUrl } from "~/web/lib/safe-redirect"
 
 describe("getSafeRedirect", () => {
   it("should keep a path with its query and hash", () => {
@@ -26,5 +26,15 @@ describe("getSafeRedirect", () => {
     expect(getSafeRedirect("/.//evil.example")).toBe("/")
     expect(getSafeRedirect("/..//evil.example")).toBe("/")
     expect(getSafeRedirect("/./\\evil.example")).toBe("/")
+  })
+})
+
+describe("getSignInUrl", () => {
+  it("should carry the path with its query in the redirect value", () => {
+    expect(getSignInUrl("/links?tag=docs")).toBe("/sign-in?redirect=%2Flinks%3Ftag%3Ddocs")
+  })
+
+  it("should leave the redirect value out for home", () => {
+    expect(getSignInUrl("/")).toBe("/sign-in")
   })
 })

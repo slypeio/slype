@@ -1,10 +1,11 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query"
 import { isRetryable, isSessionExpired } from "~/web/lib/errors"
+import { getSignInUrl } from "~/web/lib/safe-redirect"
 
 /** A full load drops every cached answer, so nothing from the old session stays on screen. */
 function handleError(error: unknown) {
   if (isSessionExpired(error)) {
-    location.assign("/sign-in")
+    location.assign(getSignInUrl(`${location.pathname}${location.search}${location.hash}`))
   }
 }
 
