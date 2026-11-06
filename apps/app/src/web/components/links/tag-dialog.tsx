@@ -12,9 +12,9 @@ import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { z } from "zod"
 import { tagNameSchema } from "~/shared/links"
-import { submit, useAppForm } from "~/web/components/form"
+import { setFieldError, submit, useAppForm } from "~/web/components/form"
 import { orpc } from "~/web/lib/api"
-import { isConflict } from "~/web/lib/errors"
+import { isConflict, isStaleWrite } from "~/web/lib/errors"
 import { useInvalidateLinks } from "~/web/lib/link-queries"
 import type { TagItem } from "~/web/lib/links"
 
@@ -51,13 +51,15 @@ function TagForm({ workspaceId, tag, onClose }: TagFormProps) {
             await create.mutateAsync({ workspaceId, name })
           }
         } catch (error) {
+          if (isStaleWrite(error)) {
+            await invalidate()
+          }
+
           if (!isConflict(error)) {
             throw error
           }
 
-          formApi.setErrorMap({
-            onSubmit: { form: undefined, fields: { name: "That tag already exists." } },
-          })
+          setFieldError(formApi, "name", "That tag already exists.")
           return
         }
 

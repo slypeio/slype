@@ -8,7 +8,7 @@ import { Skeleton } from "@dirstack/ui/skeleton"
 import { getErrorMessage } from "@dirstack/utils"
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { useCallback, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { AlertIcon, LinkIcon, PlusIcon, RefreshIcon } from "~/web/components/icons"
 import { ConfirmDialog } from "~/web/components/links/confirm-dialog"
@@ -16,8 +16,10 @@ import { LinkDialog } from "~/web/components/links/link-dialog"
 import { LinkRow } from "~/web/components/links/link-row"
 import { LinkToolbar } from "~/web/components/links/link-toolbar"
 import { orpc } from "~/web/lib/api"
+import { isStaleWrite } from "~/web/lib/errors"
 import { domainsQuery, linksQuery, tagsQuery, useInvalidateLinks } from "~/web/lib/link-queries"
 import {
+  getKnownFilters,
   getLinkLabel,
   hasLinkFilters,
   type LinkFilters,
@@ -60,12 +62,16 @@ function LinksPage() {
 }
 
 function LinkList({ workspaceId }: { workspaceId: string }) {
-  const filters = Route.useSearch()
+  const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const invalidate = useInvalidateLinks()
 
   const domains = useQuery(domainsQuery(workspaceId))
   const tags = useQuery(tagsQuery(workspaceId))
+  const filters = useMemo(
+    () => getKnownFilters(search, domains.data, tags.data),
+    [search, domains.data, tags.data],
+  )
   const links = useInfiniteQuery(linksQuery(workspaceId, filters))
   const update = useMutation(orpc.links.update.mutationOptions())
   const remove = useMutation(orpc.links.delete.mutationOptions())
@@ -82,7 +88,7 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
   const noDomainReason = hasNoDomain ? "Add a domain to this workspace first." : undefined
 
   const handleFiltersChange = useCallback(
-    (search: LinkFilters) => void navigate({ search, replace: true }),
+    (next: LinkFilters) => void navigate({ search: next, replace: true }),
     [navigate],
   )
 
@@ -93,7 +99,13 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
   }
 
   function restore(link: LinkItem) {
-    setStatus(link, "active").catch((error: unknown) => toast.error(getErrorMessage(error)))
+    setStatus(link, "active").catch(async (error: unknown) => {
+      toast.error(getErrorMessage(error))
+
+      if (isStaleWrite(error)) {
+        await invalidate()
+      }
+    })
   }
 
   async function deleteLink(link: LinkItem) {
@@ -107,7 +119,8 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
       return <LinkListSkeleton />
     }
 
-    if (links.isError) {
+    // A failed next page keeps `data`, so the rows already loaded stay on screen.
+    if (!links.data) {
       return (
         <Card>
           <EmptyState
@@ -168,14 +181,22 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
         </Card>
 
         {links.hasNextPage && (
-          <Button
-            variant="secondary"
-            isPending={links.isFetchingNextPage}
-            className="self-center max-sm:w-full"
-            onClick={() => void links.fetchNextPage()}
-          >
-            Load more
-          </Button>
+          <div className="flex items-center justify-center gap-3 max-sm:flex-col">
+            {links.isFetchNextPageError && (
+              <p role="alert" className="text-copy text-danger-ink">
+                More links did not load.
+              </p>
+            )}
+
+            <Button
+              variant="secondary"
+              isPending={links.isFetchingNextPage}
+              className="max-sm:w-full"
+              onClick={() => void links.fetchNextPage()}
+            >
+              {links.isFetchNextPageError ? "Try again" : "Load more"}
+            </Button>
+          </div>
         )}
       </>
     )

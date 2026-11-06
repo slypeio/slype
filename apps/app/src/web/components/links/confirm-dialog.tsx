@@ -11,6 +11,8 @@ import {
 import { getErrorMessage } from "@dirstack/utils"
 import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
+import { isStaleWrite } from "~/web/lib/errors"
+import { useInvalidateLinks } from "~/web/lib/link-queries"
 
 interface ConfirmDialogProps<Item> {
   /** The row the question is about. Null closes the dialog. */
@@ -25,7 +27,10 @@ interface ConfirmDialogProps<Item> {
   onConfirm: (item: Item) => Promise<unknown>
 }
 
-/** Asks before a change to one row. A failure stays in a toast, and the dialog stays open. */
+/**
+ * Asks before a change to one row. A failure shows in a toast and the dialog stays open to try
+ * again, unless the row changed elsewhere: the list then reloads and the question no longer holds.
+ */
 export function ConfirmDialog<Item>({
   item,
   title,
@@ -38,6 +43,7 @@ export function ConfirmDialog<Item>({
   // The row stays in the dialog through its closing animation.
   const shown = useDialogValue(item)
   const [isPending, setIsPending] = useState(false)
+  const invalidate = useInvalidateLinks()
 
   async function confirm() {
     if (item === null) {
@@ -51,6 +57,11 @@ export function ConfirmDialog<Item>({
       onClose()
     } catch (error) {
       toast.error(getErrorMessage(error))
+
+      if (isStaleWrite(error)) {
+        await invalidate()
+        onClose()
+      }
     } finally {
       setIsPending(false)
     }

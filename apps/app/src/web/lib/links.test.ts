@@ -6,6 +6,8 @@ import {
   formatLinkCount,
   getDefaultDomainId,
   getDomainOptions,
+  getKnownFilters,
+  getKnownTagIds,
   getLinkFormValues,
   getLinkLabel,
   getLinkLimits,
@@ -19,6 +21,7 @@ import {
   type LinkItem,
   newLinkFormSchema,
   parseLinkFilters,
+  type TagItem,
 } from "~/web/lib/links"
 
 const ID = "019a0000-0000-7000-8000-000000000001"
@@ -65,6 +68,29 @@ describe("parseLinkFilters", () => {
 
   it("should ignore unknown keys", () => {
     expect(parseLinkFilters({ page: 2 })).toEqual({} as never)
+  })
+})
+
+describe("getKnownFilters", () => {
+  const domains = [createDomain(ID, "verified")]
+  const tags = [{ id: OTHER_ID } as TagItem]
+
+  it("should keep filters this workspace has", () => {
+    const filters = { domainId: ID, tagId: OTHER_ID, status: "active" as const }
+
+    expect(getKnownFilters(filters, domains, tags)).toEqual(filters)
+  })
+
+  it("should drop filters another workspace left in the URL", () => {
+    const filters = getKnownFilters({ domainId: OTHER_ID, tagId: ID }, domains, tags)
+
+    expect(hasLinkFilters(filters)).toBe(false)
+  })
+
+  it("should keep filters while the lists load", () => {
+    const filters = { domainId: ID, tagId: OTHER_ID }
+
+    expect(getKnownFilters(filters, undefined, undefined)).toEqual(filters)
   })
 })
 
@@ -214,6 +240,16 @@ describe("link form schemas", () => {
   it("should refuse a slug the server would refuse", () => {
     expect(newLinkFormSchema.safeParse({ ...values, slug: ".well-known/x" }).success).toBe(false)
     expect(newLinkFormSchema.safeParse({ ...values, slug: "a//b" }).success).toBe(false)
+  })
+})
+
+describe("getKnownTagIds", () => {
+  it("should leave out a deleted tag", () => {
+    expect(getKnownTagIds([ID, OTHER_ID], [{ id: ID } as TagItem])).toEqual([ID])
+  })
+
+  it("should keep every tag before the tags load", () => {
+    expect(getKnownTagIds([ID], undefined)).toEqual([ID])
   })
 })
 
