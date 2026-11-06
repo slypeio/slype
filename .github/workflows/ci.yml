@@ -23,6 +23,21 @@ jobs:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The database tests create their own databases on this server, and they fail without it.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: wend
+          POSTGRES_PASSWORD: wend
+          POSTGRES_DB: wend
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U wend"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The version comes from packageManager in package.json.
@@ -34,3 +49,5 @@ jobs:
       - run: bunx oxlint --deny-warnings . # Non-mutating. The repo's `lint` script uses --fix.
       - run: bunx oxfmt --check .
       - run: bun run test
+        env:
+          DATABASE_URL: postgresql://wend:wend@127.0.0.1:5432/wend
