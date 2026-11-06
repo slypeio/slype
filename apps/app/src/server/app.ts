@@ -47,10 +47,16 @@ export function createApp({ db, auth, linkLookup }: Omit<Context, "headers">) {
 
     const { matched, response } = await restHandler.handle(context.req.raw, {
       prefix: "/api/v1",
-      context: { db, auth, linkLookup, headers },
+      context: { db, auth, linkLookup, headers, apiKeyOnly: true },
     })
 
-    return matched ? response : context.notFound()
+    if (matched) {
+      return response
+    }
+
+    const error = new ORPCError("NOT_FOUND", { message: "That API path does not exist." })
+
+    return context.json(error.toJSON(), 404)
   })
 
   return app

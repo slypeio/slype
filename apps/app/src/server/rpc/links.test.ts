@@ -863,6 +863,32 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     })
   })
 
+  describe("REST errors", () => {
+    it("should answer an unknown path with the same JSON shape as other errors", async () => {
+      const { key, path } = await createSetup()
+
+      const unknown = await testApp.rest("GET", "/unknown", { key })
+      const missing = await testApp.rest(
+        "GET",
+        `${path}/links/019a0000-0000-7000-8000-000000000000`,
+        { key },
+      )
+
+      expect(unknown.status).toBe(404)
+      expect(unknown.body).toMatchObject({ code: "NOT_FOUND", status: 404 })
+      expect(new Set(Object.keys(unknown.body))).toEqual(new Set(Object.keys(missing.body)))
+    })
+
+    it("should name only the API key in a 401", async () => {
+      const { path } = await createSetup()
+
+      const { status, body } = await testApp.rest("GET", `${path}/links`)
+
+      expect(status).toBe(401)
+      expect(body.message).toBe("Send an API key in the Authorization header.")
+    })
+  })
+
   describe("domain-limited keys", () => {
     async function createLimitedSetup() {
       const setup = await createSetup()
