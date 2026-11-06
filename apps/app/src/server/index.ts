@@ -1,6 +1,10 @@
 import { db } from "@wend/database"
 import { createApp } from "~/server/app"
 import { createAuth } from "~/server/auth"
+import { caddyDomainSetup } from "~/server/domains/caddy-setup"
+import { createDnsResolver } from "~/server/domains/dns"
+import { createDomainChecker, startDomainChecks } from "~/server/domains/domain-checker"
+import type { DomainServices } from "~/server/domains/verification"
 import { API_PORT, BETTER_AUTH_SECRET, BETTER_AUTH_URL, TRUSTED_PROXIES } from "~/server/env"
 import { createServerFetch } from "~/server/host-routing"
 import { backgroundTasks, clickStorage, handleRedirect, linkLookup } from "~/server/redirect"
@@ -20,11 +24,18 @@ const auth = createAuth({
   baseURL: BETTER_AUTH_URL,
   trustedProxies: TRUSTED_PROXIES,
 })
-const app = createApp({ db, auth, linkLookup })
+const dashboardHostname = new URL(BETTER_AUTH_URL).hostname
+const domains: DomainServices = {
+  resolver: createDnsResolver(),
+  setup: caddyDomainSetup,
+  invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
+  dashboardHostname,
+}
+const app = createApp({ db, auth, linkLookup, domains })
 const server = Bun.serve({
   port: API_PORT,
   fetch: createServerFetch({
-    dashboardHostname: new URL(BETTER_AUTH_URL).hostname,
+    dashboardHostname,
     app,
     handleRedirect,
     trustedProxies: TRUSTED_PROXIES,
@@ -32,6 +43,8 @@ const server = Bun.serve({
 })
 
 console.log(`API listening on ${server.url}`)
+
+startDomainChecks(createDomainChecker({ db, domains }))
 
 const shutDown = createShutdown({ server, backgroundTasks, clickStorage })
 
