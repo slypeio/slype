@@ -6,6 +6,7 @@ function createCache(overrides?: Partial<Parameters<typeof createLookupCache>[0]
     maxEntries: 100,
     ttlMs: 60_000,
     missTtlMs: 60_000,
+    loadTimeoutMs: 1000,
     ...overrides,
   })
 }
@@ -78,6 +79,26 @@ describe("createLookupCache", () => {
       const value = await cache.get("launch", () => Promise.reject(new Error("Database down")))
 
       expect(value).toBe("https://acme.com/")
+    })
+
+    it("should answer with an expired value when the load hangs", async () => {
+      const cache = createCache({ ttlMs: 0, loadTimeoutMs: 10 })
+
+      await cache.get("launch", () => Promise.resolve("https://acme.com/"))
+      await Bun.sleep(1)
+      const value = await cache.get("launch", () => new Promise(() => {}))
+
+      expect(value).toBe("https://acme.com/")
+    })
+
+    it("should reject when the load hangs and it holds no value", async () => {
+      const cache = createCache({ loadTimeoutMs: 10 })
+
+      const error = await cache
+        .get("launch", () => new Promise(() => {}))
+        .catch((error: unknown) => error)
+
+      expect(error).toMatchObject({ message: "The lookup took more than 10 ms" })
     })
 
     it("should rethrow when it holds no value", async () => {

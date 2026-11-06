@@ -7,5 +7,7 @@ export type * from "./.generated/client/models"
 export * from "./lookup"
 
 export function createClient(connectionString: string) {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 5000 }),
+  })
 }
