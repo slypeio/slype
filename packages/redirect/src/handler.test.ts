@@ -137,6 +137,25 @@ describe("createRedirectHandler", () => {
       ])
     })
 
+    it("should cut a long referrer to 2048 characters", async () => {
+      const { clicks } = await runRequest("https://go.acme.com/launch", {
+        headers: { Referer: `https://news.example.org/${"a".repeat(14_000)}` },
+      })
+
+      expect(clicks[0]?.referrer).toHaveLength(2048)
+      expect(clicks[0]?.referrer).toStartWith("https://news.example.org/aaa")
+    })
+
+    it("should keep a referrer at the length limit whole", async () => {
+      const referrer = `https://news.example.org/${"a".repeat(2023)}`
+
+      const { clicks } = await runRequest("https://go.acme.com/launch", {
+        headers: { Referer: referrer },
+      })
+
+      expect(clicks[0]?.referrer).toBe(referrer)
+    })
+
     it("should flag a click from a known bot", async () => {
       const { response, clicks } = await runRequest("https://go.acme.com/launch", {
         headers: { "User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" },
