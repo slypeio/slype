@@ -78,7 +78,7 @@ Delete rules:
 - Deleting a link removes its clicks, tag assignments and link checks. Keeping those clicks with no link would turn them into root clicks.
 - Deleting a link keeps its abuse reports and clears their link.
 
-Slugs are unique per domain and case-insensitive. The importer flags collisions. Root URLs live on `Domain`, and root clicks are `Click` rows with no link. Raw IP addresses are never stored: the app uses the IP for country lookup, then drops it. A daily rollup table waits until there is a real need.
+Slugs are unique per domain and case-insensitive. The importer flags collisions. Root URLs live on `Domain`, and root clicks are `Click` rows with no link. Raw IP addresses are never stored: the app uses the IP for country lookup, then drops it. Rate limiting also holds the IP in memory until the entry is pruned, and it never reaches the database. A daily rollup table waits until there is a real need.
 
 ## Flows
 
