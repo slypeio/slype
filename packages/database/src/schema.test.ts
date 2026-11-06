@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
+import { findDomainByHostname, findLinkBySlug } from "./lookup"
 import { createTestDatabase, skipWithoutPostgres } from "./test-database"
 
 type TestDatabase = Awaited<ReturnType<typeof createTestDatabase>>
@@ -113,11 +114,22 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
       it("should find a link by a slug in another case", async () => {
         const link = await createLink("Docs")
 
-        const found = await database.db.link.findUnique({
-          where: { domainId_slug: { domainId, slug: "dOCS" } },
-        })
+        const found = await findLinkBySlug(database.db, domainId, "dOCS")
 
         expect(found?.id).toBe(link.id)
+      })
+
+      it("should find every link when lookups share a tick", async () => {
+        await createLink("Batched")
+        await createLink("Other")
+
+        const links = await Promise.all(
+          ["bATCHED", "Other", "batched", "Batched"].map(slug =>
+            findLinkBySlug(database.db, domainId, slug),
+          ),
+        )
+
+        expect(links.map(link => link?.slug)).toEqual(["Batched", "Other", "Batched", "Batched"])
       })
 
       it("should allow slugs that differ only in case on two domains", async () => {
@@ -140,10 +152,81 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
   })
 
   describe("Domain hostnames", () => {
+    it("should find every domain when lookups share a tick", async () => {
+      const domains = await Promise.all(
+        ["GO.acme.com", "Links.Acme.com", "go.ACME.com", "go.acme.com"].map(hostname =>
+          findDomainByHostname(database.db, hostname),
+        ),
+      )
+
+      expect(domains.map(domain => domain?.hostname)).toEqual([
+        "go.acme.com",
+        "links.acme.com",
+        "go.acme.com",
+        "go.acme.com",
+      ])
+    })
+
     it("should reject a hostname that differs only in case", async () => {
       const error = await createDomain("GO.acme.com").catch((error: unknown) => error)
 
       expect(error).toMatchObject({ code: "P2002" })
+    })
+  })
+
+  describe("Domain ownership", () => {
+    it("should reject a domain with no workspace that is not shared", async () => {
+      const error = await database.db.domain
+        .create({ data: { hostname: "orphan.acme.com" } })
+        .catch((error: unknown) => error)
+
+      expect(String(error)).toContain("Domain_workspaceId_required")
+    })
+
+    it("should allow a shared domain with no workspace", async () => {
+      const domain = await database.db.domain.create({
+        data: { hostname: "shared.example.com", shared: true },
+      })
+
+      expect(domain.workspaceId).toBeNull()
+    })
+  })
+
+  describe("Domain defaults", () => {
+    it("should start with no imported clicks", async () => {
+      const domain = await createDomain("new.acme.com")
+
+      expect(domain.importedClicks).toBe(0)
+    })
+  })
+
+  describe("citext filters", () => {
+    it("should match `contains` in another case only with the insensitive mode", async () => {
+      await createLink("Newsletter")
+
+      const sensitive = await database.db.link.findMany({
+        where: { domainId, slug: { contains: "NEWSL" } },
+      })
+      const insensitive = await database.db.link.findMany({
+        where: { domainId, slug: { contains: "NEWSL", mode: "insensitive" } },
+      })
+
+      expect(sensitive).toEqual([])
+      expect(insensitive.map(link => link.slug)).toEqual(["Newsletter"])
+    })
+
+    it("should match `startsWith` in another case only with the insensitive mode", async () => {
+      await createLink("Webinar")
+
+      const sensitive = await database.db.link.findMany({
+        where: { domainId, slug: { startsWith: "WEBI" } },
+      })
+      const insensitive = await database.db.link.findMany({
+        where: { domainId, slug: { startsWith: "WEBI", mode: "insensitive" } },
+      })
+
+      expect(sensitive).toEqual([])
+      expect(insensitive.map(link => link.slug)).toEqual(["Webinar"])
     })
   })
 
