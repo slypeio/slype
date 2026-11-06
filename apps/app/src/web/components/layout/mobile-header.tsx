@@ -24,7 +24,8 @@ export function MobileHeader() {
             variant="ghost"
             aria-label={isOpen ? "Close the menu" : "Open the menu"}
             aria-expanded={isOpen}
-            className="-ml-2.5 size-10 shrink-0 justify-center p-0"
+            // `!` because the class merge keeps the Button's `h-control`, which comes later in the CSS.
+            className="-ml-2.5 h-10! w-10 shrink-0 justify-center p-0"
           >
             <MenuIcon className="size-5" />
           </Button>
