@@ -64,6 +64,18 @@ The `Domain_workspaceId_required` check lives only in the migration, because Pri
 
 Tests that need Postgres use `createTestDatabase` from `@wend/database/test-database`. It builds a database with a random name from the migrations and drops it afterwards. Those tests skip when `DATABASE_URL` is unset or Postgres is down, and they fail instead when `CI` is set.
 
+## Auth and workspaces
+
+`better-auth` serves `/api/auth/*` and oRPC serves `/api/rpc/*`. `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` are the app's own settings, and the server refuses to boot without them. An older `.env` needs `BETTER_AUTH_SECRET` copied from `.env.example`.
+
+Every procedure that touches workspace data takes `workspaceInput` and uses `requireRole`, which answers 403 to anyone without that role in that workspace:
+
+```ts
+authedProcedure.input(workspaceInput.extend({ name })).use(requireRole("admin"))
+```
+
+Scope every query in the handler to `context.workspace.id`, never to an ID from the input. The active workspace on the session is only the dashboard's default, so a procedure never reads it to decide access.
+
 ## Verification checklist
 
 Run these before you open a pull request. CI runs steps 1 to 5.
