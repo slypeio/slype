@@ -1,0 +1,38 @@
+import type { PrismaClient } from "@wend/database/client"
+import { betterAuth } from "better-auth"
+import { prismaAdapter } from "better-auth/adapters/prisma"
+
+interface AuthOptions {
+  db: PrismaClient
+  secret: string
+  baseURL: string
+}
+
+export function createAuth({ db, secret, baseURL }: AuthOptions) {
+  return betterAuth({
+    baseURL,
+    secret,
+    database: prismaAdapter(db, { provider: "postgresql" }),
+    // Email verification stays off, so a self-hosted instance needs no email provider.
+    emailAndPassword: { enabled: true },
+    session: {
+      additionalFields: {
+        activeWorkspaceId: { type: "string", required: false, input: false },
+      },
+    },
+    // Prisma generates the IDs, so these tables use the same UUIDv7 keys as the rest of the schema.
+    // `better-auth` turns its origin check off under `NODE_ENV=test`, so tests would not cover it.
+    advanced: { database: { generateId: false }, disableOriginCheck: false },
+    databaseHooks: {
+      session: {
+        create: {
+          // `better-auth` records the client IP on every session, and raw IPs are never stored.
+          // Rate limiting still reads the IP from the request, and keeps it in memory only.
+          before: async session => ({ data: { ...session, ipAddress: null } }),
+        },
+      },
+    },
+  })
+}
+
+export type Auth = ReturnType<typeof createAuth>

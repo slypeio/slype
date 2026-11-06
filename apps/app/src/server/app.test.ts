@@ -1,5 +1,16 @@
 import { describe, expect, it } from "bun:test"
-import { app } from "~/server/app"
+import { createClient } from "@wend/database/client"
+import { createApp } from "~/server/app"
+import { createAuth } from "~/server/auth"
+
+// Neither test reaches the database, so these run on a machine with no Postgres.
+const db = createClient("postgresql://localhost/unused")
+const auth = createAuth({
+  db,
+  secret: "test-secret-that-is-long-enough-to-pass",
+  baseURL: "http://localhost:6773",
+})
+const app = createApp({ db, auth })
 
 describe("GET /api/health", () => {
   it("answers 200 with an ok status", async () => {
@@ -13,6 +24,15 @@ describe("GET /api/health", () => {
 describe("unknown routes", () => {
   it("answers 404", async () => {
     const response = await app.request("/api/missing")
+
+    expect(response.status).toBe(404)
+  })
+
+  it("answers 404 for an unknown procedure", async () => {
+    const response = await app.request("/api/rpc/missing", {
+      method: "POST",
+      headers: { "x-csrf-token": "orpc" },
+    })
 
     expect(response.status).toBe(404)
   })
