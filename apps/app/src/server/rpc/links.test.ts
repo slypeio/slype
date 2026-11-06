@@ -839,6 +839,30 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     })
   })
 
+  describe("destination credentials", () => {
+    it("should reject a URL with a username or password", async () => {
+      const setup = await createSetup()
+      const destinations = [
+        "https://user:pw@evil.example.com/",
+        "https://user@evil.example.com/",
+        "https://:pw@evil.example.com/",
+      ]
+
+      const statuses = await Promise.all(
+        destinations.map(async destination => {
+          const { status } = await testApp.rest("POST", `${setup.path}/links`, {
+            key: setup.key,
+            body: { domainId: setup.domain.id, destination },
+          })
+
+          return status
+        }),
+      )
+
+      expect(statuses).toEqual([400, 400, 400])
+    })
+  })
+
   describe("domain-limited keys", () => {
     async function createLimitedSetup() {
       const setup = await createSetup()

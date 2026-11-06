@@ -63,6 +63,12 @@ const slugSchema = z
 const destinationSchema = z
   .url({ protocol: /^https?$/ })
   .max(4096)
+  // Credentials let a link show a trusted name, as in `https://bank.com@evil.com`.
+  .refine(url => {
+    const parsed = URL.parse(url)
+
+    return !parsed?.username && !parsed?.password
+  }, "Remove the username and password from the URL.")
   .transform(url => new URL(url).href)
 
 const titleSchema = createTextSchema(200).nullable()
