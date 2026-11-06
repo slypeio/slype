@@ -39,17 +39,23 @@ Without `--workspace`, the preview treats every hostname already in Wend as held
 
 Saving goes through the running server, because only the server can clear its redirect cache. Sign in as a workspace admin, then send these two requests with your session cookie, once per Dub workspace. The first creates the workspace, and the second saves the import. Leave out `dryRun` to preview one workspace the same way.
 
+Each `curl` reads its body from stdin, which keeps the key out of your shell history. Run the command, paste the JSON line under it, then press Enter and Ctrl-D.
+
 ```sh
 curl https://app.acme.com/api/rpc/imports/createWorkspace \
   -H 'content-type: application/json' -H 'x-csrf-token: orpc' -H "cookie: $WEND_COOKIE" \
-  -d '{"json":{"apiKey":"dub_first"}}'
+  -d @-
+{"json":{"apiKey":"dub_first"}}
 
 curl https://app.acme.com/api/rpc/imports/dub \
   -H 'content-type: application/json' -H 'x-csrf-token: orpc' -H "cookie: $WEND_COOKIE" \
-  -d '{"json":{"workspaceId":"<id from the first response>","apiKey":"dub_first","dryRun":false}}'
+  -d @-
+{"json":{"workspaceId":"<id from the first response>","apiKey":"dub_first","dryRun":false}}
 ```
 
-Each import is one transaction, so a failure saves nothing. Running it again is safe: it adds only what is new and replaces click totals, so nothing doubles.
+Each import is one transaction, so a failure saves nothing.
+
+You can run it again to pick up new links and newer click totals. Totals are replaced, so they do not double on a link you left alone. Wend stores no Dub link ID, though, so it finds links by their slug. **A rerun after you rename or delete an imported link in Wend brings the old slug back**, with its click total. A renamed link then counts its clicks twice. Rerun only before you start editing links in Wend, or delete the old slugs again afterwards.
 
 ## After the import
 
@@ -58,9 +64,12 @@ Every imported domain is `pending` and serves nothing. Follow [`custom-domains.m
 ## What the report flags
 
 - **Collisions**: Wend keeps slugs unique per domain and ignores case. When two Dub links differ only by case, the one with more clicks is imported. A slug that Wend already holds with another destination stays as it is, so your edits survive a rerun.
-- **Invalid**: a link that fails the rules of the link endpoints is not imported.
-- **Repaired**: Dub can store a destination such as `https:/acme.com`. Browsers accept it and the link endpoints do not, so the importer saves `https://acme.com/`.
-- **Archived**: Dub keeps archived links redirecting. In Wend, an archived link acts as a missing slug and goes to the domain's 404 URL. Make a link active if it should keep working.
-- **Features Wend lacks**: expiry, passwords, geo and device targeting, cloaking, custom previews, conversion tracking, A/B tests and folders. The link imports, and the feature does not.
+- **Invalid**: a link that fails the rules of the link endpoints is not imported. Neither is a link with a click total or created date that Wend cannot store.
+- **Repaired**: Dub can store a destination such as `https:/acme.com`, which the link endpoints refuse. The importer saves `https://acme.com/`. A browser can read the stored value against the short link's own address and land somewhere else, so the repaired address may not be where visitors went. Check each repaired link by hand.
+- **Archived**: an archived link acts as a missing slug in Wend and goes to the domain's 404 URL. Each entry gives its reason:
+  - Dub keeps its own archived links redirecting, so make a link active if it should keep working.
+  - A link disabled on Dub goes to the not found URL there too.
+  - A password-protected link or one with an expiry date imports as archived, even if the date is in the future. Wend has neither feature, so the link would otherwise become public for good.
+- **Features Wend lacks**: geo and device targeting, cloaking, custom previews, conversion tracking, A/B tests and folders. The link imports, and the feature does not.
 
 Dub also forwards a visit's query string to the destination, and Wend does not. The report cannot flag this, because a link stores no record of it. Check any campaign that adds parameters to a short link.
