@@ -141,7 +141,10 @@ The steps are in [`docs/importing-from-dub.md`](docs/importing-from-dub.md). The
 - A preview runs in a read-only Postgres transaction, so a write in that path fails.
 - Page through Dub with `page`. Its `startingAfter` cursor skipped 53 of 228 links.
 - Dub's `_root` link is a domain's root row, so it becomes `Domain.importedClicks` and never a `Link`.
-- Totals are replaced, never added, and a rerun matches a link by domain, slug and destination.
+- Totals are replaced, never added, and a rerun matches a link by domain, slug and destination. Wend stores no Dub link ID, so a rerun brings back a link renamed or deleted in Wend.
+- A key must pass `dubApiKeySchema`, and `client.ts` turns every `fetch` failure into a `DubApiError` with no cause, because Bun's error quotes the Authorization header.
+- `imports/*` procedures call `context.keepRequestOpen()` after their access check, because Bun closes a request after 10 idle seconds.
+- Password-protected links and links with an expiry date import as `archived`, so they cannot become public.
 - Tests use `createFakeDub` from `test-dub.ts`. They never call Dub.
 
 ## Verification checklist
