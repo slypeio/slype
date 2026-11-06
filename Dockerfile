@@ -29,17 +29,18 @@ RUN bun build apps/app/src/server/index.ts --target=bun --outfile=dist/server.js
 ENV COUNTRY_DATABASE_PATH=/app/data/country.mmdb
 RUN mkdir data \
   && echo "IP Geolocation by DB-IP (https://db-ip.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)." > data/NOTICE \
-  && (bun apps/app/scripts/update-country-database.ts || echo "Skipped the country database: the download failed.")
+  && (bun apps/app/scripts/update-country-database.ts || echo "Skipped the country database: the download failed. Rebuild with --no-cache to try again.")
 
 # The server is one bundled file, so the final image needs only what the Prisma CLI needs. The
-# packages removed here are the largest ones `prisma migrate deploy` never loads. The CI image test
-# runs that command, so a Prisma upgrade that starts to need one of them fails there.
+# files removed here are the largest ones the migrate commands never load. The CI image test runs
+# `migrate deploy`, `status` and `resolve`, so a Prisma upgrade that needs one of them fails there.
 FROM manifests AS migrations
 RUN bun install --frozen-lockfile --production --filter @wend/database \
   && rm -rf node_modules/.bun/@electric-sql+pglite@* \
     node_modules/.bun/@prisma+adapter-pg@* \
     node_modules/.bun/@prisma+client@* \
     node_modules/.bun/@typescript+* \
+    node_modules/.bun/prisma@*/node_modules/prisma/build/query_compiler_* \
     node_modules/.bun/typescript@*
 
 FROM ${BUN_IMAGE}
