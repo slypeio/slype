@@ -96,6 +96,20 @@ Every link write calls `getWritableLink` first inside its transaction. That call
 
 Scope every query in the handler to `context.workspace.id`, never to an ID from the input. The active workspace on the session is only the dashboard's default, so a procedure never reads it to decide access.
 
+## Clicks and stats
+
+The redirect handler fills `device`, `browser`, `isBot` and `referrer` from the request, and asks `CountryLookup` for the country. All of that runs after the response. The handler passes the request to the lookup and never reads an IP itself, so an address cannot reach a click. Never log an error from a lookup: it can quote the address.
+
+The self-hosted lookup reads a local MMDB file. `bun run geo:update` downloads DB-IP's IP to Country Lite database to `COUNTRY_DATABASE_PATH`, with no account, and the server loads it at boot. A missing or corrupt file leaves the country empty and is never a boot error. The file is gitignored. The database is licensed under CC BY 4.0, so any page that shows country data must credit DB-IP with a link to `https://db-ip.com`.
+
+The address comes from `getClientIp` in `client-ip.ts`, so any new entry point must wrap its handler in `createFetch`. Never read `cf-connecting-ip` or `cf-ipcountry` in `apps/app`, because a client can forge both.
+
+A click is a bot when `isbot` matches its user agent or it has no user agent. Bots stay in `Click` and out of all stats. Stats days are UTC.
+
+Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the recorded clicks. Imported clicks have no dates, so they never appear in a date range. On a shared domain, a workspace sees only its own links, and root clicks and `Domain.importedClicks` belong to no workspace.
+
+`Click` has no workspace column. Start any query on it from `linkId` or `domainId`, as `selectClicks` in `rpc/stats.ts` does, so it uses an index.
+
 ## Verification checklist
 
 Run these before you open a pull request. CI runs steps 1 to 5.

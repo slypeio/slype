@@ -234,8 +234,9 @@ model Click {
   link   Link?  @relation(fields: [linkId], references: [id], onDelete: Cascade)
   domain Domain @relation(fields: [domainId], references: [id], onDelete: Cascade)
 
-  @@index([linkId, clickedAt])
-  @@index([domainId, clickedAt])
+  // Stats always filter on `isBot`, so it sits before the time range they scan.
+  @@index([linkId, isBot, clickedAt])
+  @@index([domainId, isBot, clickedAt])
 }
 
 model LinkCheck {
