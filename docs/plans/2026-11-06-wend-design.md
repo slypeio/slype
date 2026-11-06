@@ -114,9 +114,9 @@ An invite is a signed link, and there is no invite table. An admin or owner pick
 
 An invite never matches on email. Sign-up verifies no address, so anyone could register the invited address first. Holding the link is the proof, and the link names no person.
 
-- Only an owner can invite an owner, and an invite ends when its inviter leaves or can no longer grant its role.
+- Only an owner can invite an owner. A link is suspended while its inviter is out of the workspace or cannot grant its role, and it works again if the inviter regains that right. Nothing records the suspension, so demoting and promoting an inviter brings their links back.
 - A link works once. Accepting it writes a row to `Verification` that lasts until the link's expiry, so a member who was removed cannot rejoin with it.
-- An unused link cannot be listed or revoked on its own. Removing or demoting its inviter is the only way to end it before it expires.
+- An unused link cannot be listed or revoked on its own. Removing or demoting its inviter suspends it, and only expiry ends it for good.
 
 ### Members
 

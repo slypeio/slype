@@ -16,7 +16,7 @@ import { z } from "zod"
 import { getGrantableRoles, MEMBER_ROLES, type MemberRole } from "~/shared/members"
 import { submit, useAppForm } from "~/web/components/form"
 import { orpc } from "~/web/lib/api"
-import { getInviteUrl, ROLE_DESCRIPTIONS, ROLE_LABELS } from "~/web/lib/members"
+import { getInviteUrl, getRoleWithArticle, ROLE_DESCRIPTIONS, ROLE_LABELS } from "~/web/lib/members"
 import { useActiveWorkspace } from "~/web/lib/workspaces"
 
 const inviteSchema = z.object({ role: z.enum(MEMBER_ROLES) })
@@ -58,8 +58,9 @@ function InviteFlow() {
 
           <Callout tone="warning">
             <CalloutText>
-              Anyone who opens this link can join as {ROLE_LABELS[invite.role].toLowerCase()}. It
-              works once and expires in 7 days.
+              Anyone who opens this link can join as {getRoleWithArticle(invite.role)}. It works
+              once and expires in 7 days. It is suspended while you can't grant this role, and works
+              again if you regain that right.
             </CalloutText>
           </Callout>
         </DialogBody>

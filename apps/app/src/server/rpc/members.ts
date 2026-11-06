@@ -116,7 +116,10 @@ interface InviteRef {
   role: MemberRole
 }
 
-/** An invite ends with the inviter's right to grant its role, and when someone has used it. */
+/**
+ * An invite ends when someone uses it. It is suspended while its inviter cannot grant its role, and
+ * works again if they regain that right, because nothing records the suspension.
+ */
 async function assertInviteUsable(db: Prisma.TransactionClient, invite: InviteRef) {
   const { workspaceId, invitedById, role } = invite
   const inviter = await db.membership.findUnique({
@@ -124,7 +127,9 @@ async function assertInviteUsable(db: Prisma.TransactionClient, invite: InviteRe
   })
 
   if (!inviter || !getGrantableRoles(inviter.role).includes(role)) {
-    throw new ORPCError("BAD_REQUEST", { message: INVALID_INVITE_MESSAGE })
+    throw new ORPCError("BAD_REQUEST", {
+      message: "This invite link is suspended, because its sender can't grant this role right now.",
+    })
   }
 
   const spent = await db.verification.findFirst({
