@@ -4,6 +4,7 @@ import {
   Alert02Icon,
   ArrowLeft01Icon,
   ArrowReloadHorizontalIcon,
+  ChartColumnIcon,
   File01Icon,
   Globe02Icon,
   Home01Icon,
@@ -18,6 +19,7 @@ import {
 
 export const AlertIcon = icon(Alert02Icon, "AlertIcon")
 export const ArrowLeftIcon = icon(ArrowLeft01Icon, "ArrowLeftIcon")
+export const ChartIcon = icon(ChartColumnIcon, "ChartIcon")
 export const ChevronsUpDownIcon = icon(UnfoldMoreIcon, "ChevronsUpDownIcon")
 export const FileIcon = icon(File01Icon, "FileIcon")
 export const GlobeIcon = icon(Globe02Icon, "GlobeIcon")
