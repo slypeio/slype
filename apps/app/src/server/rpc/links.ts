@@ -26,6 +26,20 @@ const linkInclude = {
 
 type LinkWithRelations = Prisma.LinkGetPayload<{ include: typeof linkInclude }>
 
+// Paths that other services read from a domain. On a shared domain, a workspace that claimed one
+// would speak for every workspace there.
+const SHARED_DOMAIN_RESERVED_SLUGS = new Set([
+  "ads.txt",
+  "app-ads.txt",
+  "apple-app-site-association",
+  "crossdomain.xml",
+  "favicon.ico",
+  "humans.txt",
+  "robots.txt",
+  "security.txt",
+  "sitemap.xml",
+])
+
 // A slug with a `.` or `..` segment could never match, because URL parsing removes those segments.
 const slugSchema = z
   .string()
@@ -37,6 +51,11 @@ const slugSchema = z
   .refine(
     slug => slug.split("/").every(segment => segment !== "." && segment !== ".."),
     "A slug cannot have `.` or `..` as a path segment.",
+  )
+  // A redirect here could answer a certificate challenge for the domain.
+  .refine(
+    slug => slug.split("/")[0]?.toLowerCase() !== ".well-known",
+    "A slug cannot start with `.well-known`.",
   )
 
 // The transform stores what the redirect sends, and removes characters that URL parsing drops.
@@ -116,6 +135,8 @@ async function requireLinkDomain(db: Prisma.TransactionClient, access: Access, d
   if (!domain) {
     throw new ORPCError("FORBIDDEN", { message: "That domain is not in this workspace." })
   }
+
+  return domain
 }
 
 async function requireWorkspaceTags(
@@ -221,7 +242,12 @@ const create = accessProcedure
   .handler(async ({ context, input }) => {
     const { domainId, slug, destination, title, notes, tagIds = [] } = input
 
-    await requireLinkDomain(context.db, context, domainId)
+    const domain = await requireLinkDomain(context.db, context, domainId)
+
+    if (domain.shared && slug && SHARED_DOMAIN_RESERVED_SLUGS.has(slug.toLowerCase())) {
+      throw new ORPCError("BAD_REQUEST", { message: "That slug is reserved on this domain." })
+    }
+
     await requireWorkspaceTags(context.db, context, tagIds)
 
     function save(linkSlug: string) {
