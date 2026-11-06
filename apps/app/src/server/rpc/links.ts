@@ -6,6 +6,7 @@ import {
   type Access,
   accessProcedure,
   createTextSchema,
+  isForeignKeyConflict,
   isUniqueConflict,
   requireAccess,
   requireDomainAccess,
@@ -83,6 +84,13 @@ function generateSlug() {
 
 function createSlugConflictError() {
   return new ORPCError("CONFLICT", { message: "That slug is taken on this domain." })
+}
+
+/** For a domain or tag deleted after its check passed, which only the database can catch. */
+function createStaleReferenceError() {
+  return new ORPCError("FORBIDDEN", {
+    message: "That domain or tag is no longer in this workspace.",
+  })
 }
 
 /** Slugs on a shared domain are never reused, so a link there can only be archived. */
@@ -255,10 +263,10 @@ const create = accessProcedure
       throw new ORPCError("BAD_REQUEST", { message: "That slug is reserved on this domain." })
     }
 
-    await requireWorkspaceTags(context.db, context, tagIds)
-
     function save(linkSlug: string) {
       return context.db.$transaction(async transaction => {
+        await requireWorkspaceTags(transaction, context, tagIds)
+
         const link = await transaction.link.create({
           data: {
             workspaceId: context.workspace.id,
@@ -289,6 +297,10 @@ const create = accessProcedure
 
         return serializeLink(link)
       } catch (error) {
+        if (isForeignKeyConflict(error)) {
+          throw createStaleReferenceError()
+        }
+
         if (!isUniqueConflict(error)) {
           throw error
         }
@@ -356,6 +368,10 @@ const update = accessProcedure
 
       return serializeLink(link)
     } catch (error) {
+      if (isForeignKeyConflict(error)) {
+        throw createStaleReferenceError()
+      }
+
       if (isUniqueConflict(error)) {
         throw createSlugConflictError()
       }

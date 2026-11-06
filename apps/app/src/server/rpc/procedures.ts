@@ -199,6 +199,10 @@ export function isUniqueConflict(error: unknown) {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
 }
 
+export function isForeignKeyConflict(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003"
+}
+
 /** Text a person typed. Postgres rejects a NUL byte, so that would fail as a server error. */
 export function createTextSchema(maxLength: number) {
   return z

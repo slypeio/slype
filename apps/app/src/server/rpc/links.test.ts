@@ -744,6 +744,75 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     })
   })
 
+  describe("tags deleted during a write", () => {
+    /** Deletes a tag in the middle of a write to the slug, after the tag check has passed. */
+    async function deleteTagDuringWrite(tagId: string, slug: string, write: () => Promise<void>) {
+      const { db } = testApp
+
+      await db.$executeRawUnsafe(`
+        CREATE FUNCTION delete_tag() RETURNS trigger AS $$
+        BEGIN
+          IF NEW.slug = '${slug}' THEN
+            DELETE FROM "Tag" WHERE id = '${tagId}';
+          END IF;
+          RETURN NEW;
+        END
+        $$ LANGUAGE plpgsql
+      `)
+      await db.$executeRawUnsafe(`
+        CREATE TRIGGER delete_tag BEFORE INSERT OR UPDATE ON "Link"
+        FOR EACH ROW EXECUTE FUNCTION delete_tag()
+      `)
+
+      try {
+        await write()
+      } finally {
+        await db.$executeRawUnsafe(`DROP TRIGGER delete_tag ON "Link"`)
+        await db.$executeRawUnsafe(`DROP FUNCTION delete_tag`)
+      }
+    }
+
+    it("should answer 403 on create and save nothing", async () => {
+      const setup = await createSetup()
+      const tag = await createTag(setup, "launch")
+
+      await deleteTagDuringWrite(tag.id, "racing", async () => {
+        const { status } = await testApp.rest("POST", `${setup.path}/links`, {
+          key: setup.key,
+          body: {
+            domainId: setup.domain.id,
+            slug: "racing",
+            destination: DESTINATION,
+            tagIds: [tag.id],
+          },
+        })
+
+        expect(status).toBe(403)
+      })
+
+      expect(await testApp.db.link.count({ where: { domainId: setup.domain.id } })).toBe(0)
+    })
+
+    it("should answer 403 on update and keep the link as it was", async () => {
+      const setup = await createSetup()
+      const tag = await createTag(setup, "launch")
+      const link = await createLink(setup, { slug: "racing" })
+
+      await deleteTagDuringWrite(tag.id, "racing", async () => {
+        const { status } = await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+          key: setup.key,
+          body: { title: "Changed", tagIds: [tag.id] },
+        })
+
+        expect(status).toBe(403)
+      })
+
+      const stored = await testApp.db.link.findUniqueOrThrow({ where: { id: link.id } })
+
+      expect(stored.title).toBeNull()
+    })
+  })
+
   describe("domain-limited keys", () => {
     async function createLimitedSetup() {
       const setup = await createSetup()
