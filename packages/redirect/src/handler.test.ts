@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from "bun:test"
+import { afterEach, beforeEach, describe, expect, it, mock, type Mock, spyOn } from "bun:test"
 import { createRedirectHandler, getRequestHostname } from "./handler"
 import type { ClickEvent, ClickStorage, LinkLookup, RedirectDomain, RedirectLink } from "./types"
 
@@ -199,6 +199,70 @@ describe("createRedirectHandler", () => {
       const { response } = await runRequest("https://go.acme.com/%E0%A4%A")
 
       expect(response.status).toBe(404)
+    })
+
+    it("should not treat a double slash as the root path", async () => {
+      const { response, clicks } = await runRequest("https://go.acme.com//")
+
+      expect(response.status).toBe(404)
+      expect(clicks).toEqual([])
+    })
+
+    it("should not treat an encoded slash as the root path", async () => {
+      const { response, clicks } = await runRequest("https://go.acme.com/%2F")
+
+      expect(response.status).toBe(404)
+      expect(clicks).toEqual([])
+    })
+
+    it("should keep an encoded trailing slash in the slug", async () => {
+      const { response, clicks } = await runRequest("https://go.acme.com/launch%2F")
+
+      expect(response.status).toBe(404)
+      expect(clicks).toEqual([])
+    })
+
+    it("should treat a slug over the length limit as missing with no lookup", async () => {
+      const findLink = mock(() => Promise.resolve(null))
+      const { clickStorage } = createRecordingStorage()
+      const handleRedirect = createRedirectHandler({
+        linkLookup: { ...linkLookup, findLink },
+        clickStorage,
+      })
+
+      const response = await handleRedirect(new Request(`https://go.acme.com/${"a".repeat(2049)}`))
+
+      expect(response.status).toBe(404)
+      expect(findLink).not.toHaveBeenCalled()
+    })
+
+    it("should look up a slug at the length limit", async () => {
+      const findLink = mock(() => Promise.resolve(null))
+      const { clickStorage } = createRecordingStorage()
+      const handleRedirect = createRedirectHandler({
+        linkLookup: { ...linkLookup, findLink },
+        clickStorage,
+      })
+
+      await handleRedirect(new Request(`https://go.acme.com/${"a".repeat(2048)}`))
+
+      expect(findLink).toHaveBeenCalledTimes(1)
+    })
+
+    it("should answer 404 for an overlong hostname with no lookup", async () => {
+      const findDomain = mock(() => Promise.resolve(null))
+      const { clickStorage } = createRecordingStorage()
+      const handleRedirect = createRedirectHandler({
+        linkLookup: { ...linkLookup, findDomain },
+        clickStorage,
+      })
+
+      const response = await handleRedirect(
+        new Request(`https://${"a.".repeat(127)}example.com/launch`),
+      )
+
+      expect(response.status).toBe(404)
+      expect(findDomain).not.toHaveBeenCalled()
     })
 
     it("should answer 404 for a NUL byte", async () => {

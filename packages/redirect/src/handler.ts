@@ -7,6 +7,10 @@ import type {
   WaitUntil,
 } from "./types"
 
+// Lookups for missing slugs and hostnames are cached, so these limits also bound that memory.
+const MAX_SLUG_LENGTH = 2048
+const MAX_HOSTNAME_LENGTH = 253
+
 interface RedirectHandlerOptions {
   linkLookup: LinkLookup
   clickStorage: ClickStorage
@@ -40,10 +44,15 @@ function createRedirectResponse(url: string | null) {
 /** Returns the slug in a path, or nothing when the path cannot name a link. */
 function parseSlug(pathname: string) {
   try {
-    const slug = decodeURIComponent(pathname.slice(1)).replace(/\/$/, "")
+    // One trailing slash comes off before decoding, so `%2F` stays part of the slug.
+    const slug = decodeURIComponent(pathname.slice(1).replace(/\/$/, ""))
 
     // Postgres rejects a NUL byte in text, so a slug with one would fail as a server error.
-    return slug.includes("\0") ? undefined : slug
+    if (slug === "" || slug.length > MAX_SLUG_LENGTH || slug.includes("\0")) {
+      return
+    }
+
+    return slug
   } catch {}
 }
 
@@ -107,17 +116,18 @@ export function createRedirectHandler({ linkLookup, clickStorage }: RedirectHand
   }
 
   async function resolveRequest(request: Request, hostname: string): Promise<RedirectResult> {
-    const domain = await linkLookup.findDomain(hostname)
+    const domain =
+      hostname.length > MAX_HOSTNAME_LENGTH ? null : await linkLookup.findDomain(hostname)
 
     // Anyone can add a hostname to a workspace, so it serves nothing until ownership is proven.
     if (domain?.verificationStatus !== "verified") {
       return { response: createNotFoundResponse() }
     }
 
-    const slug = parseSlug(new URL(request.url).pathname)
+    const { pathname } = new URL(request.url)
 
-    if (slug !== "") {
-      return resolveLinkRequest(domain, slug)
+    if (pathname !== "/") {
+      return resolveLinkRequest(domain, parseSlug(pathname))
     }
 
     const response = createRedirectResponse(domain.rootUrl)
