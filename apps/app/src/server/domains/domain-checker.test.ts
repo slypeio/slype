@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test"
 import { skipWithoutPostgres } from "@wend/database/test-database"
-import { getVerificationRecord } from "~/server/domains/dns"
+import { DNS_CANARY_NAME, getVerificationRecord } from "~/server/domains/dns"
 import { createDomainChecker } from "~/server/domains/domain-checker"
 import { createTestApp } from "~/server/test-app"
 
@@ -41,6 +41,7 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
 
   beforeEach(async () => {
     testApp.dns.records.clear()
+    testApp.dns.records.set(DNS_CANARY_NAME, ["v=spf1 -all"])
     testApp.dns.state.failure = undefined
     await testApp.db.domain.deleteMany()
   })
@@ -166,6 +167,48 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
         verificationStatus: "verified",
         failedChecks: 0,
       })
+    })
+
+    it("should demote nothing when the resolver cannot find the canary", async () => {
+      const warn = spyOn(console, "warn").mockImplementation(() => {})
+      const domain = await createDomain("verified")
+      testApp.dns.records.delete(DNS_CANARY_NAME)
+
+      await checkDomains()
+      await checkDomains()
+      await checkDomains()
+      warn.mockRestore()
+
+      expect(await reload(domain.id)).toMatchObject({
+        verificationStatus: "verified",
+        failedChecks: 0,
+      })
+    })
+
+    it("should resume demotions once the canary answers again", async () => {
+      const warn = spyOn(console, "warn").mockImplementation(() => {})
+      const domain = await createDomain("verified")
+      testApp.dns.records.delete(DNS_CANARY_NAME)
+      await checkDomains()
+      testApp.dns.records.set(DNS_CANARY_NAME, ["v=spf1 -all"])
+
+      await checkDomains()
+      await checkDomains()
+      warn.mockRestore()
+
+      expect(await reload(domain.id)).toMatchObject({ verificationStatus: "pending" })
+    })
+
+    it("should look up the canary once per run", async () => {
+      await createDomain("verified")
+      await createDomain("verified")
+      const resolveTxt = spyOn(testApp.dns, "resolveTxt")
+
+      await checkDomains()
+      const canaryLookups = resolveTxt.mock.calls.filter(([name]) => name === DNS_CANARY_NAME)
+      resolveTxt.mockRestore()
+
+      expect(canaryLookups).toHaveLength(1)
     })
 
     it("should clear the failure count when the record returns", async () => {
