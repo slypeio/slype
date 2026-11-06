@@ -5,3 +5,4 @@ node_modules
 dist
 .turbo
 .DS_Store
+.generated
