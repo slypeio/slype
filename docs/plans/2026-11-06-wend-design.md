@@ -63,7 +63,7 @@ Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before bu
 - `Domain`: workspace, hostname, verification status, verified time, last check time, failed check count, root URL, 404 URL, `shared` flag, `importedClicks`
 - `Link`: workspace, domain, slug, destination, title, notes, status (`active`, `archived` or `blocked`), `importedClicks`
 - `Tag` and `LinkTag`: tags belong to a workspace
-- `ApiKey`: hashed key, scopes, optional domain limit
+- `ApiKey`: hashed key, scopes, optional domain limit, the user who created it
 - `Click`: optional link, domain, time, country, device, browser, referrer, bot flag
 - `LinkCheck`: dead link scan results
 - `AbuseReport`: cloud report form only
@@ -107,6 +107,22 @@ Only a visit to an active link or a root URL records a click. A `GET` counts and
 `Domain.hostname` is globally unique, so a workspace could block the real owner by adding a hostname first. A workspace that publishes its own record for a hostname that another workspace holds as `pending` takes the hostname over, as long as that row was never verified. The old row is deleted with its links, its clicks and the API keys limited to it. They are deleted rather than moved, because those links would otherwise start serving on the new owner's domain.
 
 A row that was verified once can never be taken over, even while it is `pending`. It belongs to a real owner who lost a DNS record, and it holds their data. If a hostname really has changed hands, the old workspace must delete the domain first. A verified hostname cannot be taken over either.
+
+### Invites
+
+An invite is a signed link, and there is no invite table. An admin or owner picks a role, and the dashboard shows a link to copy, because a self-hosted instance has no email provider. The token holds the workspace, the role, the inviter and an expiry 7 days out, signed with `BETTER_AUTH_SECRET`. Rotating that secret ends every open invite.
+
+An invite never matches on email. Sign-up verifies no address, so anyone could register the invited address first. Holding the link is the proof, and the link names no person.
+
+- Only an owner can invite an owner. A link is suspended while its inviter is out of the workspace or cannot grant its role, and it works again if the inviter regains that right. Nothing records the suspension, so demoting and promoting an inviter brings their links back.
+- A link works once. Accepting it writes a row to `Verification` that lasts until the link's expiry, so a member who was removed cannot rejoin with it.
+- An unused link cannot be listed or revoked on its own. Removing or demoting its inviter suspends it, and only expiry ends it for good.
+
+### Members
+
+- An owner can change anyone and grant any role. An admin can change admins and members, and cannot grant owner. A member can only leave.
+- No route removes or demotes the last owner. Every member change takes a row lock on the workspace first, then reads roles again, so two owners who demote each other at once leave one owner.
+- Removing a member, or a member leaving, deletes the API keys they created in that workspace, so a copied key stops working with its person. Demoting an admin keeps their keys, because a key's scopes never exceed what a member can do.
 
 ### Link write
 
