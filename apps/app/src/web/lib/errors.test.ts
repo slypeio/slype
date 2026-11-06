@@ -1,6 +1,12 @@
 import { describe, expect, it } from "bun:test"
 import { ORPCError } from "@orpc/client"
-import { isConflict, isRetryable, isSessionExpired } from "~/web/lib/errors"
+import {
+  getApiErrorMessage,
+  getTakeoverRecord,
+  isConflict,
+  isRetryable,
+  isSessionExpired,
+} from "~/web/lib/errors"
 
 describe("isRetryable", () => {
   it("should never retry a 4xx answer", () => {
@@ -34,5 +40,46 @@ describe("isConflict", () => {
   it("should match a 409 answer only", () => {
     expect(isConflict(new ORPCError("CONFLICT"))).toBe(true)
     expect(isConflict(new ORPCError("FORBIDDEN"))).toBe(false)
+  })
+})
+
+describe("getApiErrorMessage", () => {
+  it("should name the rule a refused input broke", () => {
+    const error = new ORPCError("BAD_REQUEST", {
+      message: "Input validation failed",
+      data: { issues: [{ message: "Enter a hostname, such as go.acme.com." }] },
+    })
+
+    expect(getApiErrorMessage(error)).toBe("Enter a hostname, such as go.acme.com.")
+  })
+
+  it("should use the error's own message otherwise", () => {
+    const error = new ORPCError("CONFLICT", { message: "That domain is in use." })
+
+    expect(getApiErrorMessage(error)).toBe("That domain is in use.")
+  })
+})
+
+describe("getTakeoverRecord", () => {
+  const record = { type: "TXT", name: "_wend-challenge.go.acme.com", value: "wend-verify=abc" }
+
+  it("should read the record from a takeover conflict", () => {
+    const error = new ORPCError("CONFLICT", { data: { record } })
+
+    expect(getTakeoverRecord(error)).toEqual(record)
+  })
+
+  it("should find no record on a domain that can't be taken over", () => {
+    const error = new ORPCError("CONFLICT", {
+      message: "That domain belongs to another workspace, which must delete it first.",
+    })
+
+    expect(getTakeoverRecord(error)).toBeUndefined()
+  })
+
+  it("should ignore any other refusal", () => {
+    const error = new ORPCError("FORBIDDEN", { data: { record } })
+
+    expect(getTakeoverRecord(error)).toBeUndefined()
   })
 })

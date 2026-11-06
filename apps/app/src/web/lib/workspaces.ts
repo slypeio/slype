@@ -16,6 +16,17 @@ export function useCurrentWorkspace() {
   return workspaces.find(workspace => workspace.isActive)
 }
 
+/** The workspace on screen, for a page under the dashboard layout, which redirects without one. */
+export function useActiveWorkspace() {
+  const workspace = useCurrentWorkspace()
+
+  if (!workspace) {
+    throw new Error("This page needs a workspace.")
+  }
+
+  return workspace
+}
+
 /**
  * Switches the session to another workspace, then opens home, because the page on screen may
  * belong to the old one. Every other cached answer is refetched for the same reason.

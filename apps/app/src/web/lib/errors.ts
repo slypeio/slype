@@ -1,4 +1,6 @@
+import { getErrorMessage } from "@dirstack/utils"
 import { ORPCError } from "@orpc/client"
+import { z } from "zod"
 
 // How many more tries a request gets when it received no answer at all.
 const NETWORK_RETRIES = 3
@@ -10,6 +12,26 @@ export function isRetryable(failureCount: number, error: unknown) {
   }
 
   return error.status >= 500 && failureCount < 1
+}
+
+const issuesSchema = z.object({ issues: z.array(z.object({ message: z.string() })).min(1) })
+
+const recordSchema = z.object({
+  record: z.object({ type: z.string(), name: z.string(), value: z.string() }),
+})
+
+/** The words to show for a failed request. A refused input names the field's own rule. */
+export function getApiErrorMessage(error: unknown) {
+  const issues = error instanceof ORPCError ? issuesSchema.safeParse(error.data) : undefined
+
+  return issues?.data?.issues[0]?.message ?? getErrorMessage(error)
+}
+
+/** The DNS record that would take a hostname over from a workspace that never proved it. */
+export function getTakeoverRecord(error: unknown) {
+  if (isConflict(error) && error instanceof ORPCError) {
+    return recordSchema.safeParse(error.data).data?.record
+  }
 }
 
 /** Whether the API refused a request because the session ended. */
