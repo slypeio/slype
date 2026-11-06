@@ -629,6 +629,63 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     })
   })
 
+  describe("reserved slugs", () => {
+    it("should reject `.well-known` as a first segment on every domain", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+      const slugs = [".well-known", ".well-known/acme-challenge/token", ".Well-Known/security.txt"]
+
+      const created = await Promise.all(
+        slugs.map(async slug => {
+          const { status } = await testApp.rest("POST", `${setup.path}/links`, {
+            key: setup.key,
+            body: { domainId: setup.domain.id, slug, destination: DESTINATION },
+          })
+
+          return status
+        }),
+      )
+      const renamed = await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+        key: setup.key,
+        body: { slug: ".well-known/acme-challenge/token" },
+      })
+
+      expect(created).toEqual([400, 400, 400])
+      expect(renamed.status).toBe(400)
+    })
+
+    it("should allow `.well-known` as a later segment", async () => {
+      const link = await createLink(await createSetup(), { slug: "docs/.well-known" })
+
+      expect(link.slug).toBe("docs/.well-known")
+    })
+
+    it("should reject reserved slugs in any case on a shared domain", async () => {
+      const setup = await createSetup()
+      const shared = await testApp.createDomain(null, true)
+      const slugs = ["robots.txt", "favicon.ico", "ROBOTS.TXT"]
+
+      const statuses = await Promise.all(
+        slugs.map(async slug => {
+          const { status } = await testApp.rest("POST", `${setup.path}/links`, {
+            key: setup.key,
+            body: { domainId: shared.id, slug, destination: DESTINATION },
+          })
+
+          return status
+        }),
+      )
+
+      expect(statuses).toEqual([400, 400, 400])
+    })
+
+    it("should allow those slugs on a workspace's own domain", async () => {
+      const link = await createLink(await createSetup(), { slug: "robots.txt" })
+
+      expect(link.slug).toBe("robots.txt")
+    })
+  })
+
   describe("domain-limited keys", () => {
     async function createLimitedSetup() {
       const setup = await createSetup()
