@@ -32,7 +32,7 @@ const hostnameSchema = z.string().transform((value, context) => {
   return hostname
 })
 
-const urlSchema = z
+export const urlSchema = z
   .url({ protocol: /^https?$/ })
   .max(2048)
   .nullable()

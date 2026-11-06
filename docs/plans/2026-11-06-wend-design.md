@@ -8,7 +8,7 @@ Wend is an open source link shortener with self-hosting as the first-class optio
 
 The pitch is one Docker container plus Postgres. Dub's self-hosting guide depends on Vercel, Upstash, Tinybird and hosted MySQL, and it does not support Docker. `Shlink` has the features but a weak interface.
 
-The first user is Piotr: 3 Dub workspaces, 5 domains, 344 links and 182,880 lifetime clicks. Those links use redirects, tags and click counts only. Dub owns `git.new`, so its 2 links (142 clicks) stay behind and 342 links on 4 domains move.
+The first user is Piotr: 3 Dub workspaces, 5 domains, 344 links and 182,880 lifetime clicks. Those links use redirects, tags and click counts only. Dub owns `git.new`, so its 2 links (142 clicks) stay behind and 342 links on 4 domains move. Dub's count of 342 includes the 4 `_root` rows that hold root clicks and leaves out 2 archived links, so the import saves 340 links: 338 active and 2 archived.
 
 ## Licensing and distribution
 
@@ -172,6 +172,8 @@ Customers bring their own domains. One shared short domain exists for paid plans
 
 ## Open items
 
-- Copy root URL targets from the Dub dashboard, because the API did not return them
+- Copy root URL targets from the Dub dashboard, because the API returns each `_root` link with an empty URL. Root click totals do come from the API
+- Dub keeps archived links redirecting and Wend does not, so decide what to do with the 2 archived links before moving their domains
+- Dub forwards a visit's query string to the destination and Wend does not. Dub's analytics API is closed to these keys, so the data cannot show whether any link relies on it
 - Check whether any apps create links through the Dub API
 - Export Dub click history if it should be kept

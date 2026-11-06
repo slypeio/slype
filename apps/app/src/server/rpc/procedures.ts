@@ -11,12 +11,15 @@ import { z } from "zod"
 import { type ApiKeyScope, hashApiKey } from "~/server/api-keys"
 import type { Auth } from "~/server/auth"
 import type { DomainServices } from "~/server/domains/verification"
+import type { DubFetch } from "~/server/importers/dub/client"
 
 export interface Context {
   db: PrismaClient
   auth: Auth
   linkLookup: PostgresLinkLookup
   domains: DomainServices
+  dubFetch: DubFetch
+  keepRequestOpen(): void // Lifts the idle limit, for a slow call from an authorized caller.
   headers: Headers
   apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
 }
