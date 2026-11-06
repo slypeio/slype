@@ -28,6 +28,12 @@ if (!reachable && CI) {
   throw new Error("Postgres is unreachable. CI must run these tests, so start its service.")
 }
 
+if (!reachable) {
+  console.warn(
+    "Skipping the database tests: DATABASE_URL is unset or Postgres is down. Run `cp .env.example .env` and `docker compose up -d`.",
+  )
+}
+
 /** Passed to `describe.skipIf`, so `bun test` stays green on a machine with no Postgres. */
 export const skipWithoutPostgres = !reachable
 
