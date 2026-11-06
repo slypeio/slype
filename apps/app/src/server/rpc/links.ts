@@ -20,7 +20,7 @@ const GENERATED_SLUG_ATTEMPTS = 5
 const GENERATED_SLUG_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 const linkInclude = {
-  domain: { select: { hostname: true } },
+  domain: { select: { hostname: true, shared: true } },
   tags: { select: { tag: { select: { id: true, name: true } } } },
 } as const
 
@@ -83,6 +83,13 @@ function generateSlug() {
 
 function createSlugConflictError() {
   return new ORPCError("CONFLICT", { message: "That slug is taken on this domain." })
+}
+
+/** Slugs on a shared domain are never reused, so a link there can only be archived. */
+function createSharedSlugError() {
+  return new ORPCError("FORBIDDEN", {
+    message: "A slug on a shared domain is permanent. Archive the link instead.",
+  })
 }
 
 function serializeLink({ domain, tags, ...link }: LinkWithRelations) {
@@ -311,6 +318,10 @@ const update = accessProcedure
       const { link, previousSlug } = await context.db.$transaction(async transaction => {
         const current = await getWritableLink(transaction, context, linkId)
 
+        if (current.domain.shared && slug && slug.toLowerCase() !== current.slug.toLowerCase()) {
+          throw createSharedSlugError()
+        }
+
         if (tagIds) {
           await requireWorkspaceTags(transaction, context, tagIds)
         }
@@ -364,6 +375,10 @@ const remove = accessProcedure
   .handler(async ({ context, input }) => {
     const link = await context.db.$transaction(async transaction => {
       const current = await getWritableLink(transaction, context, input.linkId)
+
+      if (current.domain.shared) {
+        throw createSharedSlugError()
+      }
 
       await transaction.link.delete({ where: { id: current.id } })
       await queueDelete(transaction, current.domain.hostname, current.slug)

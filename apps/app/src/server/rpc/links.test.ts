@@ -686,6 +686,64 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     })
   })
 
+  describe("shared domains", () => {
+    async function createSharedLink(slug: string) {
+      const setup = await createSetup()
+      const shared = await testApp.createDomain(null, true)
+      const link = await createLink(setup, { domainId: shared.id, slug })
+
+      return { ...setup, shared, link, linkPath: `${setup.path}/links/${link.id}` }
+    }
+
+    it("should refuse to delete a link, so its slug is never reused", async () => {
+      const { key, link, linkPath } = await createSharedLink("promo")
+
+      const { status } = await testApp.rest("DELETE", linkPath, { key })
+
+      expect(status).toBe(403)
+      expect(await testApp.db.link.count({ where: { id: link.id } })).toBe(1)
+    })
+
+    it("should refuse a slug change", async () => {
+      const { key, link, linkPath } = await createSharedLink("promo")
+
+      const { status } = await testApp.rest("PATCH", linkPath, { key, body: { slug: "offer" } })
+      const stored = await testApp.db.link.findUniqueOrThrow({ where: { id: link.id } })
+
+      expect(status).toBe(403)
+      expect(stored.slug).toBe("promo")
+    })
+
+    it("should allow other edits, including the same slug in another case", async () => {
+      const { key, linkPath } = await createSharedLink("promo")
+
+      const { status, body } = await testApp.rest<LinkBody>("PATCH", linkPath, {
+        key,
+        body: { slug: "Promo", destination: "https://acme.com/plans" },
+      })
+
+      expect(status).toBe(200)
+      expect(body).toMatchObject({ slug: "Promo", destination: "https://acme.com/plans" })
+    })
+
+    it("should keep an archived link's slug from another workspace", async () => {
+      const { key, linkPath, shared } = await createSharedLink("promo")
+      const other = await createSetup()
+
+      const archived = await testApp.rest("PATCH", linkPath, {
+        key,
+        body: { status: "archived" },
+      })
+      const created = await testApp.rest("POST", `${other.path}/links`, {
+        key: other.key,
+        body: { domainId: shared.id, slug: "promo", destination: DESTINATION },
+      })
+
+      expect(archived.status).toBe(200)
+      expect(created.status).toBe(409)
+    })
+  })
+
   describe("domain-limited keys", () => {
     async function createLimitedSetup() {
       const setup = await createSetup()
