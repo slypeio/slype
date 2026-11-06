@@ -1,11 +1,11 @@
 import { z } from "zod"
 
 /** Text a person typed. Postgres rejects a NUL byte, so that would fail as a server error. */
-export function createTextSchema(maxLength: number) {
+export function createTextSchema(maxLength: number, emptyMessage = "Enter some text.") {
   return z
     .string()
     .trim()
-    .min(1)
+    .min(1, emptyMessage)
     .max(maxLength)
     .refine(value => !value.includes("\0"), "Remove the NUL character.")
 }
@@ -16,16 +16,16 @@ export const slugSchema = z
   .max(255)
   .regex(
     /^[\p{L}\p{N}_.~-]+(\/[\p{L}\p{N}_.~-]+)*$/u,
-    "Use letters, numbers, `-`, `_`, `.`, `~` and single inner slashes.",
+    "Use letters, numbers, hyphens, underscores, dots, tildes and single inner slashes.",
   )
   .refine(
     slug => slug.split("/").every(segment => segment !== "." && segment !== ".."),
-    "A slug cannot have `.` or `..` as a path segment.",
+    "A slug cannot have a path segment made only of dots.",
   )
   // A redirect here could answer a certificate challenge for the domain.
   .refine(
     slug => slug.split("/")[0]?.toLowerCase() !== ".well-known",
-    "A slug cannot start with `.well-known`.",
+    "A slug cannot start with .well-known.",
   )
 
 // The transform stores what the redirect sends, and removes characters that URL parsing drops.
@@ -34,13 +34,17 @@ export const destinationSchema = z
   .max(4096)
   // Credentials let a link show a trusted name, as in `https://bank.com@evil.com`.
   .refine(url => {
-    const parsed = URL.parse(url)
+    if (!URL.canParse(url)) {
+      return true
+    }
 
-    return !parsed?.username && !parsed?.password
+    const { username, password } = new URL(url)
+
+    return !username && !password
   }, "Remove the username and password from the URL.")
   .transform(url => new URL(url).href)
 
 export const LINK_TITLE_MAX_LENGTH = 200
 export const LINK_NOTES_MAX_LENGTH = 2000
 
-export const tagNameSchema = createTextSchema(50)
+export const tagNameSchema = createTextSchema(50, "Enter a name.")
