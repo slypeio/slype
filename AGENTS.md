@@ -68,6 +68,8 @@ Tests that need Postgres use `createTestDatabase` from `@wend/database/test-data
 
 `better-auth` serves `/api/auth/*` and oRPC serves `/api/rpc/*`. `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` are the app's own settings, and the server refuses to boot without them. An older `.env` needs `BETTER_AUTH_SECRET` copied from `.env.example`.
 
+`better-auth` rate limits by `x-forwarded-for`, so `createFetch` in `client-ip.ts` sets that header from the TCP peer. Behind a reverse proxy, set the optional `TRUSTED_PROXIES` to the proxy's address, or every client shares one limit. The limiter runs only under `NODE_ENV=production`.
+
 Every procedure that touches workspace data takes `workspaceInput` and uses `requireRole`, which answers 403 to anyone without that role in that workspace:
 
 ```ts
