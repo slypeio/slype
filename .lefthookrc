@@ -1,0 +1,3 @@
+# Sourced by the git hook before lefthook runs. GUI git clients start hooks with a bare PATH,
+# so this makes `bunx` and `node` reachable.
+export PATH="$HOME/.bun/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
