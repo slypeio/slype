@@ -8,6 +8,7 @@ import {
   type PostgresClickStorage,
 } from "@wend/redirect/postgres"
 import { createHostRouter } from "~/server/host-routing"
+import { createBackgroundTasks, createShutdown } from "~/server/shutdown"
 
 type TestDatabase = Awaited<ReturnType<typeof createTestDatabase>>
 
@@ -129,6 +130,29 @@ describe.skipIf(skipWithoutPostgres)("the server", () => {
     const statusLine = await sendRawRequest("GET /launch HTTP/1.1\r\nHost: go.acme.com /x\r\n\r\n")
 
     expect(statusLine).toBe("HTTP/1.1 400 Bad Request")
+  })
+
+  it("should save a click recorded just before shutdown", async () => {
+    const { db } = database
+    const backgroundTasks = createBackgroundTasks()
+    const storage = createPostgresClickStorage(db)
+    const redirectHandler = createRedirectHandler({
+      linkLookup: createPostgresLinkLookup(db),
+      clickStorage: storage,
+    })
+    const shutDown = createShutdown({
+      server: { stop: () => Promise.resolve() },
+      backgroundTasks,
+      clickStorage: storage,
+    })
+    const domain = await db.domain.findFirstOrThrow({ where: { hostname: "go.acme.com" } })
+    const countBefore = await db.click.count({ where: { domainId: domain.id } })
+
+    // Shutdown starts before the handler's timer can fire, as with a signal right after a response.
+    await redirectHandler(new Request("https://go.acme.com/launch"), backgroundTasks.waitUntil)
+    await shutDown()
+
+    expect(await db.click.count({ where: { domainId: domain.id } })).toBe(countBefore + 1)
   })
 
   it("should answer 404 on a host with no domain", async () => {
