@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
-import { sessionQuery } from "~/web/lib/auth"
+import { sessionQuery, useReloadOnUserChange } from "~/web/lib/auth"
 import { workspacesQuery } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed")({
@@ -18,5 +18,11 @@ export const Route = createFileRoute("/_authed")({
 
     return { hasWorkspace: workspaces.length > 0 }
   },
-  component: Outlet,
+  component: AuthedLayout,
 })
+
+function AuthedLayout() {
+  useReloadOnUserChange()
+
+  return <Outlet />
+}
