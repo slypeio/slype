@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { newWorkspaceSchema } from "~/shared/workspace"
-import { submit, useAppForm } from "~/web/components/form"
+import { setFieldError, submit, useAppForm } from "~/web/components/form"
 import { orpc } from "~/web/lib/api"
 import { isConflict } from "~/web/lib/errors"
 
@@ -36,9 +36,7 @@ export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormP
             throw error
           }
 
-          formApi.setErrorMap({
-            onSubmit: { form: undefined, fields: { slug: "That slug is taken." } },
-          })
+          setFieldError(formApi, "slug", "That slug is taken.")
           return
         }
 

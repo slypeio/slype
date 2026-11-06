@@ -16,8 +16,10 @@ import { Route as AuthedOnboardingRouteImport } from "./routes/_authed/onboardin
 import { Route as PublicSignInRouteImport } from "./routes/_public/sign-in"
 import { Route as PublicSignUpRouteImport } from "./routes/_public/sign-up"
 import { Route as AuthedDashboardIndexRouteImport } from "./routes/_authed/_dashboard/index"
+import { Route as AuthedDashboardLinksRouteImport } from "./routes/_authed/_dashboard/links"
 import { Route as AuthedDashboardSettingsRouteImport } from "./routes/_authed/_dashboard/settings"
 import { Route as AuthedDashboardStatsRouteImport } from "./routes/_authed/_dashboard/stats"
+import { Route as AuthedDashboardTagsRouteImport } from "./routes/_authed/_dashboard/tags"
 import { Route as AuthedInviteTokenRouteImport } from "./routes/_authed/invite.$token"
 import { Route as AuthedDashboardSettingsIndexRouteImport } from "./routes/_authed/_dashboard/settings/index"
 import { Route as AuthedDashboardSettingsApiKeysRouteImport } from "./routes/_authed/_dashboard/settings/api-keys"
@@ -59,6 +61,11 @@ const AuthedDashboardIndexRoute = AuthedDashboardIndexRouteImport.update({
   path: "/",
   getParentRoute: () => AuthedDashboardRoute,
 } as any)
+const AuthedDashboardLinksRoute = AuthedDashboardLinksRouteImport.update({
+  id: "/links",
+  path: "/links",
+  getParentRoute: () => AuthedDashboardRoute,
+} as any)
 const AuthedDashboardSettingsRoute = AuthedDashboardSettingsRouteImport.update({
   id: "/settings",
   path: "/settings",
@@ -67,6 +74,11 @@ const AuthedDashboardSettingsRoute = AuthedDashboardSettingsRouteImport.update({
 const AuthedDashboardStatsRoute = AuthedDashboardStatsRouteImport.update({
   id: "/stats",
   path: "/stats",
+  getParentRoute: () => AuthedDashboardRoute,
+} as any)
+const AuthedDashboardTagsRoute = AuthedDashboardTagsRouteImport.update({
+  id: "/tags",
+  path: "/tags",
   getParentRoute: () => AuthedDashboardRoute,
 } as any)
 const AuthedInviteTokenRoute = AuthedInviteTokenRouteImport.update({
@@ -122,8 +134,10 @@ export interface FileRoutesByFullPath {
   "/onboarding": typeof AuthedOnboardingRoute
   "/sign-in": typeof PublicSignInRoute
   "/sign-up": typeof PublicSignUpRoute
+  "/links": typeof AuthedDashboardLinksRoute
   "/settings": typeof AuthedDashboardSettingsRouteWithChildren
   "/stats": typeof AuthedDashboardStatsRoute
+  "/tags": typeof AuthedDashboardTagsRoute
   "/invite/$token": typeof AuthedInviteTokenRoute
   "/settings/api-keys": typeof AuthedDashboardSettingsApiKeysRoute
   "/settings/members": typeof AuthedDashboardSettingsMembersRoute
@@ -138,7 +152,9 @@ export interface FileRoutesByTo {
   "/onboarding": typeof AuthedOnboardingRoute
   "/sign-in": typeof PublicSignInRoute
   "/sign-up": typeof PublicSignUpRoute
+  "/links": typeof AuthedDashboardLinksRoute
   "/stats": typeof AuthedDashboardStatsRoute
+  "/tags": typeof AuthedDashboardTagsRoute
   "/invite/$token": typeof AuthedInviteTokenRoute
   "/settings/api-keys": typeof AuthedDashboardSettingsApiKeysRoute
   "/settings/members": typeof AuthedDashboardSettingsMembersRoute
@@ -156,8 +172,10 @@ export interface FileRoutesById {
   "/_authed/onboarding": typeof AuthedOnboardingRoute
   "/_public/sign-in": typeof PublicSignInRoute
   "/_public/sign-up": typeof PublicSignUpRoute
+  "/_authed/_dashboard/links": typeof AuthedDashboardLinksRoute
   "/_authed/_dashboard/settings": typeof AuthedDashboardSettingsRouteWithChildren
   "/_authed/_dashboard/stats": typeof AuthedDashboardStatsRoute
+  "/_authed/_dashboard/tags": typeof AuthedDashboardTagsRoute
   "/_authed/invite/$token": typeof AuthedInviteTokenRoute
   "/_authed/_dashboard/": typeof AuthedDashboardIndexRoute
   "/_authed/_dashboard/settings/api-keys": typeof AuthedDashboardSettingsApiKeysRoute
@@ -175,8 +193,10 @@ export interface FileRouteTypes {
     | "/onboarding"
     | "/sign-in"
     | "/sign-up"
+    | "/links"
     | "/settings"
     | "/stats"
+    | "/tags"
     | "/invite/$token"
     | "/settings/api-keys"
     | "/settings/members"
@@ -191,7 +211,9 @@ export interface FileRouteTypes {
     | "/onboarding"
     | "/sign-in"
     | "/sign-up"
+    | "/links"
     | "/stats"
+    | "/tags"
     | "/invite/$token"
     | "/settings/api-keys"
     | "/settings/members"
@@ -208,8 +230,10 @@ export interface FileRouteTypes {
     | "/_authed/onboarding"
     | "/_public/sign-in"
     | "/_public/sign-up"
+    | "/_authed/_dashboard/links"
     | "/_authed/_dashboard/settings"
     | "/_authed/_dashboard/stats"
+    | "/_authed/_dashboard/tags"
     | "/_authed/invite/$token"
     | "/_authed/_dashboard/"
     | "/_authed/_dashboard/settings/api-keys"
@@ -277,6 +301,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AuthedDashboardIndexRouteImport
       parentRoute: typeof AuthedDashboardRoute
     }
+    "/_authed/_dashboard/links": {
+      id: "/_authed/_dashboard/links"
+      path: "/links"
+      fullPath: "/links"
+      preLoaderRoute: typeof AuthedDashboardLinksRouteImport
+      parentRoute: typeof AuthedDashboardRoute
+    }
     "/_authed/_dashboard/settings": {
       id: "/_authed/_dashboard/settings"
       path: "/settings"
@@ -289,6 +320,13 @@ declare module "@tanstack/react-router" {
       path: "/stats"
       fullPath: "/stats"
       preLoaderRoute: typeof AuthedDashboardStatsRouteImport
+      parentRoute: typeof AuthedDashboardRoute
+    }
+    "/_authed/_dashboard/tags": {
+      id: "/_authed/_dashboard/tags"
+      path: "/tags"
+      fullPath: "/tags"
+      preLoaderRoute: typeof AuthedDashboardTagsRouteImport
       parentRoute: typeof AuthedDashboardRoute
     }
     "/_authed/invite/$token": {
@@ -375,16 +413,20 @@ const AuthedDashboardSettingsRouteWithChildren =
   )
 
 interface AuthedDashboardRouteChildren {
+  AuthedDashboardLinksRoute: typeof AuthedDashboardLinksRoute
   AuthedDashboardSettingsRoute: typeof AuthedDashboardSettingsRouteWithChildren
   AuthedDashboardStatsRoute: typeof AuthedDashboardStatsRoute
+  AuthedDashboardTagsRoute: typeof AuthedDashboardTagsRoute
   AuthedDashboardIndexRoute: typeof AuthedDashboardIndexRoute
   AuthedDashboardDomainsDomainIdStatsRoute: typeof AuthedDashboardDomainsDomainIdStatsRoute
   AuthedDashboardLinksLinkIdStatsRoute: typeof AuthedDashboardLinksLinkIdStatsRoute
 }
 
 const AuthedDashboardRouteChildren: AuthedDashboardRouteChildren = {
+  AuthedDashboardLinksRoute: AuthedDashboardLinksRoute,
   AuthedDashboardSettingsRoute: AuthedDashboardSettingsRouteWithChildren,
   AuthedDashboardStatsRoute: AuthedDashboardStatsRoute,
+  AuthedDashboardTagsRoute: AuthedDashboardTagsRoute,
   AuthedDashboardIndexRoute: AuthedDashboardIndexRoute,
   AuthedDashboardDomainsDomainIdStatsRoute:
     AuthedDashboardDomainsDomainIdStatsRoute,
