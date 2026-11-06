@@ -1,32 +1,13 @@
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@dirstack/ui/menu"
 import { NavButton, NavButtonSkeleton, NavIdentity } from "@dirstack/ui/nav-button"
 import { ThemeSelect } from "@dirstack/ui/theme"
-import { getErrorMessage } from "@dirstack/utils"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useNavigate } from "@tanstack/react-router"
-import { toast } from "sonner"
+import { useQuery } from "@tanstack/react-query"
 import { ChevronsUpDownIcon, LogoutIcon } from "~/web/components/icons"
-import { authClient, sessionQuery } from "~/web/lib/auth"
+import { sessionQuery, signOut } from "~/web/lib/auth"
 
 /** The account menu: who is signed in, the theme and sign out. */
 export function UserMenu() {
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
   const { data: session } = useQuery(sessionQuery)
-
-  async function signOut() {
-    const { error } = await authClient.signOut()
-
-    if (error) {
-      toast.error(getErrorMessage(error))
-      return
-    }
-
-    // The session goes first, so the page guard lets the user leave before the cache empties.
-    queryClient.setQueryData(sessionQuery.queryKey, null)
-    await navigate({ to: "/sign-in" })
-    queryClient.clear()
-  }
 
   if (!session) {
     return <NavButtonSkeleton />
