@@ -5,13 +5,19 @@ import { z } from "zod"
 import {
   type Access,
   accessProcedure,
-  createTextSchema,
   isForeignKeyConflict,
   isUniqueConflict,
   requireAccess,
   requireDomainAccess,
   workspaceInput,
 } from "~/server/rpc/procedures"
+import {
+  createTextSchema,
+  destinationSchema,
+  LINK_NOTES_MAX_LENGTH,
+  LINK_TITLE_MAX_LENGTH,
+  slugSchema,
+} from "~/shared/links"
 
 const MAX_PAGE_SIZE = 100
 const GENERATED_SLUG_LENGTH = 7
@@ -45,38 +51,8 @@ const SHARED_DOMAIN_RESERVED_SLUGS = new Set([
   "sitemap.xml",
 ])
 
-// A slug with a `.` or `..` segment could never match, because URL parsing removes those segments.
-export const slugSchema = z
-  .string()
-  .max(255)
-  .regex(
-    /^[\p{L}\p{N}_.~-]+(\/[\p{L}\p{N}_.~-]+)*$/u,
-    "Use letters, numbers, `-`, `_`, `.`, `~` and single inner slashes.",
-  )
-  .refine(
-    slug => slug.split("/").every(segment => segment !== "." && segment !== ".."),
-    "A slug cannot have `.` or `..` as a path segment.",
-  )
-  // A redirect here could answer a certificate challenge for the domain.
-  .refine(
-    slug => slug.split("/")[0]?.toLowerCase() !== ".well-known",
-    "A slug cannot start with `.well-known`.",
-  )
-
-// The transform stores what the redirect sends, and removes characters that URL parsing drops.
-export const destinationSchema = z
-  .url({ protocol: /^https?$/ })
-  .max(4096)
-  // Credentials let a link show a trusted name, as in `https://bank.com@evil.com`.
-  .refine(url => {
-    const parsed = URL.parse(url)
-
-    return !parsed?.username && !parsed?.password
-  }, "Remove the username and password from the URL.")
-  .transform(url => new URL(url).href)
-
-export const titleSchema = createTextSchema(200).nullable()
-export const notesSchema = createTextSchema(2000).nullable()
+export const titleSchema = createTextSchema(LINK_TITLE_MAX_LENGTH).nullable()
+export const notesSchema = createTextSchema(LINK_NOTES_MAX_LENGTH).nullable()
 
 const tagIdsSchema = z
   .array(z.uuid())
@@ -116,7 +92,27 @@ function createSharedSlugError() {
 }
 
 function serializeLink({ domain, tags, ...link }: LinkWithRelations) {
-  return { ...link, hostname: domain.hostname, tags: tags.map(({ tag }) => tag) }
+  return {
+    ...link,
+    hostname: domain.hostname,
+    isSharedDomain: domain.shared,
+    tags: tags.map(({ tag }) => tag),
+  }
+}
+
+/**
+ * Counts each link's lifetime clicks in one query: its imported total plus its recorded clicks.
+ * Bots are recorded but never counted.
+ */
+async function countLinkClicks(db: Prisma.TransactionClient, links: LinkWithRelations[]) {
+  const rows = await db.click.groupBy({
+    by: ["linkId"],
+    where: { linkId: { in: links.map(link => link.id) }, isBot: false },
+    _count: { _all: true },
+  })
+  const recordedClicks = new Map(rows.map(row => [row.linkId, row._count._all]))
+
+  return links.map(link => link.importedClicks + (recordedClicks.get(link.id) ?? 0))
 }
 
 /** Loads a link in the workspace. Another workspace's link looks the same as a missing one. */
@@ -246,9 +242,10 @@ const list = accessProcedure
       take: limit + 1,
     })
     const page = links.slice(0, limit)
+    const clicks = await countLinkClicks(context.db, page)
 
     return {
-      links: page.map(serializeLink),
+      links: page.map((link, index) => ({ ...serializeLink(link), clicks: clicks[index] ?? 0 })),
       nextCursor: links.length > limit ? (page.at(-1)?.id ?? null) : null,
     }
   })

@@ -22,6 +22,8 @@ interface ConfirmDialogProps<Item> {
   tone?: ButtonProps["tone"]
   onClose: () => void
   onConfirm: (item: Item) => Promise<unknown>
+  /** Runs after a failure. Answering true closes the dialog, because the question no longer holds. */
+  onFailure?: (error: unknown) => Promise<boolean>
 }
 
 /** Asks before a change to one row. A failure stays in a toast, and the dialog stays open. */
@@ -33,6 +35,7 @@ export function ConfirmDialog<Item>({
   tone = "danger",
   onClose,
   onConfirm,
+  onFailure,
 }: ConfirmDialogProps<Item>) {
   // The row stays in the dialog through its closing animation.
   const shown = useDialogValue(item)
@@ -50,6 +53,10 @@ export function ConfirmDialog<Item>({
       onClose()
     } catch (error) {
       toast.error(getErrorMessage(error))
+
+      if (await onFailure?.(error)) {
+        onClose()
+      }
     } finally {
       setIsPending(false)
     }

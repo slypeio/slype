@@ -1,0 +1,139 @@
+import { describe, expect, it } from "bun:test"
+import { type AnyFormApi, FieldApi, FormApi } from "@tanstack/react-form"
+import { z } from "zod"
+import { getFormOptions, setFieldError, submit } from "~/web/lib/forms"
+
+const schema = z.object({ name: z.string().min(1, "Enter a name.") })
+
+/** A form whose request runs `attempt`, with one mounted field as the dashboard has. */
+function createForm(attempt: (form: AnyFormApi) => void, name = "acme") {
+  const requests: string[] = []
+
+  const form = new FormApi(
+    getFormOptions({
+      defaultValues: { name },
+      validators: { onDynamic: schema },
+      onSubmit: ({ value, formApi }: { value: { name: string }; formApi: AnyFormApi }) => {
+        return submit(formApi, async () => {
+          requests.push(value.name)
+          attempt(formApi)
+        })
+      },
+    }),
+  )
+
+  form.mount()
+
+  const field = new FieldApi({ form, name: "name" })
+
+  field.mount()
+
+  /** Submits the way `Form` from `@dirstack/ui` does. */
+  async function press() {
+    await form.validate("submit")
+    await form.handleSubmit()
+  }
+
+  return { field, form, press, requests }
+}
+
+describe("getFormOptions", () => {
+  it("should send the same values again after a form error", async () => {
+    const { form, press, requests } = createForm(() => {
+      throw new Error("Server down")
+    })
+
+    await press()
+    expect(String(form.state.errorMap.onSubmit)).toBe("Server down")
+
+    await press()
+    await press()
+
+    expect(requests).toEqual(["acme", "acme", "acme"])
+  })
+
+  it("should send the same values again after a field error", async () => {
+    const { press, requests } = createForm(formApi => {
+      setFieldError(formApi, "name", "That name is taken.")
+    })
+
+    await press()
+    await press()
+
+    expect(requests).toHaveLength(2)
+  })
+
+  it("should keep a field error through a blur, so the layout holds still for the click", async () => {
+    const { field, press, requests } = createForm(formApi => {
+      setFieldError(formApi, "name", "That name is taken.")
+    })
+
+    await press()
+    field.handleBlur()
+
+    expect(field.state.meta.errors).toEqual(["That name is taken."])
+
+    await press()
+
+    expect(requests).toHaveLength(2)
+  })
+
+  it("should clear a field error when the value changes", async () => {
+    const { field, press } = createForm(formApi => {
+      setFieldError(formApi, "name", "That name is taken.")
+    })
+
+    await press()
+    field.handleChange("other")
+
+    expect(field.state.meta.errors).toEqual([])
+  })
+
+  it("should clear the old error when a resubmit succeeds", async () => {
+    let shouldFail = true
+
+    const { form, press, requests } = createForm(() => {
+      if (shouldFail) {
+        throw new Error("Server down")
+      }
+    })
+
+    await press()
+    shouldFail = false
+    await press()
+
+    expect(requests).toHaveLength(2)
+    expect(form.state.errorMap.onSubmit).toBeUndefined()
+    expect(form.state.isValid).toBe(true)
+  })
+
+  it("should still refuse values that fail validation", async () => {
+    const { form, press, requests } = createForm(() => undefined, "")
+
+    await press()
+    await press()
+
+    expect(requests).toEqual([])
+    expect(form.state.isValid).toBe(false)
+  })
+
+  it("should keep a form's own submit validator", () => {
+    function onSubmit() {
+      return "Refused"
+    }
+
+    const { validators } = getFormOptions({ validators: { onSubmit } })
+
+    expect(validators.onSubmit === onSubmit).toBe(true)
+  })
+})
+
+describe("submit", () => {
+  it("should not reject when the request fails", async () => {
+    const { press } = createForm(() => {
+      throw new Error("Server down")
+    })
+
+    expect(press()).resolves.toBeUndefined()
+  })
+})
