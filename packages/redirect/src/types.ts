@@ -39,6 +39,15 @@ export interface ClickStorage {
   record(click: ClickEvent): void | Promise<void>
 }
 
+/**
+ * Finds the country a request came from. It takes the request, so the IP address stays inside the
+ * adapter and never reaches a click. A Worker can read the country its platform already resolved.
+ * It returns an uppercase ISO 3166-1 alpha-2 code, or null when the country is unknown.
+ */
+export interface CountryLookup {
+  findCountry(request: Request): string | null
+}
+
 /** Connects a hostname to the server that terminates its TLS. */
 export interface DomainSetup {
   addDomain(hostname: string): Promise<void>

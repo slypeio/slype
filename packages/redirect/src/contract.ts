@@ -322,6 +322,41 @@ export function runRedirectContract(createHarness: () => Promise<ContractHarness
         ])
       })
 
+      it("should store the details a request gives about its visitor", async () => {
+        const domain = await createVerifiedDomain()
+        await harness.createLink({
+          domain,
+          slug: "details",
+          destination: "https://acme.com/details",
+        })
+
+        await request(domain.hostname, "/details", {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
+          },
+        })
+
+        expect(await harness.listClicks(domain.id)).toMatchObject([
+          { device: "desktop", browser: "Firefox", isBot: false },
+        ])
+      })
+
+      it("should store a bot's click with the bot flag", async () => {
+        const domain = await createVerifiedDomain()
+        await harness.createLink({
+          domain,
+          slug: "crawled",
+          destination: "https://acme.com/crawled",
+        })
+
+        const response = await request(domain.hostname, "/crawled", {
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" },
+        })
+
+        expect(response.status).toBe(302)
+        expect(await harness.listClicks(domain.id)).toMatchObject([{ isBot: true }])
+      })
+
       it("should send the root path to the root URL and record a root click", async () => {
         const domain = await createVerifiedDomain({ rootUrl: "https://acme.com/" })
 

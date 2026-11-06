@@ -1,4 +1,4 @@
-import type { Hono } from "hono"
+import { getIPFromHeader } from "@better-auth/core/utils/ip"
 
 const FORWARDED_HEADER = "x-forwarded-for"
 
@@ -6,17 +6,22 @@ interface PeerSource {
   requestIP(request: Request): { address: string } | null
 }
 
+interface Fetchable {
+  fetch(request: Request): Response | Promise<Response>
+}
+
 /**
- * Wraps the app for `Bun.serve`, so `better-auth` rate limits by the real client. It reads
- * `x-forwarded-for`, which any client can send, so this sets the header from the TCP peer.
+ * Wraps a handler for `Bun.serve`, so it sees the real client. `better-auth` rate limits by
+ * `x-forwarded-for` and the country lookup reads it. Any client can send that header, so this sets
+ * it from the TCP peer.
  *
  * With no trusted proxy, the peer replaces the header. With one, the peer is appended, and
- * `better-auth` walks the chain from the right past `trustedProxies`. A client that reaches the
- * app directly is then still the first untrusted hop, whatever it sent.
+ * `getClientIp` walks the chain from the right past `trustedProxies`, as `better-auth` does. A client
+ * that reaches the app directly is then still the first untrusted hop, whatever it sent.
  *
  * The address stays in this request and the in-memory rate limiter, and is never stored.
  */
-export function createFetch(app: Hono, trustedProxies: string[]) {
+export function createFetch(handler: Fetchable, trustedProxies: string[]) {
   return function fetch(request: Request, server: PeerSource) {
     const peer = server.requestIP(request)?.address
     const forwarded = request.headers.get(FORWARDED_HEADER)
@@ -29,6 +34,17 @@ export function createFetch(app: Hono, trustedProxies: string[]) {
       request.headers.set(FORWARDED_HEADER, peer)
     }
 
-    return app.fetch(request)
+    return handler.fetch(request)
   }
+}
+
+/**
+ * Reads the client address from a request that passed through `createFetch`, with the code
+ * `better-auth` uses for its rate limit. Returns null when no address can be trusted. An IPv6
+ * address comes back cut to its /64 network.
+ */
+export function getClientIp(headers: Headers, trustedProxies: string[]) {
+  const forwarded = headers.get(FORWARDED_HEADER)
+
+  return forwarded ? getIPFromHeader(forwarded, { trustedProxies }) : null
 }
