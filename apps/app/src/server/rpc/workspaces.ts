@@ -1,7 +1,11 @@
 import { ORPCError } from "@orpc/server"
-import { Prisma } from "@wend/database/client"
 import { z } from "zod"
-import { authedProcedure, requireRole, workspaceInput } from "~/server/rpc/procedures"
+import {
+  authedProcedure,
+  isUniqueConflict,
+  requireRole,
+  workspaceInput,
+} from "~/server/rpc/procedures"
 
 const nameSchema = z.string().trim().min(1).max(100)
 
@@ -11,10 +15,6 @@ const slugSchema = z
   .min(2)
   .max(48)
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single hyphens.")
-
-function isUniqueConflict(error: unknown) {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
-}
 
 const list = authedProcedure.handler(async ({ context }) => {
   const memberships = await context.db.membership.findMany({

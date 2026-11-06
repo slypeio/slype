@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { createClient } from "@wend/database/client"
+import { createPostgresLinkLookup } from "@wend/redirect/postgres"
 import { createApp } from "~/server/app"
 import { createAuth } from "~/server/auth"
 
@@ -10,7 +11,7 @@ const auth = createAuth({
   secret: "test-secret-that-is-long-enough-to-pass",
   baseURL: "http://localhost:6773",
 })
-const app = createApp({ db, auth })
+const app = createApp({ db, auth, linkLookup: createPostgresLinkLookup(db) })
 
 describe("GET /api/health", () => {
   it("answers 200 with an ok status", async () => {

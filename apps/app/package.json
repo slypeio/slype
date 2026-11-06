@@ -10,6 +10,7 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@orpc/openapi": "1.16.2",
     "@orpc/server": "1.16.2",
     "@wend/database": "workspace:*",
     "@wend/redirect": "workspace:*",

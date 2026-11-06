@@ -1,23 +1,27 @@
+import { OpenAPIHandler } from "@orpc/openapi/fetch"
 import { onError, ORPCError } from "@orpc/server"
 import { RPCHandler } from "@orpc/server/fetch"
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
 import { Hono } from "hono"
 import type { Context } from "~/server/rpc/procedures"
-import { appRouter } from "~/server/rpc/router"
+import { appRouter, restRouter } from "~/server/rpc/router"
 
-export function createApp({ db, auth }: Omit<Context, "headers">) {
+// A refusal is an answer, so only unexpected failures reach the log.
+function logUnexpectedError(error: unknown) {
+  if (!(error instanceof ORPCError) || error.status >= 500) {
+    console.error(error)
+  }
+}
+
+export function createApp({ db, auth, linkLookup }: Omit<Context, "headers">) {
   const app = new Hono()
 
   const rpcHandler = new RPCHandler(appRouter, {
     plugins: [new SimpleCsrfProtectionHandlerPlugin()],
-    interceptors: [
-      onError(error => {
-        // A refusal is an answer, so only unexpected failures reach the log.
-        if (!(error instanceof ORPCError) || error.status >= 500) {
-          console.error(error)
-        }
-      }),
-    ],
+    interceptors: [onError(logUnexpectedError)],
+  })
+  const restHandler = new OpenAPIHandler(restRouter, {
+    interceptors: [onError(logUnexpectedError)],
   })
 
   // Liveness only: the process is up and serving. It checks no dependency.
@@ -30,10 +34,29 @@ export function createApp({ db, auth }: Omit<Context, "headers">) {
   app.all("/api/rpc/*", async context => {
     const { matched, response } = await rpcHandler.handle(context.req.raw, {
       prefix: "/api/rpc",
-      context: { db, auth, headers: context.req.raw.headers },
+      context: { db, auth, linkLookup, headers: context.req.raw.headers },
     })
 
     return matched ? response : context.notFound()
+  })
+
+  app.all("/api/v1/*", async context => {
+    // This API has no CSRF check, so a browser's cookie must not sign a request in.
+    const headers = new Headers(context.req.raw.headers)
+    headers.delete("cookie")
+
+    const { matched, response } = await restHandler.handle(context.req.raw, {
+      prefix: "/api/v1",
+      context: { db, auth, linkLookup, headers, apiKeyOnly: true },
+    })
+
+    if (matched) {
+      return response
+    }
+
+    const error = new ORPCError("NOT_FOUND", { message: "That API path does not exist." })
+
+    return context.json(error.toJSON(), 404)
   })
 
   return app
