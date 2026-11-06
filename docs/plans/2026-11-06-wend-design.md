@@ -1,0 +1,150 @@
+# Wend design
+
+Status: approved on 2026-11-06.
+
+## Product
+
+Wend is an open source link shortener with self-hosting as the first-class option, and a paid cloud version. It connects many custom domains to one workspace and has a modern dashboard built with `@dirstack/ui`.
+
+The pitch is one Docker container plus Postgres. Dub's self-hosting guide depends on Vercel, Upstash, Tinybird and hosted MySQL, and it does not support Docker. `Shlink` has the features but a weak interface.
+
+The first user is Piotr: 3 Dub workspaces, 5 domains, 344 links and 182,880 lifetime clicks. Those links use redirects, tags and click counts only. Dub owns `git.new`, so its 2 links (142 clicks) stay behind and 342 links on 4 domains move.
+
+## Licensing and distribution
+
+- AGPLv3, with every feature open. Cloud sells hosting only.
+- A contributor agreement from day one, so relicensing stays possible.
+- `@dirstack/ui` must be public under an open license before self-hosters can build from source. It is currently `private` inside the Highseat repo.
+- No code is copied from Dub.
+
+## Version 1 scope
+
+- Workspaces, roles and API keys limited by scope or domain
+- Multiple custom domains, with per-domain root and 404 URLs
+- Links, tags, bulk edit, QR codes and a UTM builder
+- Click stats with bot filtering
+- Dead link alerts, the main differentiator
+- Importers: Dub first, then Bitly and `Shlink`
+- Full data export, which also imports into a self-hosted instance
+- REST API
+
+Later: geo and device targeting, passwords, expiry, conversion tracking and webhooks.
+
+## Stack
+
+Hono, oRPC, Prisma, `better-auth`, Postgres and React, matching Highseat. Bun is the runtime and package manager.
+
+## Architecture
+
+```
+packages/redirect   Shared redirect handler with no Cloudflare imports
+apps/app            Bun server, the only thing in the Docker image
+apps/edge           Cloudflare Worker, deployed only for cloud
+```
+
+Three interfaces cover the differences between self-hosting and cloud:
+
+| Interface | Self-hosted | Cloud |
+|---|---|---|
+| Link lookup | Postgres with an in-memory cache | Cloudflare KV, falling back to the app |
+| Click storage | Batched inserts into Postgres | Cloudflare Queues into the app, stored in Postgres or ClickHouse |
+| Domain setup | Caddy on-demand TLS | Cloudflare for SaaS |
+
+Self-hosting is the default. A fresh install needs only `DATABASE_URL` and the app's own secrets. Self-hosters need no Cloudflare account. `apps/edge` stays public so advanced self-hosters can deploy it.
+
+Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before building.
+
+## Data model
+
+- `Workspace`: name, slug, plan
+- `Membership`: user, workspace, role (owner, admin or member)
+- `Domain`: hostname, verification status, root URL, 404 URL, `shared` flag
+- `Link`: domain, slug, destination, title, notes, status (`active`, `archived` or `blocked`), `importedClicks`
+- `Tag` and `LinkTag`: tags belong to a workspace
+- `ApiKey`: hashed key, scopes, optional domain limit
+- `Click`: optional link, domain, time, country, device, browser, referrer, bot flag
+- `LinkCheck`: dead link scan results
+- `AbuseReport`: cloud report form only
+- `Outbox`: pending changes to copy to KV
+
+`better-auth` owns the user and session tables.
+
+Slugs are unique per domain and case-insensitive. The importer flags collisions. Root URLs live on `Domain`, and root clicks are `Click` rows with no link. Raw IP addresses are never stored: the app uses the IP for country lookup, then drops it. A daily rollup table waits until there is a real need.
+
+## Flows
+
+### Redirect
+
+1. Look up host and slug.
+2. Return 302 for an active link. Do not use 301, because browsers cache it.
+3. Record the click after the response.
+4. Send a missing slug to the domain's 404 URL, and the root path to its root URL.
+5. Return 410 for a blocked link, with no link to the destination.
+
+### Link write
+
+1. Validate the link. In cloud, scan the destination with Google Web Risk. Self-hosters can add their own key, and scanning is off by default.
+2. Save the link and an `Outbox` row in one transaction.
+3. A job copies the change to KV and retries on failure.
+
+## Failure handling
+
+| Failure | Behavior |
+|---|---|
+| App or database down, cloud | The Worker serves from KV, and clicks wait in the queue |
+| App down, self-hosted | Links stop until the app returns, unless `apps/edge` is deployed |
+| Database down, self-hosted | Cached links work, unbuffered clicks are lost, uncached links return 503 |
+| KV miss | The Worker asks the app |
+| Web Risk down | Shared domain creation fails. Custom domain creation proceeds and rescans later |
+| DNS removed from a domain | The domain returns to `pending` and the owner gets an alert |
+| Plan cap exceeded | Redirects and tracking continue, and the dashboard asks for an upgrade |
+| Dead link check fails | An alert needs two failed checks. `403` and `429` count as unknown |
+
+## Cloud plans
+
+There is no free cloud plan. Self-hosting is the free option. Cloud has a 14-day trial.
+
+Pricing:
+
+| Plan | Price per month | Domains | Clicks per month | Users |
+|---|---|---|---|---|
+| Pro | $19 | 5 | 50,000 | 3 |
+| Team | $49 | 25 | 250,000 | 10 |
+
+Links are unlimited on both plans. Redirects keep working past the cap.
+
+## Cancellation
+
+Days count from the end of the paid period.
+
+| Day | What happens |
+|---|---|
+| 0 | The workspace goes read-only. Redirects work, tracking stops, export stays available |
+| 14 | Domains disconnect and links stop. Visitors see a plain "link unavailable" page |
+| 30 | All workspace data is deleted. Paying before this date restores everything |
+
+- Failed payment: service stays normal for 14 days while Stripe retries. The table above then starts, so links stop at day 28.
+- Unpaid trial: links stop at once, and data is deleted at day 30.
+- Shared domain: same timeline. Slugs on that domain are never reused.
+
+## Abuse
+
+Customers bring their own domains. One shared short domain exists for paid plans only, on a separate registered domain.
+
+- Scan destinations with Google Web Risk at creation and again later. The free Safe Browsing API bans commercial use. Do not call `computeDiff`, because it moves `uris.search` calls to the $50 per 1,000 rate.
+- Block nested shorteners.
+- Run a public report form, and handle phishing reports the same day.
+- Get legal advice on Digital Services Act duties for a Polish company. They probably apply to customer domains too.
+
+## Testing
+
+- One contract test suite runs against both the Postgres and KV adapters.
+- CI starts the Docker image with no Cloudflare env vars, creates a link and follows its redirect.
+- Importer tests use Dub fixtures, including slug collisions.
+- A load test covers the redirect path before launch.
+
+## Open items
+
+- Copy root URL targets from the Dub dashboard, because the API did not return them
+- Check whether any apps create links through the Dub API
+- Export Dub click history if it should be kept
