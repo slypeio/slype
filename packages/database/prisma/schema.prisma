@@ -40,6 +40,70 @@ enum OutboxAction {
   delete
 }
 
+// `better-auth` owns User, Session, Account and Verification. Their field names follow its schema.
+model User {
+  id            String   @id @default(uuid(7))
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions    Session[]
+  accounts    Account[]
+  memberships Membership[]
+}
+
+model Session {
+  id                String   @id @default(uuid(7))
+  userId            String
+  token             String   @unique
+  expiresAt         DateTime
+  ipAddress         String? // Required by `better-auth`, and always null: raw IP addresses are never stored.
+  userAgent         String?
+  activeWorkspaceId String? // The workspace this browser last switched to.
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeWorkspace Workspace? @relation(fields: [activeWorkspaceId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([activeWorkspaceId])
+}
+
+model Account {
+  id                    String    @id @default(uuid(7))
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(uuid(7))
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
 model Workspace {
   id        String         @id @default(uuid(7))
   name      String
@@ -53,15 +117,17 @@ model Workspace {
   links       Link[]
   tags        Tag[]
   apiKeys     ApiKey[]
+  sessions    Session[]
 }
 
 model Membership {
   id          String         @id @default(uuid(7))
-  userId      String // References the user table, which `better-auth` owns.
+  userId      String
   workspaceId String
   role        MembershipRole @default(member)
   createdAt   DateTime       @default(now())
 
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, userId])

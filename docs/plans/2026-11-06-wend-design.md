@@ -67,7 +67,7 @@ Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before bu
 - `AbuseReport`: cloud report form only
 - `Outbox`: pending changes to copy to KV
 
-`better-auth` owns the user and session tables.
+`better-auth` owns the user, session, account and verification tables. Sign-up uses email and password with no verification step, so a self-hosted instance needs no email provider. `Session` adds `activeWorkspaceId`, the workspace that browser last switched to. Its `ipAddress` column exists because `better-auth` writes to it, and a hook keeps it null.
 
 `Link` has its own workspace, because a shared domain holds links from many workspaces. `Domain.workspaceId` is null only on a shared domain, and a database check enforces that. `importedClicks` holds lifetime totals from another service: link clicks on `Link` and root clicks on `Domain`.
 
@@ -78,7 +78,7 @@ Delete rules:
 - Deleting a link removes its clicks, tag assignments and link checks. Keeping those clicks with no link would turn them into root clicks.
 - Deleting a link keeps its abuse reports and clears their link.
 
-Slugs are unique per domain and case-insensitive. The importer flags collisions. Root URLs live on `Domain`, and root clicks are `Click` rows with no link. Raw IP addresses are never stored: the app uses the IP for country lookup, then drops it. A daily rollup table waits until there is a real need.
+Slugs are unique per domain and case-insensitive. The importer flags collisions. Root URLs live on `Domain`, and root clicks are `Click` rows with no link. Raw IP addresses are never stored: the app uses the IP for country lookup, then drops it. Rate limiting also holds the IP in memory until the entry is pruned, and it never reaches the database. A daily rollup table waits until there is a real need.
 
 ## Flows
 
