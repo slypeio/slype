@@ -1,9 +1,8 @@
 import { Button } from "@dirstack/ui/button"
 import { Card } from "@dirstack/ui/card"
-import { useDialogValue } from "@dirstack/ui/dialog"
 import { EmptyState } from "@dirstack/ui/empty-state"
 import { SectionHeader } from "@dirstack/ui/section-header"
-import { formatDate, getErrorMessage } from "@dirstack/utils"
+import { formatDate } from "@dirstack/utils"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useState } from "react"
@@ -13,7 +12,9 @@ import { KeyIcon, PlusIcon } from "~/web/components/icons"
 import { ConfirmDialog } from "~/web/components/settings/confirm-dialog"
 import { NewApiKeyDialog } from "~/web/components/settings/new-api-key-dialog"
 import { orpc } from "~/web/lib/api"
+import { getApiKeysQuery } from "~/web/lib/api-key-queries"
 import { getDomainsQuery } from "~/web/lib/domain-queries"
+import { getKeyLimitLabel } from "~/web/lib/domains"
 import { useActiveWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/api-keys")({
@@ -27,37 +28,18 @@ interface KeyToRevoke {
 
 function ApiKeysList() {
   const workspace = useActiveWorkspace()
-  const options = orpc.apiKeys.list.queryOptions({ input: { workspaceId: workspace.id } })
+  const options = getApiKeysQuery(workspace.id)
   const { data: apiKeys } = useSuspenseQuery(options)
   const { data: domains } = useSuspenseQuery(getDomainsQuery(workspace.id))
   const queryClient = useQueryClient()
   const revoke = useMutation(orpc.apiKeys.revoke.mutationOptions())
   const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [keyToRevoke, setKeyToRevoke] = useState<KeyToRevoke>()
-  const shownKeyToRevoke = useDialogValue(keyToRevoke)
+  const [keyToRevoke, setKeyToRevoke] = useState<KeyToRevoke | null>(null)
 
-  function getLimitLabel(domainId: string | null) {
-    const hostname = domains.find(({ id }) => id === domainId)?.hostname
-
-    return hostname ?? "All domains"
-  }
-
-  function handleRevoke() {
-    if (!keyToRevoke) {
-      return
-    }
-
-    revoke.mutate(
-      { workspaceId: workspace.id, apiKeyId: keyToRevoke.id },
-      {
-        onSuccess: async () => {
-          setKeyToRevoke(undefined)
-          await queryClient.invalidateQueries({ queryKey: options.queryKey })
-          toast.success("API key revoked")
-        },
-        onError: error => toast.error(getErrorMessage(error)),
-      },
-    )
+  async function handleRevoke({ id }: KeyToRevoke) {
+    await revoke.mutateAsync({ workspaceId: workspace.id, apiKeyId: id })
+    await queryClient.invalidateQueries({ queryKey: options.queryKey })
+    toast.success("API key revoked")
   }
 
   const newKeyButton = (
@@ -94,7 +76,8 @@ function ApiKeysList() {
                   {apiKey.scopes.join(", ")}
                 </span>
                 <span className="truncate text-ink-muted text-xs">
-                  {getLimitLabel(apiKey.domainId)}, created {formatDate(apiKey.createdAt)}
+                  {getKeyLimitLabel(apiKey.domainId, domains)}, created{" "}
+                  {formatDate(apiKey.createdAt)}
                   {apiKey.createdBy && ` by ${apiKey.createdBy.name}`}
                 </span>
               </div>
@@ -110,12 +93,13 @@ function ApiKeysList() {
       <NewApiKeyDialog open={isDialogOpen} onOpenChange={setIsDialogOpen} />
 
       <ConfirmDialog
-        open={!!keyToRevoke}
-        title={`Revoke ${shownKeyToRevoke?.name ?? "API key"}`}
-        description="Anything that uses this key stops working at once. You can't undo this."
-        confirmLabel="Revoke API key"
-        isPending={revoke.isPending}
-        onOpenChange={open => !open && setKeyToRevoke(undefined)}
+        item={keyToRevoke}
+        title="Revoke API key"
+        description={({ name }) =>
+          `Anything that uses ${name} stops working at once. You can't undo this.`
+        }
+        action="Revoke API key"
+        onClose={() => setKeyToRevoke(null)}
         onConfirm={handleRevoke}
       />
     </>

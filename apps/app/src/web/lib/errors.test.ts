@@ -4,6 +4,8 @@ import {
   getApiErrorMessage,
   getTakeoverRecord,
   isConflict,
+  isForbidden,
+  isRecordMissing,
   isRetryable,
   isSessionExpired,
 } from "~/web/lib/errors"
@@ -81,5 +83,24 @@ describe("getTakeoverRecord", () => {
     const error = new ORPCError("FORBIDDEN", { data: { record } })
 
     expect(getTakeoverRecord(error)).toBeUndefined()
+  })
+})
+
+describe("isForbidden", () => {
+  it("should match a 403 answer only", () => {
+    expect(isForbidden(new ORPCError("FORBIDDEN"))).toBe(true)
+    expect(isForbidden(new ORPCError("UNAUTHORIZED"))).toBe(false)
+    expect(isForbidden(new Error("Network down"))).toBe(false)
+  })
+})
+
+describe("isRecordMissing", () => {
+  it("should match a missing record and an ID that fails validation", () => {
+    expect(isRecordMissing(new ORPCError("NOT_FOUND"))).toBe(true)
+    expect(isRecordMissing(new ORPCError("BAD_REQUEST"))).toBe(true)
+  })
+
+  it("should leave other failures to the error page", () => {
+    expect(isRecordMissing(new ORPCError("INTERNAL_SERVER_ERROR"))).toBe(false)
   })
 })

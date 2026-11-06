@@ -9,7 +9,7 @@ import { AuthPage } from "~/web/components/auth-page"
 import { orpc } from "~/web/lib/api"
 import { sessionQuery, signOut } from "~/web/lib/auth"
 import { getApiErrorMessage } from "~/web/lib/errors"
-import { ROLE_LABELS } from "~/web/lib/members"
+import { getRoleWithArticle } from "~/web/lib/members"
 
 export const Route = createFileRoute("/_authed/invite/$token")({
   component: InvitePage,
@@ -76,7 +76,7 @@ function InvitePage() {
           description={
             invite.data.isMember
               ? "This link adds nothing to your account, and your role stays the same."
-              : `${invite.data.inviterName} invited you as ${ROLE_LABELS[invite.data.role].toLowerCase()}.`
+              : `${invite.data.inviterName} invited you as ${getRoleWithArticle(invite.data.role)}.`
           }
           footer={accountFooter}
         >

@@ -44,7 +44,8 @@ function SettingsLayout() {
       </header>
 
       <Suspense fallback={<Skeleton className="h-48 rounded-lg" />}>
-        <Outlet />
+        {/* The key clears a page that failed on a role the caller no longer holds. */}
+        <Outlet key={workspace.role} />
       </Suspense>
     </Page>
   )

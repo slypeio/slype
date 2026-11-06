@@ -16,6 +16,7 @@ import { toast } from "sonner"
 import { z } from "zod"
 import { submit, useAppForm } from "~/web/components/form"
 import { orpc } from "~/web/lib/api"
+import { getApiKeysQuery } from "~/web/lib/api-key-queries"
 import { getDomainsQuery } from "~/web/lib/domain-queries"
 import { isHostnameConfirmed } from "~/web/lib/domains"
 import { useActiveWorkspace } from "~/web/lib/workspaces"
@@ -61,7 +62,11 @@ function DeleteDomainForm({ domain }: DeleteDomainFormProps) {
           confirmHostname: value.confirmHostname,
         })
 
-        await queryClient.invalidateQueries({ queryKey: getDomainsQuery(workspace.id).queryKey })
+        // The delete also removes the API keys limited to this domain.
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: getDomainsQuery(workspace.id).queryKey }),
+          queryClient.invalidateQueries({ queryKey: getApiKeysQuery(workspace.id).queryKey }),
+        ])
         toast.success("Domain deleted")
         await navigate({ to: "/settings/domains" })
       })
