@@ -1,0 +1,84 @@
+import { ORPCError } from "@orpc/server"
+import { z } from "zod"
+import { API_KEY_SCOPES, generateApiKey, hashApiKey } from "~/server/api-keys"
+import {
+  authedProcedure,
+  createTextSchema,
+  requireRole,
+  workspaceInput,
+} from "~/server/rpc/procedures"
+
+// These procedures take a session only, so a leaked key can never create a wider one.
+
+const apiKeyFields = {
+  id: true,
+  name: true,
+  scopes: true,
+  domainId: true,
+  createdAt: true,
+} as const
+
+const list = authedProcedure
+  .input(workspaceInput)
+  .use(requireRole("admin"))
+  .handler(({ context }) => {
+    return context.db.apiKey.findMany({
+      where: { workspaceId: context.workspace.id },
+      select: apiKeyFields,
+      orderBy: { id: "desc" },
+    })
+  })
+
+const create = authedProcedure
+  .input(
+    workspaceInput.extend({
+      name: createTextSchema(100),
+      scopes: z.array(z.enum(API_KEY_SCOPES)).min(1),
+      domainId: z.uuid().optional(),
+    }),
+  )
+  .use(requireRole("admin"))
+  .handler(async ({ context, input }) => {
+    const { domainId, name, scopes } = input
+
+    if (domainId) {
+      // A shared domain has no workspace, so it fails here too.
+      const domain = await context.db.domain.findFirst({
+        where: { id: domainId, workspaceId: context.workspace.id },
+      })
+
+      if (!domain) {
+        throw new ORPCError("FORBIDDEN", { message: "That domain is not in this workspace." })
+      }
+    }
+
+    const key = generateApiKey()
+    const apiKey = await context.db.apiKey.create({
+      data: {
+        workspaceId: context.workspace.id,
+        domainId,
+        name,
+        scopes: [...new Set(scopes)],
+        hashedKey: hashApiKey(key),
+      },
+      select: apiKeyFields,
+    })
+
+    // The only time the key leaves the server. The database holds its hash.
+    return { ...apiKey, key }
+  })
+
+const revoke = authedProcedure
+  .input(workspaceInput.extend({ apiKeyId: z.uuid() }))
+  .use(requireRole("admin"))
+  .handler(async ({ context, input }) => {
+    const { count } = await context.db.apiKey.deleteMany({
+      where: { id: input.apiKeyId, workspaceId: context.workspace.id },
+    })
+
+    if (count === 0) {
+      throw new ORPCError("NOT_FOUND", { message: "That API key does not exist." })
+    }
+  })
+
+export const apiKeysRouter = { list, create, revoke }

@@ -1,0 +1,693 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test"
+import { skipWithoutPostgres } from "@wend/database/test-database"
+import { createTestApp } from "~/server/test-app"
+
+interface LinkBody {
+  id: string
+  slug: string
+  destination: string
+  status: string
+  hostname: string
+  tags: { id: string; name: string }[]
+}
+
+interface LinkPage {
+  links: LinkBody[]
+  nextCursor: string | null
+}
+
+const DESTINATION = "https://acme.com/pricing"
+
+describe.skipIf(skipWithoutPostgres)("links", () => {
+  let testApp: Awaited<ReturnType<typeof createTestApp>>
+
+  beforeAll(async () => {
+    testApp = await createTestApp()
+  }, 60_000)
+
+  afterAll(async () => {
+    await testApp?.drop()
+  })
+
+  /** A workspace with a domain and a key that has every scope. */
+  async function createSetup() {
+    const owner = await testApp.createOwner()
+    const domain = await testApp.createDomain(owner.workspaceId)
+    const key = await testApp.createKey(owner)
+
+    return { ...owner, domain, key, path: `/workspaces/${owner.workspaceId}` }
+  }
+
+  type Setup = Awaited<ReturnType<typeof createSetup>>
+
+  async function createLink({ key, path, domain }: Setup, body: Record<string, unknown> = {}) {
+    const response = await testApp.rest<LinkBody>("POST", `${path}/links`, {
+      key,
+      body: { domainId: domain.id, destination: DESTINATION, ...body },
+    })
+
+    expect(response.status).toBe(201)
+
+    return response.body
+  }
+
+  async function createTag({ key, path }: Setup, name: string) {
+    const { body } = await testApp.rest<{ id: string }>("POST", `${path}/tags`, {
+      key,
+      body: { name },
+    })
+
+    return body
+  }
+
+  function getOutbox(hostname: string) {
+    return testApp.db.outbox.findMany({ where: { hostname }, orderBy: { id: "asc" } })
+  }
+
+  describe("happy paths", () => {
+    it("should let a script create, edit, tag, archive and list links with an API key", async () => {
+      const setup = await createSetup()
+      const { key, path } = setup
+      const tag = await createTag(setup, "launch")
+
+      const link = await createLink(setup, { slug: "pricing", title: "Pricing" })
+      const edited = await testApp.rest<LinkBody>("PATCH", `${path}/links/${link.id}`, {
+        key,
+        body: { destination: "https://acme.com/plans", title: null },
+      })
+      const tagged = await testApp.rest<LinkBody>("PATCH", `${path}/links/${link.id}`, {
+        key,
+        body: { tagIds: [tag.id] },
+      })
+      const archived = await testApp.rest<LinkBody>("PATCH", `${path}/links/${link.id}`, {
+        key,
+        body: { status: "archived" },
+      })
+      const listed = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
+
+      expect(edited.body).toMatchObject({ destination: "https://acme.com/plans", title: null })
+      expect(tagged.body.tags).toEqual([{ id: tag.id, name: "launch" }])
+      expect(archived.body.status).toBe("archived")
+      expect(listed.body.links).toMatchObject([
+        { id: link.id, status: "archived", tags: [{ name: "launch" }] },
+      ])
+    })
+
+    it("should generate a slug when none is given", async () => {
+      const link = await createLink(await createSetup())
+
+      expect(link.slug).toMatch(/^[a-z0-9]{7}$/)
+    })
+
+    it("should get a link and delete it", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+      const path = `${setup.path}/links/${link.id}`
+
+      const fetched = await testApp.rest("GET", path, { key: setup.key })
+      const deleted = await testApp.rest("DELETE", path, { key: setup.key })
+      const missing = await testApp.rest("GET", path, { key: setup.key })
+
+      expect(fetched.body).toMatchObject({ id: link.id, hostname: setup.domain.hostname })
+      expect(deleted.status).toBe(204)
+      expect(missing.status).toBe(404)
+    })
+
+    it("should work for a signed-in member over oRPC", async () => {
+      const { cookie, workspaceId, domain } = await createSetup()
+
+      const { status, body } = await testApp.call(
+        "links/create",
+        { workspaceId, domainId: domain.id, slug: "docs", destination: DESTINATION },
+        cookie,
+      )
+
+      expect(status).toBe(200)
+      expect(body.slug).toBe("docs")
+    })
+
+    it("should let a workspace create a link on a shared domain", async () => {
+      const setup = await createSetup()
+      const shared = await testApp.createDomain(null, true)
+
+      const link = await createLink(setup, { domainId: shared.id })
+
+      expect(link.hostname).toBe(shared.hostname)
+    })
+
+    it("should filter by status, domain, tag and search", async () => {
+      const setup = await createSetup()
+      const { key, path } = setup
+      const otherDomain = await testApp.createDomain(setup.workspaceId)
+      const tag = await createTag(setup, "launch")
+      const tagged = await createLink(setup, { slug: "Spring-Sale", tagIds: [tag.id] })
+      const elsewhere = await createLink(setup, { domainId: otherDomain.id, title: "Careers" })
+      const archived = await createLink(setup)
+      await testApp.rest("PATCH", `${path}/links/${archived.id}`, {
+        key,
+        body: { status: "archived" },
+      })
+
+      async function getIds(query: string) {
+        const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?${query}`, { key })
+
+        return body.links.map(({ id }) => id)
+      }
+
+      expect(await getIds("status=archived")).toEqual([archived.id])
+      expect(await getIds(`domainId=${otherDomain.id}`)).toEqual([elsewhere.id])
+      expect(await getIds(`tagId=${tag.id}`)).toEqual([tagged.id])
+      expect(await getIds("search=spring-sale")).toEqual([tagged.id])
+      expect(await getIds("search=CAREERS")).toEqual([elsewhere.id])
+    })
+  })
+
+  describe("redirect cache", () => {
+    async function createVerifiedSetup() {
+      const setup = await createSetup()
+      const domain = await testApp.db.domain.update({
+        where: { id: setup.domain.id },
+        data: { verificationStatus: "verified" },
+      })
+
+      return { ...setup, domain }
+    }
+
+    it("should serve a new destination right after an edit", async () => {
+      const setup = await createVerifiedSetup()
+      const link = await createLink(setup, { slug: "pricing" })
+      const cached = await testApp.linkLookup.findLink(setup.domain, "pricing")
+
+      await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+        key: setup.key,
+        body: { destination: "https://acme.com/plans" },
+      })
+      const fresh = await testApp.linkLookup.findLink(setup.domain, "pricing")
+
+      expect(cached?.destination).toBe(DESTINATION)
+      expect(fresh?.destination).toBe("https://acme.com/plans")
+    })
+
+    it("should drop the old and the new slug on a rename", async () => {
+      const setup = await createVerifiedSetup()
+      const link = await createLink(setup, { slug: "before" })
+      await testApp.linkLookup.findLink(setup.domain, "before")
+      await testApp.linkLookup.findLink(setup.domain, "after")
+
+      await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+        key: setup.key,
+        body: { slug: "after" },
+      })
+
+      expect(await testApp.linkLookup.findLink(setup.domain, "before")).toBeNull()
+      expect((await testApp.linkLookup.findLink(setup.domain, "after"))?.id).toBe(link.id)
+    })
+
+    it("should serve a new link whose slug was cached as missing", async () => {
+      const setup = await createVerifiedSetup()
+      await testApp.linkLookup.findLink(setup.domain, "fresh")
+
+      const link = await createLink(setup, { slug: "fresh" })
+
+      expect((await testApp.linkLookup.findLink(setup.domain, "fresh"))?.id).toBe(link.id)
+    })
+
+    it("should show an archived status right after archiving", async () => {
+      const setup = await createVerifiedSetup()
+      const link = await createLink(setup, { slug: "sale" })
+      await testApp.linkLookup.findLink(setup.domain, "sale")
+
+      await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+        key: setup.key,
+        body: { status: "archived" },
+      })
+
+      expect((await testApp.linkLookup.findLink(setup.domain, "sale"))?.status).toBe("archived")
+    })
+
+    it("should stop serving a deleted link", async () => {
+      const setup = await createVerifiedSetup()
+      const link = await createLink(setup, { slug: "gone" })
+      await testApp.linkLookup.findLink(setup.domain, "gone")
+
+      await testApp.rest("DELETE", `${setup.path}/links/${link.id}`, { key: setup.key })
+
+      expect(await testApp.linkLookup.findLink(setup.domain, "gone")).toBeNull()
+    })
+  })
+
+  describe("outbox", () => {
+    it("should write an upsert row when a link is created", async () => {
+      const setup = await createSetup()
+
+      const link = await createLink(setup, { slug: "Pricing" })
+
+      expect(await getOutbox(setup.domain.hostname)).toMatchObject([
+        {
+          action: "upsert",
+          slug: "pricing",
+          payload: { id: link.id, destination: DESTINATION, status: "active" },
+          processedAt: null,
+        },
+      ])
+    })
+
+    it("should write a delete row for the old slug on a rename", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup, { slug: "before" })
+
+      await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+        key: setup.key,
+        body: { slug: "after" },
+      })
+      const rows = await getOutbox(setup.domain.hostname)
+
+      expect(rows.slice(1)).toMatchObject([
+        { action: "delete", slug: "before", payload: null },
+        { action: "upsert", slug: "after" },
+      ])
+    })
+
+    it("should write no delete row when a rename only changes the case", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup, { slug: "pricing" })
+
+      await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+        key: setup.key,
+        body: { slug: "Pricing" },
+      })
+      const rows = await getOutbox(setup.domain.hostname)
+
+      expect(rows.map(({ action }) => action)).toEqual(["upsert", "upsert"])
+    })
+
+    it("should write a delete row when a link is deleted", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup, { slug: "gone" })
+
+      await testApp.rest("DELETE", `${setup.path}/links/${link.id}`, { key: setup.key })
+      const rows = await getOutbox(setup.domain.hostname)
+
+      expect(rows.at(-1)).toMatchObject({ action: "delete", slug: "gone" })
+    })
+
+    it("should leave no link behind when the outbox write fails", async () => {
+      const setup = await createSetup()
+      const { db } = testApp
+      await db.$executeRawUnsafe(`
+        CREATE FUNCTION refuse_outbox() RETURNS trigger AS $$
+        BEGIN
+          IF NEW.hostname = '${setup.domain.hostname}' THEN
+            RAISE EXCEPTION 'outbox refused';
+          END IF;
+          RETURN NEW;
+        END
+        $$ LANGUAGE plpgsql
+      `)
+      await db.$executeRawUnsafe(`
+        CREATE TRIGGER refuse_outbox BEFORE INSERT ON "Outbox"
+        FOR EACH ROW EXECUTE FUNCTION refuse_outbox()
+      `)
+
+      try {
+        const { status } = await testApp.rest("POST", `${setup.path}/links`, {
+          key: setup.key,
+          body: { domainId: setup.domain.id, slug: "atomic", destination: DESTINATION },
+        })
+
+        expect(status).toBe(500)
+        expect(await db.link.count({ where: { domainId: setup.domain.id } })).toBe(0)
+      } finally {
+        await db.$executeRawUnsafe(`DROP TRIGGER refuse_outbox ON "Outbox"`)
+        await db.$executeRawUnsafe(`DROP FUNCTION refuse_outbox`)
+      }
+    })
+  })
+
+  describe("sad paths", () => {
+    it("should answer 401 without credentials or with a wrong key", async () => {
+      const { path } = await createSetup()
+
+      const missing = await testApp.rest("GET", `${path}/links`)
+      const wrong = await testApp.rest("GET", `${path}/links`, { key: "wend_wrong" })
+
+      expect(missing.status).toBe(401)
+      expect(wrong.status).toBe(401)
+    })
+
+    it("should not accept a session cookie on the REST API", async () => {
+      const { cookie, path } = await createSetup()
+
+      const { status } = await testApp.rest("GET", `${path}/links`, { cookie })
+
+      expect(status).toBe(401)
+    })
+
+    it("should not fall back to the session when a sent key is wrong", async () => {
+      const { cookie, workspaceId } = await createSetup()
+
+      const response = await testApp.app.request("/api/rpc/links/list", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-csrf-token": "orpc",
+          authorization: "Bearer wend_wrong",
+          cookie,
+        },
+        body: JSON.stringify({ json: { workspaceId }, meta: [] }),
+      })
+
+      expect(response.status).toBe(401)
+    })
+
+    it("should answer 403 when a key names another workspace", async () => {
+      const { key } = await createSetup()
+      const other = await createSetup()
+      const link = await createLink(other)
+
+      const listed = await testApp.rest("GET", `${other.path}/links`, { key })
+      const fetched = await testApp.rest("GET", `${other.path}/links/${link.id}`, { key })
+
+      expect(listed.status).toBe(403)
+      expect(fetched.status).toBe(403)
+    })
+
+    it("should answer 403 to a key without the scope", async () => {
+      const setup = await createSetup()
+      const readOnly = await testApp.createKey(setup, { scopes: ["links:read"] })
+      const writeOnly = await testApp.createKey(setup, { scopes: ["links:write"] })
+      const link = await createLink(setup)
+
+      const created = await testApp.rest("POST", `${setup.path}/links`, {
+        key: readOnly,
+        body: { domainId: setup.domain.id, destination: DESTINATION },
+      })
+      const edited = await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+        key: readOnly,
+        body: { title: "Changed" },
+      })
+      const deleted = await testApp.rest("DELETE", `${setup.path}/links/${link.id}`, {
+        key: readOnly,
+      })
+      const listed = await testApp.rest("GET", `${setup.path}/links`, { key: writeOnly })
+
+      expect(created.status).toBe(403)
+      expect(edited.status).toBe(403)
+      expect(deleted.status).toBe(403)
+      expect(listed.status).toBe(403)
+    })
+
+    it("should answer 403 to a stranger's session", async () => {
+      const { workspaceId } = await createSetup()
+      const stranger = await testApp.createOwner()
+
+      const { status } = await testApp.call("links/list", { workspaceId }, stranger.cookie)
+
+      expect(status).toBe(403)
+    })
+
+    it("should answer 403 when creating a link on another workspace's domain", async () => {
+      const setup = await createSetup()
+      const other = await createSetup()
+
+      const { status } = await testApp.rest("POST", `${setup.path}/links`, {
+        key: setup.key,
+        body: { domainId: other.domain.id, destination: DESTINATION },
+      })
+
+      expect(status).toBe(403)
+      expect(await testApp.db.link.count({ where: { domainId: other.domain.id } })).toBe(0)
+    })
+
+    it("should answer 403 when assigning another workspace's tag", async () => {
+      const setup = await createSetup()
+      const other = await createSetup()
+      const foreignTag = await createTag(other, "private")
+      const link = await createLink(setup)
+
+      const created = await testApp.rest("POST", `${setup.path}/links`, {
+        key: setup.key,
+        body: { domainId: setup.domain.id, destination: DESTINATION, tagIds: [foreignTag.id] },
+      })
+      const edited = await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+        key: setup.key,
+        body: { tagIds: [foreignTag.id] },
+      })
+
+      expect(created.status).toBe(403)
+      expect(edited.status).toBe(403)
+      expect(await testApp.db.linkTag.count({ where: { tagId: foreignTag.id } })).toBe(0)
+    })
+
+    it("should answer 404 for another workspace's link inside the caller's workspace", async () => {
+      const setup = await createSetup()
+      const other = await createSetup()
+      const link = await createLink(other)
+      const path = `${setup.path}/links/${link.id}`
+
+      const fetched = await testApp.rest("GET", path, { key: setup.key })
+      const edited = await testApp.rest("PATCH", path, {
+        key: setup.key,
+        body: { destination: "https://evil.example.com" },
+      })
+      const deleted = await testApp.rest("DELETE", path, { key: setup.key })
+      const stored = await testApp.db.link.findUniqueOrThrow({ where: { id: link.id } })
+
+      expect(fetched.status).toBe(404)
+      expect(edited.status).toBe(404)
+      expect(deleted.status).toBe(404)
+      expect(stored.destination).toBe(DESTINATION)
+    })
+
+    it("should list none of another workspace's links on a shared domain", async () => {
+      const setup = await createSetup()
+      const other = await createSetup()
+      const shared = await testApp.createDomain(null, true)
+      await createLink(other, { domainId: shared.id })
+
+      const { body } = await testApp.rest<LinkPage>(
+        "GET",
+        `${setup.path}/links?domainId=${shared.id}`,
+        { key: setup.key },
+      )
+
+      expect(body.links).toEqual([])
+    })
+
+    it("should answer 409 for a taken slug in any case, on create and on rename", async () => {
+      const setup = await createSetup()
+      await createLink(setup, { slug: "pricing" })
+      const other = await createLink(setup, { slug: "other" })
+
+      const created = await testApp.rest("POST", `${setup.path}/links`, {
+        key: setup.key,
+        body: { domainId: setup.domain.id, slug: "PRICING", destination: DESTINATION },
+      })
+      const renamed = await testApp.rest("PATCH", `${setup.path}/links/${other.id}`, {
+        key: setup.key,
+        body: { slug: "Pricing" },
+      })
+
+      expect(created.status).toBe(409)
+      expect(renamed.status).toBe(409)
+    })
+
+    it("should reject a destination that is not an http or https URL", async () => {
+      const setup = await createSetup()
+      const destinations = ["javascript:alert(1)", "ftp://acme.com/file", "not a url"]
+
+      const statuses = await Promise.all(
+        destinations.map(async destination => {
+          const { status } = await testApp.rest("POST", `${setup.path}/links`, {
+            key: setup.key,
+            body: { domainId: setup.domain.id, destination },
+          })
+
+          return status
+        }),
+      )
+
+      expect(statuses).toEqual([400, 400, 400])
+    })
+
+    it("should reject slugs the redirect handler could never match", async () => {
+      const setup = await createSetup()
+      const slugs = ["", "/leading", "trailing/", "a//b", "a/../b", ".", "with space", "a?b", "a#b"]
+
+      const statuses = await Promise.all(
+        slugs.map(async slug => {
+          const { status } = await testApp.rest("POST", `${setup.path}/links`, {
+            key: setup.key,
+            body: { domainId: setup.domain.id, slug, destination: DESTINATION },
+          })
+
+          return status
+        }),
+      )
+
+      expect(statuses).toEqual(slugs.map(() => 400))
+    })
+
+    it("should reject a NUL byte in a title as bad input", async () => {
+      const setup = await createSetup()
+
+      const { status } = await testApp.rest("POST", `${setup.path}/links`, {
+        key: setup.key,
+        body: { domainId: setup.domain.id, destination: DESTINATION, title: "a\0b" },
+      })
+
+      expect(status).toBe(400)
+    })
+
+    it("should not let an owner set the blocked status", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+
+      const { status } = await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
+        key: setup.key,
+        body: { status: "blocked" },
+      })
+
+      expect(status).toBe(400)
+    })
+
+    it("should refuse every write to a blocked link", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+      await testApp.db.link.update({ where: { id: link.id }, data: { status: "blocked" } })
+      const path = `${setup.path}/links/${link.id}`
+
+      const edited = await testApp.rest("PATCH", path, {
+        key: setup.key,
+        body: { status: "active" },
+      })
+      const deleted = await testApp.rest("DELETE", path, { key: setup.key })
+      const stored = await testApp.db.link.findUniqueOrThrow({ where: { id: link.id } })
+
+      expect(edited.status).toBe(403)
+      expect(deleted.status).toBe(403)
+      expect(stored.status).toBe("blocked")
+    })
+  })
+
+  describe("domain-limited keys", () => {
+    async function createLimitedSetup() {
+      const setup = await createSetup()
+      const otherDomain = await testApp.createDomain(setup.workspaceId)
+      const limitedKey = await testApp.createKey(setup, { domainId: setup.domain.id })
+      const inside = await createLink(setup)
+      const outside = await createLink(setup, { domainId: otherDomain.id })
+
+      return { ...setup, otherDomain, limitedKey, inside, outside }
+    }
+
+    it("should work on its own domain", async () => {
+      const { limitedKey, domain, path, inside } = await createLimitedSetup()
+
+      const created = await testApp.rest("POST", `${path}/links`, {
+        key: limitedKey,
+        body: { domainId: domain.id, destination: DESTINATION },
+      })
+      const edited = await testApp.rest("PATCH", `${path}/links/${inside.id}`, {
+        key: limitedKey,
+        body: { title: "Changed" },
+      })
+
+      expect(created.status).toBe(201)
+      expect(edited.status).toBe(200)
+    })
+
+    it("should answer 403 on every operation on another domain", async () => {
+      const { limitedKey: key, otherDomain, path, outside } = await createLimitedSetup()
+      const linkPath = `${path}/links/${outside.id}`
+
+      const created = await testApp.rest("POST", `${path}/links`, {
+        key,
+        body: { domainId: otherDomain.id, destination: DESTINATION },
+      })
+      const fetched = await testApp.rest("GET", linkPath, { key })
+      const edited = await testApp.rest("PATCH", linkPath, { key, body: { title: "Changed" } })
+      const deleted = await testApp.rest("DELETE", linkPath, { key })
+      const listed = await testApp.rest("GET", `${path}/links?domainId=${otherDomain.id}`, { key })
+
+      expect(created.status).toBe(403)
+      expect(fetched.status).toBe(403)
+      expect(edited.status).toBe(403)
+      expect(deleted.status).toBe(403)
+      expect(listed.status).toBe(403)
+    })
+
+    it("should list only its own domain when no filter is given", async () => {
+      const { limitedKey: key, path, inside } = await createLimitedSetup()
+
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
+
+      expect(body.links.map(({ id }) => id)).toEqual([inside.id])
+    })
+  })
+
+  describe("edge cases", () => {
+    it("should page through links, newest first, with a stable cursor", async () => {
+      const setup = await createSetup()
+      const { key, path } = setup
+      const first = await createLink(setup)
+      const second = await createLink(setup)
+      const third = await createLink(setup)
+
+      const page = await testApp.rest<LinkPage>("GET", `${path}/links?limit=2`, { key })
+      await testApp.rest("DELETE", `${path}/links/${page.body.links[1]?.id}`, { key })
+      const next = await testApp.rest<LinkPage>(
+        "GET",
+        `${path}/links?limit=2&cursor=${page.body.nextCursor}`,
+        { key },
+      )
+
+      expect(page.body.links.map(({ id }) => id)).toEqual([third.id, second.id])
+      expect(page.body.nextCursor).toBe(second.id)
+      expect(next.body.links.map(({ id }) => id)).toEqual([first.id])
+      expect(next.body.nextCursor).toBeNull()
+    })
+
+    it("should reject a page size above the limit", async () => {
+      const { key, path } = await createSetup()
+
+      const { status } = await testApp.rest("GET", `${path}/links?limit=101`, { key })
+
+      expect(status).toBe(400)
+    })
+
+    it("should keep the tags when an edit leaves them out and clear them on an empty list", async () => {
+      const setup = await createSetup()
+      const tag = await createTag(setup, "launch")
+      const link = await createLink(setup, { tagIds: [tag.id, tag.id] })
+      const path = `${setup.path}/links/${link.id}`
+
+      const kept = await testApp.rest<LinkBody>("PATCH", path, {
+        key: setup.key,
+        body: { title: "Changed" },
+      })
+      const cleared = await testApp.rest<LinkBody>("PATCH", path, {
+        key: setup.key,
+        body: { tagIds: [] },
+      })
+
+      expect(link.tags).toHaveLength(1)
+      expect(kept.body.tags).toHaveLength(1)
+      expect(cleared.body.tags).toEqual([])
+    })
+
+    it("should keep a slug's case and allow an inner slash", async () => {
+      const link = await createLink(await createSetup(), { slug: "Docs/Getting-Started" })
+
+      expect(link.slug).toBe("Docs/Getting-Started")
+    })
+
+    it("should apply no plan limit to a workspace with no plan", async () => {
+      const setup = await createSetup()
+
+      const links = await Promise.all(Array.from({ length: 25 }, () => createLink(setup)))
+
+      expect(new Set(links.map(({ id }) => id)).size).toBe(25)
+    })
+  })
+})
