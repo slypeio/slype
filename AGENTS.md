@@ -55,7 +55,12 @@ Docker Compose must pin `name: wend`, so every worktree shares one Postgres. Nev
 
 `db:migrate` is `prisma migrate dev`, which needs a terminal and can offer to reset the database. Never accept that on the shared `wend` database. To apply migrations without a prompt, run `bun run db:deploy`. To work on your own database, set `DATABASE_URL` for the command, because a variable that is already set wins over `.env`.
 
-Slugs and hostnames use the Postgres `citext` type, so they compare without case and need no `lower()`. The first migration enables the extension.
+Slugs and hostnames use the Postgres `citext` type, so unique indexes and plain equality ignore case. The first migration enables the extension. Two Prisma behaviors still need care:
+
+- **Never call `findUnique` by slug or hostname.** Prisma merges `findUnique` calls made in the same tick into one query, then matches rows to calls in memory, case-sensitively. A slug in another case comes back as null. Use `findLinkBySlug` and `findDomainByHostname` from `@wend/database`, which use `findFirst`.
+- **`contains` and `startsWith` stay case-sensitive on `citext` columns.** Pass `mode: "insensitive"` for a search that ignores case.
+
+The `Domain_workspaceId_required` check lives only in the migration, because Prisma cannot express it. A non-shared domain must have a workspace.
 
 Tests that need Postgres use `createTestDatabase` from `@wend/database/test-database`. It builds a database with a random name from the migrations and drops it afterwards. Those tests skip when `DATABASE_URL` is unset or Postgres is down, and they fail instead when `CI` is set.
 
@@ -67,7 +72,7 @@ Run these before you open a pull request. CI runs steps 1 to 5.
 2. `bun run check-types`
 3. `bunx oxlint --deny-warnings .`
 4. `bunx oxfmt --check .`
-5. `bun run test`, with `docker compose up -d` running so the database tests run instead of skipping.
+5. `cp .env.example .env` if the worktree has no `.env`, `docker compose up -d`, then `bun run test`. Without `.env` the database tests skip, the run still exits 0, and it prints a warning. Read the skip count.
 6. `devport run`, then confirm both processes start.
 7. `curl <api URL>/api/health` and `curl <app URL>/api/health`, using the URLs from `devport`. Both return `{"status":"ok"}`. The second request goes through the Vite proxy. The main checkout uses ports 6771 and 6773.
 8. Stop the server with Ctrl+C, or send `SIGTERM` to the `devport` process by its exact PID. Confirm nothing still listens on those ports.

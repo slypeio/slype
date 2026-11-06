@@ -58,8 +58,8 @@ Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before bu
 
 - `Workspace`: name, slug, plan
 - `Membership`: user, workspace, role (owner, admin or member)
-- `Domain`: hostname, verification status, root URL, 404 URL, `shared` flag
-- `Link`: domain, slug, destination, title, notes, status (`active`, `archived` or `blocked`), `importedClicks`
+- `Domain`: workspace, hostname, verification status, root URL, 404 URL, `shared` flag, `importedClicks`
+- `Link`: workspace, domain, slug, destination, title, notes, status (`active`, `archived` or `blocked`), `importedClicks`
 - `Tag` and `LinkTag`: tags belong to a workspace
 - `ApiKey`: hashed key, scopes, optional domain limit
 - `Click`: optional link, domain, time, country, device, browser, referrer, bot flag
@@ -68,6 +68,15 @@ Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before bu
 - `Outbox`: pending changes to copy to KV
 
 `better-auth` owns the user and session tables.
+
+`Link` has its own workspace, because a shared domain holds links from many workspaces. `Domain.workspaceId` is null only on a shared domain, and a database check enforces that. `importedClicks` holds lifetime totals from another service: link clicks on `Link` and root clicks on `Domain`.
+
+Delete rules:
+
+- Deleting a workspace removes its memberships, domains, links, tags and API keys. A shared domain stays, and only that workspace's links leave it.
+- Deleting a domain removes its links, all of its clicks and the API keys limited to it.
+- Deleting a link removes its clicks, tag assignments and link checks. Keeping those clicks with no link would turn them into root clicks.
+- Deleting a link keeps its abuse reports and clears their link.
 
 Slugs are unique per domain and case-insensitive. The importer flags collisions. Root URLs live on `Domain`, and root clicks are `Click` rows with no link. Raw IP addresses are never stored: the app uses the IP for country lookup, then drops it. A daily rollup table waits until there is a real need.
 
