@@ -36,3 +36,17 @@ export function getCheckMessage(check: DomainCheck) {
 export function isHostnameConfirmed(typed: string, hostname: string) {
   return typed.trim().toLowerCase() === hostname.toLowerCase()
 }
+
+interface DomainName {
+  id: string
+  hostname: string
+}
+
+/** What an API key may reach. A limit to an unknown domain must never read as every domain. */
+export function getKeyLimitLabel(domainId: string | null, domains: DomainName[]) {
+  if (domainId === null) {
+    return "All domains"
+  }
+
+  return domains.find(({ id }) => id === domainId)?.hostname ?? "One domain"
+}

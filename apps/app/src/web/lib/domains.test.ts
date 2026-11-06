@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test"
-import { getCheckMessage, getDomainStatus, isHostnameConfirmed } from "~/web/lib/domains"
+import {
+  getCheckMessage,
+  getDomainStatus,
+  getKeyLimitLabel,
+  isHostnameConfirmed,
+} from "~/web/lib/domains"
 
 describe("getDomainStatus", () => {
   it("should show a verified domain as verified", () => {
@@ -46,5 +51,21 @@ describe("isHostnameConfirmed", () => {
 
   it("should refuse an empty field", () => {
     expect(isHostnameConfirmed("", "go.acme.com")).toBe(false)
+  })
+})
+
+describe("getKeyLimitLabel", () => {
+  const domains = [{ id: "domain-1", hostname: "go.acme.com" }]
+
+  it("should show a key with no limit as all domains", () => {
+    expect(getKeyLimitLabel(null, domains)).toBe("All domains")
+  })
+
+  it("should name the domain a key is limited to", () => {
+    expect(getKeyLimitLabel("domain-1", domains)).toBe("go.acme.com")
+  })
+
+  it("should never show a limited key as all domains when its domain is unknown", () => {
+    expect(getKeyLimitLabel("domain-2", domains)).toBe("One domain")
   })
 })

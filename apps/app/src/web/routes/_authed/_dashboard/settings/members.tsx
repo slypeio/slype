@@ -1,7 +1,6 @@
 import { Badge } from "@dirstack/ui/badge"
 import { Button } from "@dirstack/ui/button"
 import { Card } from "@dirstack/ui/card"
-import { useDialogValue } from "@dirstack/ui/dialog"
 import { EntityAvatar } from "@dirstack/ui/entity-avatar"
 import { SectionHeader } from "@dirstack/ui/section-header"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@dirstack/ui/select"
@@ -15,8 +14,9 @@ import { PlusIcon } from "~/web/components/icons"
 import { ConfirmDialog } from "~/web/components/settings/confirm-dialog"
 import { InviteDialog } from "~/web/components/settings/invite-dialog"
 import { orpc } from "~/web/lib/api"
+import { getApiKeysQuery } from "~/web/lib/api-key-queries"
 import { sessionQuery } from "~/web/lib/auth"
-import { getRemovalNote, ROLE_LABELS } from "~/web/lib/members"
+import { getRemovalNote, getRoleWithArticle, ROLE_LABELS } from "~/web/lib/members"
 import { useActiveWorkspace, workspacesQuery } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/members")({
@@ -29,6 +29,11 @@ interface Member {
   email: string
   role: MemberRole
   apiKeyCount: number
+}
+
+interface OwnRoleChange {
+  member: Member
+  role: MemberRole
 }
 
 interface RoleSelectProps {
@@ -67,9 +72,9 @@ function MembersPage() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [isInviteOpen, setIsInviteOpen] = useState(false)
-  const [memberToRemove, setMemberToRemove] = useState<Member>()
-  const [isLeaveOpen, setIsLeaveOpen] = useState(false)
-  const shownMemberToRemove = useDialogValue(memberToRemove)
+  const [memberToRemove, setMemberToRemove] = useState<Member | null>(null)
+  const [ownRoleChange, setOwnRoleChange] = useState<OwnRoleChange | null>(null)
+  const [workspaceToLeave, setWorkspaceToLeave] = useState<typeof workspace | null>(null)
 
   const updateRole = useMutation(orpc.members.updateRole.mutationOptions())
   const remove = useMutation(orpc.members.remove.mutationOptions())
@@ -96,40 +101,26 @@ function MembersPage() {
     )
   }
 
-  function handleRemove() {
-    if (!memberToRemove) {
-      return
-    }
-
-    remove.mutate(
-      { workspaceId: workspace.id, userId: memberToRemove.userId },
-      {
-        onSuccess: async () => {
-          setMemberToRemove(undefined)
-          await queryClient.invalidateQueries({ queryKey: options.queryKey })
-          await queryClient.invalidateQueries({
-            queryKey: orpc.apiKeys.list.queryOptions({ input: { workspaceId: workspace.id } })
-              .queryKey,
-          })
-          toast.success("Member removed")
-        },
-        onError: error => toast.error(getErrorMessage(error)),
-      },
-    )
+  async function handleOwnRoleChange({ member, role }: OwnRoleChange) {
+    await updateRole.mutateAsync({ workspaceId: workspace.id, userId: member.userId, role })
+    await refresh()
   }
 
-  function handleLeave() {
-    leave.mutate(
-      { workspaceId: workspace.id },
-      {
-        onSuccess: async () => {
-          // The route guards read the workspace list, which may have no observer by now.
-          await queryClient.invalidateQueries({ refetchType: "all" })
-          await navigate({ to: "/" })
-        },
-        onError: error => toast.error(getErrorMessage(error)),
-      },
-    )
+  async function handleRemove({ userId }: Member) {
+    await remove.mutateAsync({ workspaceId: workspace.id, userId })
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: options.queryKey }),
+      queryClient.invalidateQueries({ queryKey: getApiKeysQuery(workspace.id).queryKey }),
+    ])
+    toast.success("Member removed")
+  }
+
+  async function handleLeave() {
+    await leave.mutateAsync({ workspaceId: workspace.id })
+
+    // The route guards read the workspace list, which may have no observer by now.
+    await queryClient.invalidateQueries({ refetchType: "all" })
+    await navigate({ to: "/" })
   }
 
   return (
@@ -172,14 +163,24 @@ function MembersPage() {
                 <RoleSelect
                   member={member}
                   roles={getGrantableRoles(workspace.role)}
-                  onChange={role => handleRoleChange(member, role)}
+                  onChange={role => {
+                    if (isSelf) {
+                      setOwnRoleChange({ member, role })
+                    } else {
+                      handleRoleChange(member, role)
+                    }
+                  }}
                 />
               ) : (
                 <Badge>{ROLE_LABELS[member.role]}</Badge>
               )}
 
               {isSelf && !isLastOwner && (
-                <Button variant="secondary" tone="danger" onClick={() => setIsLeaveOpen(true)}>
+                <Button
+                  variant="secondary"
+                  tone="danger"
+                  onClick={() => setWorkspaceToLeave(workspace)}
+                >
                   Leave
                 </Button>
               )}
@@ -197,22 +198,33 @@ function MembersPage() {
       <InviteDialog open={isInviteOpen} onOpenChange={setIsInviteOpen} />
 
       <ConfirmDialog
-        open={!!memberToRemove}
-        title={`Remove ${shownMemberToRemove?.name ?? "member"}`}
-        description={shownMemberToRemove ? getRemovalNote(shownMemberToRemove) : ""}
-        confirmLabel="Remove member"
-        isPending={remove.isPending}
-        onOpenChange={open => !open && setMemberToRemove(undefined)}
+        item={memberToRemove}
+        title="Remove member"
+        description={member => `Remove ${member.name}? ${getRemovalNote(member)}`}
+        action="Remove member"
+        onClose={() => setMemberToRemove(null)}
         onConfirm={handleRemove}
       />
 
       <ConfirmDialog
-        open={isLeaveOpen}
-        title={`Leave ${workspace.name}`}
-        description="You lose access at once, and any API keys you created stop working. You need a new invite to come back."
-        confirmLabel="Leave workspace"
-        isPending={leave.isPending}
-        onOpenChange={setIsLeaveOpen}
+        item={ownRoleChange}
+        title="Change your role"
+        description={({ role }) =>
+          `You become ${getRoleWithArticle(role)} at once. You can't undo this yourself.`
+        }
+        action="Change my role"
+        onClose={() => setOwnRoleChange(null)}
+        onConfirm={handleOwnRoleChange}
+      />
+
+      <ConfirmDialog
+        item={workspaceToLeave}
+        title="Leave workspace"
+        description={({ name }) =>
+          `Leave ${name}? You lose access at once, and any API keys you created stop working. You need a new invite to come back.`
+        }
+        action="Leave workspace"
+        onClose={() => setWorkspaceToLeave(null)}
         onConfirm={handleLeave}
       />
     </>

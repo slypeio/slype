@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { getInviteUrl, getRemovalNote } from "~/web/lib/members"
+import { getInviteUrl, getRemovalNote, getRoleWithArticle } from "~/web/lib/members"
 
 describe("getInviteUrl", () => {
   it("should build a link on the dashboard's origin", () => {
@@ -24,5 +24,13 @@ describe("getRemovalNote", () => {
     expect(getRemovalNote({ apiKeyCount: 3 })).toBe(
       "They lose access at once, and the 3 API keys they created stop working.",
     )
+  })
+})
+
+describe("getRoleWithArticle", () => {
+  it("should use the article each role takes", () => {
+    expect(getRoleWithArticle("owner")).toBe("an owner")
+    expect(getRoleWithArticle("admin")).toBe("an admin")
+    expect(getRoleWithArticle("member")).toBe("a member")
   })
 })

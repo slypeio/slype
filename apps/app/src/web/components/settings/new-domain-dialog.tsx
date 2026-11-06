@@ -73,7 +73,7 @@ function NewDomainForm({ onCreated }: NewDomainFormProps) {
           description="Add the hostname first. Wend then shows the DNS record that proves it is yours."
         />
 
-        <form.AppField name="hostname">
+        <form.AppField name="hostname" listeners={{ onChange: () => setTakeoverRecord(undefined) }}>
           {field => (
             <field.TextField
               label="Hostname"

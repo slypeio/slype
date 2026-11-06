@@ -12,11 +12,12 @@ import {
 } from "@dirstack/ui/dialog"
 import { fieldError, Form } from "@dirstack/ui/form"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
-import { useState } from "react"
+import { useId, useState } from "react"
 import { z } from "zod"
 import { API_KEY_SCOPES, type ApiKeyScope } from "~/shared/api-keys"
 import { submit, useAppForm } from "~/web/components/form"
 import { orpc } from "~/web/lib/api"
+import { getApiKeysQuery } from "~/web/lib/api-key-queries"
 import { getDomainsQuery } from "~/web/lib/domain-queries"
 import { useActiveWorkspace } from "~/web/lib/workspaces"
 
@@ -35,13 +36,19 @@ const apiKeySchema = z.object({
   domainId: z.string(),
 })
 
-/** The form, then the key itself. Both are children of the popup, so each opening resets. */
-function NewApiKeyFlow() {
+interface NewApiKeyFlowProps {
+  revealedKey: string | undefined
+  onCreated: (key: string) => void
+}
+
+/** The form, then the key itself. The form is a child of the popup, so each opening resets it. */
+function NewApiKeyFlow({ revealedKey, onCreated }: NewApiKeyFlowProps) {
   const workspace = useActiveWorkspace()
   const queryClient = useQueryClient()
   const { data: domains } = useSuspenseQuery(getDomainsQuery(workspace.id))
-  const create = useMutation(orpc.apiKeys.create.mutationOptions())
-  const [key, setKey] = useState<string>()
+  // No cache time, so the plain key leaves memory with this dialog.
+  const create = useMutation(orpc.apiKeys.create.mutationOptions({ gcTime: 0 }))
+  const scopesErrorId = useId()
 
   const form = useAppForm({
     defaultValues: {
@@ -60,16 +67,14 @@ function NewApiKeyFlow() {
           domainId: domainId === ALL_DOMAINS ? undefined : domainId,
         })
 
-        await queryClient.invalidateQueries({
-          queryKey: orpc.apiKeys.list.queryOptions({ input: { workspaceId: workspace.id } })
-            .queryKey,
-        })
-        setKey(created.key)
+        // The key shows first, because it can never be read again if anything after this fails.
+        onCreated(created.key)
+        await queryClient.invalidateQueries({ queryKey: getApiKeysQuery(workspace.id).queryKey })
       })
     },
   })
 
-  if (key) {
+  if (revealedKey) {
     return (
       <>
         <DialogBody>
@@ -78,7 +83,7 @@ function NewApiKeyFlow() {
             description="Use it in the Authorization header as a Bearer token."
           />
 
-          <CopyInput aria-label="API key" value={key} className="font-mono" />
+          <CopyInput aria-label="API key" value={revealedKey} className="font-mono" />
 
           <Callout tone="warning">
             <CalloutText>
@@ -111,11 +116,14 @@ function NewApiKeyFlow() {
             const message = fieldError(field.state.meta)
 
             return (
-              <fieldset className="flex flex-col gap-2">
+              <fieldset className="flex flex-col" aria-describedby={message && scopesErrorId}>
                 <legend className="mb-1.5 font-medium text-sm">Permissions</legend>
 
                 {API_KEY_SCOPES.map(scope => (
-                  <label key={scope} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <label
+                    key={scope}
+                    className="flex min-h-8 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11"
+                  >
                     <Checkbox
                       checked={field.state.value.includes(scope)}
                       onCheckedChange={checked => {
@@ -128,7 +136,11 @@ function NewApiKeyFlow() {
                   </label>
                 ))}
 
-                {message && <p className="text-danger-ink text-xs">{message}</p>}
+                {message && (
+                  <p id={scopesErrorId} className="text-danger-ink text-xs">
+                    {message}
+                  </p>
+                )}
               </fieldset>
             )
           }}
@@ -165,10 +177,25 @@ interface NewApiKeyDialogProps {
 }
 
 export function NewApiKeyDialog({ open, onOpenChange }: NewApiKeyDialogProps) {
+  const [revealedKey, setRevealedKey] = useState<string>()
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <NewApiKeyFlow />
+    <Dialog
+      open={open}
+      disablePointerDismissal={!!revealedKey}
+      onOpenChange={(isOpen, details) => {
+        // The key can never be shown again, so only a press on a close control ends this step.
+        if (!isOpen && revealedKey && details.reason !== "close-press") {
+          details.cancel()
+          return
+        }
+
+        onOpenChange(isOpen)
+      }}
+      onOpenChangeComplete={isOpen => !isOpen && setRevealedKey(undefined)}
+    >
+      <DialogContent hideClose={!!revealedKey}>
+        <NewApiKeyFlow revealedKey={revealedKey} onCreated={setRevealedKey} />
       </DialogContent>
     </Dialog>
   )

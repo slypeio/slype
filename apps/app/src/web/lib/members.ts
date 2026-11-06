@@ -12,6 +12,17 @@ export const ROLE_DESCRIPTIONS: Record<MemberRole, string> = {
   member: "Creates and edits links and tags.",
 }
 
+const ROLES_WITH_ARTICLE: Record<MemberRole, string> = {
+  owner: "an owner",
+  admin: "an admin",
+  member: "a member",
+}
+
+/** A role as it reads inside a sentence. */
+export function getRoleWithArticle(role: MemberRole) {
+  return ROLES_WITH_ARTICLE[role]
+}
+
 /** The link a new member opens. The dashboard shows it to copy, so no email provider is needed. */
 export function getInviteUrl(origin: string, token: string) {
   return `${origin}/invite/${token}`

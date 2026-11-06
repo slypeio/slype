@@ -1,4 +1,4 @@
-import { Button } from "@dirstack/ui/button"
+import { Button, type ButtonProps } from "@dirstack/ui/button"
 import {
   Dialog,
   DialogBody,
@@ -6,40 +6,72 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
+  useDialogValue,
 } from "@dirstack/ui/dialog"
-import type { ReactNode } from "react"
+import { getErrorMessage } from "@dirstack/utils"
+import { type ReactNode, useState } from "react"
+import { toast } from "sonner"
 
-interface ConfirmDialogProps {
-  open: boolean
+interface ConfirmDialogProps<Item> {
+  /** The row the question is about. Null closes the dialog. */
+  item: Item | null
   title: string
-  description: ReactNode
-  confirmLabel: string
-  isPending: boolean
-  onOpenChange: (open: boolean) => void
-  onConfirm: () => void
+  description: (item: Item) => ReactNode
+  /** The button's label, which repeats the question. */
+  action: string
+  tone?: ButtonProps["tone"]
+  onClose: () => void
+  onConfirm: (item: Item) => Promise<unknown>
 }
 
-/** The last step before an action that cannot be undone. */
-export function ConfirmDialog({
-  open,
+/** Asks before a change to one row. A failure stays in a toast, and the dialog stays open. */
+export function ConfirmDialog<Item>({
+  item,
   title,
   description,
-  confirmLabel,
-  isPending,
-  onOpenChange,
+  action,
+  tone = "danger",
+  onClose,
   onConfirm,
-}: ConfirmDialogProps) {
+}: ConfirmDialogProps<Item>) {
+  // The row stays in the dialog through its closing animation.
+  const shown = useDialogValue(item)
+  const [isPending, setIsPending] = useState(false)
+
+  async function confirm() {
+    if (item === null) {
+      return
+    }
+
+    setIsPending(true)
+
+    try {
+      await onConfirm(item)
+      onClose()
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+    } finally {
+      setIsPending(false)
+    }
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={item !== null} onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogBody>
-          <DialogHeader title={title} description={description} />
+          <DialogHeader
+            title={title}
+            // A name with no spaces must wrap, or it pushes the warning out of the dialog.
+            description={
+              shown !== null && <span className="wrap-anywhere">{description(shown)}</span>
+            }
+          />
         </DialogBody>
 
         <DialogFooter>
           <DialogClose>Cancel</DialogClose>
-          <Button tone="danger" isPending={isPending} onClick={onConfirm}>
-            {confirmLabel}
+          <Button tone={tone} isPending={isPending} onClick={() => void confirm()}>
+            {action}
           </Button>
         </DialogFooter>
       </DialogContent>

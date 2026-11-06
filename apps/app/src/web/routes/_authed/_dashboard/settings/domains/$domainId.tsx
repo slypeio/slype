@@ -8,7 +8,7 @@ import { Heading } from "@dirstack/ui/heading"
 import { InlineAction } from "@dirstack/ui/inline-action"
 import { getErrorMessage } from "@dirstack/utils"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute, type ErrorComponentProps, Link } from "@tanstack/react-router"
 import { useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -16,16 +16,25 @@ import { optionalDomainUrlSchema } from "~/shared/domain"
 import { hasRole } from "~/shared/members"
 import { submit, useAppForm } from "~/web/components/form"
 import { ArrowLeftIcon } from "~/web/components/icons"
+import { NotFound } from "~/web/components/layout/not-found"
+import { RouterError } from "~/web/components/layout/router-error"
 import { DeleteDomainButton } from "~/web/components/settings/delete-domain-dialog"
 import { DnsRecord } from "~/web/components/settings/dns-record"
 import { orpc } from "~/web/lib/api"
 import { getDomainsQuery } from "~/web/lib/domain-queries"
 import { type DomainCheck, getCheckMessage, getDomainStatus } from "~/web/lib/domains"
+import { isRecordMissing } from "~/web/lib/errors"
 import { useActiveWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/domains/$domainId")({
   component: DomainPage,
+  errorComponent: DomainError,
 })
+
+/** A domain that was deleted, or an ID that could never name one, is a missing page. */
+function DomainError(props: ErrorComponentProps) {
+  return isRecordMissing(props.error) ? <NotFound /> : <RouterError {...props} />
+}
 
 const domainUrlsSchema = z.object({
   rootUrl: optionalDomainUrlSchema,

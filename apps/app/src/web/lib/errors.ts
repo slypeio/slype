@@ -39,6 +39,16 @@ export function isSessionExpired(error: unknown) {
   return error instanceof ORPCError && error.status === 401
 }
 
+/** Whether the API refused a request because the caller lacks the role or membership. */
+export function isForbidden(error: unknown) {
+  return error instanceof ORPCError && error.status === 403
+}
+
+/** Whether a page's record is missing, or its ID in the URL could never name one. */
+export function isRecordMissing(error: unknown) {
+  return error instanceof ORPCError && (error.status === 404 || error.status === 400)
+}
+
 /** Whether the API refused a request because the value already exists. */
 export function isConflict(error: unknown) {
   return error instanceof ORPCError && error.status === 409
