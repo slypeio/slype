@@ -22,6 +22,10 @@ interface BreakdownRow {
 const DAY_MS = 86_400_000
 const DEFAULT_RANGE_DAYS = 30
 const MAX_RANGE_DAYS = 366
+
+// Dates outside these days break the date math or Postgres, and no click can have one.
+const EARLIEST_DAY = "2000-01-01"
+const LATEST_DAY = "2099-12-31"
 const BREAKDOWN_LIMIT = 10
 
 const rangeFields = { from: z.iso.date().optional(), to: z.iso.date().optional() }
@@ -41,6 +45,13 @@ function countDays({ from, to }: DayRange) {
 function getDayRange({ from, to }: Partial<DayRange>): DayRange {
   const lastDay = to ?? new Date().toISOString().slice(0, 10)
   const range = { from: from ?? addDays(lastDay, 1 - DEFAULT_RANGE_DAYS), to: lastDay }
+
+  if (range.from < EARLIEST_DAY || range.to > LATEST_DAY) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `Pick days between ${EARLIEST_DAY} and ${LATEST_DAY}.`,
+    })
+  }
+
   const days = countDays(range)
 
   if (days < 1 || days > MAX_RANGE_DAYS) {
