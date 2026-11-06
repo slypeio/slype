@@ -1,0 +1,224 @@
+import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from "bun:test"
+import { createRedirectHandler, getRequestHostname } from "./handler"
+import type { ClickEvent, ClickStorage, LinkLookup, RedirectDomain, RedirectLink } from "./types"
+
+const domain: RedirectDomain = {
+  id: "domain-1",
+  hostname: "go.acme.com",
+  verificationStatus: "verified",
+  rootUrl: "https://acme.com/",
+  notFoundUrl: null,
+}
+
+const links: Record<string, RedirectLink> = {
+  launch: { id: "link-1", destination: "https://acme.com/launch", status: "active" },
+  "docs/api": { id: "link-2", destination: "https://acme.com/api", status: "active" },
+  café: { id: "link-3", destination: "https://acme.com/cafe", status: "active" },
+  broken: { id: "link-4", destination: "not a url", status: "active" },
+  unicode: { id: "link-5", destination: "https://acme.com/żółw", status: "active" },
+}
+
+const linkLookup: LinkLookup = {
+  findDomain: hostname => Promise.resolve(hostname === domain.hostname ? domain : null),
+  findLink: (_, slug) => Promise.resolve(links[slug] ?? null),
+}
+
+function createRecordingStorage() {
+  const clicks: ClickEvent[] = []
+  const clickStorage: ClickStorage = {
+    record: click => {
+      clicks.push(click)
+    },
+  }
+
+  return { clicks, clickStorage }
+}
+
+async function runRequest(url: string, init?: RequestInit) {
+  const { clicks, clickStorage } = createRecordingStorage()
+  const handleRedirect = createRedirectHandler({ linkLookup, clickStorage })
+  const tasks: Promise<unknown>[] = []
+
+  const response = await handleRedirect(new Request(url, init), task => {
+    tasks.push(task)
+  })
+
+  await Promise.all(tasks)
+
+  return { response, clicks }
+}
+
+describe("createRedirectHandler", () => {
+  let consoleError: Mock<typeof console.error>
+
+  beforeEach(() => {
+    consoleError = spyOn(console, "error").mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    consoleError.mockRestore()
+  })
+
+  describe("clicks", () => {
+    it("should call the storage only after the response is ready", async () => {
+      const { clicks, clickStorage } = createRecordingStorage()
+      const handleRedirect = createRedirectHandler({ linkLookup, clickStorage })
+
+      const response = await handleRedirect(new Request("https://go.acme.com/launch"))
+      const clicksAtResponse = clicks.length
+      await Bun.sleep(5)
+
+      expect(response.status).toBe(302)
+      expect(clicksAtResponse).toBe(0)
+      expect(clicks).toHaveLength(1)
+    })
+
+    it("should answer when the storage never finishes", async () => {
+      const handleRedirect = createRedirectHandler({
+        linkLookup,
+        clickStorage: { record: () => new Promise(() => {}) },
+      })
+
+      const response = await handleRedirect(new Request("https://go.acme.com/launch"))
+
+      expect(response.status).toBe(302)
+    })
+
+    it("should give the pending click to waitUntil", async () => {
+      const { response, clicks } = await runRequest("https://go.acme.com/launch")
+
+      expect(response.status).toBe(302)
+      expect(clicks).toHaveLength(1)
+    })
+
+    it("should survive storage that throws", async () => {
+      const handleRedirect = createRedirectHandler({
+        linkLookup,
+        clickStorage: {
+          record: () => {
+            throw new Error("Queue is full")
+          },
+        },
+      })
+      const tasks: Promise<unknown>[] = []
+
+      const response = await handleRedirect(new Request("https://go.acme.com/launch"), task => {
+        tasks.push(task)
+      })
+
+      expect(response.status).toBe(302)
+      expect(await Promise.all(tasks)).toEqual([undefined])
+    })
+
+    it("should record no click for a HEAD request", async () => {
+      const { response, clicks } = await runRequest("https://go.acme.com/launch", {
+        method: "HEAD",
+      })
+
+      expect(response.status).toBe(302)
+      expect(clicks).toEqual([])
+    })
+
+    it("should give the click no IP address", async () => {
+      const { clicks } = await runRequest("https://go.acme.com/launch", {
+        headers: { "X-Forwarded-For": "203.0.113.7", "CF-Connecting-IP": "203.0.113.7" },
+      })
+
+      expect(JSON.stringify(clicks)).not.toContain("203.0.113.7")
+    })
+  })
+
+  describe("sad paths", () => {
+    it("should answer 503 when the lookup fails", async () => {
+      const handleRedirect = createRedirectHandler({
+        linkLookup: { ...linkLookup, findDomain: () => Promise.reject(new Error("Database down")) },
+        clickStorage: createRecordingStorage().clickStorage,
+      })
+
+      const response = await handleRedirect(new Request("https://go.acme.com/launch"))
+
+      expect(response.status).toBe(503)
+    })
+
+    it("should answer 405 for a POST", async () => {
+      const { response, clicks } = await runRequest("https://go.acme.com/launch", {
+        method: "POST",
+      })
+
+      expect(response.status).toBe(405)
+      expect(response.headers.get("allow")).toBe("GET, HEAD")
+      expect(clicks).toEqual([])
+    })
+
+    it("should treat a destination that is not a URL as a missing slug", async () => {
+      const { response, clicks } = await runRequest("https://go.acme.com/broken")
+
+      expect(response.status).toBe(404)
+      expect(clicks).toEqual([])
+    })
+  })
+
+  describe("edge cases", () => {
+    it("should ignore the port in the request URL", async () => {
+      const { response } = await runRequest("http://go.acme.com:8080/launch")
+
+      expect(response.headers.get("location")).toBe("https://acme.com/launch")
+    })
+
+    it("should ignore a trailing slash on the slug", async () => {
+      const { response } = await runRequest("https://go.acme.com/launch/")
+
+      expect(response.headers.get("location")).toBe("https://acme.com/launch")
+    })
+
+    it("should ignore the query string when it finds the slug", async () => {
+      const { response } = await runRequest("https://go.acme.com/launch?ref=newsletter")
+
+      expect(response.headers.get("location")).toBe("https://acme.com/launch")
+    })
+
+    it("should match a slug that holds a slash", async () => {
+      const { response } = await runRequest("https://go.acme.com/docs/api")
+
+      expect(response.headers.get("location")).toBe("https://acme.com/api")
+    })
+
+    it("should decode a percent-encoded slug", async () => {
+      const { response } = await runRequest("https://go.acme.com/caf%C3%A9")
+
+      expect(response.headers.get("location")).toBe("https://acme.com/cafe")
+    })
+
+    it("should encode a destination with characters a header cannot hold", async () => {
+      const { response } = await runRequest("https://go.acme.com/unicode")
+
+      expect(response.headers.get("location")).toBe("https://acme.com/%C5%BC%C3%B3%C5%82w")
+    })
+
+    it("should answer 404 for a malformed percent sequence", async () => {
+      const { response } = await runRequest("https://go.acme.com/%E0%A4%A")
+
+      expect(response.status).toBe(404)
+    })
+
+    it("should answer 404 for a NUL byte", async () => {
+      const { response } = await runRequest("https://go.acme.com/launch%00")
+
+      expect(response.status).toBe(404)
+    })
+  })
+})
+
+describe("getRequestHostname", () => {
+  it("should drop the port", () => {
+    expect(getRequestHostname(new Request("http://go.acme.com:8080/launch"))).toBe("go.acme.com")
+  })
+
+  it("should lowercase the hostname", () => {
+    expect(getRequestHostname(new Request("https://GO.Acme.com/launch"))).toBe("go.acme.com")
+  })
+
+  it("should drop a trailing dot", () => {
+    expect(getRequestHostname(new Request("https://go.acme.com./launch"))).toBe("go.acme.com")
+  })
+})
