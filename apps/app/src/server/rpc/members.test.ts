@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import type { MembershipRole } from "@wend/database/client"
 import { skipWithoutPostgres } from "@wend/database/test-database"
 import { createInviteToken } from "~/server/invites"
+import { lockMembership } from "~/server/rpc/procedures"
 import { createTestApp, TEST_AUTH_SECRET } from "~/server/test-app"
 
 const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000
@@ -50,6 +51,23 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
     )
 
     return body.token
+  }
+
+  /** Resolves once another connection is waiting on a row lock, so a test fixes the order. */
+  async function waitForBlockedQuery() {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const [{ blocked }] = await testApp.db.$queryRaw<[{ blocked: number }]>`
+        SELECT count(*)::int AS "blocked" FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`
+
+      if (blocked > 0) {
+        return
+      }
+
+      await Bun.sleep(10)
+    }
+
+    throw new Error("No query blocked on the lock.")
   }
 
   function getRole(workspaceId: string, userId: string) {
@@ -342,7 +360,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       expect(status).toBe(401)
     })
 
-    it("should end an invite when its inviter is removed", async () => {
+    it("should suspend an invite while its inviter is removed", async () => {
       const { cookie, workspaceId } = await createWorkspace()
       const admin = await addUser(workspaceId, "admin")
       const token = await createInvite(workspaceId, admin.cookie, "admin")
@@ -354,7 +372,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       expect(status).toBe(400)
     })
 
-    it("should end an invite when its inviter can no longer grant the role", async () => {
+    it("should suspend an invite while its inviter can't grant the role", async () => {
       const { cookie, workspaceId } = await createWorkspace()
       const admin = await addUser(workspaceId, "admin")
       const token = await createInvite(workspaceId, admin.cookie, "member")
@@ -368,6 +386,21 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       const { status } = await testApp.call("members/acceptInvite", { token }, guest.cookie)
 
       expect(status).toBe(400)
+    })
+
+    it("should resume a suspended invite when its inviter regains the right", async () => {
+      const { cookie, workspaceId } = await createWorkspace()
+      const admin = await addUser(workspaceId, "admin")
+      const token = await createInvite(workspaceId, admin.cookie, "member")
+      const change = { workspaceId, userId: admin.id }
+      const guest = await createUser()
+
+      await testApp.call("members/updateRole", { ...change, role: "member" }, cookie)
+      const suspended = await testApp.call("members/acceptInvite", { token }, guest.cookie)
+      await testApp.call("members/updateRole", { ...change, role: "admin" }, cookie)
+      const resumed = await testApp.call("members/acceptInvite", { token }, guest.cookie)
+
+      expect([suspended.status, resumed.status]).toEqual([400, 200])
     })
 
     it("should refuse a used invite from a second person", async () => {
@@ -478,15 +511,56 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       expect(owners).toBe(1)
     })
 
-    it("should leave no working key when a removal races a key being created", async () => {
+    it("should make a removal wait for a key that is being created, then revoke it", async () => {
       const { cookie, workspaceId } = await createWorkspace()
       const admin = await addUser(workspaceId, "admin")
+      let removal: ReturnType<typeof testApp.call> | undefined
 
-      await Promise.all([
-        testApp.createKey({ cookie: admin.cookie, workspaceId }),
-        testApp.call("members/remove", { workspaceId, userId: admin.id }, cookie),
-      ])
+      // This transaction stands where `apiKeys.create` stands after it takes its lock.
+      await testApp.db.$transaction(async transaction => {
+        await lockMembership(transaction, workspaceId, admin.id, "admin")
+        await transaction.apiKey.create({
+          data: {
+            workspaceId,
+            createdById: admin.id,
+            name: "Deploy script",
+            hashedKey: crypto.randomUUID(),
+            scopes: ["links:read"],
+          },
+        })
 
+        removal = testApp.call("members/remove", { workspaceId, userId: admin.id }, cookie)
+        await waitForBlockedQuery()
+      })
+
+      const { status } = await (removal as ReturnType<typeof testApp.call>)
+
+      expect(status).toBe(200)
+      expect(await testApp.db.apiKey.count({ where: { workspaceId } })).toBe(0)
+    })
+
+    it("should refuse a key whose creator is being removed", async () => {
+      const { workspaceId } = await createWorkspace()
+      const admin = await addUser(workspaceId, "admin")
+      let creation: ReturnType<typeof testApp.call> | undefined
+
+      // This transaction stands where `members.remove` stands after it deletes the membership.
+      await testApp.db.$transaction(async transaction => {
+        await transaction.membership.delete({
+          where: { workspaceId_userId: { workspaceId, userId: admin.id } },
+        })
+
+        creation = testApp.call(
+          "apiKeys/create",
+          { workspaceId, name: "Deploy script", scopes: ["links:read"] },
+          admin.cookie,
+        )
+        await waitForBlockedQuery()
+      })
+
+      const { status } = await (creation as ReturnType<typeof testApp.call>)
+
+      expect(status).toBe(403)
       expect(await testApp.db.apiKey.count({ where: { workspaceId } })).toBe(0)
     })
   })
