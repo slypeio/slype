@@ -92,6 +92,8 @@ Check ownership of every ID in the input. The schema lets a `Link`, `ApiKey` or 
 
 Links and tags are also the public REST API under `/api/v1`, authenticated with `Authorization: Bearer wend_...`. A procedure joins it through `.route()` and an entry in `restRouter`. That API ignores cookies, because it has no CSRF check. The database stores only the SHA-256 hash of a key.
 
+Every link write calls `getWritableLink` first inside its transaction. That call takes a row lock, so an overlapping block or rename cannot be overwritten. A link on a shared domain can be archived, but its slug cannot change and it cannot be deleted, because those slugs are never reused. `.well-known` is refused as a first slug segment on every domain, and shared domains also refuse the paths in `SHARED_DOMAIN_RESERVED_SLUGS`.
+
 Scope every query in the handler to `context.workspace.id`, never to an ID from the input. The active workspace on the session is only the dashboard's default, so a procedure never reads it to decide access.
 
 ## Verification checklist
