@@ -137,6 +137,14 @@ const create = authedProcedure
       }
     }
 
+    // Only a claim that never proved ownership can be taken over. A pending domain that was verified
+    // once belongs to a real owner who lost a DNS record, and it holds their links and clicks.
+    if (existing && existing.verifiedAt !== null) {
+      throw new ORPCError("CONFLICT", {
+        message: "That domain belongs to another workspace, which must delete it first.",
+      })
+    }
+
     // Another workspace holds the hostname without proof, so proof from this one replaces it.
     // Otherwise anyone could block the real owner by adding a hostname first.
     const check = await checkVerificationRecord(domains.resolver, workspace.id, hostname)
@@ -152,7 +160,7 @@ const create = authedProcedure
     const domain = await db.$transaction(async transaction => {
       // The old row goes rather than moves, because its links would start serving on this domain.
       const { count } = await transaction.domain.deleteMany({
-        where: { id: existing.id, verificationStatus: "pending" },
+        where: { id: existing.id, verificationStatus: "pending", verifiedAt: null },
       })
 
       if (count === 0) {

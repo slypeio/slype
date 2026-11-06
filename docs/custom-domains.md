@@ -30,9 +30,11 @@ Leave the TXT record in place. A background check looks at each domain hourly. I
 
 ## When another workspace holds your hostname
 
-A workspace can add any hostname, and holds it as `pending` until it proves ownership. When you add a hostname that another workspace holds as `pending`, Wend answers with a TXT record for your workspace. Publish that record and add the hostname again. The hostname moves to your workspace and is verified at once.
+A workspace can add any hostname, and holds it as `pending` until it proves ownership. When you add a hostname that another workspace holds as `pending` and has never verified, Wend answers with a TXT record for your workspace. Publish that record and add the hostname again. The hostname moves to your workspace and is verified at once.
 
-The other workspace loses that domain with its links and clicks. This also applies to a domain that was verified once and has since lost its record.
+The other workspace loses that domain, with its links, its clicks and the API keys limited to it.
+
+A domain that was verified once cannot be taken over, even after it loses its DNS record and returns to `pending`. Wend refuses, because the domain holds a real owner's links and clicks. The workspace that holds it must delete it first.
 
 ## Delete a domain
 
