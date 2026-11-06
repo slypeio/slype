@@ -8,6 +8,7 @@ import {
   isRecordMissing,
   isRetryable,
   isSessionExpired,
+  isStaleWrite,
 } from "~/web/lib/errors"
 
 describe("isRetryable", () => {
@@ -35,6 +36,19 @@ describe("isSessionExpired", () => {
     expect(isSessionExpired(new ORPCError("UNAUTHORIZED"))).toBe(true)
     expect(isSessionExpired(new ORPCError("FORBIDDEN"))).toBe(false)
     expect(isSessionExpired(new TypeError("Failed to fetch"))).toBe(false)
+  })
+})
+
+describe("isStaleWrite", () => {
+  it("should be true for a refused or missing row", () => {
+    expect(isStaleWrite(new ORPCError("FORBIDDEN"))).toBe(true)
+    expect(isStaleWrite(new ORPCError("NOT_FOUND"))).toBe(true)
+  })
+
+  it("should be false for any other failure", () => {
+    expect(isStaleWrite(new ORPCError("CONFLICT"))).toBe(false)
+    expect(isStaleWrite(new ORPCError("INTERNAL_SERVER_ERROR"))).toBe(false)
+    expect(isStaleWrite(new Error("Network down"))).toBe(false)
   })
 })
 

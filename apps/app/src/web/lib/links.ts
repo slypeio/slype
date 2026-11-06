@@ -40,6 +40,24 @@ export function parseLinkFilters(search: Record<string, unknown>) {
   return linkFiltersSchema.parse(search)
 }
 
+/**
+ * Drops a domain or tag filter this workspace does not have, which an old URL can name, so the
+ * selects and the list agree. A list that has not loaded yet keeps its filter.
+ */
+export function getKnownFilters(
+  filters: LinkFilters,
+  domains: DomainItem[] | undefined,
+  tags: TagItem[] | undefined,
+): LinkFilters {
+  const { domainId, tagId } = filters
+
+  return {
+    ...filters,
+    domainId: !domains || domains.some(domain => domain.id === domainId) ? domainId : undefined,
+    tagId: !tags || tags.some(tag => tag.id === tagId) ? tagId : undefined,
+  }
+}
+
 export function hasLinkFilters({ search, domainId, tagId, status }: LinkFilters) {
   return [search, domainId, tagId, status].some(Boolean)
 }
@@ -140,6 +158,11 @@ export const newLinkFormSchema = createLinkFormSchema(z.union([z.literal(""), sl
 export const editLinkFormSchema = createLinkFormSchema(slugSchema)
 
 export type LinkFormValues = z.input<typeof newLinkFormSchema>
+
+/** Leaves out tags deleted since the form opened. Before the tags load, nothing can be known. */
+export function getKnownTagIds(tagIds: string[], tags: TagItem[] | undefined) {
+  return tags ? tagIds.filter(tagId => tags.some(tag => tag.id === tagId)) : tagIds
+}
 
 export function getLinkFormValues(link: LinkItem): LinkFormValues {
   return {

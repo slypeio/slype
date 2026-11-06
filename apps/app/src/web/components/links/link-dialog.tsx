@@ -9,18 +9,19 @@ import {
   useDialogValue,
 } from "@dirstack/ui/dialog"
 import { Form } from "@dirstack/ui/form"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { submit, useAppForm } from "~/web/components/form"
+import { setFieldError, submit, useAppForm } from "~/web/components/form"
 import { TagField } from "~/web/components/links/tag-field"
 import { orpc } from "~/web/lib/api"
-import { isConflict } from "~/web/lib/errors"
-import { useInvalidateLinks } from "~/web/lib/link-queries"
+import { isConflict, isStaleWrite } from "~/web/lib/errors"
+import { tagsQuery, useInvalidateLinks } from "~/web/lib/link-queries"
 import {
   type DomainItem,
   editLinkFormSchema,
   getDefaultDomainId,
   getDomainOptions,
+  getKnownTagIds,
   getLinkFormValues,
   getLinkLimits,
   getLinkStatusNote,
@@ -49,6 +50,7 @@ interface LinkDialogProps extends Omit<LinkFormProps, "link"> {
 /** The fields of a new or existing link. The form is a child of the popup, so it opens fresh. */
 function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: LinkFormProps) {
   const invalidate = useInvalidateLinks()
+  const tags = useQuery(tagsQuery(workspaceId)).data
   const create = useMutation(orpc.links.create.mutationOptions())
   const update = useMutation(orpc.links.update.mutationOptions())
   const schema = link ? editLinkFormSchema : newLinkFormSchema
@@ -69,7 +71,8 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
     validators: { onDynamic: schema },
     onSubmit: ({ value, formApi }) => {
       return submit(formApi, async () => {
-        const values = schema.parse(value)
+        const parsed = schema.parse(value)
+        const values = { ...parsed, tagIds: getKnownTagIds(parsed.tagIds, tags) }
 
         try {
           if (link) {
@@ -78,13 +81,16 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
             await create.mutateAsync({ workspaceId, ...getNewLinkInput(values) })
           }
         } catch (error) {
+          // A tag or the link itself changed elsewhere, so the next try needs the current rows.
+          if (isStaleWrite(error)) {
+            await invalidate()
+          }
+
           if (!isConflict(error)) {
             throw error
           }
 
-          formApi.setErrorMap({
-            onSubmit: { form: undefined, fields: { slug: "That slug is taken on this domain." } },
-          })
+          setFieldError(formApi, "slug", "That slug is taken on this domain.")
           return
         }
 

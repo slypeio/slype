@@ -70,7 +70,8 @@ function TagList({ workspaceId }: { workspaceId: string }) {
       )
     }
 
-    if (tags.isError) {
+    // A failed refetch keeps `data`, so the rows already loaded stay on screen.
+    if (!tags.data) {
       return (
         <Card>
           <EmptyState
