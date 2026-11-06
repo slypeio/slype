@@ -10,6 +10,9 @@ const ROOT_KEY = "_root"
 
 const MAX_TAGS_PER_LINK = 50
 
+// `importedClicks` is a Postgres `integer`.
+const clicksSchema = z.number().int().nonnegative().max(2_147_483_647)
+
 /** Runs a Dub link through the same rules as the link endpoints. */
 const linkSchema = z.object({
   slug: slugSchema,
@@ -17,12 +20,12 @@ const linkSchema = z.object({
   title: titleSchema,
   notes: notesSchema,
   tags: z.array(tagNameSchema).max(MAX_TAGS_PER_LINK),
+  clicks: clicksSchema,
+  createdAt: z.iso.datetime({ offset: true }),
 })
 
 /** Dub features that Wend does not have, so a link that uses one behaves differently here. */
 const UNSUPPORTED_FEATURES = {
-  expiry: link => Boolean(link.expiresAt),
-  password: link => Boolean(link.password),
   geoTargeting: link => Object.keys(link.geo ?? {}).length > 0,
   deviceTargeting: link => [link.ios, link.android].some(Boolean),
   cloaking: link => Boolean(link.rewrite),
@@ -88,6 +91,7 @@ interface LinkProblem {
 interface ArchivedLink {
   shortLink: string
   clicks: number
+  reason: string
 }
 
 /** What an import did or would do. It holds no destinations, so it is safe to print or share. */
@@ -167,14 +171,38 @@ function getDomainBlock(
 }
 
 /**
- * Dub stores some destinations that browsers accept and the link endpoints refuse, such as
- * `https:/acme.com` with one slash. Parsing gives the address a browser would visit. Anything else
+ * Dub stores some destinations that the link endpoints refuse, such as `https:/acme.com` with one
+ * slash. Parsing with no base adds the slash. A browser may read the same value against the short
+ * link's own address and go elsewhere, so the report lists these for a check by hand. Anything else
  * stays as it is, so the link endpoints' rules still decide.
  */
 function getRepairedDestination(url: string) {
   const repaired = URL.parse(url)?.href
 
   return repaired && !destinationSchema.safeParse(url).success ? repaired : url
+}
+
+/**
+ * Finds why a link imports as archived, if it does. Wend has no passwords or expiry, so a link with
+ * either would become public and permanent. An expiry date still in the future counts too, because
+ * Wend could not end the link on that date.
+ */
+function getArchiveReason(link: DubLink) {
+  if (link.password) {
+    return "Protected by a password on Dub, which Wend lacks."
+  }
+
+  if (link.expiresAt) {
+    return "Has an expiry date on Dub, which Wend lacks."
+  }
+
+  if (link.disabledAt) {
+    return "Disabled on Dub, where it goes to the not found URL."
+  }
+
+  if (link.archived) {
+    return "Archived on Dub, where it keeps redirecting."
+  }
 }
 
 /** Keeps the link with the most clicks when Dub holds slugs that differ only by case. */
@@ -186,7 +214,8 @@ function sortByClicks(links: DubLink[]) {
 
 /**
  * Decides what an import does, without touching anything. A rerun finds its own links by domain,
- * slug and destination, and totals are replaced rather than added, so it doubles nothing.
+ * slug and destination, and replaces their totals. Nothing records which Dub link a Wend link came
+ * from, so a link renamed or deleted in Wend looks new and comes back under its old slug.
  */
 export function planImport(options: PlanOptions): ImportPlan {
   const { snapshot, state } = options
@@ -270,13 +299,24 @@ export function planImport(options: PlanOptions): ImportPlan {
     }
 
     const root = rows.find(link => link.key === ROOT_KEY)
+    const parsedRootClicks = clicksSchema.safeParse(root?.clicks)
+    const rootClicks = parsedRootClicks.success ? parsedRootClicks.data : null
+
+    if (root && !parsedRootClicks.success) {
+      invalid.push({
+        shortLink: `${hostname}/${ROOT_KEY}`,
+        clicks: root.clicks,
+        reason: formatIssues(parsedRootClicks.error),
+      })
+    }
+
     const report: DomainReport = {
       hostname,
       action: existing ? "update" : "create",
       activeLinks: 0,
       archivedLinks: 0,
       linkClicks: 0,
-      rootClicks: root?.clicks ?? null,
+      rootClicks,
     }
 
     function parseDomainUrl(value: string | null | undefined, field: string) {
@@ -307,7 +347,7 @@ export function planImport(options: PlanOptions): ImportPlan {
     domains.push({
       id: existing?.id ?? null,
       hostname,
-      importedClicks: root?.clicks ?? null,
+      importedClicks: rootClicks,
       rootUrl,
       notFoundUrl,
     })
@@ -319,22 +359,23 @@ export function planImport(options: PlanOptions): ImportPlan {
       const shortLink = getShortLink(link)
       const { clicks } = link
       const destination = getRepairedDestination(link.url)
-
-      if (destination !== link.url) {
-        repaired.push(shortLink)
-      }
-
       const parsed = linkSchema.safeParse({
         slug: link.key,
         destination,
         title: getTextOrNull(link.title),
         notes: getTextOrNull(link.comments),
         tags: link.tags?.map(tag => tag.name) ?? [],
+        clicks,
+        createdAt: link.createdAt,
       })
 
       if (!parsed.success) {
         invalid.push({ shortLink, clicks, reason: formatIssues(parsed.error) })
         continue
+      }
+
+      if (destination !== link.url) {
+        repaired.push(shortLink)
       }
 
       const slugKey = parsed.data.slug.toLowerCase()
@@ -356,8 +397,7 @@ export function planImport(options: PlanOptions): ImportPlan {
         }
       }
 
-      // A disabled link on Dub goes to the not found URL, which is what archived means in Wend.
-      const isArchived = [link.archived, link.disabledAt].some(Boolean)
+      const archiveReason = getArchiveReason(link)
       const current = existing && existingLinks.get(`${existing.id}/${slugKey}`)
 
       if (current && current.status === "blocked") {
@@ -380,10 +420,10 @@ export function planImport(options: PlanOptions): ImportPlan {
       }
 
       report.linkClicks += clicks
-      report[isArchived ? "archivedLinks" : "activeLinks"] += 1
+      report[archiveReason ? "archivedLinks" : "activeLinks"] += 1
 
-      if (isArchived) {
-        archived.push({ shortLink, clicks })
+      if (archiveReason) {
+        archived.push({ shortLink, clicks, reason: archiveReason })
       }
 
       if (current) {
@@ -403,7 +443,7 @@ export function planImport(options: PlanOptions): ImportPlan {
         destination: parsed.data.destination,
         title: parsed.data.title,
         notes: parsed.data.notes,
-        status: isArchived ? "archived" : "active",
+        status: archiveReason ? "archived" : "active",
         importedClicks: clicks,
         createdAt: new Date(link.createdAt),
         tags: [...new Set(parsed.data.tags)],
