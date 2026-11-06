@@ -3,7 +3,13 @@
   "ui": "tui",
   // `devport run` puts each worktree on its own ports through these variables, and strict env
   // mode would hide them from the dev servers.
-  "globalPassThroughEnv": ["API_PORT", "APP_PORT", "BETTER_AUTH_URL", "DATABASE_URL"],
+  "globalPassThroughEnv": [
+    "API_PORT",
+    "APP_PORT",
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "DATABASE_URL"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
