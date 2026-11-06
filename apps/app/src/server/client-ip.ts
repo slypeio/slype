@@ -6,7 +6,7 @@ interface PeerSource {
   requestIP(request: Request): { address: string } | null
 }
 
-interface Fetchable {
+export interface Fetchable {
   fetch(request: Request): Response | Promise<Response>
 }
 
