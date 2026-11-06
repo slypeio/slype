@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server"
 import {
   type DomainModel as Domain,
   findDomainByHostname,
+  Prisma,
   type PrismaClient,
 } from "@wend/database/client"
 import { z } from "zod"
@@ -38,6 +39,10 @@ const urlSchema = z
   .optional()
 
 const domainInput = workspaceInput.extend({ domainId: z.uuid() })
+
+function isRecordMissing(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025"
+}
 
 function toDomainResponse(domain: Domain, workspaceId: string) {
   return {
@@ -206,15 +211,22 @@ const update = authedProcedure
   .input(domainInput.extend({ rootUrl: urlSchema, notFoundUrl: urlSchema }))
   .use(requireRole("admin"))
   .handler(async ({ context, input }) => {
-    const { hostname } = await getWorkspaceDomain(context, input.domainId)
-    const domain = await context.db.domain.update({
-      where: { id: input.domainId },
-      data: { rootUrl: input.rootUrl, notFoundUrl: input.notFoundUrl },
-    })
+    try {
+      const domain = await context.db.domain.update({
+        where: { id: input.domainId, workspaceId: context.workspace.id },
+        data: { rootUrl: input.rootUrl, notFoundUrl: input.notFoundUrl },
+      })
 
-    context.domains.invalidateDomain(hostname)
+      context.domains.invalidateDomain(domain.hostname)
 
-    return toDomainResponse(domain, context.workspace.id)
+      return toDomainResponse(domain, context.workspace.id)
+    } catch (error) {
+      if (isRecordMissing(error)) {
+        throw new ORPCError("NOT_FOUND", { message: "That domain does not exist." })
+      }
+
+      throw error
+    }
   })
 
 const remove = authedProcedure
