@@ -6,6 +6,19 @@ import { defineConfig } from "prisma/config"
 // own database.
 dotenv.config({ path: path.resolve(import.meta.dirname, "../../.env"), quiet: true })
 
+function getDatabaseUrl() {
+  if (process.env.DATABASE_URL) {
+    return process.env.DATABASE_URL
+  }
+
+  // `prisma generate` runs on install, where no database exists, and it never connects.
+  if (process.argv.includes("generate")) {
+    return "postgresql://placeholder"
+  }
+
+  throw new Error("DATABASE_URL is not set. Run `cp .env.example .env`, or set the variable.")
+}
+
 export default defineConfig({
   schema: path.join("prisma", "schema.prisma"),
 
@@ -14,7 +27,6 @@ export default defineConfig({
   },
 
   datasource: {
-    // `prisma generate` runs on install, where no database exists, so it gets a placeholder.
-    url: process.env.DATABASE_URL ?? "postgresql://placeholder",
+    url: getDatabaseUrl(),
   },
 })
