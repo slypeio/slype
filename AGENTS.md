@@ -138,6 +138,8 @@ The root `postinstall` script links `~/sites/highseat/packages/ui` into `apps/ap
 
 The linked package resolves its imports from the Highseat checkout. A dependency that holds module state and is shared with the app must be in `resolve.dedupe` in `vite.config.ts`.
 
+Stats screens live at `/stats`, `/links/$linkId/stats` and `/domains/$domainId/stats`, and they take an optional `days` search param. Their route files end the first segment with `_` (`links_.$linkId.stats.tsx`), so they stay full pages whatever `links` or `domains` routes exist beside them. Link to them from any screen.
+
 Read the current workspace with `useCurrentWorkspace` and pass its `id` to procedures. After a mutation that changes what a route guard reads, invalidate with `refetchType: "all"`: a plain invalidation skips a query no mounted component observes, and the guard then reads the old answer.
 
 ## Dub importer

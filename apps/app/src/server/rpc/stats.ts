@@ -214,14 +214,34 @@ const link = authedProcedure
   .handler(async ({ context, input }) => {
     const found = await context.db.link.findFirst({
       where: { id: input.linkId, workspaceId: context.workspace.id },
-      select: { id: true, importedClicks: true },
+      select: {
+        id: true,
+        importedClicks: true,
+        slug: true,
+        title: true,
+        destination: true,
+        domainId: true,
+        domain: { select: { hostname: true } },
+      },
     })
 
     if (!found) {
       throw new ORPCError("NOT_FOUND", { message: "This link does not exist." })
     }
 
-    return getStats(context.db, { type: "link", linkId: found.id }, found.importedClicks, input)
+    const scope = { type: "link", linkId: found.id } as const
+    const stats = await getStats(context.db, scope, found.importedClicks, input)
+
+    return {
+      ...stats,
+      link: {
+        slug: found.slug,
+        title: found.title,
+        destination: found.destination,
+        domainId: found.domainId,
+        hostname: found.domain.hostname,
+      },
+    }
   })
 
 const domain = authedProcedure
@@ -237,7 +257,7 @@ const domain = authedProcedure
           { shared: true, links: { some: { workspaceId } } },
         ],
       },
-      select: { id: true, shared: true, importedClicks: true },
+      select: { id: true, hostname: true, shared: true, importedClicks: true },
     })
 
     if (!found) {
@@ -245,17 +265,19 @@ const domain = authedProcedure
     }
 
     const linkImports = await sumLinkImports(context.db, { domainId: found.id, workspaceId })
+    const domain = { hostname: found.hostname, shared: found.shared }
 
     // A shared domain holds other workspaces' links, so a workspace sees only its own part of it.
     if (found.shared) {
       const scope = { type: "sharedDomain", domainId: found.id, workspaceId } as const
 
-      return getStats(context.db, scope, linkImports, input)
+      return { ...(await getStats(context.db, scope, linkImports, input)), domain }
     }
 
     const scope = { type: "domain", domainId: found.id } as const
+    const importedClicks = linkImports + found.importedClicks
 
-    return getStats(context.db, scope, linkImports + found.importedClicks, input)
+    return { ...(await getStats(context.db, scope, importedClicks, input)), domain }
   })
 
 const workspace = authedProcedure
