@@ -1,0 +1,24 @@
+import { describe, expect, it } from "bun:test"
+import { getSafeRedirect } from "~/web/lib/safe-redirect"
+
+describe("getSafeRedirect", () => {
+  it("should keep a path with its query and hash", () => {
+    expect(getSafeRedirect("/links?tag=docs#top")).toBe("/links?tag=docs#top")
+  })
+
+  it("should fall back to home with no value", () => {
+    expect(getSafeRedirect(undefined)).toBe("/")
+  })
+
+  it("should reject a full URL", () => {
+    expect(getSafeRedirect("https://evil.example/links")).toBe("/")
+  })
+
+  it("should reject a protocol-relative URL", () => {
+    expect(getSafeRedirect("//evil.example/links")).toBe("/")
+  })
+
+  it("should reject a backslash URL that browsers read as protocol-relative", () => {
+    expect(getSafeRedirect("/\\evil.example/links")).toBe("/")
+  })
+})

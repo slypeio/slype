@@ -1,20 +1,11 @@
 import { ORPCError } from "@orpc/server"
-import { z } from "zod"
 import {
   authedProcedure,
   isUniqueConflict,
   requireRole,
   workspaceInput,
 } from "~/server/rpc/procedures"
-
-const nameSchema = z.string().trim().min(1).max(100)
-
-// `Workspace.slug` compares with case, so only lowercase slugs are accepted.
-const slugSchema = z
-  .string()
-  .min(2)
-  .max(48)
-  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single hyphens.")
+import { newWorkspaceSchema, workspaceNameSchema } from "~/shared/workspace"
 
 const list = authedProcedure.handler(async ({ context }) => {
   const memberships = await context.db.membership.findMany({
@@ -37,26 +28,24 @@ const list = authedProcedure.handler(async ({ context }) => {
   }))
 })
 
-const create = authedProcedure
-  .input(z.object({ name: nameSchema, slug: slugSchema }))
-  .handler(async ({ context, input }) => {
-    try {
-      // One nested write, so a workspace never exists without its owner.
-      return await context.db.workspace.create({
-        data: {
-          ...input,
-          memberships: { create: { userId: context.user.id, role: "owner" } },
-          sessions: { connect: { id: context.session.id } },
-        },
-      })
-    } catch (error) {
-      if (isUniqueConflict(error)) {
-        throw new ORPCError("CONFLICT", { message: "That workspace slug is taken." })
-      }
-
-      throw error
+const create = authedProcedure.input(newWorkspaceSchema).handler(async ({ context, input }) => {
+  try {
+    // One nested write, so a workspace never exists without its owner.
+    return await context.db.workspace.create({
+      data: {
+        ...input,
+        memberships: { create: { userId: context.user.id, role: "owner" } },
+        sessions: { connect: { id: context.session.id } },
+      },
+    })
+  } catch (error) {
+    if (isUniqueConflict(error)) {
+      throw new ORPCError("CONFLICT", { message: "That workspace slug is taken." })
     }
-  })
+
+    throw error
+  }
+})
 
 const get = authedProcedure
   .input(workspaceInput)
@@ -76,7 +65,7 @@ const switchWorkspace = authedProcedure
   })
 
 const update = authedProcedure
-  .input(workspaceInput.extend({ name: nameSchema }))
+  .input(workspaceInput.extend({ name: workspaceNameSchema }))
   .use(requireRole("admin"))
   .handler(({ context, input }) => {
     return context.db.workspace.update({
