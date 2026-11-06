@@ -1,4 +1,6 @@
-const MAX_HOSTNAME_LENGTH = 253
+// A DNS name holds 253 characters, and the 16 in `_wend-challenge.` come first, so a longer hostname
+// could never verify.
+const MAX_HOSTNAME_LENGTH = 237
 const LABEL_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/
 
 // Anything that makes the value more than a hostname: a scheme, port, path, credentials or escape.
