@@ -1,0 +1,168 @@
+import type {
+  ClickEvent,
+  ClickStorage,
+  LinkLookup,
+  RedirectDomain,
+  RedirectLink,
+  WaitUntil,
+} from "./types"
+
+// Lookups for missing slugs and hostnames are cached, so these limits also bound that memory.
+const MAX_SLUG_LENGTH = 2048
+const MAX_HOSTNAME_LENGTH = 253
+
+interface RedirectHandlerOptions {
+  linkLookup: LinkLookup
+  clickStorage: ClickStorage
+}
+
+interface RedirectResult {
+  response: Response
+  clickTarget?: { domain: RedirectDomain; link: RedirectLink | null }
+}
+
+function createTextResponse(body: string, status: number, headers?: Record<string, string>) {
+  return new Response(body, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8", ...headers },
+  })
+}
+
+function createNotFoundResponse() {
+  return createTextResponse("Not found", 404)
+}
+
+/** Builds a 302, never a 301, because browsers cache a 301. */
+function createRedirectResponse(url: string | null) {
+  if (url === null || !URL.canParse(url)) {
+    return
+  }
+
+  return Response.redirect(new URL(url).href, 302)
+}
+
+/** Returns the slug in a path, or nothing when the path cannot name a link. */
+function parseSlug(pathname: string) {
+  try {
+    // One trailing slash comes off before decoding, so `%2F` stays part of the slug.
+    const slug = decodeURIComponent(pathname.slice(1).replace(/\/$/, ""))
+
+    // Postgres rejects a NUL byte in text, so a slug with one would fail as a server error.
+    if (slug === "" || slug.length > MAX_SLUG_LENGTH || slug.includes("\0")) {
+      return
+    }
+
+    return slug
+  } catch {}
+}
+
+function createClick(
+  request: Request,
+  { domain, link }: NonNullable<RedirectResult["clickTarget"]>,
+): ClickEvent {
+  return {
+    linkId: link?.id ?? null,
+    domainId: domain.id,
+    clickedAt: new Date(),
+    country: null,
+    device: null,
+    browser: null,
+    referrer: request.headers.get("referer"),
+    isBot: false,
+  }
+}
+
+function waitForNextTask() {
+  return new Promise(resolve => {
+    setTimeout(resolve, 0)
+  })
+}
+
+/**
+ * Reads the hostname a request was sent to, without its port or a trailing dot. A malformed `Host`
+ * header leaves the request with no usable URL, so this returns nothing for one.
+ */
+export function getRequestHostname(request: Request) {
+  return URL.parse(request.url)?.hostname.replace(/\.$/, "")
+}
+
+export function createRedirectHandler({ linkLookup, clickStorage }: RedirectHandlerOptions) {
+  function recordClick(click: ClickEvent, waitUntil?: WaitUntil) {
+    // The timer lets the response leave first, whatever the storage does when it is called.
+    const task = waitForNextTask()
+      .then(() => clickStorage.record(click))
+      .catch((error: unknown) => {
+        console.error("Could not record a click", error)
+      })
+
+    waitUntil?.(task)
+  }
+
+  async function resolveLinkRequest(domain: RedirectDomain, slug?: string) {
+    const link = slug === undefined ? null : await linkLookup.findLink(domain, slug)
+
+    if (link?.status === "blocked") {
+      return { response: createTextResponse("This link has been blocked", 410) }
+    }
+
+    const response =
+      link?.status === "active" ? createRedirectResponse(link.destination) : undefined
+
+    if (link && response) {
+      return { response, clickTarget: { domain, link } }
+    }
+
+    return { response: createRedirectResponse(domain.notFoundUrl) ?? createNotFoundResponse() }
+  }
+
+  async function resolveRequest(request: Request, hostname: string): Promise<RedirectResult> {
+    const domain =
+      hostname.length > MAX_HOSTNAME_LENGTH ? null : await linkLookup.findDomain(hostname)
+
+    // Anyone can add a hostname to a workspace, so it serves nothing until ownership is proven.
+    if (domain?.verificationStatus !== "verified") {
+      return { response: createNotFoundResponse() }
+    }
+
+    const { pathname } = new URL(request.url)
+
+    if (pathname !== "/") {
+      return resolveLinkRequest(domain, parseSlug(pathname))
+    }
+
+    const response = createRedirectResponse(domain.rootUrl)
+
+    if (!response) {
+      return { response: createNotFoundResponse() }
+    }
+
+    return { response, clickTarget: { domain, link: null } }
+  }
+
+  return async function handleRedirect(request: Request, waitUntil?: WaitUntil) {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return createTextResponse("Method not allowed", 405, { Allow: "GET, HEAD" })
+    }
+
+    const hostname = getRequestHostname(request)
+
+    if (hostname === undefined) {
+      return createTextResponse("Bad request", 400)
+    }
+
+    try {
+      const { response, clickTarget } = await resolveRequest(request, hostname)
+
+      // A HEAD request comes from a tool checking the link, not from a visitor.
+      if (clickTarget && request.method === "GET") {
+        recordClick(createClick(request, clickTarget), waitUntil)
+      }
+
+      return response
+    } catch (error) {
+      console.error("Could not look up a link", error)
+
+      return createTextResponse("Service unavailable", 503)
+    }
+  }
+}
