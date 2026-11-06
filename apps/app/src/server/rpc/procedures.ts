@@ -16,6 +16,7 @@ export interface Context {
   auth: Auth
   linkLookup: PostgresLinkLookup
   headers: Headers
+  apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
 }
 
 type Session = NonNullable<Awaited<ReturnType<Auth["api"]["getSession"]>>>
@@ -69,7 +70,7 @@ export const authedProcedure = publicProcedure.use(async ({ context, next }) => 
 })
 
 /** Reads the caller from the request. A sent API key never falls back to the session. */
-async function resolveCaller({ db, auth, headers }: Context): Promise<Caller> {
+async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promise<Caller> {
   const authorization = headers.get("authorization")
 
   if (authorization) {
@@ -86,6 +87,12 @@ async function resolveCaller({ db, auth, headers }: Context): Promise<Caller> {
     }
 
     return { kind: "apiKey", apiKey }
+  }
+
+  if (apiKeyOnly) {
+    throw new ORPCError("UNAUTHORIZED", {
+      message: "Send an API key in the Authorization header.",
+    })
   }
 
   const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
