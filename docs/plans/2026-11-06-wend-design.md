@@ -78,7 +78,7 @@ Delete rules:
 - Deleting a link removes its clicks, tag assignments and link checks. Keeping those clicks with no link would turn them into root clicks.
 - Deleting a link keeps its abuse reports and clears their link.
 
-Slugs are unique per domain and case-insensitive. The importer flags collisions. Root URLs live on `Domain`, and root clicks are `Click` rows with no link. Raw IP addresses are never stored: the app uses the IP for country lookup, then drops it. Rate limiting also holds the IP in memory until the entry is pruned, and it never reaches the database. A daily rollup table waits until there is a real need.
+Slugs are unique per domain and case-insensitive. The importer flags collisions. Root URLs live on `Domain`, and root clicks are `Click` rows with no link. Raw IP addresses are never stored: the app uses the IP for country lookup, then drops it. The self-hosted lookup uses DB-IP's IP to Country Lite database (CC BY 4.0), which downloads with no account, so a page that shows country data credits DB-IP. Without the file, country stays empty. Rate limiting also holds the IP in memory until the entry is pruned, and it never reaches the database. A daily rollup table waits until there is a real need.
 
 ## Flows
 
@@ -92,7 +92,7 @@ Slugs are unique per domain and case-insensitive. The importer flags collisions.
 6. Treat an archived link as a missing slug.
 7. Return 404 for an unknown hostname, and for a domain that is still `pending`. A `pending` domain serves nothing, so nobody can claim a hostname and serve links on it before proving ownership.
 
-Only a visit to an active link or a root URL records a click. A `GET` counts and a `HEAD` does not.
+Only a visit to an active link or a root URL records a click. A `GET` counts and a `HEAD` does not. A click from a known bot or with no user agent is stored with the bot flag, and stays out of all stats.
 
 ### Link write
 
