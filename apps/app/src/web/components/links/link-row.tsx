@@ -3,7 +3,14 @@ import { Button } from "@dirstack/ui/button"
 import { CopyButton } from "@dirstack/ui/copy-button"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@dirstack/ui/menu"
 import { Link } from "@tanstack/react-router"
-import { ArchiveIcon, DeleteIcon, EditIcon, MoreIcon, RestoreIcon } from "~/web/components/icons"
+import {
+  ArchiveIcon,
+  ChartIcon,
+  DeleteIcon,
+  EditIcon,
+  MoreIcon,
+  RestoreIcon,
+} from "~/web/components/icons"
 import {
   formatClicks,
   getLinkLabel,
@@ -116,6 +123,11 @@ export function LinkRow({ link, onEdit, onArchive, onRestore, onDelete }: LinkRo
         />
 
         <MenuContent align="end" label={`Actions for ${label}`}>
+          <MenuItem render={<Link to="/links/$linkId/stats" params={{ linkId: link.id }} />}>
+            <ChartIcon />
+            Stats
+          </MenuItem>
+
           <MenuItem disabledReason={limits.edit} onClick={onEdit}>
             <EditIcon />
             Edit
