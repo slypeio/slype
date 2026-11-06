@@ -204,6 +204,39 @@ describe.skipIf(skipWithoutPostgres)("Postgres adapters", () => {
     }, 60_000)
   })
 
+  describe("when the database hangs", () => {
+    it("should serve an expired cached link and answer 503 for the rest", async () => {
+      const database = await createTestDatabase()
+      const consoleError = spyOn(console, "error").mockImplementation(() => {})
+      const { workspace, domain } = await seedWorkspace(database, "go.acme.com")
+      await database.db.link.create({
+        data: {
+          workspaceId: workspace.id,
+          domainId: domain.id,
+          slug: "cached",
+          destination: "https://acme.com/cached",
+        },
+      })
+      const linkLookup = createPostgresLinkLookup(database.db, { ttlMs: 0, loadTimeoutMs: 100 })
+      const handleRedirect = createRedirectHandler({ linkLookup, clickStorage: { record() {} } })
+      await handleRedirect(new Request("https://go.acme.com/cached"))
+
+      const [cached, uncached] = await database.db.$transaction(async transaction => {
+        await transaction.$executeRaw`LOCK TABLE "Link" IN ACCESS EXCLUSIVE MODE`
+
+        return Promise.all([
+          handleRedirect(new Request("https://go.acme.com/cached")),
+          handleRedirect(new Request("https://go.acme.com/uncached")),
+        ])
+      })
+      consoleError.mockRestore()
+      await database.drop()
+
+      expect(cached.status).toBe(302)
+      expect(uncached.status).toBe(503)
+    }, 60_000)
+  })
+
   describe("createPostgresClickStorage", () => {
     let database: TestDatabase
     let workspaceId: string
@@ -234,17 +267,28 @@ describe.skipIf(skipWithoutPostgres)("Postgres adapters", () => {
       return database.db.click.count({ where: { domainId: scopedDomainId } })
     }
 
+    /** Polls until the domain has `count` clicks, and fails after 3 seconds. */
+    async function waitForClicks(scopedDomainId: string, count: number) {
+      const deadline = Date.now() + 3000
+
+      while ((await countClicks(scopedDomainId)) !== count) {
+        if (Date.now() > deadline) {
+          throw new Error(`Expected ${count} clicks within 3 seconds`)
+        }
+
+        await Bun.sleep(10)
+      }
+    }
+
     describe("happy paths", () => {
       it("should flush on its timer", async () => {
         const scopedDomainId = await createScopedDomain()
-        const storage = createPostgresClickStorage(database.db, { flushIntervalMs: 5 })
+        const storage = createPostgresClickStorage(database.db, { flushIntervalMs: 500 })
 
         storage.record(createClickEvent(scopedDomainId))
-        const countAtRecord = await countClicks(scopedDomainId)
-        await Bun.sleep(100)
 
-        expect(countAtRecord).toBe(0)
-        expect(await countClicks(scopedDomainId)).toBe(1)
+        expect(await countClicks(scopedDomainId)).toBe(0)
+        await waitForClicks(scopedDomainId, 1)
       })
 
       it("should flush as soon as a batch is full", async () => {
@@ -275,6 +319,26 @@ describe.skipIf(skipWithoutPostgres)("Postgres adapters", () => {
     })
 
     describe("edge cases", () => {
+      it("should keep flushing on its timer after a slow flush", async () => {
+        const scopedDomainId = await createScopedDomain()
+        const storage = createPostgresClickStorage(database.db, { flushIntervalMs: 20 })
+
+        await database.db.$transaction(async transaction => {
+          await transaction.$executeRaw`LOCK TABLE "Click" IN ACCESS EXCLUSIVE MODE`
+
+          // The first timer starts a flush that blocks on the lock. The second fires during it.
+          storage.record(createClickEvent(scopedDomainId))
+          await Bun.sleep(50)
+          storage.record(createClickEvent(scopedDomainId))
+          await Bun.sleep(50)
+        })
+        await waitForClicks(scopedDomainId, 2)
+
+        storage.record(createClickEvent(scopedDomainId))
+
+        await waitForClicks(scopedDomainId, 3)
+      })
+
       it("should keep clicks recorded during a flush", async () => {
         const scopedDomainId = await createScopedDomain()
         const storage = createPostgresClickStorage(database.db)
@@ -386,7 +450,7 @@ describe.skipIf(skipWithoutPostgres)("Postgres adapters", () => {
         let isDown = true
         const flakyDb = new Proxy(database.db, {
           get(target, property, receiver) {
-            if (isDown && (property === "$executeRaw" || property === "$queryRaw")) {
+            if (isDown && property === "$executeRaw") {
               return () => Promise.reject(new Error("Connection refused"))
             }
 
@@ -405,6 +469,65 @@ describe.skipIf(skipWithoutPostgres)("Postgres adapters", () => {
 
         expect(await countClicks(scopedDomainId)).toBe(1)
       })
+
+      it("should retry on its timer after a failed batch", async () => {
+        const scopedDomainId = await createScopedDomain()
+        const consoleError = spyOn(console, "error").mockImplementation(() => {})
+        let isDown = true
+        const flakyDb = new Proxy(database.db, {
+          get(target, property, receiver) {
+            if (isDown && property === "$executeRaw") {
+              return () => Promise.reject(new Error("Connection refused"))
+            }
+
+            const value: unknown = Reflect.get(target, property, receiver)
+
+            return typeof value === "function" ? value.bind(target) : value
+          },
+        })
+        const storage = createPostgresClickStorage(flakyDb, { flushIntervalMs: 20 })
+
+        storage.record(createClickEvent(scopedDomainId))
+        await storage.flush()
+        isDown = false
+        await waitForClicks(scopedDomainId, 1)
+        consoleError.mockRestore()
+      })
+
+      it("should keep every click while the database refuses writes", async () => {
+        const readOnly = await createTestDatabase()
+        const consoleError = spyOn(console, "error").mockImplementation(() => {})
+        const { domain } = await seedWorkspace(readOnly, "go.acme.com")
+        const [{ name } = { name: "" }] = await readOnly.db.$queryRaw<{ name: string }[]>`
+          SELECT current_database() AS name
+        `
+        await readOnly.db.$executeRawUnsafe(
+          `ALTER DATABASE "${name}" SET default_transaction_read_only = on`,
+        )
+        await readOnly.db.$disconnect()
+        const storage = createPostgresClickStorage(readOnly.db, { flushIntervalMs: 60_000 })
+
+        for (const _ of [1, 2, 3, 4, 5]) {
+          storage.record(createClickEvent(domain.id))
+        }
+        await storage.flush()
+        const countWhileReadOnly = await readOnly.db.click.count()
+
+        await readOnly.db.$transaction(async transaction => {
+          await transaction.$executeRawUnsafe("SET TRANSACTION READ WRITE")
+          await transaction.$executeRawUnsafe(
+            `ALTER DATABASE "${name}" RESET default_transaction_read_only`,
+          )
+        })
+        await readOnly.db.$disconnect()
+        await storage.close()
+        const countAfterRecovery = await readOnly.db.click.count()
+        consoleError.mockRestore()
+        await readOnly.drop()
+
+        expect(countWhileReadOnly).toBe(0)
+        expect(countAfterRecovery).toBe(5)
+      }, 60_000)
 
       it("should drop the oldest clicks when the buffer is full", async () => {
         const scopedDomainId = await createScopedDomain()

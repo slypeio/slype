@@ -15,6 +15,17 @@ export interface PostgresClickStorage extends ClickStorage {
   close(): Promise<void>
 }
 
+interface PostgresFailure {
+  meta?: { driverAdapterError?: { cause?: { originalCode?: string } } }
+}
+
+/** Says whether Postgres rejected the data itself: SQLSTATE class 22 or 23. */
+function isDataError(error: unknown) {
+  const code = (error as PostgresFailure).meta?.driverAdapterError?.cause?.originalCode
+
+  return code?.startsWith("22") === true || code?.startsWith("23") === true
+}
+
 /**
  * Buffers clicks in memory and inserts them in batches. `record` only touches the buffer, so a slow
  * database cannot reach a request. The buffer is bounded, and it drops its oldest clicks when an
@@ -34,7 +45,11 @@ export function createPostgresClickStorage(
 
   function scheduleFlush() {
     if (flushTimer === undefined) {
-      flushTimer = setTimeout(() => void flush(), flushIntervalMs)
+      flushTimer = setTimeout(() => {
+        // A fired timer must not look armed, or a flush already running stops the next one arming.
+        flushTimer = undefined
+        void flush()
+      }, flushIntervalMs)
       flushTimer.unref()
     }
   }
@@ -90,42 +105,40 @@ export function createPostgresClickStorage(
     `
   }
 
-  async function isDatabaseUp() {
-    try {
-      await db.$queryRaw`SELECT 1`
-      return true
-    } catch {
-      return false
-    }
-  }
-
+  /** Inserts clicks one at a time, and returns the ones to try again later. */
   async function insertClicksOneByOne(clicks: ClickEvent[]) {
-    for (const click of clicks) {
+    for (const [index, click] of clicks.entries()) {
       try {
         await insertClicks([click])
       } catch (error) {
+        if (!isDataError(error)) {
+          console.error("Could not save clicks, will retry", error)
+          return clicks.slice(index)
+        }
+
         console.error("Dropped a click that Postgres rejected", error)
       }
     }
+
+    return []
   }
 
   /**
-   * Saves one batch, and returns false when it should run again later. A failure on a healthy
-   * database means one row is at fault, or a link was deleted during the insert. Inserting one by
-   * one keeps the other rows, and a bad row cannot block the buffer forever.
+   * Saves one batch, and returns the clicks to try again later. A data error means one row is at
+   * fault, or a link was deleted during the insert. Inserting one by one keeps the other rows, and
+   * a bad row cannot block the buffer forever. Any other error says nothing about the rows.
    */
   async function saveBatch(batch: ClickEvent[]) {
     try {
       await insertClicks(batch)
-      return true
+      return []
     } catch (error) {
-      if (await isDatabaseUp()) {
-        await insertClicksOneByOne(batch)
-        return true
+      if (isDataError(error)) {
+        return insertClicksOneByOne(batch)
       }
 
       console.error("Could not save clicks, will retry", error)
-      return false
+      return batch
     }
   }
 
@@ -136,8 +149,10 @@ export function createPostgresClickStorage(
       const batch = buffer.slice(0, batchSize)
       buffer = buffer.slice(batchSize)
 
-      if (!(await saveBatch(batch))) {
-        buffer = [...batch, ...buffer]
+      const unsaved = await saveBatch(batch)
+
+      if (unsaved.length > 0) {
+        buffer = [...unsaved, ...buffer]
         trimBuffer()
         scheduleFlush()
         return
@@ -157,11 +172,10 @@ export function createPostgresClickStorage(
     record(click) {
       buffer.push(click)
       trimBuffer()
+      scheduleFlush()
 
       if (buffer.length >= batchSize) {
         void flush()
-      } else {
-        scheduleFlush()
       }
     },
 
@@ -170,6 +184,10 @@ export function createPostgresClickStorage(
     async close() {
       await flush()
       cancelFlush()
+
+      if (buffer.length > 0) {
+        console.error(`Lost ${buffer.length} clicks that could not be saved before closing`)
+      }
     },
   }
 }
