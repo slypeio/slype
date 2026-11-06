@@ -132,6 +132,18 @@ The linked package resolves its imports from the Highseat checkout. A dependency
 
 Read the current workspace with `useCurrentWorkspace` and pass its `id` to procedures. After a mutation that changes what a route guard reads, invalidate with `refetchType: "all"`: a plain invalidation skips a query no mounted component observes, and the guard then reads the old answer.
 
+## Dub importer
+
+The steps are in [`docs/importing-from-dub.md`](docs/importing-from-dub.md). The code lives in `apps/app/src/server/importers/dub`, and `rpc/imports.ts` holds the procedures.
+
+- `client.ts` is the only code that reaches Dub, and it can only send `GET`. Agents never write to Dub.
+- Saving goes through the `imports/dub` procedure, because only the server process can clear its own redirect cache. `bun run import:dub` is a dry run and has no way to save.
+- A preview runs in a read-only Postgres transaction, so a write in that path fails.
+- Page through Dub with `page`. Its `startingAfter` cursor skipped 53 of 228 links.
+- Dub's `_root` link is a domain's root row, so it becomes `Domain.importedClicks` and never a `Link`.
+- Totals are replaced, never added, and a rerun matches a link by domain, slug and destination.
+- Tests use `createFakeDub` from `test-dub.ts`. They never call Dub.
+
 ## Verification checklist
 
 Run these before you open a pull request. CI runs steps 1 to 5.

@@ -14,7 +14,7 @@ function logUnexpectedError(error: unknown) {
   }
 }
 
-export function createApp({ db, auth, linkLookup, domains }: Omit<Context, "headers">) {
+export function createApp({ db, auth, linkLookup, domains, dubFetch }: Omit<Context, "headers">) {
   const app = new Hono()
 
   const rpcHandler = new RPCHandler(appRouter, {
@@ -37,7 +37,7 @@ export function createApp({ db, auth, linkLookup, domains }: Omit<Context, "head
   app.all("/api/rpc/*", async context => {
     const { matched, response } = await rpcHandler.handle(context.req.raw, {
       prefix: "/api/rpc",
-      context: { db, auth, linkLookup, domains, headers: context.req.raw.headers },
+      context: { db, auth, linkLookup, domains, dubFetch, headers: context.req.raw.headers },
     })
 
     return matched ? response : context.notFound()
@@ -50,7 +50,7 @@ export function createApp({ db, auth, linkLookup, domains }: Omit<Context, "head
 
     const { matched, response } = await restHandler.handle(context.req.raw, {
       prefix: "/api/v1",
-      context: { db, auth, linkLookup, domains, headers, apiKeyOnly: true },
+      context: { db, auth, linkLookup, domains, dubFetch, headers, apiKeyOnly: true },
     })
 
     if (matched) {

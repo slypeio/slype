@@ -1,5 +1,6 @@
 import { apiKeysRouter } from "~/server/rpc/api-keys"
 import { domainsRouter } from "~/server/rpc/domains"
+import { importsRouter } from "~/server/rpc/imports"
 import { linksRouter } from "~/server/rpc/links"
 import { statsRouter } from "~/server/rpc/stats"
 import { tagsRouter } from "~/server/rpc/tags"
@@ -8,6 +9,7 @@ import { workspacesRouter } from "~/server/rpc/workspaces"
 export const appRouter = {
   apiKeys: apiKeysRouter,
   domains: domainsRouter,
+  imports: importsRouter,
   links: linksRouter,
   stats: statsRouter,
   tags: tagsRouter,
