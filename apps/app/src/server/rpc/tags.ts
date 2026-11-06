@@ -2,13 +2,12 @@ import { ORPCError } from "@orpc/server"
 import { z } from "zod"
 import {
   accessProcedure,
-  createTextSchema,
   isUniqueConflict,
   requireAccess,
   workspaceInput,
 } from "~/server/rpc/procedures"
+import { tagNameSchema } from "~/shared/links"
 
-export const nameSchema = createTextSchema(50)
 const tagInput = workspaceInput.extend({ tagId: z.uuid() })
 
 function createConflictError() {
@@ -23,16 +22,22 @@ const list = accessProcedure
   .route({ method: "GET", path: "/workspaces/{workspaceId}/tags" })
   .input(workspaceInput)
   .use(requireAccess({ role: "member", scope: "tags:read" }))
-  .handler(({ context }) => {
-    return context.db.tag.findMany({
+  .handler(async ({ context }) => {
+    // A key limited to one domain counts only that domain's links.
+    const links = { where: { link: { domainId: context.domainLimit ?? undefined } } }
+
+    const tags = await context.db.tag.findMany({
       where: { workspaceId: context.workspace.id },
+      include: { _count: { select: { links } } },
       orderBy: { name: "asc" },
     })
+
+    return tags.map(({ _count, ...tag }) => ({ ...tag, linkCount: _count.links }))
   })
 
 const create = accessProcedure
   .route({ method: "POST", path: "/workspaces/{workspaceId}/tags", successStatus: 201 })
-  .input(workspaceInput.extend({ name: nameSchema }))
+  .input(workspaceInput.extend({ name: tagNameSchema }))
   .use(requireAccess({ role: "member", scope: "tags:write" }))
   .handler(async ({ context, input }) => {
     try {
@@ -51,7 +56,7 @@ const create = accessProcedure
 // A tag can sit on links in any domain, so renaming or deleting one needs a key without a limit.
 const update = accessProcedure
   .route({ method: "PATCH", path: "/workspaces/{workspaceId}/tags/{tagId}" })
-  .input(tagInput.extend({ name: nameSchema }))
+  .input(tagInput.extend({ name: tagNameSchema }))
   .use(requireAccess({ role: "member", scope: "tags:write", workspaceWide: true }))
   .handler(async ({ context, input }) => {
     const where = { id: input.tagId, workspaceId: context.workspace.id }

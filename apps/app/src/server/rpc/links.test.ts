@@ -9,6 +9,8 @@ interface LinkBody {
   title: string | null
   status: string
   hostname: string
+  isSharedDomain: boolean
+  clicks?: number
   tags: { id: string; name: string }[]
 }
 
@@ -160,6 +162,81 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(await getIds(`tagId=${tag.id}`)).toEqual([tagged.id])
       expect(await getIds("search=spring-sale")).toEqual([tagged.id])
       expect(await getIds("search=CAREERS")).toEqual([elsewhere.id])
+    })
+  })
+
+  describe("click counts", () => {
+    function recordClicks(setup: Setup, linkId: string | null, isBot: boolean, count: number) {
+      return testApp.db.click.createMany({
+        data: Array.from({ length: count }, () => ({
+          linkId,
+          domainId: setup.domain.id,
+          isBot,
+        })),
+      })
+    }
+
+    async function listLinks({ key, path }: Setup, query = "") {
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links${query}`, { key })
+
+      return body
+    }
+
+    it("should add imported clicks to human clicks and leave out bots", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+
+      await testApp.db.link.update({ where: { id: link.id }, data: { importedClicks: 100 } })
+      await recordClicks(setup, link.id, false, 2)
+      await recordClicks(setup, link.id, true, 5)
+
+      const { links } = await listLinks(setup)
+
+      expect(links[0]?.clicks).toBe(102)
+    })
+
+    it("should count each link on the page separately", async () => {
+      const setup = await createSetup()
+      const quiet = await createLink(setup)
+      const busy = await createLink(setup)
+
+      await recordClicks(setup, busy.id, false, 3)
+
+      const { links } = await listLinks(setup)
+      const clicksById = new Map(links.map(link => [link.id, link.clicks]))
+
+      expect(clicksById.get(quiet.id)).toBe(0)
+      expect(clicksById.get(busy.id)).toBe(3)
+    })
+
+    it("should not count root clicks toward any link", async () => {
+      const setup = await createSetup()
+
+      await createLink(setup)
+      await recordClicks(setup, null, false, 4)
+
+      const { links } = await listLinks(setup)
+
+      expect(links[0]?.clicks).toBe(0)
+    })
+
+    it("should answer with an empty page when nothing matches", async () => {
+      const setup = await createSetup()
+
+      expect((await listLinks(setup)).links).toEqual([])
+    })
+
+    it("should say which links sit on a shared domain", async () => {
+      const setup = await createSetup()
+      const shared = await testApp.createDomain(null, true)
+
+      await createLink(setup)
+      await createLink(setup, { domainId: shared.id })
+
+      const { links } = await listLinks(setup)
+
+      expect(links.filter(link => link.isSharedDomain)).toHaveLength(1)
+      expect(links).toHaveLength(2)
     })
   })
 

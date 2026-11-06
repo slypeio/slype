@@ -5,6 +5,7 @@ import { createTestApp } from "~/server/test-app"
 interface TagBody {
   id: string
   name: string
+  linkCount?: number
 }
 
 describe.skipIf(skipWithoutPostgres)("tags", () => {
@@ -139,6 +140,32 @@ describe.skipIf(skipWithoutPostgres)("tags", () => {
   })
 
   describe("edge cases", () => {
+    it("should count a tag's links, and only a limited key's domain for that key", async () => {
+      const owner = await testApp.createOwner()
+      const first = await testApp.createDomain(owner.workspaceId)
+      const second = await testApp.createDomain(owner.workspaceId)
+      const key = await testApp.createKey(owner)
+      const limitedKey = await testApp.createKey(owner, { domainId: first.id })
+      const path = `/workspaces/${owner.workspaceId}`
+      const { body: tag } = await testApp.rest<TagBody>("POST", `${path}/tags`, {
+        key,
+        body: { name: "launch" },
+      })
+
+      for (const domain of [first, second]) {
+        await testApp.rest("POST", `${path}/links`, {
+          key,
+          body: { domainId: domain.id, destination: "https://acme.com", tagIds: [tag.id] },
+        })
+      }
+
+      const all = await testApp.rest<TagBody[]>("GET", `${path}/tags`, { key })
+      const limited = await testApp.rest<TagBody[]>("GET", `${path}/tags`, { key: limitedKey })
+
+      expect(all.body[0]?.linkCount).toBe(2)
+      expect(limited.body[0]?.linkCount).toBe(1)
+    })
+
     it("should remove a deleted tag from its links and keep the links", async () => {
       const owner = await testApp.createOwner()
       const domain = await testApp.createDomain(owner.workspaceId)
