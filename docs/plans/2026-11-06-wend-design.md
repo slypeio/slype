@@ -52,6 +52,8 @@ Three interfaces cover the differences between self-hosting and cloud:
 
 Self-hosting is the default. A fresh install needs only `DATABASE_URL` and the app's own secrets. Self-hosters need no Cloudflare account. `apps/edge` stays public so advanced self-hosters can deploy it.
 
+The image applies pending migrations on every boot, before the server starts, so an upgrade is a new image and a restart. A failed migration stops the boot. `RUN_MIGRATIONS=false` turns this off for installs that migrate separately.
+
 Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before building.
 
 ## Data model
