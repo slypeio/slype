@@ -1,6 +1,8 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test"
+import { findDomainByHostname, type Prisma, type PrismaClient } from "@wend/database/client"
 import { skipWithoutPostgres } from "@wend/database/test-database"
 import type { ImportReport } from "~/server/importers/dub/plan"
+import { previewDubImport } from "~/server/importers/dub/run"
 import { createDubLink } from "~/server/importers/dub/test-dub"
 import { createTestApp } from "~/server/test-app"
 
@@ -165,7 +167,7 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
       const { body } = await runImport(owner)
 
       expect(body.collisions).toMatchObject([{ shortLink: `${hostname}/Pricing`, clicks: 5 }])
-      expect(body.archived).toEqual([{ shortLink: `${hostname}/retired`, clicks: 146 }])
+      expect(body.archived).toMatchObject([{ shortLink: `${hostname}/retired`, clicks: 146 }])
       expect(body.skippedDomains).toMatchObject([{ hostname: "git.new", links: 1, clicks: 142 }])
       expect(body.domainsWithoutRootUrl).toEqual([hostname])
     })
@@ -214,6 +216,31 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
       const saved = await runImport(owner, { dryRun: false })
 
       expect(saved.body).toEqual(dryRun.body)
+    })
+
+    it("should run in a transaction that Postgres keeps read-only", async () => {
+      const { workspaceId } = await testApp.createOwner()
+      const { db } = testApp
+
+      // The same preview, with a write added where the importer could one day place one.
+      const writingDb = {
+        $transaction: (callback: (transaction: Prisma.TransactionClient) => Promise<unknown>) =>
+          db.$transaction(async transaction => {
+            await callback(transaction)
+            await transaction.tag.create({ data: { workspaceId, name: "written" } })
+          }),
+      } as unknown as PrismaClient
+
+      const preview = previewDubImport({
+        db: writingDb,
+        workspaceId,
+        snapshot: { workspace: null, domains: [], tags: [], links: [] },
+      })
+
+      expect(preview).rejects.toThrow("read-only transaction")
+      await preview.catch(() => {})
+
+      expect(await db.tag.count({ where: { workspaceId } })).toBe(0)
     })
 
     it("should only send GET requests to Dub, for a dry run and a real import", async () => {
@@ -272,6 +299,89 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
 
       expect(status).toBe(400)
       expect(JSON.stringify(body)).not.toContain("dub_wrong_key")
+    })
+
+    it.each([
+      ["a newline", "dub_secret\nvalue"],
+      ["CRLF", "dub_secret\r\nvalue"],
+      ["a NUL", "dub_secret\0value"],
+      ["non-Latin text", "dub_secret\u0416value"],
+    ])(
+      "should refuse a key with %s before any request, without logging it",
+      async (_name, apiKey) => {
+        const owner = await testApp.createOwner()
+        const logged = spyOn(console, "error")
+
+        const { status, body } = await runImport(owner, { apiKey })
+        const messages = JSON.stringify(logged.mock.calls.map(call => call.map(String)))
+
+        logged.mockRestore()
+
+        expect(status).toBe(400)
+        expect(JSON.stringify(body)).not.toContain("dub_secret")
+        expect(messages).not.toContain("dub_secret")
+        expect(testApp.dub.requests).toEqual([])
+      },
+    )
+
+    it("should answer 502 without logging the key when the network fails", async () => {
+      const owner = await testApp.createOwner()
+      const logged = spyOn(console, "error").mockImplementation(() => {})
+
+      testApp.dub.state.failure = new TypeError(`Header has invalid value: 'Bearer ${API_KEY}'`)
+
+      const { status, body } = await runImport(owner)
+      const messages = JSON.stringify(logged.mock.calls.map(call => call.map(String)))
+
+      testApp.dub.state.failure = undefined
+      logged.mockRestore()
+
+      expect(status).toBe(502)
+      expect(JSON.stringify(body)).not.toContain(API_KEY)
+      expect(messages).not.toContain(API_KEY)
+    })
+
+    it("should answer 502 when Dub sends a body that is not JSON", async () => {
+      const owner = await testApp.createOwner()
+      const logged = spyOn(console, "error").mockImplementation(() => {})
+
+      testApp.dub.state.body = "<html>Bad gateway</html>"
+
+      const { status } = await runImport(owner)
+
+      testApp.dub.state.body = undefined
+      logged.mockRestore()
+
+      expect(status).toBe(502)
+    })
+
+    it("should roll everything back when a late write fails", async () => {
+      const owner = await testApp.createOwner()
+      const hostname = seedDub()
+      const logged = spyOn(console, "error").mockImplementation(() => {})
+
+      await testApp.db.$executeRawUnsafe(`
+        CREATE FUNCTION refuse_outbox() RETURNS trigger AS $$
+        BEGIN RAISE EXCEPTION 'outbox refused'; END
+        $$ LANGUAGE plpgsql
+      `)
+      await testApp.db.$executeRawUnsafe(`
+        CREATE TRIGGER refuse_outbox BEFORE INSERT ON "Outbox"
+        FOR EACH ROW EXECUTE FUNCTION refuse_outbox()
+      `)
+
+      const { status } = await runImport(owner, { dryRun: false })
+
+      await testApp.db.$executeRawUnsafe(`DROP TRIGGER refuse_outbox ON "Outbox"`)
+      await testApp.db.$executeRawUnsafe("DROP FUNCTION refuse_outbox")
+      logged.mockRestore()
+
+      const [domains, links, tags] = await countRows(owner.workspaceId)
+      const domain = await findDomainByHostname(testApp.db, hostname)
+
+      expect(status).toBe(500)
+      expect([domains, links, tags]).toEqual([0, 0, 0])
+      expect(domain).toBeNull()
     })
 
     it("should stay off the public REST API", async () => {
@@ -348,6 +458,33 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
       expect(link.importedClicks).toBe(100)
     })
 
+    it("should bring back a link renamed or deleted in Wend, as the docs warn", async () => {
+      const owner = await testApp.createOwner()
+      const hostname = seedDub()
+
+      await runImport(owner, { dryRun: false })
+
+      const domain = await testApp.db.domain.findFirstOrThrow({ where: { hostname } })
+
+      await testApp.db.link.updateMany({
+        where: { domainId: domain.id, slug: "pricing" },
+        data: { slug: "renamed" },
+      })
+      await testApp.db.link.deleteMany({ where: { domainId: domain.id, slug: "retired" } })
+      await runImport(owner, { dryRun: false })
+
+      const links = await testApp.db.link.findMany({
+        where: { domainId: domain.id },
+        orderBy: { slug: "asc" },
+      })
+
+      expect(links.map(link => [link.slug, link.importedClicks])).toEqual([
+        ["pricing", 90],
+        ["renamed", 90],
+        ["retired", 146],
+      ])
+    })
+
     it("should keep a verified domain verified and pick up a new link", async () => {
       const owner = await testApp.createOwner()
       const hostname = seedDub()
@@ -416,6 +553,38 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
   })
 
   describe("edge cases", () => {
+    it("should lift the idle limit for a caller who passed the checks", async () => {
+      const owner = await testApp.createOwner()
+      const lifted: number[] = []
+
+      seedDub()
+
+      function createRequest(cookie: string) {
+        return new Request("http://localhost:6773/api/rpc/imports/dub", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-csrf-token": "orpc", cookie },
+          body: JSON.stringify({
+            json: { workspaceId: owner.workspaceId, apiKey: API_KEY },
+            meta: [],
+          }),
+        })
+      }
+
+      const server = {
+        requestIP: () => ({ address: "203.0.113.9" }),
+        timeout: (_request: Request, seconds: number) => lifted.push(seconds),
+      }
+
+      const refused = await testApp.serverFetch(createRequest(""), server)
+      const liftedWhenRefused = lifted.length
+      const allowed = await testApp.serverFetch(createRequest(owner.cookie), server)
+
+      expect(refused.status).toBe(401)
+      expect(liftedWhenRefused).toBe(0)
+      expect(allowed.status).toBe(200)
+      expect(lifted).toEqual([0])
+    })
+
     it("should leave a colliding Wend link as it is", async () => {
       const owner = await testApp.createOwner()
       const hostname = seedDub()

@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server"
 import { z } from "zod"
-import { createDubClient, DubApiError } from "~/server/importers/dub/client"
+import { createDubClient, DubApiError, dubApiKeySchema } from "~/server/importers/dub/client"
 import { applyDubImport, previewDubImport } from "~/server/importers/dub/run"
 import {
   authedProcedure,
@@ -11,8 +11,6 @@ import {
 } from "~/server/rpc/procedures"
 import { createOwnedWorkspace } from "~/server/rpc/workspaces"
 import { newWorkspaceSchema } from "~/shared/workspace"
-
-const apiKeySchema = z.string().trim().min(1).max(200)
 
 const REFUSED_STATUSES = new Set([401, 403])
 
@@ -36,8 +34,10 @@ async function getDubSnapshot({ dubFetch }: Context, apiKey: string) {
 // Dub keys belong to one workspace, so the workspace to create comes from the key. A rerun finds it
 // among the caller's memberships.
 const createWorkspace = authedProcedure
-  .input(z.object({ apiKey: apiKeySchema }))
+  .input(z.object({ apiKey: dubApiKeySchema }))
   .handler(async ({ context, input }) => {
+    context.keepRequestOpen()
+
     const { workspace } = await getDubSnapshot(context, input.apiKey)
     const parsed = newWorkspaceSchema.safeParse(workspace)
 
@@ -57,9 +57,11 @@ const createWorkspace = authedProcedure
 
 // A dry run is the default, so a saving import has to be asked for.
 const dub = authedProcedure
-  .input(workspaceInput.extend({ apiKey: apiKeySchema, dryRun: z.boolean().default(true) }))
+  .input(workspaceInput.extend({ apiKey: dubApiKeySchema, dryRun: z.boolean().default(true) }))
   .use(requireRole("admin"))
   .handler(async ({ context, input }) => {
+    context.keepRequestOpen()
+
     const { db, domains, linkLookup, workspace } = context
     const snapshot = await getDubSnapshot(context, input.apiKey)
     const options = {

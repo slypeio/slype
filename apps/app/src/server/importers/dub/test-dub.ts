@@ -45,12 +45,21 @@ function json(body: unknown, status = 200) {
 export function createFakeDub() {
   const workspaces = new Map<string, FakeWorkspace>()
   const requests: RecordedRequest[] = []
+  const state = { failure: undefined as Error | undefined, body: undefined as string | undefined }
 
   async function fetch(url: string, init: DubRequestInit) {
     const { pathname, searchParams } = new URL(url)
     const authorization = init.headers.authorization
 
     requests.push({ method: init.method, url, authorization })
+
+    if (state.failure) {
+      throw state.failure
+    }
+
+    if (state.body) {
+      return new Response(state.body)
+    }
 
     const workspace = workspaces.get(authorization?.replace("Bearer ", "") ?? "")
 
@@ -102,5 +111,5 @@ export function createFakeDub() {
     return json({ error: { code: "not_found" } }, 404)
   }
 
-  return { fetch, requests, workspaces }
+  return { fetch, requests, state, workspaces }
 }

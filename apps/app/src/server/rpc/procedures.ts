@@ -19,6 +19,7 @@ export interface Context {
   linkLookup: PostgresLinkLookup
   domains: DomainServices
   dubFetch: DubFetch
+  keepRequestOpen(): void // Lifts the idle limit, for a slow call from an authorized caller.
   headers: Headers
   apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
 }
