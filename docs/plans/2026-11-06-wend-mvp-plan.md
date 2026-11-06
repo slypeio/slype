@@ -38,15 +38,37 @@ The MVP links `~/sites/highseat/packages/ui` locally, because 2.0 is not on npm 
 
 The dashboard can't build in CI or Docker until HS-328 ships. WND-13 tests the API and redirects first, and WND-15 is blocked by HS-328.
 
-## Running a thread
+## Autonomous run
 
-Start each thread in the Wend T3 project with a worktree and this prompt:
+A coordinator thread in the Wend T3 project works through the waves without waiting for Piotr. It starts one child agent per issue, each in its own worktree, and runs at most 4 at once. It starts each issue as soon as its blockers merge.
 
-```
-Read AGENTS.md and docs/plans/2026-11-06-wend-mvp-plan.md, then implement WND-N.
-```
+Each issue follows these steps:
 
-Each thread uses the issue's `gitBranchName`, opens a draft pull request with `Fixes WND-N`, and runs the verification checklist. Piotr reviews it with `/code-review` and marks it ready.
+1. The child uses the issue's `gitBranchName`, implements the issue, runs the verification checklist and opens a draft pull request with `Fixes WND-N`.
+2. The coordinator starts a separate review child, which sees the diff and the issue but not the first child's reasoning.
+3. The coordinator fixes small findings or sends larger ones back to a child.
+4. The coordinator marks the pull request ready, waits for CI, squash merges it and starts whatever that unblocks.
+
+### What stops an issue
+
+A blocked issue stops, and the coordinator keeps going on everything else. It posts a Linear comment on the issue stating what is blocked and what Piotr must do. It stops completely only when nothing unblocked remains.
+
+An issue is blocked when it needs one of these:
+
+- A decision that changes the design doc's scope, data model or pricing
+- A credential that is not in the 1Password `Agents` vault
+- Something only Piotr can do, such as [WND-14](https://linear.app/piotrkulpinski/issue/WND-14)
+- A failure that two separate attempts did not fix
+
+When a "Done when" needs something external, such as a real domain, the child finishes everything else and merges. The coordinator lists what remains in a comment and leaves the issue open.
+
+### What agents never do alone
+
+- Deploy to `ex44` or change anything on it. WND-15, WND-16 and WND-17 wait for Piotr
+- Change DNS, buy anything, or cancel or edit anything on Dub. The Dub API is read-only for agents
+- Edit `~/sites/highseat`, or run `git pull` or `bun install` there
+- Change the repo's visibility or add a license
+- Print a secret
 
 ## After the MVP
 
