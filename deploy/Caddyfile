@@ -1,0 +1,33 @@
+# A sample Caddyfile for a self-hosted Wend install. Caddy terminates TLS and proxies to the app.
+#
+# Set these before you start Caddy:
+#   WEND_DASHBOARD_HOST  The hostname in BETTER_AUTH_URL, such as wend.example.com.
+#   WEND_ACME_EMAIL      Where the certificate authority sends expiry notices.
+#   WEND_UPSTREAM        The app's host and port. The default suits Caddy on the same machine.
+#                        In Docker, use the app's service name, such as wend:6771.
+#
+# Then set TRUSTED_PROXIES in the app to Caddy's address, so sign-in rate limits see real clients.
+{
+	email {$WEND_ACME_EMAIL}
+
+	on_demand_tls {
+		# Caddy asks the app before it issues a certificate for a hostname it has not seen.
+		# The app answers yes only for a verified domain, so nobody can make Caddy request
+		# certificates for arbitrary hostnames.
+		ask http://{$WEND_UPSTREAM:127.0.0.1:6771}/.well-known/wend/tls-check
+	}
+}
+
+# The dashboard gets a normal certificate at startup.
+{$WEND_DASHBOARD_HOST} {
+	reverse_proxy {$WEND_UPSTREAM:127.0.0.1:6771}
+}
+
+# Every other hostname is a custom domain, and gets its certificate on the first request.
+https:// {
+	tls {
+		on_demand
+	}
+
+	reverse_proxy {$WEND_UPSTREAM:127.0.0.1:6771}
+}
