@@ -29,7 +29,7 @@ const server = Bun.serve({
     dashboardHostname: new URL(BETTER_AUTH_URL).hostname,
     getHostname: getRequestHostname,
     handleApp: createFetch(app, TRUSTED_PROXIES),
-    handleRedirect: request => handleRedirect(request),
+    handleRedirect: createFetch({ fetch: handleRedirect }, TRUSTED_PROXIES),
   }),
 })
 
