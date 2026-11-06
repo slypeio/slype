@@ -146,6 +146,8 @@ Customers bring their own domains. One shared short domain exists for paid plans
 
 - Scan destinations with Google Web Risk at creation and again later. The free Safe Browsing API bans commercial use. Do not call `computeDiff`, because it moves `uris.search` calls to the $50 per 1,000 rate.
 - Block nested shorteners.
+- Refuse `.well-known` as a slug on every domain, and paths such as `robots.txt` on shared domains, so a link cannot answer a certificate challenge or speak for a domain.
+- Refuse deleting a link or changing its slug on a shared domain. Owners archive instead, so the slug is never reused.
 - Run a public report form, and handle phishing reports the same day.
 - Get legal advice on Digital Services Act duties for a Polish company. They probably apply to customer domains too.
 
