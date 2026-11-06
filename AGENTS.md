@@ -39,7 +39,11 @@ apps/app            Bun server, the only thing in the Docker image
 apps/edge           Cloudflare Worker, deployed only for cloud
 ```
 
-`apps/app`, `packages/database` and `packages/tsconfig` exist. `packages/redirect` and `apps/edge` arrive with their issues. In `apps/app`, `src/server` holds the Hono API and `src/web` holds the React dashboard.
+`apps/edge` arrives with its issue, and the other packages exist. In `apps/app`, `src/server` holds the Hono API and `src/web` holds the React dashboard.
+
+`packages/redirect` has three entry points. `@wend/redirect` holds the handler and interfaces, and must stay free of Prisma and Bun APIs so a Worker can import it. `@wend/redirect/postgres` holds the self-hosted adapters. `@wend/redirect/contract` holds the test suite that every adapter must pass.
+
+The app serves the hostname in `BETTER_AUTH_URL` and loopback hosts. Every other host goes to the redirect handler. After a write to a link or domain, call `invalidateLink` or `invalidateDomain` on `linkLookup` from `apps/app/src/server/redirect.ts`, or the old value stays cached for up to 60 seconds.
 
 ## Running the app
 
