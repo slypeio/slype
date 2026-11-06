@@ -20,6 +20,12 @@
     "check-types": {
       "dependsOn": ["^check-types"]
     },
+    // The result depends on the linked `@dirstack/ui`, which Turbo does not hash, so a cached run
+    // could replay a skipped dashboard check.
+    "app#check-types": {
+      "dependsOn": ["^check-types"],
+      "cache": false
+    },
     "dev:api": {
       "cache": false,
       "persistent": true

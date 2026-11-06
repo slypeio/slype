@@ -1,5 +1,10 @@
+import "~/web/app.css"
+import { QueryClientProvider } from "@tanstack/react-query"
+import { RouterProvider } from "@tanstack/react-router"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
+import { queryClient } from "~/web/lib/query-client"
+import { router } from "~/web/router"
 
 const root = document.querySelector("#root")
 
@@ -9,6 +14,8 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <h1>Wend</h1>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   </StrictMode>,
 )
