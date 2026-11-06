@@ -6,6 +6,7 @@ interface LinkBody {
   id: string
   slug: string
   destination: string
+  title: string | null
   status: string
   hostname: string
   tags: { id: string; name: string }[]
@@ -810,6 +811,31 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       const stored = await testApp.db.link.findUniqueOrThrow({ where: { id: link.id } })
 
       expect(stored.title).toBeNull()
+    })
+  })
+
+  describe("search", () => {
+    async function search(setup: Setup, term: string) {
+      const { body } = await testApp.rest<LinkPage>(
+        "GET",
+        `${setup.path}/links?search=${encodeURIComponent(term)}`,
+        { key: setup.key },
+      )
+
+      return body.links.map(({ title }) => title)
+    }
+
+    it("should treat `%`, `_` and a backslash as plain characters", async () => {
+      const setup = await createSetup()
+      await createLink(setup, { title: "100% off" })
+      await createLink(setup, { title: "100 dollars off" })
+      await createLink(setup, { title: "snake_case" })
+      await createLink(setup, { title: "snakeXcase" })
+      await createLink(setup, { title: "C:\\temp" })
+
+      expect(await search(setup, "100%")).toEqual(["100% off"])
+      expect(await search(setup, "snake_case")).toEqual(["snake_case"])
+      expect(await search(setup, "C:\\temp")).toEqual(["C:\\temp"])
     })
   })
 

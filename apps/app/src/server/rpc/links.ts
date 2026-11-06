@@ -75,6 +75,11 @@ const tagIdsSchema = z
 
 const linkInput = workspaceInput.extend({ linkId: z.uuid() })
 
+/** `contains` becomes a LIKE pattern, so these characters would otherwise act as wildcards. */
+function escapeLikePattern(text: string) {
+  return text.replace(/[\\%_]/g, "\\$&")
+}
+
 function generateSlug() {
   return Array.from(
     { length: GENERATED_SLUG_LENGTH },
@@ -207,7 +212,10 @@ const list = accessProcedure
     }
 
     // `citext` columns stay case-sensitive under `contains`, so every field sets the mode.
-    const contains = { contains: search, mode: "insensitive" } as const
+    const contains = {
+      contains: search && escapeLikePattern(search),
+      mode: "insensitive",
+    } as const
 
     // IDs are UUIDv7, so they sort by creation time and stay stable when a link is deleted.
     const links = await context.db.link.findMany({
