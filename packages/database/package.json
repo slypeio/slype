@@ -1,0 +1,29 @@
+{
+  "name": "@wend/database",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./test-database": "./src/test-database.ts"
+  },
+  "scripts": {
+    "postinstall": "prisma generate --no-hints",
+    "db:generate": "prisma generate --no-hints",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "dotenv": "^18.0.8",
+    "prisma": "7.10.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.3",
+    "@wend/tsconfig": "workspace:*",
+    "typescript": "^7.0.2"
+  }
+}
