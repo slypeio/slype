@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test"
 import type { MembershipRole } from "@wend/database/client"
 import { skipWithoutPostgres } from "@wend/database/test-database"
 import { getVerificationRecord } from "~/server/domains/dns"
@@ -595,6 +595,30 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       )
 
       expect(status).toBe(404)
+    })
+  })
+
+  describe("deleting the workspace", () => {
+    it("should stop its domains at once, even when they are cached", async () => {
+      const workspace = await createWorkspace()
+      const { id, hostname } = await createVerifiedDomain(workspace)
+      await createLink(workspace, id)
+      const removeDomain = spyOn(testApp.domains.setup, "removeDomain")
+      const before = await visit(`http://${hostname}/launch`)
+
+      const { status } = await testApp.call(
+        "workspaces/delete",
+        { workspaceId: workspace.id },
+        workspace.cookie,
+      )
+      const after = await visit(`http://${hostname}/launch`)
+      const calls = removeDomain.mock.calls
+      removeDomain.mockRestore()
+
+      expect(before.status).toBe(302)
+      expect(status).toBe(200)
+      expect(after.status).toBe(404)
+      expect(calls).toEqual([[hostname]])
     })
   })
 

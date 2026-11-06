@@ -89,7 +89,21 @@ const remove = authedProcedure
   .input(workspaceInput)
   .use(requireRole("owner"))
   .handler(async ({ context }) => {
-    await context.db.workspace.delete({ where: { id: context.workspace.id } })
+    const { db, domains, workspace } = context
+
+    // The delete cascades to these rows, so their hostnames must be read first.
+    const hostnames = await db.domain.findMany({
+      where: { workspaceId: workspace.id },
+      select: { hostname: true },
+    })
+
+    await db.workspace.delete({ where: { id: workspace.id } })
+
+    for (const { hostname } of hostnames) {
+      domains.invalidateDomain(hostname)
+    }
+
+    await Promise.all(hostnames.map(({ hostname }) => domains.setup.removeDomain(hostname)))
   })
 
 export const workspacesRouter = {
