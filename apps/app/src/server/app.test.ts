@@ -3,7 +3,7 @@ import { createClient } from "@wend/database/client"
 import { createApp } from "~/server/app"
 import { createAuth } from "~/server/auth"
 
-// Neither test reaches the database, so these run on a machine with no Postgres.
+// None of these tests reach the database, so they run on a machine with no Postgres.
 const db = createClient("postgresql://localhost/unused")
 const auth = createAuth({
   db,

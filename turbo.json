@@ -8,7 +8,8 @@
     "APP_PORT",
     "BETTER_AUTH_SECRET",
     "BETTER_AUTH_URL",
-    "DATABASE_URL"
+    "DATABASE_URL",
+    "TRUSTED_PROXIES"
   ],
   "tasks": {
     "build": {
