@@ -12,6 +12,12 @@ export const TRUSTED_PROXIES = (process.env.TRUSTED_PROXIES ?? "")
   .map(entry => entry.trim())
   .filter(Boolean)
 
+// Comma-separated Dub API keys, one per Dub workspace, for `bun run import:dub`.
+export const DUB_API_KEYS = (process.env.DUB_API_KEYS ?? "")
+  .split(",")
+  .map(key => key.trim())
+  .filter(Boolean)
+
 // The country database. A missing file only leaves the country of each click empty.
 export const COUNTRY_DATABASE_PATH =
   process.env.COUNTRY_DATABASE_PATH ??

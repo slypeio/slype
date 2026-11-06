@@ -4,10 +4,11 @@ const FORWARDED_HEADER = "x-forwarded-for"
 
 interface PeerSource {
   requestIP(request: Request): { address: string } | null
+  timeout?(request: Request, seconds: number): void
 }
 
 export interface Fetchable {
-  fetch(request: Request): Response | Promise<Response>
+  fetch(request: Request, server?: PeerSource): Response | Promise<Response>
 }
 
 /**
@@ -34,7 +35,7 @@ export function createFetch(handler: Fetchable, trustedProxies: string[]) {
       request.headers.set(FORWARDED_HEADER, peer)
     }
 
-    return handler.fetch(request)
+    return handler.fetch(request, server)
   }
 }
 

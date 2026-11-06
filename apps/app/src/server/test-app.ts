@@ -6,6 +6,7 @@ import { createAuth } from "~/server/auth"
 import { createFetch } from "~/server/client-ip"
 import { caddyDomainSetup } from "~/server/domains/caddy-setup"
 import type { DomainServices } from "~/server/domains/verification"
+import { createFakeDub } from "~/server/importers/dub/test-dub"
 
 const BASE_URL = "http://localhost:6773"
 const PASSWORD = "correct-horse-battery"
@@ -83,7 +84,8 @@ export async function createTestApp({
     invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
     dashboardHostname: "app.wend.example",
   }
-  const app = createApp({ db: database.db, auth, linkLookup, domains })
+  const dub = createFakeDub()
+  const app = createApp({ db: database.db, auth, linkLookup, domains, dubFetch: dub.fetch })
   const handleRedirect = createRedirectHandler({ linkLookup, clickStorage: { record() {} } })
   const serverFetch = createFetch(app, trustedProxies)
 
@@ -200,6 +202,7 @@ export async function createTestApp({
     createKey,
     dns,
     domains,
+    dub,
     handleRedirect,
     drop: database.drop,
     serverFetch,

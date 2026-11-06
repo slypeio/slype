@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto"
 import { ORPCError } from "@orpc/server"
-import { LinkStatus, type Prisma } from "@wend/database/client"
+import { type LinkModel, LinkStatus, type Prisma } from "@wend/database/client"
 import { z } from "zod"
 import {
   type Access,
@@ -27,6 +27,10 @@ const linkInclude = {
 
 type LinkWithRelations = Prisma.LinkGetPayload<{ include: typeof linkInclude }>
 
+interface OutboxLink extends Pick<LinkModel, "id" | "destination" | "status" | "slug"> {
+  domain: { hostname: string }
+}
+
 // Paths that other services read from a domain. On a shared domain, a workspace that claimed one
 // would speak for every workspace there.
 const SHARED_DOMAIN_RESERVED_SLUGS = new Set([
@@ -42,7 +46,7 @@ const SHARED_DOMAIN_RESERVED_SLUGS = new Set([
 ])
 
 // A slug with a `.` or `..` segment could never match, because URL parsing removes those segments.
-const slugSchema = z
+export const slugSchema = z
   .string()
   .max(255)
   .regex(
@@ -60,7 +64,7 @@ const slugSchema = z
   )
 
 // The transform stores what the redirect sends, and removes characters that URL parsing drops.
-const destinationSchema = z
+export const destinationSchema = z
   .url({ protocol: /^https?$/ })
   .max(4096)
   // Credentials let a link show a trusted name, as in `https://bank.com@evil.com`.
@@ -71,8 +75,8 @@ const destinationSchema = z
   }, "Remove the username and password from the URL.")
   .transform(url => new URL(url).href)
 
-const titleSchema = createTextSchema(200).nullable()
-const notesSchema = createTextSchema(2000).nullable()
+export const titleSchema = createTextSchema(200).nullable()
+export const notesSchema = createTextSchema(2000).nullable()
 
 const tagIdsSchema = z
   .array(z.uuid())
@@ -177,18 +181,20 @@ async function requireWorkspaceTags(
   }
 }
 
-/** Queues a link for KV. Keys are lowercase, because hostnames and slugs compare without case. */
-function queueUpsert(db: Prisma.TransactionClient, link: LinkWithRelations) {
+/** The row that queues a link for KV. Keys are lowercase, as hostnames and slugs ignore case. */
+export function getUpsertOutboxData(link: OutboxLink) {
   const { id, destination, status } = link
 
-  return db.outbox.create({
-    data: {
-      action: "upsert",
-      hostname: link.domain.hostname.toLowerCase(),
-      slug: link.slug.toLowerCase(),
-      payload: { id, destination, status },
-    },
-  })
+  return {
+    action: "upsert",
+    hostname: link.domain.hostname.toLowerCase(),
+    slug: link.slug.toLowerCase(),
+    payload: { id, destination, status },
+  } satisfies Prisma.OutboxCreateManyInput
+}
+
+function queueUpsert(db: Prisma.TransactionClient, link: LinkWithRelations) {
+  return db.outbox.create({ data: getUpsertOutboxData(link) })
 }
 
 function queueDelete(db: Prisma.TransactionClient, hostname: string, slug: string) {

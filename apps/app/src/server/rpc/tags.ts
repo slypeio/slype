@@ -8,7 +8,7 @@ import {
   workspaceInput,
 } from "~/server/rpc/procedures"
 
-const nameSchema = createTextSchema(50)
+export const nameSchema = createTextSchema(50)
 const tagInput = workspaceInput.extend({ tagId: z.uuid() })
 
 function createConflictError() {
