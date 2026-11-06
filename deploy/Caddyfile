@@ -6,7 +6,8 @@
 #   WEND_UPSTREAM        The app's host and port. The default suits Caddy on the same machine.
 #                        In Docker, use the app's service name, such as wend:6771.
 #
-# Then set TRUSTED_PROXIES in the app to Caddy's address, so sign-in rate limits see real clients.
+# Then set TRUSTED_PROXIES in the app to Caddy's address. Without it, all clients share one sign-in
+# rate limit, and country stats stay empty.
 {
 	email {$WEND_ACME_EMAIL}
 

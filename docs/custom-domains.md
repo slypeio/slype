@@ -6,7 +6,7 @@ A custom domain needs two DNS records and a TLS server. Wend works with Caddy, w
 
 Copy [`deploy/Caddyfile`](../deploy/Caddyfile) and set the variables listed at its top. Ports 80 and 443 must reach Caddy, because the certificate authority connects to them.
 
-Set `TRUSTED_PROXIES` in the app to Caddy's address. Without it, every client shares one sign-in rate limit.
+`TRUSTED_PROXIES` in the app must name Caddy's address. Without it, the app sees Caddy as the client for every request, so all clients share one sign-in rate limit and country stats stay empty.
 
 Before Caddy issues a certificate, it calls `/.well-known/wend/tls-check?domain=<hostname>` on the app. The app answers 200 for a verified domain. Every other answer refuses, so Caddy never requests a certificate for an unknown or pending hostname.
 
