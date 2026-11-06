@@ -320,6 +320,52 @@ describe("planImport", () => {
       expect(report.repaired).toEqual(["go.acme.com/ship"])
     })
 
+    it("should list a repaired link only when it passes validation", () => {
+      const { report } = plan([
+        createDubLink({ domain: "go.acme.com", key: "sale@2026", url: "https:/acme.com" }),
+      ])
+
+      expect(report.invalid).toHaveLength(1)
+      expect(report.repaired).toEqual([])
+    })
+
+    it("should report a click total above the integer range", () => {
+      const { newLinks, report } = plan([
+        createDubLink({ domain: "go.acme.com", key: "viral", clicks: 2_147_483_648 }),
+      ])
+
+      expect(newLinks).toEqual([])
+      expect(report.invalid).toMatchObject([
+        { shortLink: "go.acme.com/viral", clicks: 2_147_483_648 },
+      ])
+    })
+
+    it("should accept the largest click total an integer holds", () => {
+      const { newLinks } = plan([
+        createDubLink({ domain: "go.acme.com", key: "viral", clicks: 2_147_483_647 }),
+      ])
+
+      expect(newLinks).toHaveLength(1)
+    })
+
+    it("should report root clicks above the integer range and keep the domain", () => {
+      const { domains, report } = plan([
+        createDubLink({ domain: "go.acme.com", key: "_root", url: "", clicks: 2_147_483_648 }),
+      ])
+
+      expect(domains).toMatchObject([{ importedClicks: null }])
+      expect(report.invalid).toMatchObject([{ shortLink: "go.acme.com/_root" }])
+    })
+
+    it("should report a created date that is not a date", () => {
+      const { newLinks, report } = plan([
+        createDubLink({ domain: "go.acme.com", key: "odd", createdAt: "last Tuesday" }),
+      ])
+
+      expect(newLinks).toEqual([])
+      expect(report.invalid).toMatchObject([{ shortLink: "go.acme.com/odd" }])
+    })
+
     it("should treat an empty title as no title", () => {
       const { newLinks } = plan([createDubLink({ domain: "go.acme.com", key: "bare", title: "" })])
 
@@ -334,7 +380,13 @@ describe("planImport", () => {
       ])
 
       expect(newLinks).toMatchObject([{ status: "archived" }])
-      expect(report.archived).toEqual([{ shortLink: "go.acme.com/old", clicks: 146 }])
+      expect(report.archived).toEqual([
+        {
+          shortLink: "go.acme.com/old",
+          clicks: 146,
+          reason: "Archived on Dub, where it keeps redirecting.",
+        },
+      ])
       expect(report.domains).toMatchObject([{ activeLinks: 0, archivedLinks: 1 }])
     })
 
@@ -353,18 +405,57 @@ describe("planImport", () => {
 
     it("should list links that use features Wend lacks", () => {
       const { report } = plan([
-        createDubLink({ domain: "go.acme.com", key: "a", expiresAt: "2027-01-01T00:00:00.000Z" }),
-        createDubLink({ domain: "go.acme.com", key: "b", password: "hunter2" }),
         createDubLink({ domain: "go.acme.com", key: "c", geo: { PL: "https://acme.pl" } }),
         createDubLink({ domain: "go.acme.com", key: "d", android: "https://play.acme.com" }),
       ])
 
       expect(report.unsupported).toEqual({
-        expiry: ["go.acme.com/a"],
-        password: ["go.acme.com/b"],
         geoTargeting: ["go.acme.com/c"],
         deviceTargeting: ["go.acme.com/d"],
       })
+    })
+
+    it("should import a password-protected link as archived", () => {
+      const { newLinks, report } = plan([
+        createDubLink({ domain: "go.acme.com", key: "private", password: "hunter2", clicks: 8 }),
+      ])
+
+      expect(newLinks).toMatchObject([{ status: "archived" }])
+      expect(report.archived).toEqual([
+        {
+          shortLink: "go.acme.com/private",
+          clicks: 8,
+          reason: "Protected by a password on Dub, which Wend lacks.",
+        },
+      ])
+      expect(report.domains).toMatchObject([{ activeLinks: 0, archivedLinks: 1 }])
+    })
+
+    it("should import an expired link as archived", () => {
+      const { newLinks, report } = plan([
+        createDubLink({
+          domain: "go.acme.com",
+          key: "sale",
+          expiresAt: "2025-01-01T00:00:00.000Z",
+        }),
+      ])
+
+      expect(newLinks).toMatchObject([{ status: "archived" }])
+      expect(report.archived).toMatchObject([
+        { reason: "Has an expiry date on Dub, which Wend lacks." },
+      ])
+    })
+
+    it("should import a link that expires in the future as archived", () => {
+      const { newLinks } = plan([
+        createDubLink({
+          domain: "go.acme.com",
+          key: "sale",
+          expiresAt: "2099-01-01T00:00:00.000Z",
+        }),
+      ])
+
+      expect(newLinks).toMatchObject([{ status: "archived" }])
     })
 
     it("should never put a destination or password in the report", () => {
