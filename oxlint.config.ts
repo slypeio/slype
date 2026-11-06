@@ -1,0 +1,47 @@
+import baseConfig from "@dirstack/kodeks/oxlint"
+import { defineConfig } from "oxlint"
+
+export default defineConfig({
+  extends: [baseConfig],
+  // The base config's plugins plus `unicorn` and `node`. Listing plugins replaces the inherited set.
+  plugins: ["react", "unicorn", "typescript", "oxc", "import", "jsx-a11y", "node"],
+  // `ignorePatterns` is not inherited through `extends`, so it is repeated here.
+  ignorePatterns: ["**/*.gen.ts", "**/.generated/**"],
+  // Type-aware rules catch promises that plain syntax rules cannot see.
+  options: { typeAware: true },
+  rules: {
+    curly: ["error", "all"],
+    "typescript/restrict-template-expressions": "error",
+    // A fire-and-forget promise is written `void promise`, so a dropped `await` shows up.
+    "typescript/no-floating-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/no-redundant-type-constituents": "error",
+    // A `<button>` without a `type` submits the form it sits in.
+    "react/button-has-type": "error",
+    // A cycle makes import order decide which module sees the other half-initialised.
+    "import/no-cycle": "error",
+    // Configuration is read once, in a package's env.ts.
+    "node/no-process-env": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    // A missing value is narrowed or thrown on with a message, never asserted away.
+    "typescript/no-non-null-assertion": "error",
+    // A function typed `| undefined` ends in a bare `return`.
+    "unicorn/no-useless-undefined": [
+      "error",
+      { checkArguments: false, checkArrowFunctionBody: false },
+    ],
+    "id-denylist": ["error", "err", "res", "req", "ctx", "opts", "prev", "idx", "evt", "cb"],
+  },
+  overrides: [
+    {
+      // The env modules read `process.env`, and a config file reads it before they load.
+      files: ["**/env.ts", "**/*.config.ts"],
+      rules: { "node/no-process-env": "off" },
+    },
+    {
+      // Only `apps/app` has the `~/*` alias, so shared packages use relative imports.
+      files: ["packages/**"],
+      rules: { "no-restricted-imports": "off" },
+    },
+  ],
+})
