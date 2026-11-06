@@ -13,6 +13,7 @@ const SHORT_HOSTNAME = "short.test"
 const DESTINATION = "https://example.com/from-the-docker-test"
 const BROWSER_USER_AGENT =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36"
+const COUNTRY_DATABASE_PATH = "/app/data/country.mmdb"
 const HEALTHY_TIMEOUT_MS = 90_000
 const STOP_TIMEOUT_MS = 10_000 // The default wait of `docker stop` before it sends SIGKILL.
 
@@ -105,10 +106,47 @@ async function checkContainerSetup() {
   assert.notEqual((await execute(["id", "-u"])).trim(), "0", "The container runs as root")
   assert.equal((await execute(["printenv", "NODE_ENV"])).trim(), "production")
   assert.equal((await execute(["cat", "/proc/1/comm"])).trim(), "bun", "Bun is not PID 1")
+}
+
+/**
+ * A DB-IP outage during the build only leaves the file out, so it must not fail unrelated work. The
+ * `::warning` prefix is a GitHub Actions annotation. A file that exists must load.
+ */
+async function checkCountryDatabase() {
+  const { exitCode } = await $`docker exec ${container} test -s ${COUNTRY_DATABASE_PATH}`
+    .quiet()
+    .nothrow()
+
+  if (exitCode !== 0) {
+    console.log("::warning title=Country database::The build could not download the file.")
+    return
+  }
 
   const logs = await $`docker logs ${container}`.quiet()
 
   assert.doesNotMatch(logs.stderr.toString() + logs.stdout.toString(), /No country database/)
+}
+
+function runPrisma(command: string[]) {
+  return $`docker exec --workdir /app/packages/database ${container} bun run prisma ${command}`
+    .quiet()
+    .nothrow()
+}
+
+/** Operators recover with these commands, and only the boot runs `migrate deploy`. */
+async function checkMigrateCommands() {
+  const status = await runPrisma(["migrate", "status"])
+
+  assert.equal(status.exitCode, 0, status.stderr.toString())
+  assert.match(status.stdout.toString(), /Database schema is up to date/)
+
+  const migrations = await execute(["ls", "/app/packages/database/prisma/migrations"])
+  const [migration = ""] = migrations.split("\n")
+
+  // `resolve` refuses a migration that succeeded, and that answer needs a working command.
+  const resolve = await runPrisma(["migrate", "resolve", "--applied", migration])
+
+  assert.match(resolve.stderr.toString() + resolve.stdout.toString(), /P3008/)
 }
 
 async function checkHealthEndpoint() {
@@ -330,6 +368,8 @@ async function runChecks() {
   log("starting the container against an empty database")
   await startContainer()
   await checkContainerSetup()
+  await checkCountryDatabase()
+  await checkMigrateCommands()
   await checkHealthEndpoint()
   await checkDashboardRequest()
 
