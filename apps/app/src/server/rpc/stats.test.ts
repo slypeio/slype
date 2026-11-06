@@ -324,6 +324,35 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       expect(status).toBe(400)
     })
 
+    it.each([
+      [{ from: "0000-01-01" }],
+      [{ to: "0000-01-01" }],
+      [{ from: "9999-12-31" }],
+      [{ to: "9999-12-31" }],
+      [{ from: "0000-01-01", to: "9999-12-31" }],
+      [{ from: "0000-01-01", to: "0000-01-02" }],
+      [{ from: "9999-12-30", to: "9999-12-31" }],
+      [{ from: "1999-12-31", to: "2000-01-01" }],
+      [{ from: "2099-12-31", to: "2100-01-01" }],
+    ])("should answer 400 for the extreme range %j", async range => {
+      const { cookie, workspaceId } = await createOwner()
+
+      const { status } = await callStats("workspace", { workspaceId, ...range }, cookie)
+
+      expect(status).toBe(400)
+    })
+
+    it.each([
+      [{ from: "2000-01-01", to: "2000-01-02" }],
+      [{ from: "2099-12-30", to: "2099-12-31" }],
+    ])("should answer 200 for the range %j at the edge", async range => {
+      const { cookie, workspaceId } = await createOwner()
+
+      const { status } = await callStats("workspace", { workspaceId, ...range }, cookie)
+
+      expect(status).toBe(200)
+    })
+
     it("should answer 400 for a date that is not a day", async () => {
       const { cookie, workspaceId } = await createOwner()
 
