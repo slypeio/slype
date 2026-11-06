@@ -6,6 +6,7 @@ interface DomainCheckerOptions {
   db: Prisma.TransactionClient
   domains: DomainServices
   batchSize?: number
+  concurrency?: number
   recheckAfterMs?: number
 }
 
@@ -17,12 +18,14 @@ const FAILED_CHECKS_BEFORE_PENDING = 2
 /**
  * Looks up the DNS record of each domain that is due. A verified domain whose record is gone returns
  * to pending, and a pending domain whose record has appeared becomes verified. Shared domains have
- * no workspace to prove, so they are skipped. Returns how many domains it checked.
+ * no workspace to prove, so they are skipped. A run lasts until no domain is due, so the recheck
+ * time holds at any domain count. Returns how many domains it checked.
  */
 export function createDomainChecker({
   db,
   domains,
   batchSize = 100,
+  concurrency = 10,
   recheckAfterMs = 60 * 60 * 1000,
 }: DomainCheckerOptions) {
   async function recordResult(domain: Domain, failedChecks: number) {
@@ -94,26 +97,44 @@ export function createDomainChecker({
   return async function checkDueDomains() {
     const dueBefore = new Date(Date.now() - recheckAfterMs)
     const isResolverTrusted = createResolverProbe()
-    const due = await db.domain.findMany({
-      where: {
-        shared: false,
-        OR: [{ lastCheckedAt: null }, { lastCheckedAt: { lt: dueBefore } }],
-      },
-      orderBy: { lastCheckedAt: { sort: "asc", nulls: "first" } },
-      take: batchSize,
-    })
 
-    for (const domain of due) {
+    // A domain whose check threw keeps its old `lastCheckedAt`, so the run must not fetch it again.
+    const failedIds: string[] = []
+    let checked = 0
+
+    async function checkOrSkip(domain: Domain) {
       try {
         if (domain.workspaceId) {
           await checkDomain(domain, domain.workspaceId, isResolverTrusted)
         }
       } catch (error) {
+        failedIds.push(domain.id)
         console.error(`Could not check the domain ${domain.hostname}`, error)
       }
     }
 
-    return due.length
+    while (true) {
+      const due = await db.domain.findMany({
+        where: {
+          shared: false,
+          workspaceId: { not: null },
+          id: { notIn: failedIds },
+          OR: [{ lastCheckedAt: null }, { lastCheckedAt: { lt: dueBefore } }],
+        },
+        orderBy: { lastCheckedAt: { sort: "asc", nulls: "first" } },
+        take: batchSize,
+      })
+
+      if (due.length === 0) {
+        return checked
+      }
+
+      for (let start = 0; start < due.length; start += concurrency) {
+        await Promise.all(due.slice(start, start + concurrency).map(checkOrSkip))
+      }
+
+      checked += due.length
+    }
   }
 }
 

@@ -10,10 +10,12 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
   let sequence = 0
 
   /** Checks every domain, however recently it was checked. */
-  function checkDomains() {
+  async function checkDomains() {
     const { db, domains } = testApp
 
-    return createDomainChecker({ db, domains, recheckAfterMs: -60_000 })()
+    await db.domain.updateMany({ data: { lastCheckedAt: null } })
+
+    return createDomainChecker({ db, domains })()
   }
 
   async function createDomain(verificationStatus: "pending" | "verified") {
@@ -259,12 +261,78 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
         where: { id: newer.id },
         data: { lastCheckedAt: new Date("2026-11-02T00:00:00Z") },
       })
+      publishRecord(older.hostname)
+      publishRecord(newer.hostname)
+      const resolveTxt = spyOn(testApp.dns, "resolveTxt")
       const { db, domains } = testApp
 
       await createDomainChecker({ db, domains, batchSize: 1 })()
+      const names = resolveTxt.mock.calls.map(([name]) => name)
+      resolveTxt.mockRestore()
 
-      expect(await reload(older.id)).toMatchObject({ failedChecks: 1 })
-      expect(await reload(newer.id)).toMatchObject({ failedChecks: 0 })
+      expect(names).toEqual([
+        `_wend-challenge.${older.hostname}`,
+        `_wend-challenge.${newer.hostname}`,
+      ])
+    })
+
+    it("should check every due domain in one run, past the batch size", async () => {
+      await Promise.all([1, 2, 3, 4, 5].map(() => createDomain("pending")))
+      const { db, domains } = testApp
+
+      const checked = await createDomainChecker({ db, domains, batchSize: 2 })()
+      const remaining = await db.domain.count({ where: { lastCheckedAt: null } })
+
+      expect(checked).toBe(5)
+      expect(remaining).toBe(0)
+    })
+
+    it("should never run more lookups at once than the concurrency limit", async () => {
+      await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => createDomain("pending")))
+      let inFlight = 0
+      let highest = 0
+      const resolver = {
+        async resolveTxt(): Promise<string[][]> {
+          inFlight += 1
+          highest = Math.max(highest, inFlight)
+          await Bun.sleep(5)
+          inFlight -= 1
+
+          return []
+        },
+      }
+      const { db, domains } = testApp
+
+      await createDomainChecker({
+        db,
+        domains: { ...domains, resolver },
+        concurrency: 3,
+      })()
+
+      expect(highest).toBe(3)
+    })
+
+    it("should finish a run when a domain's check keeps throwing", async () => {
+      const error = spyOn(console, "error").mockImplementation(() => {})
+      await createDomain("pending")
+      const { db, domains } = testApp
+      const resolver = {
+        resolveTxt: async () => [[]],
+      }
+      const failingDb = {
+        domain: {
+          findMany: db.domain.findMany.bind(db.domain),
+          updateMany: () => Promise.reject(new Error("The database refused")),
+        },
+      } as unknown as typeof db
+
+      const checked = await createDomainChecker({
+        db: failingDb,
+        domains: { ...domains, resolver },
+      })()
+      error.mockRestore()
+
+      expect(checked).toBe(1)
     })
   })
 })
