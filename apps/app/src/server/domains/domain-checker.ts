@@ -1,5 +1,5 @@
 import type { DomainModel as Domain, Prisma } from "@wend/database/client"
-import { checkVerificationRecord } from "~/server/domains/dns"
+import { checkVerificationRecord, isResolverHealthy } from "~/server/domains/dns"
 import { type DomainServices, markPending, markVerified } from "~/server/domains/verification"
 
 interface DomainCheckerOptions {
@@ -32,7 +32,32 @@ export function createDomainChecker({
     })
   }
 
-  async function checkDomain(domain: Domain, workspaceId: string) {
+  /** Runs the canary lookup once per run, and only when a run finds a record missing. */
+  function createResolverProbe() {
+    let probe: Promise<boolean> | undefined
+
+    async function probeResolver() {
+      const isHealthy = await isResolverHealthy(domains.resolver)
+
+      if (!isHealthy) {
+        console.warn("The DNS resolver failed its canary lookup, so no domain was demoted")
+      }
+
+      return isHealthy
+    }
+
+    return function isResolverTrusted() {
+      probe ??= probeResolver()
+
+      return probe
+    }
+  }
+
+  async function checkDomain(
+    domain: Domain,
+    workspaceId: string,
+    isResolverTrusted: () => Promise<boolean>,
+  ) {
     const { hostname, verificationStatus, failedChecks } = domain
     const check = await checkVerificationRecord(domains.resolver, workspaceId, hostname)
 
@@ -52,6 +77,11 @@ export function createDomainChecker({
       return recordResult(domain, 0)
     }
 
+    // A broken resolver can answer that every name is missing, which must not stop every domain.
+    if (!(await isResolverTrusted())) {
+      return recordResult(domain, failedChecks)
+    }
+
     if (failedChecks + 1 < FAILED_CHECKS_BEFORE_PENDING) {
       return recordResult(domain, failedChecks + 1)
     }
@@ -63,6 +93,7 @@ export function createDomainChecker({
 
   return async function checkDueDomains() {
     const dueBefore = new Date(Date.now() - recheckAfterMs)
+    const isResolverTrusted = createResolverProbe()
     const due = await db.domain.findMany({
       where: {
         shared: false,
@@ -75,7 +106,7 @@ export function createDomainChecker({
     for (const domain of due) {
       try {
         if (domain.workspaceId) {
-          await checkDomain(domain, domain.workspaceId)
+          await checkDomain(domain, domain.workspaceId, isResolverTrusted)
         }
       } catch (error) {
         console.error(`Could not check the domain ${domain.hostname}`, error)

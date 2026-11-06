@@ -11,6 +11,9 @@ export type RecordCheck = "found" | "missing" | "unknown"
 
 const RECORD_PREFIX = "_wend-challenge"
 
+// A name IANA reserves and keeps online, whose TXT records exist on every working resolver.
+export const DNS_CANARY_NAME = "example.com"
+
 // The answers that mean the name or its TXT record does not exist. Every other error is a failure.
 const NO_RECORD_CODES = new Set(["ENOTFOUND", "ENODATA"])
 
@@ -50,5 +53,16 @@ export async function checkVerificationRecord(
     return records.some(chunks => chunks.join("") === value) ? "found" : "missing"
   } catch (error) {
     return isNoRecordError(error) ? "missing" : "unknown"
+  }
+}
+
+/** Looks up the canary name. A resolver that cannot find it cannot be trusted to report a miss. */
+export async function isResolverHealthy(resolver: DnsResolver) {
+  try {
+    const records = await resolver.resolveTxt(DNS_CANARY_NAME)
+
+    return records.length > 0
+  } catch {
+    return false
   }
 }
