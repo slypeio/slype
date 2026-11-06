@@ -3,6 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query"
 import { createAuthClient } from "better-auth/react"
 import { useEffect, useRef } from "react"
 import { toast } from "sonner"
+import { getSignInUrl } from "~/web/lib/safe-redirect"
 
 // No base URL: the client calls `/api/auth` on the dashboard's own origin.
 export const authClient = createAuthClient()
@@ -43,8 +44,11 @@ export function useReloadOnUserChange() {
   }, [session, userId])
 }
 
-/** Signs out, then does a full load, so nothing from the old session stays in memory. */
-export async function signOut() {
+/**
+ * Signs out, then does a full load, so nothing from the old session stays in memory. Signing back
+ * in returns to `returnPath`.
+ */
+export async function signOut(returnPath = "/") {
   const { error } = await authClient.signOut()
 
   if (error) {
@@ -52,5 +56,5 @@ export async function signOut() {
     return
   }
 
-  location.assign("/sign-in")
+  location.assign(getSignInUrl(returnPath))
 }

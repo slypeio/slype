@@ -1,5 +1,5 @@
 import { Nav } from "@dirstack/ui/nav"
-import { HomeIcon } from "~/web/components/icons"
+import { HomeIcon, SettingsIcon } from "~/web/components/icons"
 import { NavLink } from "~/web/components/layout/nav-link"
 
 interface SidebarNavProps {
@@ -13,6 +13,9 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
     <Nav aria-label="Workspace">
       <NavLink to="/" icon={<HomeIcon />} activeOptions={{ exact: true }} onClick={onNavigate}>
         Home
+      </NavLink>
+      <NavLink to="/settings" icon={<SettingsIcon />} onClick={onNavigate}>
+        Settings
       </NavLink>
     </Nav>
   )

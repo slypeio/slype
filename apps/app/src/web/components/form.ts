@@ -1,6 +1,6 @@
 import { fieldComponents, fieldContext, formComponents, formContext } from "@dirstack/ui/form"
-import { getErrorMessage } from "@dirstack/utils"
 import { type AnyFormApi, createFormHook, revalidateLogic } from "@tanstack/react-form"
+import { getApiErrorMessage } from "~/web/lib/errors"
 
 const formHook = createFormHook({ fieldContext, formContext, fieldComponents, formComponents })
 
@@ -14,6 +14,6 @@ export async function submit(form: AnyFormApi, run: () => Promise<void>) {
   try {
     await run()
   } catch (error) {
-    form.setErrorMap({ onSubmit: { form: getErrorMessage(error), fields: {} } })
+    form.setErrorMap({ onSubmit: { form: getApiErrorMessage(error), fields: {} } })
   }
 }
