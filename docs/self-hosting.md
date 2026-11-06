@@ -12,7 +12,9 @@ docker build -t wend .
 
 ## Run it
 
-Save this as `compose.yaml` and replace the two secrets and the hostname:
+Wend needs a reverse proxy for TLS. The container serves plain HTTP, and the sample below publishes it on loopback only. [`deploy/Caddyfile`](../deploy/Caddyfile) is a sample Caddy setup, with TLS for custom domains.
+
+Save this as `compose.yaml`. Replace the Postgres password in both places, the secret and the hostname:
 
 ```yaml
 services:
@@ -26,8 +28,11 @@ services:
       DATABASE_URL: postgresql://wend:change-me@postgres:5432/wend
       BETTER_AUTH_SECRET: generate-with-openssl-rand-base64-32
       BETTER_AUTH_URL: https://wend.example.com
+      # TRUSTED_PROXIES: 172.18.0.0/16
+    # Room for a migration to finish. See "Migrations and upgrades".
+    stop_grace_period: 5m
     ports:
-      - "6771:6771"
+      - "127.0.0.1:6771:6771"
 
   postgres:
     image: postgres:17-alpine
@@ -48,7 +53,13 @@ volumes:
   postgres_data:
 ```
 
-`docker compose up -d` starts both. The container reports healthy once `/api/health` answers.
+`docker compose up -d` starts both. The container reports healthy once `/api/health` answers. To check the app the way your proxy reaches it, send the hostname from `BETTER_AUTH_URL`:
+
+```sh
+curl -H 'Host: wend.example.com' http://127.0.0.1:6771/api/health
+```
+
+This prints `{"status":"ok"}`. The app answers only that hostname and loopback hosts. Any other hostname goes to the redirect handler, so a request to the server's own name finds no link.
 
 ## Settings
 
@@ -68,28 +79,48 @@ The image sets `NODE_ENV=production`. Keep that value, because sign-in rate limi
 
 **Set `TRUSTED_PROXIES` if anything sits in front of the container.** Without it, the app sees the proxy as the only client. Every visitor then shares one sign-in rate limit, so a few failed sign-ins lock everyone out for a short time. Every click also gets an empty country. The container prints a reminder at boot while the variable is unset.
 
-Use the address the proxy connects from, as the container sees it. With a proxy in the same Compose project, that is the Docker network's range, such as `172.18.0.0/16`. `docker network inspect` shows the range. Trust only your own proxies, because a trusted proxy can claim any client address.
-
-[`deploy/Caddyfile`](../deploy/Caddyfile) is a sample Caddy setup, with TLS for custom domains.
+Use the address the proxy connects from, as the container sees it. With a proxy in the same Compose project, or on the host through the published port, that is in the Docker network's range, such as `172.18.0.0/16`. `docker network inspect` shows the range. Trust only your own proxies, because a trusted proxy can claim any client address.
 
 ## Migrations and upgrades
 
 The container applies pending migrations on every boot, before the server starts. To upgrade, rebuild the image and restart the container.
 
-- A failed migration stops the boot and the container exits with an error. It never serves traffic on a half-migrated database. Read the logs, fix the cause, and follow Prisma's guide to [resolving failed migrations](https://www.prisma.io/docs/orm/prisma-migrate/workflows/patching-and-hotfixing).
+- A failed migration stops the boot and the container exits with an error. It never serves traffic on a half-migrated database. Every later boot then exits with `P3009` until you resolve it, as the next section shows.
 - Prisma takes a Postgres advisory lock, so two containers booting together cannot both migrate. One that waits longer than 10 seconds for the lock exits, and its restart policy starts it again.
 - The first migration enables the `citext` extension, so the database user needs the `CREATE` privilege on the database.
 - If the database is unreachable at boot, the container exits and its restart policy tries again.
-- A stop request during a migration waits for that migration to finish, then exits.
+- A stop request during a migration lets that migration finish, then exits, as long as the stop timeout allows it. Docker sends SIGKILL when the timeout ends, which is 10 seconds by default. A killed migration counts as failed, so the sample sets `stop_grace_period: 5m`. With `docker run`, pass `--stop-timeout 300`. Use a longer time if a migration can run longer.
 
 To migrate separately, set `RUN_MIGRATIONS=false` and run `bun run db:deploy` from a checkout of the same version before you start the new image.
 
+### Recover from a failed migration
+
+A container that keeps restarting cannot take `docker exec`, so run the command in a new container from the same image. The logs name the failed migration. Fix the cause first, and check whether the migration changed anything. Postgres undoes a migration that ran in one transaction. Undo any change that remains by hand, then mark the migration as rolled back:
+
+```sh
+docker run --rm -e DATABASE_URL=... --entrypoint sh wend -c 'cd packages/database && bun run prisma migrate resolve --rolled-back <name>'
+```
+
+The next boot applies it again. If the migration did complete, use `--applied` in place of `--rolled-back`, and the next boot skips it.
+
+With the sample Compose file, this form supplies `DATABASE_URL` and the network that reaches Postgres:
+
+```sh
+docker compose run --rm --no-deps --entrypoint sh app -c 'cd packages/database && bun run prisma migrate resolve --rolled-back <name>'
+```
+
+Replace `migrate resolve ...` with `migrate status` to list what the database has applied.
+
 ## Country data
 
-The build downloads DB-IP's IP to Country Lite database to `/app/data/country.mmdb`. If the download fails, the build continues, and clicks have an empty country. DB-IP publishes a new file each month, so rebuild with `docker build --no-cache` to refresh it, or mount your own file and point `COUNTRY_DATABASE_PATH` at it.
+The build downloads DB-IP's IP to Country Lite database to `/app/data/country.mmdb`. If the download fails, the build prints `Skipped the country database`, continues, and clicks have an empty country. Docker caches that result, so rebuild with `docker build --no-cache` to try again. DB-IP publishes a new file each month, so rebuild with `docker build --no-cache` to refresh it, or mount your own file and point `COUNTRY_DATABASE_PATH` at it.
 
 [IP Geolocation by DB-IP](https://db-ip.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The file is unchanged apart from decompression. Keep this credit if you redistribute the image.
 
 ## Stopping
 
-`docker stop` sends `SIGTERM` to the server. The server finishes its requests, closes connections that are still open after 5 seconds, and saves buffered clicks to Postgres. This takes less than the 10 seconds Docker waits by default, so keep that default or raise it. A forced kill loses up to one second of clicks.
+`docker stop` sends `SIGTERM` to the server. The server finishes its requests, closes connections that are still open after 5 seconds, and saves buffered clicks to Postgres. That fits in Docker's default timeout of 10 seconds, so a running server never needs more. A migration at boot does, so keep the longer timeout from "Migrations and upgrades". The timeout is only an upper limit, and a running server still stops in about 5 seconds. A forced kill loses up to one second of clicks.
+
+## Importing from Dub
+
+The image has no `bun run import:dub`, so run that dry run from a checkout with `DATABASE_URL` set. The import itself goes through the running server. See [`importing-from-dub.md`](importing-from-dub.md).
