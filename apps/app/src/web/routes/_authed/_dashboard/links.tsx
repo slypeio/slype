@@ -1,0 +1,240 @@
+import { Button } from "@dirstack/ui/button"
+import { Card } from "@dirstack/ui/card"
+import { DisabledReason } from "@dirstack/ui/disabled-reason"
+import { EmptyState } from "@dirstack/ui/empty-state"
+import { Page } from "@dirstack/ui/page"
+import { SectionHeader } from "@dirstack/ui/section-header"
+import { Skeleton } from "@dirstack/ui/skeleton"
+import { getErrorMessage } from "@dirstack/utils"
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query"
+import { createFileRoute } from "@tanstack/react-router"
+import { useCallback, useState } from "react"
+import { toast } from "sonner"
+import { AlertIcon, LinkIcon, PlusIcon, RefreshIcon } from "~/web/components/icons"
+import { ConfirmDialog } from "~/web/components/links/confirm-dialog"
+import { LinkDialog } from "~/web/components/links/link-dialog"
+import { LinkRow } from "~/web/components/links/link-row"
+import { LinkToolbar } from "~/web/components/links/link-toolbar"
+import { orpc } from "~/web/lib/api"
+import { domainsQuery, linksQuery, tagsQuery, useInvalidateLinks } from "~/web/lib/link-queries"
+import {
+  getLinkLabel,
+  hasLinkFilters,
+  type LinkFilters,
+  type LinkItem,
+  parseLinkFilters,
+} from "~/web/lib/links"
+import { useCurrentWorkspace } from "~/web/lib/workspaces"
+
+export const Route = createFileRoute("/_authed/_dashboard/links")({
+  validateSearch: parseLinkFilters,
+  component: LinksPage,
+})
+
+const SKELETON_ROWS = 6
+
+function LinkListSkeleton() {
+  return (
+    <Card divided aria-busy aria-label="Loading links">
+      {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+        <div key={index} className="flex items-center gap-4 px-4 py-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-48 max-w-full" />
+            <Skeleton className="h-3 w-72 max-w-full" />
+          </div>
+          <Skeleton className="h-4 w-16" />
+        </div>
+      ))}
+    </Card>
+  )
+}
+
+function LinksPage() {
+  const workspace = useCurrentWorkspace()
+
+  if (!workspace) {
+    return null
+  }
+
+  return <LinkList workspaceId={workspace.id} />
+}
+
+function LinkList({ workspaceId }: { workspaceId: string }) {
+  const filters = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const invalidate = useInvalidateLinks()
+
+  const domains = useQuery(domainsQuery(workspaceId))
+  const tags = useQuery(tagsQuery(workspaceId))
+  const links = useInfiniteQuery(linksQuery(workspaceId, filters))
+  const update = useMutation(orpc.links.update.mutationOptions())
+  const remove = useMutation(orpc.links.delete.mutationOptions())
+
+  const [dialog, setDialog] = useState<{ link?: LinkItem } | null>(null)
+  const [archiving, setArchiving] = useState<LinkItem | null>(null)
+  const [deleting, setDeleting] = useState<LinkItem | null>(null)
+
+  const rows = links.data?.pages.flatMap(page => page.links) ?? []
+  const domainRows = domains.data ?? []
+  // A workspace with no links has nothing to search or filter.
+  const isEmpty = links.isSuccess && rows.length === 0 && !hasLinkFilters(filters)
+  const hasNoDomain = domains.isSuccess && domainRows.length === 0
+  const noDomainReason = hasNoDomain ? "Add a domain to this workspace first." : undefined
+
+  const handleFiltersChange = useCallback(
+    (search: LinkFilters) => void navigate({ search, replace: true }),
+    [navigate],
+  )
+
+  async function setStatus(link: LinkItem, status: "active" | "archived") {
+    await update.mutateAsync({ workspaceId, linkId: link.id, status })
+    await invalidate()
+    toast.success(status === "active" ? "Link restored" : "Link archived")
+  }
+
+  function restore(link: LinkItem) {
+    setStatus(link, "active").catch((error: unknown) => toast.error(getErrorMessage(error)))
+  }
+
+  async function deleteLink(link: LinkItem) {
+    await remove.mutateAsync({ workspaceId, linkId: link.id })
+    await invalidate()
+    toast.success("Link deleted")
+  }
+
+  function renderList() {
+    if (links.isPending) {
+      return <LinkListSkeleton />
+    }
+
+    if (links.isError) {
+      return (
+        <Card>
+          <EmptyState
+            icon={<AlertIcon />}
+            title="Links did not load"
+            description={getErrorMessage(links.error)}
+            action={
+              <Button
+                variant="secondary"
+                prefix={<RefreshIcon />}
+                onClick={() => void links.refetch()}
+              >
+                Try again
+              </Button>
+            }
+          />
+        </Card>
+      )
+    }
+
+    if (rows.length === 0) {
+      return (
+        <Card>
+          {hasLinkFilters(filters) ? (
+            <EmptyState
+              icon={<LinkIcon />}
+              title="No links match"
+              description="Try another search, or clear the filters."
+            />
+          ) : (
+            <EmptyState
+              icon={<LinkIcon />}
+              title="No links yet"
+              description={
+                hasNoDomain
+                  ? "Links live on a domain. Add a domain to this workspace first."
+                  : "Create a link, then share it to start counting clicks."
+              }
+            />
+          )}
+        </Card>
+      )
+    }
+
+    return (
+      <>
+        <Card render={<ul aria-busy={links.isPlaceholderData} />} divided>
+          {rows.map(link => (
+            <LinkRow
+              key={link.id}
+              link={link}
+              onEdit={() => setDialog({ link })}
+              onArchive={() => setArchiving(link)}
+              onRestore={() => restore(link)}
+              onDelete={() => setDeleting(link)}
+            />
+          ))}
+        </Card>
+
+        {links.hasNextPage && (
+          <Button
+            variant="secondary"
+            isPending={links.isFetchingNextPage}
+            className="self-center max-sm:w-full"
+            onClick={() => void links.fetchNextPage()}
+          >
+            Load more
+          </Button>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <Page>
+      <SectionHeader
+        title="Links"
+        actions={
+          <DisabledReason reason={noDomainReason}>
+            <Button prefix={<PlusIcon />} onClick={() => setDialog({})}>
+              New link…
+            </Button>
+          </DisabledReason>
+        }
+      />
+
+      {!isEmpty && (
+        <LinkToolbar
+          filters={filters}
+          domains={domainRows}
+          tags={tags.data ?? []}
+          onChange={handleFiltersChange}
+        />
+      )}
+
+      {renderList()}
+
+      <LinkDialog
+        target={dialog}
+        workspaceId={workspaceId}
+        domains={domainRows}
+        filteredDomainId={filters.domainId}
+        onClose={() => setDialog(null)}
+      />
+
+      <ConfirmDialog
+        item={archiving}
+        title="Archive this link?"
+        description={link =>
+          `${getLinkLabel(link)} stops redirecting, and visitors get this domain's 404 page. Its clicks stay, and you can restore it at any time.`
+        }
+        action="Archive link"
+        tone="neutral"
+        onClose={() => setArchiving(null)}
+        onConfirm={link => setStatus(link, "archived")}
+      />
+
+      <ConfirmDialog
+        item={deleting}
+        title="Delete this link?"
+        description={link =>
+          `${getLinkLabel(link)} and all of its clicks go for good. This cannot be undone.`
+        }
+        action="Delete link"
+        onClose={() => setDeleting(null)}
+        onConfirm={deleteLink}
+      />
+    </Page>
+  )
+}
