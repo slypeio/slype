@@ -57,6 +57,7 @@ export function LinkRow({ link, onEdit, onArchive, onRestore, onDelete }: LinkRo
               bordered={false}
               size="xs"
               tooltip="Copy link"
+              aria-label={`Copy ${label}`}
               className="pointer-coarse:-my-2 pointer-coarse:size-10"
             />
           ) : (
@@ -96,7 +97,7 @@ export function LinkRow({ link, onEdit, onArchive, onRestore, onDelete }: LinkRo
         </ul>
       )}
 
-      <p className="shrink-0 text-copy text-ink tabular-nums max-sm:order-3 sm:w-24 sm:text-right">
+      <p className="shrink-0 text-copy whitespace-nowrap text-ink tabular-nums max-sm:order-3 sm:w-28 sm:text-right">
         {formatClicks(link.clicks)}
         <span className="text-ink-muted">{link.clicks === 1 ? " click" : " clicks"}</span>
       </p>

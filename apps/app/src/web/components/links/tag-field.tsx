@@ -58,6 +58,7 @@ export function TagField({ workspaceId }: TagFieldProps) {
       field.handleChange([...tagIds, tag.id])
     } catch (error) {
       toast.error(getErrorMessage(error))
+      setQuery(name)
     }
   }
 
@@ -85,7 +86,11 @@ export function TagField({ workspaceId }: TagFieldProps) {
 
           <ComboboxContent>
             <div className="border-b p-1">
-              <ComboboxInput placeholder="Find or create a tag" aria-label="Find or create a tag" />
+              <ComboboxInput
+                placeholder="Find or create a tag"
+                aria-label="Find or create a tag"
+                maxLength={50}
+              />
             </div>
 
             <ComboboxEmpty>Type a name to create the first tag.</ComboboxEmpty>

@@ -36,8 +36,7 @@ function FilterSelect({ label, allLabel, value, options, onChange }: FilterSelec
   return (
     <Select
       items={items}
-      // A filter from an old URL can name a deleted tag, which has no label to show.
-      value={value && options[value] ? value : ALL}
+      value={value ?? ALL}
       onValueChange={next => onChange(next === ALL || next === null ? undefined : next)}
     >
       <SelectTrigger aria-label={label} className="min-w-0 sm:w-40">
@@ -60,10 +59,14 @@ export function LinkToolbar({ filters, domains, tags, onChange }: LinkToolbarPro
   const [text, setText] = useState(filters.search ?? "")
   const [appliedSearch, setAppliedSearch] = useState(filters.search)
 
-  // The URL changed without typing: the back button, or clearing the filters.
+  // The URL changed without typing: the back button, or clearing the filters. A search that came
+  // from this field stays as typed, because the URL holds it without its trailing space.
   if (filters.search !== appliedSearch) {
     setAppliedSearch(filters.search)
-    setText(filters.search ?? "")
+
+    if (text.trim() !== (filters.search ?? "")) {
+      setText(filters.search ?? "")
+    }
   }
 
   useEffect(() => {
@@ -83,6 +86,7 @@ export function LinkToolbar({ filters, domains, tags, onChange }: LinkToolbarPro
       <SearchInput
         value={text}
         placeholder="Search links"
+        maxLength={200}
         aria-label="Search links"
         className="min-w-0 flex-1 max-sm:col-span-2 sm:min-w-56"
         onValueChange={setText}
