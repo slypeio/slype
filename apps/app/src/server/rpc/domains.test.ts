@@ -535,6 +535,22 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
     })
   })
 
+  describe("update after a delete", () => {
+    it("should answer 404 for a domain that was deleted", async () => {
+      const workspace = await createWorkspace()
+      const { id } = await createDomain(workspace)
+      await testApp.db.domain.delete({ where: { id } })
+
+      const { status } = await testApp.call(
+        "domains/update",
+        { workspaceId: workspace.id, domainId: id, rootUrl: "https://acme.com" },
+        workspace.cookie,
+      )
+
+      expect(status).toBe(404)
+    })
+  })
+
   describe("delete", () => {
     it("should delete a domain with its links once the hostname is confirmed", async () => {
       const workspace = await createWorkspace()
