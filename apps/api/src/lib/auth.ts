@@ -43,3 +43,11 @@ export function createAuth({ db, secret, baseURL, trustedProxies, rateLimitEnabl
 }
 
 export type Auth = ReturnType<typeof createAuth>
+
+/**
+ * Reads the session without refreshing it. A refresh would extend the session row without sending
+ * the browser a renewed cookie.
+ */
+export function findSession(auth: Auth, headers: Headers) {
+  return auth.api.getSession({ headers, query: { disableRefresh: true } })
+}

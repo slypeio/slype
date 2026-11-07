@@ -1,3 +1,4 @@
+import { chunk, HOUR_MS, MINUTE_MS } from "@dirstack/utils"
 import type { DomainModel as Domain, Prisma } from "@wend/database/client"
 import { checkVerificationRecord, isResolverHealthy } from "../services/domains/dns"
 import { type DomainServices, markPending, markVerified } from "../services/domains/verification"
@@ -10,7 +11,7 @@ interface DomainCheckerOptions {
   recheckAfterMs?: number
 }
 
-const CHECK_INTERVAL_MS = 10 * 60 * 1000
+const CHECK_INTERVAL_MS = 10 * MINUTE_MS
 
 // One missing answer can be a DNS provider's bad minute, and a demoted domain stops redirecting.
 const FAILED_CHECKS_BEFORE_PENDING = 2
@@ -26,7 +27,7 @@ export function createDomainChecker({
   domains,
   batchSize = 100,
   concurrency = 10,
-  recheckAfterMs = 60 * 60 * 1000,
+  recheckAfterMs = HOUR_MS,
 }: DomainCheckerOptions) {
   async function recordResult(domain: Domain, failedChecks: number) {
     await db.domain.updateMany({
@@ -129,8 +130,8 @@ export function createDomainChecker({
         return checked
       }
 
-      for (let start = 0; start < due.length; start += concurrency) {
-        await Promise.all(due.slice(start, start + concurrency).map(checkOrSkip))
+      for (const group of chunk(due, concurrency)) {
+        await Promise.all(group.map(checkOrSkip))
       }
 
       checked += due.length

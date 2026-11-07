@@ -1,3 +1,4 @@
+import { chunk, DAY_MS, getRandomElement } from "@dirstack/utils"
 import { db } from "@wend/database"
 import { hashPassword } from "better-auth/crypto"
 import { IS_PRODUCTION } from "../src/env"
@@ -9,7 +10,7 @@ import { generateApiKey, hashApiKey } from "../src/lib/api-keys"
 
 const PASSWORD = "demo1234"
 const DAYS = 90
-const DAY_MS = 86_400_000
+const CLICK_BATCH_SIZE = 5000
 
 // Fixed, so a tab left open keeps working after another seed.
 const DEMO_WORKSPACE_ID = "019a0000-0000-7000-8000-000000000001"
@@ -85,10 +86,6 @@ const CAMPAIGN_SITES = [
   "https://example.com/landing/spring-offer",
 ]
 
-function pick<T>(items: readonly T[]) {
-  return items[Math.floor(Math.random() * items.length)] as T
-}
-
 function pickSome<T>(items: readonly T[], count: number) {
   return [...items].sort(() => Math.random() - 0.5).slice(0, count)
 }
@@ -135,16 +132,16 @@ function buildClick(domainId: string, linkId: string | null) {
     linkId,
     clickedAt,
     isBot: false,
-    country: pick(COUNTRIES),
-    device: pick(DEVICES),
-    browser: pick(BROWSERS),
-    referrer: pick(REFERRERS),
+    country: getRandomElement(COUNTRIES),
+    device: getRandomElement(DEVICES),
+    browser: getRandomElement(BROWSERS),
+    referrer: getRandomElement(REFERRERS),
   }
 }
 
 async function insertClicks(clicks: ReturnType<typeof buildClick>[]) {
-  for (let start = 0; start < clicks.length; start += 5000) {
-    await db.click.createMany({ data: clicks.slice(start, start + 5000) })
+  for (const batch of chunk(clicks, CLICK_BATCH_SIZE)) {
+    await db.click.createMany({ data: batch })
   }
 }
 

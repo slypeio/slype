@@ -16,7 +16,7 @@ const inviteSchema = z.object({
   expiresAt: z.number(),
 })
 
-type Invite = z.infer<typeof inviteSchema>
+export type Invite = z.infer<typeof inviteSchema>
 
 interface NewInvite {
   workspaceId: string

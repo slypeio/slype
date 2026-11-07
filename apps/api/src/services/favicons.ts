@@ -255,7 +255,7 @@ async function loadFavicon(hostname: string, transport: FaviconTransport) {
   try {
     return await Promise.race([fetchFavicon(hostname, transport, signal), deadline])
   } catch {
-    // The reason can quote an address, and a failure only means no icon for now.
+    // The reason can quote an address, and a failure only means no icon until the miss expires.
     return null
   }
 }

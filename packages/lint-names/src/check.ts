@@ -121,7 +121,7 @@ for (const problem of problems) {
   console.error(`${problem.file}:${problem.line}  ${problem.message}`)
 }
 
-if (problems.length) {
+if (problems.length > 0) {
   console.error(`\nThe get/find naming rule in AGENTS.md: ${problems.length} to fix.`)
   process.exit(1)
 }
