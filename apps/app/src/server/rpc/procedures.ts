@@ -57,7 +57,7 @@ export interface Access {
   domainLimit: string | null // Null allows every domain in the workspace.
 }
 
-export const publicProcedure = os.$context<Context>()
+const publicProcedure = os.$context<Context>()
 
 /** A procedure that answers 401 unless the caller has a valid session. */
 export const authedProcedure = publicProcedure.use(async ({ context, next }) => {
