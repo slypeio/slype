@@ -54,7 +54,6 @@ describe("planImport", () => {
           domain: "go.acme.com",
           key: "pricing",
           url: "https://acme.com/pricing?ref=dub",
-          title: "Pricing",
           comments: "Used in the newsletter",
           clicks: 40,
           tags: [{ name: "launch" }],
@@ -66,7 +65,6 @@ describe("planImport", () => {
           hostname: "go.acme.com",
           slug: "pricing",
           destination: "https://acme.com/pricing?ref=dub",
-          title: "Pricing",
           notes: "Used in the newsletter",
           status: "active",
           importedClicks: 40,
@@ -297,14 +295,6 @@ describe("planImport", () => {
       expect(report.invalid).toMatchObject([{ shortLink: "go.acme.com/bank" }])
     })
 
-    it("should report a title that is too long", () => {
-      const { report } = plan([
-        createDubLink({ domain: "go.acme.com", key: "long", title: "a".repeat(201) }),
-      ])
-
-      expect(report.invalid).toMatchObject([{ shortLink: "go.acme.com/long" }])
-    })
-
     it("should report a tag name that is too long", () => {
       const { report } = plan([], emptyState, { tags: [{ name: "a".repeat(51) }] })
 
@@ -364,12 +354,6 @@ describe("planImport", () => {
 
       expect(newLinks).toEqual([])
       expect(report.invalid).toMatchObject([{ shortLink: "go.acme.com/odd" }])
-    })
-
-    it("should treat an empty title as no title", () => {
-      const { newLinks } = plan([createDubLink({ domain: "go.acme.com", key: "bare", title: "" })])
-
-      expect(newLinks).toMatchObject([{ title: null }])
     })
   })
 
