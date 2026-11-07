@@ -1,3 +1,4 @@
+import { DAY_MS, dayKey, shiftDayKey, sumBy } from "@dirstack/utils"
 import { ORPCError } from "@orpc/server"
 import { Prisma, type PrismaClient } from "@wend/database/client"
 import { z } from "zod"
@@ -19,7 +20,6 @@ interface BreakdownRow {
   clicks: bigint
 }
 
-const DAY_MS = 86_400_000
 const DEFAULT_RANGE_DAYS = 30
 const MAX_RANGE_DAYS = 366
 
@@ -33,18 +33,14 @@ const rangeFields = { from: z.iso.date().optional(), to: z.iso.date().optional()
 // Referrers are full URLs, so counting them whole would split one site across every page.
 const REFERRER_HOST = Prisma.sql`lower(substring("referrer" from '^[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^/?#@]*@)?([^/?#:]+)'))`
 
-function addDays(day: string, days: number) {
-  return new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10)
-}
-
 function countDays({ from, to }: DayRange) {
   return (Date.parse(to) - Date.parse(from)) / DAY_MS + 1
 }
 
 /** Resolves the UTC days a stats query covers, both inclusive. */
 function getDayRange({ from, to }: Partial<DayRange>): DayRange {
-  const lastDay = to ?? new Date().toISOString().slice(0, 10)
-  const range = { from: from ?? addDays(lastDay, 1 - DEFAULT_RANGE_DAYS), to: lastDay }
+  const lastDay = to ?? dayKey(Date.now())
+  const range = { from: from ?? shiftDayKey(lastDay, 1 - DEFAULT_RANGE_DAYS), to: lastDay }
 
   if (range.from < EARLIEST_DAY || range.to > LATEST_DAY) {
     throw new ORPCError("BAD_REQUEST", {
@@ -74,7 +70,7 @@ function selectClicks(scope: ClickScope, range?: DayRange) {
   const filter = range
     ? Prisma.sql`click."isBot" = false
         AND click."clickedAt" >= ${range.from}::timestamp
-        AND click."clickedAt" < ${addDays(range.to, 1)}::timestamp`
+        AND click."clickedAt" < ${shiftDayKey(range.to, 1)}::timestamp`
     : Prisma.sql`click."isBot" = false`
 
   switch (scope.type) {
@@ -126,7 +122,7 @@ async function getTimeline(db: PrismaClient, scope: ClickScope, range: DayRange)
   const clicksByDate = new Map(rows.map(row => [row.date, Number(row.clicks)]))
 
   return Array.from({ length: countDays(range) }, (_, index) => {
-    const date = addDays(range.from, index)
+    const date = shiftDayKey(range.from, index)
 
     return { date, clicks: clicksByDate.get(date) ?? 0 }
   })
@@ -192,7 +188,7 @@ async function getStats(
   return {
     lifetimeClicks: recordedClicks + importedClicks,
     importedClicks,
-    clicks: timeline.reduce((total, day) => total + day.clicks, 0),
+    clicks: sumBy(timeline, day => day.clicks),
     from: range.from,
     to: range.to,
     timeline,

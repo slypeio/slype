@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto"
-import { DAY_MS } from "@dirstack/utils"
+import { dayKey, shiftDayKey } from "@dirstack/utils"
 import { ORPCError } from "@orpc/server"
 import {
   createTextSchema,
@@ -125,8 +125,7 @@ async function countDailyClicks(
   { workspace, domainLimit }: Access,
   linkIds: string[],
 ) {
-  const today = Math.floor(Date.now() / DAY_MS)
-  const firstDay = new Date((today - DAILY_CLICK_DAYS + 1) * DAY_MS).toISOString().slice(0, 10)
+  const firstDay = shiftDayKey(dayKey(Date.now()), 1 - DAILY_CLICK_DAYS)
   const rows = await db.$queryRaw<{ linkId: string; day: number; clicks: bigint }[]>`
     SELECT click."linkId", (click."clickedAt"::date - ${firstDay}::date) AS day, count(*) AS clicks
     FROM "Click" click

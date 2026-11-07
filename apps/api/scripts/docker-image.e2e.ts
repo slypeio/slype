@@ -3,6 +3,7 @@
 // its own database on the server in `DATABASE_URL`, and removes everything it creates.
 import { strict as assert } from "node:assert"
 import { connect, type Socket } from "node:net"
+import { sum } from "@dirstack/utils"
 import { $, SQL } from "bun"
 
 const { DATABASE_URL } = Bun.env
@@ -124,7 +125,7 @@ async function checkCountryDatabase() {
 
   const logs = await $`docker logs ${container}`.quiet()
 
-  assert.doesNotMatch(logs.stderr.toString() + logs.stdout.toString(), /No country database/)
+  assert.doesNotMatch(`${logs.stderr.toString()}${logs.stdout.toString()}`, /No country database/)
 }
 
 function runPrisma(command: string[]) {
@@ -146,7 +147,7 @@ async function checkMigrateCommands() {
   // `resolve` refuses a migration that succeeded, and that answer needs a working command.
   const resolve = await runPrisma(["migrate", "resolve", "--applied", migration])
 
-  assert.match(resolve.stderr.toString() + resolve.stdout.toString(), /P3008/)
+  assert.match(`${resolve.stderr.toString()}${resolve.stdout.toString()}`, /P3008/)
 }
 
 async function checkHealthEndpoint() {
@@ -323,7 +324,7 @@ async function checkStopKeepsClicks() {
   await Bun.sleep(300)
 
   const stopTime = await stopContainer()
-  const redirects = (await Promise.all(followers)).reduce((sum, count) => sum + count, 0)
+  const redirects = sum(await Promise.all(followers))
   const saved = (await countClicks()) - clicksBefore
 
   log(`docker stop took ${stopTime} ms, ${redirects} redirects, ${saved} clicks saved`)
