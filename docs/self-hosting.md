@@ -4,10 +4,10 @@ Wend runs as one Docker container plus Postgres. No Cloudflare, Stripe or Google
 
 ## Build the image
 
-No registry hosts the image yet, so build it from this repo:
+No registry hosts the image yet, so build it from the root of this repo:
 
 ```sh
-docker build -t wend .
+docker build --file apps/api/Dockerfile -t wend .
 ```
 
 ## Run it
