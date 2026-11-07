@@ -15,7 +15,7 @@
     "lint:comments": "! git grep -nE '(//|/\\*|^[[:space:]]*\\*|^[[:space:]]*#|--).*(([^[:alnum:]_]|^)WND-[0-9]+|([^[:alnum:]_]|^)issue #[0-9]+|\\(#[0-9]+\\)|ponytail:)' -- '*.ts' '*.tsx' '*.prisma' '*.sql' '*.css' '*.sh' '*.yml' 'Dockerfile' '.env.example' ':!**/*.gen.ts'",
     "lint:components": "bun scripts/check-web-components.ts",
     "lint:hosts": "! git grep -nE -e 'https?://[[:alnum:]]' --and --not -e 'placeholder=|href=|\\.invalid\"' -- 'apps/app/src/web' 'apps/app/index.html' ':!**/*.test.ts' ':!**/*.gen.ts'",
-    "lint:intl": "! git grep -nE 'toLocale(Date|Time)?String\\(|Intl\\.[A-Z][A-Za-z]+\\(' -- 'apps/app/src' 'apps/app/scripts' 'packages/*/src' ':!apps/app/src/web/lib/dates.ts' ':!apps/app/src/web/lib/stats.ts'",
+    "lint:intl": "! git grep -nE 'toLocale(Date|Time)?String\\(|Intl\\.[A-Z][A-Za-z]+\\(' -- 'apps/app/src' 'apps/app/scripts' 'packages/*/src/**' ':!apps/app/src/web/lib/dates.ts' ':!apps/app/src/web/lib/stats.ts'",
     "lint:knip": "knip",
     "lint:names": "bun packages/lint-names/src/check.ts",
     "format": "oxfmt --write .",
