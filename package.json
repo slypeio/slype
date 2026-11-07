@@ -12,7 +12,7 @@
     "check-types": "turbo run check-types",
     "lint": "oxlint --fix .",
     "format": "oxfmt --write .",
-    "test": "bun test",
+    "test": "bun test --isolate",
     "test:docker": "bun apps/app/src/server/docker-image.e2e.ts",
     "db:generate": "bun run --cwd packages/database db:generate",
     "db:migrate": "bun run --cwd packages/database db:migrate",
