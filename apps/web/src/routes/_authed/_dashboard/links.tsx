@@ -15,8 +15,8 @@ import { LinkDialog } from "~/components/links/link-dialog"
 import { LinkListSkeleton, LinkRow } from "~/components/links/link-row"
 import { LinkToolbar } from "~/components/links/link-toolbar"
 import { orpc } from "~/lib/api"
+import { getDomainsQuery } from "~/lib/domain-queries"
 import {
-  domainsQuery,
   linksQuery,
   prefetchLinks,
   tagsQuery,
@@ -44,7 +44,7 @@ export const Route = createFileRoute("/_authed/_dashboard/links")({
 
     if (workspace) {
       prefetchLinks(queryClient, workspace.id, deps)
-      void queryClient.prefetchQuery(domainsQuery(workspace.id))
+      void queryClient.prefetchQuery(getDomainsQuery(workspace.id))
       void queryClient.prefetchQuery(tagsQuery(workspace.id))
     }
   },
@@ -73,7 +73,7 @@ function LinkList({ workspaceId }: LinkListProps) {
   const invalidate = useInvalidateLinks()
   const refreshStaleRows = useRefreshStaleRows()
 
-  const domains = useQuery(domainsQuery(workspaceId))
+  const domains = useQuery(getDomainsQuery(workspaceId))
   const tags = useQuery(tagsQuery(workspaceId))
   const filters = useMemo(
     () => getKnownFilters(search, domains.data, tags.data),

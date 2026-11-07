@@ -1,4 +1,4 @@
-import { formatDate, formatNumber, shiftDayKey, ucFirst } from "@dirstack/utils"
+import { dayKey, formatDate, formatNumber, shiftDayKey, ucFirst } from "@dirstack/utils"
 import type { InferRouterOutputs } from "@orpc/server"
 import type { AppRouter } from "api/orpc"
 
@@ -36,7 +36,7 @@ export function parseStatsSearch(search: Record<string, unknown>): StatsSearch {
 
 /** The UTC days of a range that ends today, both inclusive. */
 export function getDayRange(days = DEFAULT_RANGE_DAYS, now = new Date()) {
-  const to = now.toISOString().slice(0, 10)
+  const to = dayKey(now)
 
   return { from: shiftDayKey(to, 1 - days), to }
 }
