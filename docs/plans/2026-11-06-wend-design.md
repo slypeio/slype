@@ -38,9 +38,13 @@ Hono, oRPC, Prisma, `better-auth`, Postgres and React, matching Highseat. Bun is
 
 ```
 packages/redirect   Shared redirect handler with no Cloudflare imports
-apps/app            Bun server, the only thing in the Docker image
+packages/core       Schemas and role rules that the API and the dashboard share
+apps/api            Bun server: the API, auth and redirects. The only thing in the Docker image
+apps/web            React dashboard, which reaches the API only through oRPC
 apps/edge           Cloudflare Worker, deployed only for cloud
 ```
+
+The layout matches Highseat's, so agents find the same paths in both repos. `apps/api` keeps procedures in `orpc/`, helpers in `lib/`, stateful units and outside I/O in `services/`, and background work in `jobs/`. `apps/web` imports only types from the API and schemas from `packages/core`, so no server code reaches the browser. The image builds from `apps/api/Dockerfile` and runs one Bun server.
 
 Three interfaces cover the differences between self-hosting and cloud:
 

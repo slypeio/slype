@@ -22,16 +22,16 @@ Waves 1 and 2 stay small on purpose. Parallel threads collide until the schema a
 
 ## Technical choices
 
-- **Dev processes**: `apps/app` runs Hono on `API_PORT` (6771) and Vite on `APP_PORT` (6773). Vite proxies `/api`.
+- **Dev processes**: `apps/api` runs Hono on `API_PORT` (6771) and `apps/web` runs Vite on `APP_PORT` (6773). Vite proxies `/api`. The root `dev` script runs both through Turbo.
 - **Production**: one Bun server serves the built dashboard, the API and redirects. The dashboard host goes to the app, and every other host goes to the redirect handler.
-- **Packages**: `packages/redirect` and `packages/database` are the first shared packages. Add others only when a second consumer exists.
+- **Packages**: `packages/redirect`, `packages/database` and `packages/core` are the shared packages. Add others only when a second consumer exists.
 - **Highseat**: copy patterns, and check each one against the self-hosting rules in `AGENTS.md`.
 
 ## `@dirstack/ui` for now
 
 The MVP links `~/sites/highseat/packages/ui` locally, because 2.0 is not on npm yet. HS-328 tracks publishing it.
 
-- A `postinstall` script creates the link in each worktree.
+- A `postinstall` script creates the link in `apps/web` in each worktree.
 - Vite needs `resolve.dedupe` for `react`, `react-dom` and `@base-ui/react`.
 - To update, run `git pull` and `bun install` in `~/sites/highseat`.
 - UI fixes go in Highseat, never through the link from a Wend branch.

@@ -1,0 +1,116 @@
+# apps/api: agent guidelines
+
+The Bun server. It serves the API, auth and redirects, and it is the only thing in the Docker image. Read the root [`AGENTS.md`](../../AGENTS.md) first.
+
+## File layout
+
+```
+src/index.ts        Boots the server: wires the services and starts the domain checks
+src/app.ts          The Hono app: health, auth, oRPC, the REST API and the favicon route
+src/env.ts          The server's settings
+src/country-env.ts  The one setting `geo:update` reads
+src/test-app.ts     Builds the app with fakes for tests
+src/orpc/           The router (`index.ts`), the procedures and their middleware, and `routers/`
+src/lib/            Helpers: auth, API keys, invites, hostnames, client IPs, host routing, shutdown
+src/services/       Units with state or outside I/O: redirect wiring, country lookup, favicons,
+                    domains (DNS, Caddy, verification, the TLS check) and the Dub importer
+src/jobs/           Background work: the domain checker
+scripts/            `seed`, `geo:update`, `import:dub` and the Docker image test
+Dockerfile          The self-hosted image, built from the repository root
+```
+
+A file goes in `services/` when it holds state, such as a cache, or reaches something outside the process other than Postgres: DNS, HTTP, a file or Caddy. Every other helper goes in `lib/`. Code that runs on a timer goes in `jobs/`. Imports between files are relative, because the dashboard type checks the router through `api/orpc`, and an alias would resolve against its own folder.
+
+`package.json` exports only `./orpc`. The dashboard imports types from it and nothing else.
+
+## Environment
+
+The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The scripts read the root `.env` through `--env-file=../../.env`.
+
+## Hosts and the redirect cache
+
+The app serves the hostname in `BETTER_AUTH_URL` and loopback hosts. Every other host goes to the redirect handler. After a write to a link or domain, call `invalidateLink` or `invalidateDomain` on `linkLookup` from `src/services/redirect.ts`, or the old value stays cached for up to 60 seconds.
+
+## Docker image
+
+`Dockerfile` builds the self-hosted image from the repository root: `docker build --file apps/api/Dockerfile .`. [`docs/self-hosting.md`](../../docs/self-hosting.md) is the operator guide. `bun run test:docker` builds the image and runs it with only `DATABASE_URL` and the app's own secrets, against an empty database. It signs up, creates a link, follows the redirect and stops the container during live traffic. CI runs it in the `docker` job. Run it before you open a pull request that touches the image, the entrypoint or shutdown.
+
+The image bundles the server into one file and keeps only the Prisma CLI in `node_modules`, so a package the server needs at runtime must be bundleable. `docker-entrypoint.sh` applies migrations and then `exec`s Bun, so Bun is PID 1 and receives `SIGTERM` directly. Never wrap the server in `bun run` or a shell that stays alive. A new workspace package needs its `package.json` copied in the `Dockerfile` and allowed in the root `.dockerignore`, or `bun install --frozen-lockfile` fails there.
+
+## Seed data
+
+`bun run db:seed` runs `scripts/seed.ts`. It fills the database with demo workspaces, domains, links and 90 days of clicks, and signs in as `demo@example.com` / `demo1234`. It replaces what it seeded, keeps the users, and refuses to run under `NODE_ENV=production`. Seeded IDs must be UUIDs, because the API refuses anything else. A redirect test uses `http://go.localhost:6771/<slug>`.
+
+## Auth and workspaces
+
+`better-auth` serves `/api/auth/*` and oRPC serves `/api/rpc/*`. `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` are the app's own settings, and the server refuses to boot without them. An older `.env` needs `BETTER_AUTH_SECRET` copied from `.env.example`.
+
+`better-auth` rate limits by `x-forwarded-for`, so `createFetch` in `src/lib/client-ip.ts` sets that header from the TCP peer. Behind a reverse proxy, set the optional `TRUSTED_PROXIES` to the proxy's address, or every client shares one limit and every click gets an empty country. The limiter runs only under `NODE_ENV=production`.
+
+Every procedure that touches workspace data takes `workspaceInput` and uses `requireRole`, which answers 403 to anyone without that role in that workspace:
+
+```ts
+authedProcedure.input(workspaceInput.extend({ name })).use(requireRole("admin"))
+```
+
+A procedure that API keys may also call uses `accessProcedure` and `requireAccess` instead. A session needs the role and a key needs the scope. Both give the handler `context.workspace` and `context.domainLimit`:
+
+```ts
+accessProcedure.input(workspaceInput).use(requireAccess({ role: "member", scope: "links:read" }))
+```
+
+Call `requireDomainAccess` before any read or write of one domain's data. Pass `workspaceWide: true` for a change that crosses domains, such as renaming a tag. API key management stays session-only, so a leaked key cannot create a wider one.
+
+Member changes live in `src/orpc/routers/members.ts`, and the role rules in `@wend/core/members`, which the dashboard also reads. Each change calls `lockWorkspace` in its transaction and reads roles again, because the role from `requireRole` can be out of date. Removing a member deletes the API keys they created. `apiKeys.create` holds `lockMembership` so a removal cannot miss a new key. Invites are signed links with no table: see `src/lib/invites.ts`, and never match one on email. A used invite leaves a row in `Verification`.
+
+Check ownership of every ID in the input. The schema lets a `Link`, `ApiKey` or `LinkTag` point at another workspace's domain or tag. A `Link` on a shared domain is the one valid exception.
+
+Links and tags are also the public REST API under `/api/v1`, authenticated with `Authorization: Bearer wend_...`. A procedure joins it through `.route()` and an entry in `restRouter`. That API ignores cookies, because it has no CSRF check. The database stores only the SHA-256 hash of a key.
+
+Every link write calls `getWritableLink` first inside its transaction. That call takes a row lock, so an overlapping block or rename cannot be overwritten. A link on a shared domain can be archived, but its slug cannot change and it cannot be deleted, because those slugs are never reused. `.well-known` is refused as a first slug segment on every domain, and shared domains also refuse the paths in `SHARED_DOMAIN_RESERVED_SLUGS`.
+
+Scope every query in the handler to `context.workspace.id`, never to an ID from the input. The active workspace on the session is only the dashboard's default, so a procedure never reads it to decide access.
+
+## Clicks and stats
+
+The redirect handler fills `device`, `browser`, `isBot` and `referrer` from the request, and asks `CountryLookup` for the country. All of that runs after the response. The handler passes the request to the lookup and never reads an IP itself, so an address cannot reach a click. Never log an error from a lookup: it can quote the address.
+
+The self-hosted lookup in `src/services/country-lookup.ts` reads a local MMDB file. `bun run geo:update` downloads DB-IP's IP to Country Lite database to `COUNTRY_DATABASE_PATH`, with no account, and the server loads it at boot. A missing or corrupt file leaves the country empty and is never a boot error. The file is gitignored. The database is licensed under CC BY 4.0, so any page that shows country data must credit DB-IP with a link to `https://db-ip.com`.
+
+The address comes from `findClientIp` in `src/lib/client-ip.ts`, so any new entry point must wrap its handler in `createFetch`. Never read `cf-connecting-ip` or `cf-ipcountry` in `apps/api`, because a client can forge both.
+
+A click is a bot when `isbot` matches its user agent or it has no user agent. Bots stay in `Click` and out of all stats. Stats days are UTC.
+
+Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the recorded clicks. Imported clicks have no dates, so they never appear in a date range. On a shared domain, a workspace sees only its own links, and root clicks and `Domain.importedClicks` belong to no workspace.
+
+`Click` has no workspace column. Start any query on it from `linkId` or `domainId`, as `selectClicks` in `src/orpc/routers/stats.ts` does, so it uses an index.
+
+## Custom domains
+
+The flow and its reasons are in the design doc, and the setup steps are in [`docs/custom-domains.md`](../../docs/custom-domains.md). Domain code lives in `src/services/domains`, hostname parsing in `src/lib/hostname.ts`, the background check in `src/jobs/domain-checker.ts`, and `src/orpc/routers/domains.ts` holds the procedures.
+
+- Go through `markVerified` and `markPending` to change a domain's status. They clear the redirect cache and call domain setup.
+- Any other write to a domain must call `context.domains.invalidateDomain(hostname)`.
+- `context.domains.resolver` is the only way to reach DNS, so tests can use the fake one in `src/test-app.ts`.
+- A `verified` domain with no TXT record returns to `pending` at the background check. An importer must create domains as `pending`.
+
+## Favicons
+
+The dashboard loads site icons from `GET /api/favicon?hostname=`, and `src/services/favicons.ts` fetches each site's own `/favicon.ico`. A destination's hostname never goes to a third party such as Google. The route needs a session.
+
+Every hop goes through `requestPublicUrl`: it resolves the name, refuses the name if any address is private, and pins the request to a checked address. Redirects are followed by hand so each hop repeats that check. Never hand this code a plain `fetch`. Never log its errors, because they can quote an address. Only raster images pass, by their first bytes, because an SVG can carry script. A site with no usable icon shows its first letter.
+
+## Dub importer
+
+The steps are in [`docs/importing-from-dub.md`](../../docs/importing-from-dub.md). The code lives in `src/services/importers/dub`, and `src/orpc/routers/imports.ts` holds the procedures.
+
+- `client.ts` is the only code that reaches Dub, and it can only send `GET`. Agents never write to Dub.
+- Saving goes through the `imports/dub` procedure, because only the server process can clear its own redirect cache. `bun run import:dub` is a dry run and has no way to save.
+- A preview runs in a read-only Postgres transaction, so a write in that path fails.
+- Page through Dub with `page`. Its `startingAfter` cursor skipped 53 of 228 links.
+- Dub's `_root` link is a domain's root row, so it becomes `Domain.importedClicks` and never a `Link`.
+- Totals are replaced, never added, and a rerun matches a link by domain, slug and destination. Wend stores no Dub link ID, so a rerun brings back a link renamed or deleted in Wend.
+- A key must pass `dubApiKeySchema`, and `client.ts` turns every `fetch` failure into a `DubApiError` with no cause, because Bun's error quotes the Authorization header.
+- `imports/*` procedures call `context.keepRequestOpen()` after their access check, because Bun closes a request after 10 idle seconds.
+- Password-protected links and links with an expiry date import as `archived`, so they cannot become public.
+- Tests use `createFakeDub` from `test-dub.ts`. They never call Dub.
