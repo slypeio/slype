@@ -6,11 +6,11 @@ interface LinkBody {
   id: string
   slug: string
   destination: string
-  title: string | null
   status: string
   hostname: string
   isSharedDomain: boolean
   clicks?: number
+  dailyClicks?: number[]
   tags: { id: string; name: string }[]
 }
 
@@ -73,10 +73,10 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       const { key, path } = setup
       const tag = await createTag(setup, "launch")
 
-      const link = await createLink(setup, { slug: "pricing", title: "Pricing" })
+      const link = await createLink(setup, { slug: "pricing", notes: "Pricing" })
       const edited = await testApp.rest<LinkBody>("PATCH", `${path}/links/${link.id}`, {
         key,
-        body: { destination: "https://acme.com/plans", title: null },
+        body: { destination: "https://acme.com/plans", notes: null },
       })
       const tagged = await testApp.rest<LinkBody>("PATCH", `${path}/links/${link.id}`, {
         key,
@@ -88,7 +88,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       })
       const listed = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
 
-      expect(edited.body).toMatchObject({ destination: "https://acme.com/plans", title: null })
+      expect(edited.body).toMatchObject({ destination: "https://acme.com/plans", notes: null })
       expect(tagged.body.tags).toEqual([{ id: tag.id, name: "launch" }])
       expect(archived.body.status).toBe("archived")
       expect(listed.body.links).toMatchObject([
@@ -144,7 +144,10 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       const otherDomain = await testApp.createDomain(setup.workspaceId)
       const tag = await createTag(setup, "launch")
       const tagged = await createLink(setup, { slug: "Spring-Sale", tagIds: [tag.id] })
-      const elsewhere = await createLink(setup, { domainId: otherDomain.id, title: "Careers" })
+      const elsewhere = await createLink(setup, {
+        domainId: otherDomain.id,
+        destination: "https://acme.com/careers",
+      })
       const archived = await createLink(setup)
       await testApp.rest("PATCH", `${path}/links/${archived.id}`, {
         key,
@@ -462,7 +465,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       })
       const edited = await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
         key: readOnly,
-        body: { title: "Changed" },
+        body: { notes: "Changed" },
       })
       const deleted = await testApp.rest("DELETE", `${setup.path}/links/${link.id}`, {
         key: readOnly,
@@ -606,12 +609,12 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(statuses).toEqual(slugs.map(() => 400))
     })
 
-    it("should reject a NUL byte in a title as bad input", async () => {
+    it("should reject a NUL byte in notes as bad input", async () => {
       const setup = await createSetup()
 
       const { status } = await testApp.rest("POST", `${setup.path}/links`, {
         key: setup.key,
-        body: { domainId: setup.domain.id, destination: DESTINATION, title: "a\0b" },
+        body: { domainId: setup.domain.id, destination: DESTINATION, notes: "a\0b" },
       })
 
       expect(status).toBe(400)
@@ -879,7 +882,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       await deleteTagDuringWrite(tag.id, "racing", async () => {
         const { status } = await testApp.rest("PATCH", `${setup.path}/links/${link.id}`, {
           key: setup.key,
-          body: { title: "Changed", tagIds: [tag.id] },
+          body: { notes: "Changed", tagIds: [tag.id] },
         })
 
         expect(status).toBe(403)
@@ -887,7 +890,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
 
       const stored = await testApp.db.link.findUniqueOrThrow({ where: { id: link.id } })
 
-      expect(stored.title).toBeNull()
+      expect(stored.notes).toBeNull()
     })
   })
 
@@ -899,20 +902,24 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
         { key: setup.key },
       )
 
-      return body.links.map(({ title }) => title)
+      return body.links.map(({ destination }) => destination)
     }
 
     it("should treat `%`, `_` and a backslash as plain characters", async () => {
       const setup = await createSetup()
-      await createLink(setup, { title: "100% off" })
-      await createLink(setup, { title: "100 dollars off" })
-      await createLink(setup, { title: "snake_case" })
-      await createLink(setup, { title: "snakeXcase" })
-      await createLink(setup, { title: "C:\\temp" })
+      const percent = "https://acme.com/100%25-off"
+      const underscore = "https://acme.com/snake_case"
+      const backslash = "https://acme.com/?path=C:\\temp"
 
-      expect(await search(setup, "100%")).toEqual(["100% off"])
-      expect(await search(setup, "snake_case")).toEqual(["snake_case"])
-      expect(await search(setup, "C:\\temp")).toEqual(["C:\\temp"])
+      await createLink(setup, { destination: percent })
+      await createLink(setup, { destination: "https://acme.com/100-dollars" })
+      await createLink(setup, { destination: underscore })
+      await createLink(setup, { destination: "https://acme.com/snakeXcase" })
+      await createLink(setup, { destination: backslash })
+
+      expect(await search(setup, "100%")).toEqual([percent])
+      expect(await search(setup, "snake_case")).toEqual([underscore])
+      expect(await search(setup, "C:\\temp")).toEqual([backslash])
     })
   })
 
@@ -966,6 +973,136 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     })
   })
 
+  describe("daily clicks", () => {
+    const DAY_MS = 86_400_000
+
+    function daysAgo(days: number) {
+      return new Date(Date.now() - days * DAY_MS)
+    }
+
+    function addClicks(
+      link: LinkBody,
+      domainId: string,
+      clickedAt: Date,
+      count = 1,
+      isBot = false,
+    ) {
+      return testApp.db.click.createMany({
+        data: Array.from({ length: count }, () => ({
+          linkId: link.id,
+          domainId,
+          clickedAt,
+          isBot,
+        })),
+      })
+    }
+
+    async function listLinks({ key, path }: Pick<Setup, "key" | "path">) {
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
+
+      return body.links
+    }
+
+    it("should count each of the last 30 days, ending today", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+
+      await addClicks(link, setup.domain.id, daysAgo(0), 3)
+      await addClicks(link, setup.domain.id, daysAgo(1), 2)
+      await addClicks(link, setup.domain.id, daysAgo(29), 1)
+
+      const [listed] = await listLinks(setup)
+
+      expect(listed?.dailyClicks).toHaveLength(30)
+      expect(listed?.dailyClicks?.at(-1)).toBe(3)
+      expect(listed?.dailyClicks?.at(-2)).toBe(2)
+      expect(listed?.dailyClicks?.at(0)).toBe(1)
+    })
+
+    it("should give a link with no clicks 30 zeros", async () => {
+      const setup = await createSetup()
+
+      await createLink(setup)
+
+      const [listed] = await listLinks(setup)
+
+      expect(listed?.dailyClicks).toEqual(Array<number>(30).fill(0))
+    })
+
+    it("should leave out bots, older clicks and clicks dated after today", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+
+      await addClicks(link, setup.domain.id, daysAgo(0), 4, true)
+      await addClicks(link, setup.domain.id, daysAgo(31), 5)
+      await addClicks(link, setup.domain.id, daysAgo(-2), 6)
+
+      const [listed] = await listLinks(setup)
+
+      expect(listed?.dailyClicks).toEqual(Array<number>(30).fill(0))
+    })
+
+    it("should keep each link's days apart", async () => {
+      const setup = await createSetup()
+      const first = await createLink(setup)
+      const second = await createLink(setup)
+
+      await addClicks(first, setup.domain.id, daysAgo(0), 2)
+      await addClicks(second, setup.domain.id, daysAgo(0), 7)
+
+      const links = await listLinks(setup)
+
+      expect(links.find(({ id }) => id === first.id)?.dailyClicks?.at(-1)).toBe(2)
+      expect(links.find(({ id }) => id === second.id)?.dailyClicks?.at(-1)).toBe(7)
+    })
+
+    it("should show another workspace's clicks to neither side", async () => {
+      const setup = await createSetup()
+      const other = await createSetup()
+      const link = await createLink(setup)
+      const foreign = await createLink(other)
+
+      await addClicks(link, setup.domain.id, daysAgo(0), 1)
+      await addClicks(foreign, other.domain.id, daysAgo(0), 9)
+
+      const [listed] = await listLinks(setup)
+      const [otherListed] = await listLinks(other)
+
+      expect(listed?.dailyClicks?.at(-1)).toBe(1)
+      expect(otherListed?.dailyClicks?.at(-1)).toBe(9)
+    })
+
+    it("should stay inside a key's domain limit", async () => {
+      const setup = await createSetup()
+      const otherDomain = await testApp.createDomain(setup.workspaceId)
+      const limitedKey = await testApp.createKey(setup, { domainId: setup.domain.id })
+      const inside = await createLink(setup)
+      const outside = await createLink(setup, { domainId: otherDomain.id })
+
+      await addClicks(inside, setup.domain.id, daysAgo(0), 1)
+      await addClicks(outside, otherDomain.id, daysAgo(0), 8)
+
+      const links = await listLinks({ key: limitedKey, path: setup.path })
+
+      expect(links.map(({ id }) => id)).toEqual([inside.id])
+      expect(links[0]?.dailyClicks?.at(-1)).toBe(1)
+    })
+
+    it("should hold only the page it lists", async () => {
+      const setup = await createSetup()
+
+      await createLink(setup)
+      await createLink(setup)
+
+      const { body } = await testApp.rest<LinkPage>("GET", `${setup.path}/links?limit=1`, {
+        key: setup.key,
+      })
+
+      expect(body.links).toHaveLength(1)
+      expect(body.links[0]?.dailyClicks).toHaveLength(30)
+    })
+  })
+
   describe("domain-limited keys", () => {
     async function createLimitedSetup() {
       const setup = await createSetup()
@@ -986,7 +1123,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       })
       const edited = await testApp.rest("PATCH", `${path}/links/${inside.id}`, {
         key: limitedKey,
-        body: { title: "Changed" },
+        body: { notes: "Changed" },
       })
 
       expect(created.status).toBe(201)
@@ -1002,7 +1139,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
         body: { domainId: otherDomain.id, destination: DESTINATION },
       })
       const fetched = await testApp.rest("GET", linkPath, { key })
-      const edited = await testApp.rest("PATCH", linkPath, { key, body: { title: "Changed" } })
+      const edited = await testApp.rest("PATCH", linkPath, { key, body: { notes: "Changed" } })
       const deleted = await testApp.rest("DELETE", linkPath, { key })
       const listed = await testApp.rest("GET", `${path}/links?domainId=${otherDomain.id}`, { key })
 
@@ -1060,7 +1197,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
 
       const kept = await testApp.rest<LinkBody>("PATCH", path, {
         key: setup.key,
-        body: { title: "Changed" },
+        body: { notes: "Changed" },
       })
       const cleared = await testApp.rest<LinkBody>("PATCH", path, {
         key: setup.key,

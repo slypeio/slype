@@ -7,6 +7,8 @@ import {
 } from "@tanstack/react-router"
 import {
   formatChartDay,
+  formatCompactCount,
+  formatShare,
   formatTooltipDay,
   getChartLabel,
   getChartNote,
@@ -15,6 +17,7 @@ import {
   getDayRange,
   getDeviceName,
   getEmptyChart,
+  getLifetimeHint,
   getReferrerName,
   parseStatsSearch,
 } from "~/web/lib/stats"
@@ -135,14 +138,53 @@ describe("getChartNote", () => {
     const note = getChartNote({ clicks: 3, lifetimeClicks: 1203, importedClicks: 1200 })
 
     expect(note).toBe(
-      "The lifetime total includes 1,200 imported clicks. Imports have no dates, so the chart never shows them. Bots are left out, and days are UTC.",
+      "Imports have no dates, so the chart skips them. Bots are left out, and days are UTC.",
     )
   })
+})
 
-  it("should use the singular for one imported click", () => {
-    const note = getChartNote({ clicks: 0, lifetimeClicks: 1, importedClicks: 1 })
+describe("formatCompactCount", () => {
+  it("should leave a count under a thousand as it is", () => {
+    expect(formatCompactCount(950)).toBe("950")
+  })
 
-    expect(note).toStartWith("The lifetime total includes 1 imported click.")
+  it("should shorten larger counts to one decimal", () => {
+    expect(formatCompactCount(12_345)).toBe("12.3K")
+    expect(formatCompactCount(1_234_567)).toBe("1.2M")
+  })
+
+  it("should drop a decimal of zero", () => {
+    expect(formatCompactCount(1000)).toBe("1K")
+  })
+})
+
+describe("getLifetimeHint", () => {
+  it("should name the imported clicks inside the lifetime total", () => {
+    expect(getLifetimeHint({ importedClicks: 1200 })).toBe("1,200 imported")
+  })
+
+  it("should say all time with no imports", () => {
+    expect(getLifetimeHint({ importedClicks: 0 })).toBe("All time")
+  })
+})
+
+describe("formatShare", () => {
+  it("should round to a tenth of a percent", () => {
+    expect(formatShare(1, 3)).toBe("33.3%")
+    expect(formatShare(1, 2)).toBe("50%")
+    expect(formatShare(5, 5)).toBe("100%")
+  })
+
+  it("should not round a small part down to nothing", () => {
+    expect(formatShare(1, 100_000)).toBe("<0.1%")
+  })
+
+  it("should show zero as zero", () => {
+    expect(formatShare(0, 10)).toBe("0%")
+  })
+
+  it("should leave the cell empty with no total", () => {
+    expect(formatShare(0, 0)).toBe("")
   })
 })
 

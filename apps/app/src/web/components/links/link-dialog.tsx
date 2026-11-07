@@ -65,7 +65,6 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
           domainId: getDefaultDomainId(domains, filteredDomainId),
           slug: "",
           destination: "",
-          title: "",
           notes: "",
           tagIds: [] as string[],
         },
@@ -164,10 +163,6 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
             )}
           </form.AppField>
         </div>
-
-        <form.AppField name="title">
-          {field => <field.TextField label="Title" autoComplete="off" maxLength={200} />}
-        </form.AppField>
 
         <form.AppField name="tagIds">{() => <TagField workspaceId={workspaceId} />}</form.AppField>
 

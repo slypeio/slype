@@ -44,7 +44,6 @@ export const destinationSchema = z
   }, "Remove the username and password from the URL.")
   .transform(url => new URL(url).href)
 
-export const LINK_TITLE_MAX_LENGTH = 200
 export const LINK_NOTES_MAX_LENGTH = 2000
 
 export const tagNameSchema = createTextSchema(50, "Enter a name.")

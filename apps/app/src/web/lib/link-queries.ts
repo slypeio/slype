@@ -5,6 +5,9 @@ import type { LinkFilters } from "~/web/lib/links"
 
 const PAGE_SIZE = 50
 
+// Long enough that a hover and the click after it share one request.
+const PREFETCH_STALE_MS = 10_000
+
 /** The link list, one page at a time. The last page stays on screen while the next filter loads. */
 export function linksQuery(workspaceId: string, filters: LinkFilters) {
   return orpc.links.list.infiniteOptions({
@@ -19,6 +22,17 @@ export function linksQuery(workspaceId: string, filters: LinkFilters) {
     placeholderData: keepPreviousData,
     // Clicks arrive all the time, so coming back to the list always asks for fresh counts.
     staleTime: 0,
+  })
+}
+
+/**
+ * Warms the list a route is about to show. The list's own `staleTime` of 0 would refetch on every
+ * hover, so this one waits a moment. The mounted list still refetches once in the background.
+ */
+export function prefetchLinks(queryClient: QueryClient, workspaceId: string, filters: LinkFilters) {
+  void queryClient.prefetchInfiniteQuery({
+    ...linksQuery(workspaceId, filters),
+    staleTime: PREFETCH_STALE_MS,
   })
 }
 

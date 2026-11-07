@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto"
+import { DAY_MS } from "@dirstack/utils"
 import { ORPCError } from "@orpc/server"
 import { type LinkModel, LinkStatus, type Prisma } from "@wend/database/client"
 import { z } from "zod"
@@ -15,11 +16,11 @@ import {
   createTextSchema,
   destinationSchema,
   LINK_NOTES_MAX_LENGTH,
-  LINK_TITLE_MAX_LENGTH,
   slugSchema,
 } from "~/shared/links"
 
 const MAX_PAGE_SIZE = 100
+const DAILY_CLICK_DAYS = 30
 const GENERATED_SLUG_LENGTH = 7
 const GENERATED_SLUG_ATTEMPTS = 5
 
@@ -51,7 +52,6 @@ const SHARED_DOMAIN_RESERVED_SLUGS = new Set([
   "sitemap.xml",
 ])
 
-export const titleSchema = createTextSchema(LINK_TITLE_MAX_LENGTH).nullable()
 export const notesSchema = createTextSchema(LINK_NOTES_MAX_LENGTH).nullable()
 
 const tagIdsSchema = z
@@ -113,6 +113,43 @@ async function countLinkClicks(db: Prisma.TransactionClient, links: LinkWithRela
   const recordedClicks = new Map(rows.map(row => [row.linkId, row._count._all]))
 
   return links.map(link => link.importedClicks + (recordedClicks.get(link.id) ?? 0))
+}
+
+/**
+ * Counts each link's human clicks per UTC day, for the last 30 days ending today, in one query. A
+ * page holds at most 100 links, so the answer holds at most 3,000 rows. Starting from `linkId` keeps
+ * it on the `Click` index, and the join repeats what the caller may reach.
+ */
+async function countDailyClicks(
+  db: Prisma.TransactionClient,
+  { workspace, domainLimit }: Access,
+  linkIds: string[],
+) {
+  const today = Math.floor(Date.now() / DAY_MS)
+  const firstDay = new Date((today - DAILY_CLICK_DAYS + 1) * DAY_MS).toISOString().slice(0, 10)
+  const rows = await db.$queryRaw<{ linkId: string; day: number; clicks: bigint }[]>`
+    SELECT click."linkId", (click."clickedAt"::date - ${firstDay}::date) AS day, count(*) AS clicks
+    FROM "Click" click
+    JOIN "Link" link ON link."id" = click."linkId"
+    WHERE click."linkId" = ANY(${linkIds})
+      AND click."isBot" = false
+      AND click."clickedAt" >= ${firstDay}::timestamp
+      AND link."workspaceId" = ${workspace.id}
+      AND (${domainLimit}::text IS NULL OR link."domainId" = ${domainLimit})
+    GROUP BY 1, 2
+  `
+  const dailyClicks = new Map(linkIds.map(id => [id, Array<number>(DAILY_CLICK_DAYS).fill(0)]))
+
+  for (const { linkId, day, clicks } of rows) {
+    const days = dailyClicks.get(linkId)
+
+    // A click dated after today has no place on the chart.
+    if (days && day < DAILY_CLICK_DAYS) {
+      days[day] = Number(clicks)
+    }
+  }
+
+  return dailyClicks
 }
 
 /** Loads a link in the workspace. Another workspace's link looks the same as a missing one. */
@@ -233,19 +270,28 @@ const list = accessProcedure
         status,
         id: cursor ? { lt: cursor } : undefined,
         tags: tagId ? { some: { tagId } } : undefined,
-        OR: search
-          ? [{ slug: contains }, { destination: contains }, { title: contains }]
-          : undefined,
+        OR: search ? [{ slug: contains }, { destination: contains }] : undefined,
       },
       include: linkInclude,
       orderBy: { id: "desc" },
       take: limit + 1,
     })
     const page = links.slice(0, limit)
-    const clicks = await countLinkClicks(context.db, page)
+    const [clicks, dailyClicks] = await Promise.all([
+      countLinkClicks(context.db, page),
+      countDailyClicks(
+        context.db,
+        context,
+        page.map(link => link.id),
+      ),
+    ])
 
     return {
-      links: page.map((link, index) => ({ ...serializeLink(link), clicks: clicks[index] ?? 0 })),
+      links: page.map((link, index) => ({
+        ...serializeLink(link),
+        clicks: clicks[index] ?? 0,
+        dailyClicks: dailyClicks.get(link.id) ?? [],
+      })),
       nextCursor: links.length > limit ? (page.at(-1)?.id ?? null) : null,
     }
   })
@@ -265,14 +311,13 @@ const create = accessProcedure
       domainId: z.uuid(),
       slug: slugSchema.optional(),
       destination: destinationSchema,
-      title: titleSchema.optional(),
       notes: notesSchema.optional(),
       tagIds: tagIdsSchema.optional(),
     }),
   )
   .use(requireAccess({ role: "member", scope: "links:write" }))
   .handler(async ({ context, input }) => {
-    const { domainId, slug, destination, title, notes, tagIds = [] } = input
+    const { domainId, slug, destination, notes, tagIds = [] } = input
 
     const domain = await requireLinkDomain(context.db, context, domainId)
 
@@ -290,7 +335,6 @@ const create = accessProcedure
             domainId,
             slug: linkSlug,
             destination,
-            title,
             notes,
             tags: { create: tagIds.map(tagId => ({ tagId })) },
           },
@@ -333,7 +377,6 @@ const update = accessProcedure
     linkInput.extend({
       slug: slugSchema.optional(),
       destination: destinationSchema.optional(),
-      title: titleSchema.optional(),
       notes: notesSchema.optional(),
       status: z.enum(["active", "archived"]).optional(),
       tagIds: tagIdsSchema.optional(),
@@ -341,7 +384,7 @@ const update = accessProcedure
   )
   .use(requireAccess({ role: "member", scope: "links:write" }))
   .handler(async ({ context, input }) => {
-    const { linkId, slug, destination, title, notes, status, tagIds } = input
+    const { linkId, slug, destination, notes, status, tagIds } = input
 
     try {
       const { link, previousSlug } = await context.db.$transaction(async transaction => {
@@ -360,7 +403,6 @@ const update = accessProcedure
           data: {
             slug,
             destination,
-            title,
             notes,
             status,
             tags: tagIds && {

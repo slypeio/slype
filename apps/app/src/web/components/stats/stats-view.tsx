@@ -11,7 +11,7 @@ import type { UseQueryResult } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { AlertIcon, ChartIcon, FileIcon, RefreshIcon } from "~/web/components/icons"
-import { StatsBreakdowns } from "~/web/components/stats/stats-breakdowns"
+import { StatsBreakdowns, StatsBreakdownsSkeleton } from "~/web/components/stats/stats-breakdowns"
 import { ChartSkeleton, TimeSeriesChart } from "~/web/components/stats/time-series-chart"
 import { isRecordMissing } from "~/web/lib/errors"
 import {
@@ -24,6 +24,7 @@ import {
   getChartNote,
   getChartPoints,
   getEmptyChart,
+  getLifetimeHint,
   type Stats,
   STATS_RANGES,
   type StatsSearch,
@@ -31,13 +32,15 @@ import {
 
 const CHART_COLOR = "var(--color-chart-1)"
 
+// Two lines on a phone, whichever note it holds, so the longer note never moves the page.
+const NOTE_CLASSES = "px-4 py-3 text-ink-muted text-xs/5 max-sm:min-h-16 md:px-5"
+
 interface StatsSummaryProps {
   stats: Stats
 }
 
 function StatsSummary({ stats }: StatsSummaryProps) {
   const emptyChart = getEmptyChart(stats, stats.timeline.length)
-  const recordedClicks = stats.lifetimeClicks - stats.importedClicks
 
   return (
     <Card>
@@ -52,16 +55,8 @@ function StatsSummary({ stats }: StatsSummaryProps) {
           label="Lifetime clicks"
           value={stats.lifetimeClicks}
           format={formatCount}
-          hint={stats.importedClicks > 0 ? `${formatCount(recordedClicks)} recorded` : "All time"}
+          hint={getLifetimeHint(stats)}
         />
-        {stats.importedClicks > 0 && (
-          <StatStripItem
-            label="Imported clicks"
-            value={stats.importedClicks}
-            format={formatCount}
-            hint="Total only, no dates"
-          />
-        )}
       </StatStrip>
 
       <CardPanel>
@@ -84,21 +79,66 @@ function StatsSummary({ stats }: StatsSummaryProps) {
         )}
       </CardPanel>
 
-      <CardPanel size="none" className="px-4 py-3 text-ink-muted text-xs/5 md:px-5">
+      <CardPanel size="none" className={NOTE_CLASSES}>
         {getChartNote(stats)}
       </CardPanel>
     </Card>
   )
 }
 
-function StatsSkeleton() {
+/** A figure's place, sized in `em` so it fills the value's line without stretching it. */
+function FigureSkeleton() {
   return (
-    <Card aria-busy>
-      <CardPanel>
-        <Skeleton className="mb-5 h-16 w-full" />
-        <ChartSkeleton />
-      </CardPanel>
-    </Card>
+    <Skeleton
+      render={<span />}
+      className="inline-block h-[1em] w-[3.5em] bg-fill-strong align-middle"
+    />
+  )
+}
+
+function HintSkeleton() {
+  return (
+    <Skeleton
+      render={<span />}
+      className="inline-block h-3.5 w-[6em] translate-y-0.5 bg-fill-strong align-top"
+    />
+  )
+}
+
+interface StatsSkeletonProps {
+  days: number
+  showLinks: boolean
+}
+
+/** The loaded page with its figures blanked: the same strip, chart, note and breakdown cards. */
+function StatsSkeleton({ days, showLinks }: StatsSkeletonProps) {
+  return (
+    <div aria-busy aria-label="Loading stats" className="flex flex-col gap-5">
+      <Card>
+        <StatStrip variant="track">
+          <StatStripItem
+            label="Clicks"
+            value={<FigureSkeleton />}
+            hint={`Last ${days} days, UTC`}
+          />
+          <StatStripItem
+            label="Lifetime clicks"
+            value={<FigureSkeleton />}
+            hint={<HintSkeleton />}
+          />
+        </StatStrip>
+
+        <CardPanel>
+          <ChartSkeleton />
+        </CardPanel>
+
+        <CardPanel size="none" className={NOTE_CLASSES}>
+          <Skeleton render={<span />} className="inline-block h-3 w-52 align-middle" />
+        </CardPanel>
+      </Card>
+
+      <StatsBreakdownsSkeleton showLinks={showLinks} />
+    </div>
   )
 }
 
@@ -200,7 +240,9 @@ export function StatsView<Data extends Stats>({
         </Card>
       )}
 
-      {query.isPending && <StatsSkeleton />}
+      {query.isPending && (
+        <StatsSkeleton days={search.days ?? DEFAULT_RANGE_DAYS} showLinks={showLinks} />
+      )}
 
       {stats && (
         // The previous range stays on screen while the next one loads, so it reads as out of date.
