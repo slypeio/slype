@@ -24,15 +24,6 @@ interface FilterSelectProps {
   onChange: (value: string | undefined) => void
 }
 
-interface LinkToolbarProps {
-  filters: LinkFilters
-  domains: DomainItem[]
-  tags: TagItem[]
-  /** The domain and tag filters depend on lists that have not arrived, so their places are held. */
-  isLoading: boolean
-  onChange: (filters: LinkFilters) => void
-}
-
 function FilterSelect({ label, allLabel, value, options, onChange }: FilterSelectProps) {
   const items = { [ALL]: allLabel, ...options }
 
@@ -55,6 +46,15 @@ function FilterSelect({ label, allLabel, value, options, onChange }: FilterSelec
       </SelectContent>
     </Select>
   )
+}
+
+interface LinkToolbarProps {
+  filters: LinkFilters
+  domains: DomainItem[]
+  tags: TagItem[]
+  /** The domain and tag filters depend on lists that have not arrived, so their places are held. */
+  isLoading: boolean
+  onChange: (filters: LinkFilters) => void
 }
 
 /** Search and the filters. Every value lives in the URL, so a filtered list can be shared. */

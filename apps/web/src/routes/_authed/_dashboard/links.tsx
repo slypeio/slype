@@ -63,7 +63,11 @@ function LinksPage() {
   return <LinkList workspaceId={workspace.id} />
 }
 
-function LinkList({ workspaceId }: { workspaceId: string }) {
+interface LinkListProps {
+  workspaceId: string
+}
+
+function LinkList({ workspaceId }: LinkListProps) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const invalidate = useInvalidateLinks()

@@ -54,7 +54,11 @@ function TagsPage() {
   return <TagList workspaceId={workspace.id} />
 }
 
-function TagList({ workspaceId }: { workspaceId: string }) {
+interface TagListProps {
+  workspaceId: string
+}
+
+function TagList({ workspaceId }: TagListProps) {
   const tags = useQuery(tagsQuery(workspaceId))
   const remove = useMutation(orpc.tags.delete.mutationOptions())
   const invalidate = useInvalidateLinks()
