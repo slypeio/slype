@@ -1,4 +1,4 @@
-import type { MemberRole } from "~/shared/members"
+import type { MemberRole } from "@wend/core/members"
 
 export const ROLE_LABELS: Record<MemberRole, string> = {
   owner: "Owner",

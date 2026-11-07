@@ -1,4 +1,11 @@
 import { ORPCError } from "@orpc/server"
+import {
+  canManageMember,
+  getGrantableRoles,
+  hasRole,
+  MEMBER_ROLES,
+  type MemberRole,
+} from "@wend/core/members"
 import type { Prisma } from "@wend/database/client"
 import { z } from "zod"
 import { createInviteToken, getSpentInviteIdentifier, parseInviteToken } from "~/server/invites"
@@ -9,13 +16,6 @@ import {
   requireRole,
   workspaceInput,
 } from "~/server/rpc/procedures"
-import {
-  canManageMember,
-  getGrantableRoles,
-  hasRole,
-  MEMBER_ROLES,
-  type MemberRole,
-} from "~/shared/members"
 
 const memberInput = workspaceInput.extend({ userId: z.string().min(1).max(100) })
 const tokenInput = z.object({ token: z.string().min(1).max(2048) })

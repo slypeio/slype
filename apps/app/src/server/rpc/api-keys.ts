@@ -1,4 +1,6 @@
 import { ORPCError } from "@orpc/server"
+import { API_KEY_SCOPES } from "@wend/core/api-keys"
+import { createTextSchema } from "@wend/core/links"
 import { z } from "zod"
 import { generateApiKey, hashApiKey } from "~/server/api-keys"
 import {
@@ -7,8 +9,6 @@ import {
   requireRole,
   workspaceInput,
 } from "~/server/rpc/procedures"
-import { API_KEY_SCOPES } from "~/shared/api-keys"
-import { createTextSchema } from "~/shared/links"
 
 // These procedures take a session only, so a leaked key can never create a wider one.
 

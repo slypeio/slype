@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { destinationSchema, slugSchema, tagNameSchema } from "~/shared/links"
+import { destinationSchema, slugSchema, tagNameSchema } from "./links"
 
 function getMessage(result: { error?: { issues: { message: string }[] } }) {
   return result.error?.issues[0]?.message

@@ -1,6 +1,12 @@
 import { randomInt } from "node:crypto"
 import { DAY_MS } from "@dirstack/utils"
 import { ORPCError } from "@orpc/server"
+import {
+  createTextSchema,
+  destinationSchema,
+  LINK_NOTES_MAX_LENGTH,
+  slugSchema,
+} from "@wend/core/links"
 import { type LinkModel, LinkStatus, type Prisma } from "@wend/database/client"
 import { z } from "zod"
 import {
@@ -12,12 +18,6 @@ import {
   requireDomainAccess,
   workspaceInput,
 } from "~/server/rpc/procedures"
-import {
-  createTextSchema,
-  destinationSchema,
-  LINK_NOTES_MAX_LENGTH,
-  slugSchema,
-} from "~/shared/links"
 
 const MAX_PAGE_SIZE = 100
 const DAILY_CLICK_DAYS = 30

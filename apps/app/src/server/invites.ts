@@ -1,7 +1,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
 import { DAY_MS } from "@dirstack/utils"
+import { MEMBER_ROLES, type MemberRole } from "@wend/core/members"
 import { z } from "zod"
-import { MEMBER_ROLES, type MemberRole } from "~/shared/members"
 
 const INVITE_LIFETIME_MS = 7 * DAY_MS
 

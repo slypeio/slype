@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { canManageMember, getGrantableRoles, hasRole } from "~/shared/members"
+import { canManageMember, getGrantableRoles, hasRole } from "./members"
 
 describe("hasRole", () => {
   it("should accept the same role and any higher one", () => {

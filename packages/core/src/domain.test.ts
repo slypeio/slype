@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { optionalDomainUrlSchema } from "~/shared/domain"
+import { optionalDomainUrlSchema } from "./domain"
 
 describe("optionalDomainUrlSchema", () => {
   it("should keep a full URL", () => {

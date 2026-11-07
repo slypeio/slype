@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server"
+import { domainUrlSchema } from "@wend/core/domain"
 import {
   type DomainModel as Domain,
   findDomainByHostname,
@@ -15,7 +16,6 @@ import {
   requireRole,
   workspaceInput,
 } from "~/server/rpc/procedures"
-import { domainUrlSchema } from "~/shared/domain"
 
 interface DomainScope {
   db: PrismaClient

@@ -1,9 +1,9 @@
+import { destinationSchema, slugSchema, tagNameSchema } from "@wend/core/links"
 import { z } from "zod"
 import { parseHostname } from "~/server/domains/hostname"
 import type { DubLink, DubSnapshot } from "~/server/importers/dub/client"
 import { urlSchema } from "~/server/rpc/domains"
 import { notesSchema } from "~/server/rpc/links"
-import { destinationSchema, slugSchema, tagNameSchema } from "~/shared/links"
 
 // Dub keeps a domain's root URL and its click total on a link with this key.
 const ROOT_KEY = "_root"
