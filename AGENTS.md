@@ -65,6 +65,8 @@ The image bundles the server into one file and keeps only the Prisma CLI in `nod
 
 `db:migrate` is `prisma migrate dev`, which needs a terminal and can offer to reset the database. Never accept that on the shared `wend` database. To apply migrations without a prompt, run `bun run db:deploy`. To work on your own database, set `DATABASE_URL` for the command, because a variable that is already set wins over `.env`.
 
+`bun run db:seed` fills the database with demo workspaces, domains, links and 90 days of clicks, and signs in as `demo@example.com` / `demo1234`. It replaces what it seeded, keeps the users, and refuses to run under `NODE_ENV=production`. Seeded IDs must be UUIDs, because the API refuses anything else. A redirect test uses `http://go.localhost:6771/<slug>`.
+
 Slugs and hostnames use the Postgres `citext` type, so unique indexes and plain equality ignore case. The first migration enables the extension. Two Prisma behaviors still need care:
 
 - **Never call `findUnique` by slug or hostname.** Prisma merges `findUnique` calls made in the same tick into one query, then matches rows to calls in memory, case-sensitively. A slug in another case comes back as null. Use `findLinkBySlug` and `findDomainByHostname` from `@wend/database`, which use `findFirst`.
@@ -140,7 +142,17 @@ The linked package resolves its imports from the Highseat checkout. A dependency
 
 Stats screens live at `/stats`, `/links/$linkId/stats` and `/domains/$domainId/stats`, and they take an optional `days` search param. Their route files end the first segment with `_` (`links_.$linkId.stats.tsx`), so they stay full pages whatever `links` or `domains` routes exist beside them. Link to them from any screen.
 
+A route's `loader` warms its page's queries and is never awaited, so a click navigates at once. The loader and the page must build the same query, so stats pages take theirs from `lib/stats-queries.ts`. A loader reads the workspace with `getActiveWorkspace`. Prefetch nothing the caller's role cannot read: a refused prefetch reloads the workspace list.
+
+A `Tooltip` opens on hover and focus alone. Text that a phone must reach goes on a `HintBadge`, which also opens on a tap.
+
 Read the current workspace with `useCurrentWorkspace` and pass its `id` to procedures. After a mutation that changes what a route guard reads, invalidate with `refetchType: "all"`: a plain invalidation skips a query no mounted component observes, and the guard then reads the old answer.
+
+## Favicons
+
+The dashboard loads site icons from `GET /api/favicon?hostname=`, and `src/server/favicons.ts` fetches each site's own `/favicon.ico`. A destination's hostname never goes to a third party such as Google, so never point an `<img>` at one. The route needs a session.
+
+Every hop goes through `requestPublicUrl`: it resolves the name, refuses the name if any address is private, and pins the request to a checked address. Redirects are followed by hand so each hop repeats that check. Never hand this code a plain `fetch`. Never log its errors, because they can quote an address. Only raster images pass, by their first bytes, because an SVG can carry script. A site with no usable icon shows its first letter.
 
 ## Dub importer
 

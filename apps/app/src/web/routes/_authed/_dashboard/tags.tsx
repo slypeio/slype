@@ -5,6 +5,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@dirsta
 import { Page } from "@dirstack/ui/page"
 import { SectionHeader } from "@dirstack/ui/section-header"
 import { Skeleton } from "@dirstack/ui/skeleton"
+import { cn } from "@dirstack/ui/variants"
 import { getErrorMessage } from "@dirstack/utils"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
@@ -21,12 +22,29 @@ import {
   TagIcon,
 } from "~/web/components/icons"
 import { TagDialog } from "~/web/components/links/tag-dialog"
+import {
+  ListRowText,
+  ListSkeleton,
+  ListTile,
+  listRowClasses,
+  listRowHoverClasses,
+  rowLinkClasses,
+} from "~/web/components/list-row"
+import { ZonedTime } from "~/web/components/zoned-time"
 import { orpc } from "~/web/lib/api"
 import { tagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/web/lib/link-queries"
 import { formatLinkCount, type TagItem } from "~/web/lib/links"
-import { useCurrentWorkspace } from "~/web/lib/workspaces"
+import { getActiveWorkspace, useCurrentWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/tags")({
+  // Not awaited, so a click navigates at once and the page reads the warm cache.
+  loader: ({ context: { queryClient } }) => {
+    const workspace = getActiveWorkspace(queryClient)
+
+    if (workspace) {
+      void queryClient.prefetchQuery(tagsQuery(workspace.id))
+    }
+  },
   component: TagsPage,
 })
 
@@ -60,14 +78,17 @@ function TagList({ workspaceId }: { workspaceId: string }) {
   function renderList() {
     if (tags.isPending) {
       return (
-        <Card divided aria-busy aria-label="Loading tags">
-          {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-            <div key={index} className="flex items-center justify-between gap-4 px-4 py-3">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-4 w-16" />
-            </div>
-          ))}
-        </Card>
+        <ListSkeleton
+          rows={SKELETON_ROWS}
+          label="Loading tags"
+          detailClassName="w-16"
+          trailing={
+            <>
+              <Skeleton className="h-3 w-12 shrink-0" />
+              <Skeleton className="size-7 shrink-0 pointer-coarse:size-10" />
+            </>
+          }
+        />
       )
     }
 
@@ -108,19 +129,14 @@ function TagList({ workspaceId }: { workspaceId: string }) {
     return (
       <Card render={<ul />} divided>
         {tags.data.map(tag => (
-          <li
-            key={tag.id}
-            className="flex items-center gap-4 px-4 py-2.5 transition-colors duration-150 ease-out-expo hover:bg-fill-subtle"
-          >
-            <span className="min-w-0 flex-1 truncate font-medium text-copy text-ink">
-              {tag.name}
-            </span>
+          <li key={tag.id} className={cn(listRowClasses, listRowHoverClasses)}>
+            <ListTile>
+              <TagIcon />
+            </ListTile>
 
-            <Link
-              to="/links"
-              search={{ tagId: tag.id }}
-              className="shrink-0 text-copy text-ink-muted tabular-nums hover:text-ink hover:underline"
-            >
+            <ListRowText title={tag.name} detail={<ZonedTime date={tag.createdAt} />} />
+
+            <Link to="/links" search={{ tagId: tag.id }} className={rowLinkClasses}>
               {formatLinkCount(tag.linkCount)}
             </Link>
 

@@ -1,6 +1,7 @@
 import { Button } from "@dirstack/ui/button"
 import { SearchInput } from "@dirstack/ui/search-input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@dirstack/ui/select"
+import { Skeleton } from "@dirstack/ui/skeleton"
 import { useEffect, useState } from "react"
 import {
   type DomainItem,
@@ -27,6 +28,8 @@ interface LinkToolbarProps {
   filters: LinkFilters
   domains: DomainItem[]
   tags: TagItem[]
+  /** The domain and tag filters depend on lists that have not arrived, so their places are held. */
+  isLoading: boolean
   onChange: (filters: LinkFilters) => void
 }
 
@@ -55,7 +58,7 @@ function FilterSelect({ label, allLabel, value, options, onChange }: FilterSelec
 }
 
 /** Search and the filters. Every value lives in the URL, so a filtered list can be shared. */
-export function LinkToolbar({ filters, domains, tags, onChange }: LinkToolbarProps) {
+export function LinkToolbar({ filters, domains, tags, isLoading, onChange }: LinkToolbarProps) {
   const [text, setText] = useState(filters.search ?? "")
   const [appliedSearch, setAppliedSearch] = useState(filters.search)
 
@@ -91,6 +94,13 @@ export function LinkToolbar({ filters, domains, tags, onChange }: LinkToolbarPro
         className="min-w-0 flex-1 max-sm:col-span-2 sm:min-w-56"
         onValueChange={setText}
       />
+
+      {isLoading && (
+        <>
+          <Skeleton className="h-control min-w-0 sm:w-40" />
+          <Skeleton className="h-control min-w-0 sm:w-40" />
+        </>
+      )}
 
       {domains.length > 1 && (
         <FilterSelect

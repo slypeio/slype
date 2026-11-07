@@ -4,24 +4,42 @@ import { Card } from "@dirstack/ui/card"
 import { EntityAvatar } from "@dirstack/ui/entity-avatar"
 import { SectionHeader } from "@dirstack/ui/section-header"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@dirstack/ui/select"
+import { Skeleton } from "@dirstack/ui/skeleton"
+import { cn } from "@dirstack/ui/variants"
 import { getErrorMessage } from "@dirstack/utils"
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useState } from "react"
+import { Suspense, useState } from "react"
 import { toast } from "sonner"
 import { canManageMember, getGrantableRoles, hasRole, type MemberRole } from "~/shared/members"
 import { ConfirmDialog } from "~/web/components/confirm-dialog"
 import { PlusIcon } from "~/web/components/icons"
+import { ListRowText, ListSkeleton, listRowClasses } from "~/web/components/list-row"
 import { InviteDialog } from "~/web/components/settings/invite-dialog"
 import { orpc } from "~/web/lib/api"
 import { getApiKeysQuery } from "~/web/lib/api-key-queries"
 import { sessionQuery } from "~/web/lib/auth"
 import { getRemovalNote, getRoleWithArticle, ROLE_LABELS } from "~/web/lib/members"
-import { useActiveWorkspace, workspacesQuery } from "~/web/lib/workspaces"
+import { getActiveWorkspace, useActiveWorkspace, workspacesQuery } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/members")({
+  // Not awaited, so a click navigates at once and the page reads the warm cache.
+  loader: ({ context: { queryClient } }) => {
+    const workspace = getActiveWorkspace(queryClient)
+
+    if (workspace) {
+      void queryClient.prefetchQuery(membersQuery(workspace.id))
+    }
+  },
   component: MembersPage,
 })
+
+const TITLE = "Members"
+const DESCRIPTION = "Everyone who can work in this workspace."
+
+function membersQuery(workspaceId: string) {
+  return orpc.members.list.queryOptions({ input: { workspaceId } })
+}
 
 interface Member {
   userId: string
@@ -64,10 +82,38 @@ function RoleSelect({ member, roles, onChange }: RoleSelectProps) {
   )
 }
 
+function MembersSkeleton() {
+  return (
+    <>
+      <SectionHeader size="card" title={TITLE} description={DESCRIPTION} />
+
+      <ListSkeleton
+        rows={3}
+        label="Loading members"
+        detailClassName="w-36"
+        trailing={
+          <>
+            <Skeleton className="h-control w-28 shrink-0" />
+            <Skeleton className="h-control w-18 shrink-0" />
+          </>
+        }
+      />
+    </>
+  )
+}
+
 function MembersPage() {
+  return (
+    <Suspense fallback={<MembersSkeleton />}>
+      <MembersList />
+    </Suspense>
+  )
+}
+
+function MembersList() {
   const workspace = useActiveWorkspace()
   const { data: session } = useQuery(sessionQuery)
-  const options = orpc.members.list.queryOptions({ input: { workspaceId: workspace.id } })
+  const options = membersQuery(workspace.id)
   const { data: members } = useSuspenseQuery(options)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -127,8 +173,8 @@ function MembersPage() {
     <>
       <SectionHeader
         size="card"
-        title="Members"
-        description="Everyone who can work in this workspace."
+        title={TITLE}
+        description={DESCRIPTION}
         actions={
           canManage && (
             <Button variant="secondary" prefix={<PlusIcon />} onClick={() => setIsInviteOpen(true)}>
@@ -145,19 +191,19 @@ function MembersPage() {
           const isManageable = canManageMember(workspace.role, member.role) && !isLastOwner
 
           return (
-            <div
-              key={member.userId}
-              className="flex flex-wrap items-center gap-3 px-4 py-3 md:px-5"
-            >
-              <EntityAvatar name={member.name} />
+            <div key={member.userId} className={cn(listRowClasses, "flex-wrap")}>
+              <EntityAvatar size="md" name={member.name} className="size-8" />
 
-              <div className="flex min-w-0 flex-1 basis-40 flex-col">
-                <span className="truncate font-medium text-sm">
-                  {member.name}
-                  {isSelf && <span className="text-ink-muted"> (you)</span>}
-                </span>
-                <span className="truncate text-ink-muted text-xs">{member.email}</span>
-              </div>
+              <ListRowText
+                className="basis-40"
+                title={
+                  <>
+                    {member.name}
+                    {isSelf && <span className="text-ink-muted"> (you)</span>}
+                  </>
+                }
+                detail={member.email}
+              />
 
               {isManageable ? (
                 <RoleSelect
