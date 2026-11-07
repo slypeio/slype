@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import type { CountryLookup } from "@wend/redirect"
-import { type CountryResponse, Reader } from "mmdb-lib"
+import { type CountryResponse, Reader } from "maxmind"
 import { getClientIp } from "~/server/client-ip"
 
 interface CountryLookupOptions {
