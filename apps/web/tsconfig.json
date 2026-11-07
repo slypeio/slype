@@ -1,0 +1,13 @@
+{
+  "extends": "@wend/tsconfig/base.json",
+  "compilerOptions": {
+    "types": ["bun"],
+    "jsx": "react-jsx",
+    "paths": {
+      "~/*": ["./src/*"]
+    }
+  },
+  // Covers everything that builds without the linked `@dirstack/ui`, so it also runs in CI. The
+  // screens are checked by `src/tsconfig.json`.
+  "include": ["src/lib", "scripts", "vite.config.ts"]
+}

@@ -4,8 +4,9 @@ import { defineConfig } from "oxlint"
 // The base config's rule, repeated because setting the rule replaces its options.
 const RELATIVE_IMPORTS = ["./**", "../**"]
 
-// Every number and date formatter lives in `src/web/lib/dates.ts` or `src/web/lib/stats.ts`, so
-// the dashboard formats each figure one way. `bun run lint:intl` keeps `Intl` there too.
+// Every number and date formatter lives in `apps/web/src/lib/dates.ts` or
+// `apps/web/src/lib/stats.ts`, so the dashboard formats each figure one way. `bun run lint:intl`
+// keeps `Intl` there too.
 const UTILS_FORMATTERS = {
   name: "@dirstack/utils",
   importNames: [
@@ -16,7 +17,22 @@ const UTILS_FORMATTERS = {
     "formatNumber",
     "formatTime",
   ],
-  message: "Format figures and dates through ~/web/lib/stats or ~/web/lib/dates",
+  message: "Format figures and dates through ~/lib/stats or ~/lib/dates",
+}
+
+// The dashboard talks to the API through oRPC, so it reads only the router's types. A value
+// import would pull server code into the browser bundle.
+const API_TYPES_ONLY = {
+  name: "api/orpc",
+  allowTypeImports: true,
+  message: "Import only types from the API: the dashboard reaches it through oRPC",
+}
+
+// `@wend/core` sits below every other package and ships to the browser, so it imports no
+// workspace package and no server API.
+const CORE_IMPORTS = {
+  group: ["@wend/*", "node:*", "bun", "../**"],
+  message: "@wend/core holds shared rules and schemas only, with no server or workspace imports",
 }
 
 export default defineConfig({
@@ -48,14 +64,19 @@ export default defineConfig({
       "error",
       { checkArguments: false, checkArrowFunctionBody: false },
     ],
-    "no-restricted-imports": ["error", { paths: [UTILS_FORMATTERS], patterns: RELATIVE_IMPORTS }],
+    "no-restricted-imports": [
+      "error",
+      { paths: [UTILS_FORMATTERS, API_TYPES_ONLY], patterns: RELATIVE_IMPORTS },
+    ],
     "id-denylist": ["error", "err", "res", "req", "ctx", "opts", "prev", "idx", "evt", "cb"],
   },
   overrides: [
     {
       // The formatter homes.
-      files: ["apps/app/src/web/lib/dates.ts", "apps/app/src/web/lib/stats.ts"],
-      rules: { "no-restricted-imports": ["error", { patterns: RELATIVE_IMPORTS }] },
+      files: ["apps/web/src/lib/dates.ts", "apps/web/src/lib/stats.ts"],
+      rules: {
+        "no-restricted-imports": ["error", { paths: [API_TYPES_ONLY], patterns: RELATIVE_IMPORTS }],
+      },
     },
     {
       // The env modules read `process.env`, and a config file reads it before they load.
@@ -63,9 +84,18 @@ export default defineConfig({
       rules: { "node/no-process-env": "off" },
     },
     {
-      // Only `apps/app` has the `~/*` alias, so shared packages use relative imports.
+      // Only the dashboard has the `~/*` alias, so the packages use relative imports.
       files: ["packages/**"],
       rules: { "no-restricted-imports": "off" },
+    },
+    {
+      files: ["packages/core/**"],
+      rules: { "no-restricted-imports": ["error", { patterns: [CORE_IMPORTS] }] },
+    },
+    {
+      // The API uses relative imports too, so the dashboard can type check the router it imports.
+      files: ["apps/api/**"],
+      rules: { "no-restricted-imports": ["error", { paths: [UTILS_FORMATTERS] }] },
     },
   ],
 })
