@@ -5,7 +5,7 @@ import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 
 const SOURCE = join(homedir(), "sites/highseat/packages/ui")
-const LINK = join(import.meta.dir, "../apps/app/node_modules/@dirstack/ui")
+const LINK = join(import.meta.dir, "../apps/web/node_modules/@dirstack/ui")
 
 function removeLink() {
   // `lstat` also sees a link whose target is gone, which `existsSync` reports as missing.
