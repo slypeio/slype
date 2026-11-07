@@ -5,6 +5,7 @@ import { createApp } from "~/server/app"
 import { createAuth } from "~/server/auth"
 import { caddyDomainSetup } from "~/server/domains/caddy-setup"
 import { createDnsResolver } from "~/server/domains/dns"
+import { createFaviconService } from "~/server/favicons"
 
 // None of these tests reach the database, so they run on a machine with no Postgres.
 const db = createClient("postgresql://localhost/unused")
@@ -24,6 +25,7 @@ const app = createApp({
     dashboardHostname: "localhost",
   },
   dubFetch: async () => new Response(null, { status: 500 }),
+  favicons: createFaviconService(),
 })
 
 describe("GET /api/health", () => {

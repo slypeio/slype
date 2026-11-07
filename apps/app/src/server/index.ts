@@ -6,6 +6,7 @@ import { createDnsResolver } from "~/server/domains/dns"
 import { createDomainChecker, startDomainChecks } from "~/server/domains/domain-checker"
 import type { DomainServices } from "~/server/domains/verification"
 import { API_PORT, BETTER_AUTH_SECRET, BETTER_AUTH_URL, TRUSTED_PROXIES } from "~/server/env"
+import { createFaviconService } from "~/server/favicons"
 import { createServerFetch } from "~/server/host-routing"
 import { backgroundTasks, clickStorage, handleRedirect, linkLookup } from "~/server/redirect"
 import { createShutdown } from "~/server/shutdown"
@@ -31,7 +32,8 @@ const domains: DomainServices = {
   invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
   dashboardHostname,
 }
-const app = createApp({ db, auth, linkLookup, domains, dubFetch: fetch })
+const favicons = createFaviconService()
+const app = createApp({ db, auth, linkLookup, domains, dubFetch: fetch, favicons })
 const server = Bun.serve({
   port: API_PORT,
   fetch: createServerFetch({
