@@ -1,10 +1,10 @@
 import { createClient } from "./client"
-import { DATABASE_URL } from "./env"
+import { env } from "./env"
 
 export * from "./client"
 
-if (!DATABASE_URL) {
-  throw new Error("DATABASE_URL is not set")
+if (!env.DATABASE_URL) {
+  throw new Error("DATABASE_URL is not set. Point it at the Postgres database the app uses.")
 }
 
-export const db = createClient(DATABASE_URL)
+export const db = createClient(env.DATABASE_URL)
