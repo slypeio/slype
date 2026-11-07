@@ -28,6 +28,8 @@ export const env = createEnv({
       error: "BETTER_AUTH_SECRET is not set. Generate one with `openssl rand -base64 32`.",
     }),
     BETTER_AUTH_URL: z.url({
+      protocol: /^https?$/,
+      hostname: /^[^.\s][^\s]*$/,
       error: issue =>
         issue.input === undefined
           ? "BETTER_AUTH_URL is not set. Use the address the dashboard is served from."

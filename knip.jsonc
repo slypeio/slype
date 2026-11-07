@@ -6,7 +6,8 @@
     "apps/app": {
       // `components/flag.tsx` reads its SVGs through `import.meta.glob`, which knip does not see.
       // `tailwindcss-animate` is a peer dependency of `@dirstack/ui`, loaded by its stylesheet.
-      "ignoreDependencies": ["flag-icons", "tailwindcss-animate"],
+      // `@dirstack/ui` is linked from the Highseat checkout by `postinstall`, which CI does not have.
+      "ignoreDependencies": ["@dirstack/ui", "flag-icons", "tailwindcss-animate"],
     },
     "packages/database": {
       // Imported by the generated Prisma client, which is gitignored.
