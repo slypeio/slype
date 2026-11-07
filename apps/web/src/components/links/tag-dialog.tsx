@@ -27,11 +27,6 @@ interface TagFormProps {
   onClose: () => void
 }
 
-interface TagDialogProps extends Omit<TagFormProps, "tag"> {
-  /** What the dialog is open for. An object with no tag is a new tag, and null closes it. */
-  target: { tag?: TagItem } | null
-}
-
 function TagForm({ workspaceId, tag, onClose }: TagFormProps) {
   const invalidate = useInvalidateLinks()
   const refreshStaleRows = useRefreshStaleRows()
@@ -95,6 +90,11 @@ function TagForm({ workspaceId, tag, onClose }: TagFormProps) {
       </DialogFooter>
     </Form>
   )
+}
+
+interface TagDialogProps extends Omit<TagFormProps, "tag"> {
+  /** What the dialog is open for. An object with no tag is a new tag, and null closes it. */
+  target: { tag?: TagItem } | null
 }
 
 /** New tag and Edit tag. */

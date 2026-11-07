@@ -24,10 +24,10 @@ import { ZonedTime } from "~/components/zoned-time"
 import { findDestinationHostname } from "~/lib/favicons"
 import {
   DEFAULT_WIDEST_CLICKS,
+  findLinkStatusNote,
   getDestinationLabel,
   getLinkLabel,
   getLinkLimits,
-  findLinkStatusNote,
   getShortUrl,
   LINK_STATUSES,
   type LinkItem,

@@ -5,6 +5,7 @@ import { Skeleton } from "@dirstack/ui/skeleton"
 import { useEffect, useState } from "react"
 import {
   type DomainItem,
+  getDomainOptions,
   hasLinkFilters,
   LINK_STATUSES,
   type LinkFilters,
@@ -22,15 +23,6 @@ interface FilterSelectProps {
   value: string | undefined
   options: Record<string, string>
   onChange: (value: string | undefined) => void
-}
-
-interface LinkToolbarProps {
-  filters: LinkFilters
-  domains: DomainItem[]
-  tags: TagItem[]
-  /** The domain and tag filters depend on lists that have not arrived, so their places are held. */
-  isLoading: boolean
-  onChange: (filters: LinkFilters) => void
 }
 
 function FilterSelect({ label, allLabel, value, options, onChange }: FilterSelectProps) {
@@ -55,6 +47,15 @@ function FilterSelect({ label, allLabel, value, options, onChange }: FilterSelec
       </SelectContent>
     </Select>
   )
+}
+
+interface LinkToolbarProps {
+  filters: LinkFilters
+  domains: DomainItem[]
+  tags: TagItem[]
+  /** The domain and tag filters depend on lists that have not arrived, so their places are held. */
+  isLoading: boolean
+  onChange: (filters: LinkFilters) => void
 }
 
 /** Search and the filters. Every value lives in the URL, so a filtered list can be shared. */
@@ -107,7 +108,7 @@ export function LinkToolbar({ filters, domains, tags, isLoading, onChange }: Lin
           label="Filter by domain"
           allLabel="All domains"
           value={filters.domainId}
-          options={Object.fromEntries(domains.map(({ id, hostname }) => [id, hostname]))}
+          options={getDomainOptions(domains)}
           onChange={domainId => onChange({ ...filters, domainId })}
         />
       )}

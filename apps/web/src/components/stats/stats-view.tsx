@@ -16,6 +16,7 @@ import { ChartSkeleton, TimeSeriesChart } from "~/components/stats/time-series-c
 import { isRecordMissing } from "~/lib/errors"
 import {
   DEFAULT_RANGE_DAYS,
+  findEmptyChart,
   formatChartDay,
   formatCompactCount,
   formatCount,
@@ -23,7 +24,6 @@ import {
   getChartLabel,
   getChartNote,
   getChartPoints,
-  findEmptyChart,
   getLifetimeHint,
   type Stats,
   STATS_RANGES,
