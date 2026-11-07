@@ -14,7 +14,6 @@ import {
   Delete02Icon,
   File01Icon,
   Globe02Icon,
-  Home01Icon,
   Key01Icon,
   Link01Icon,
   Logout01Icon,
@@ -43,7 +42,6 @@ export const DeleteIcon = icon(Delete02Icon, "DeleteIcon")
 export const EditIcon = icon(PencilEdit02Icon, "EditIcon")
 export const FileIcon = icon(File01Icon, "FileIcon")
 export const GlobeIcon = icon(Globe02Icon, "GlobeIcon")
-export const HomeIcon = icon(Home01Icon, "HomeIcon")
 export const KeyIcon = icon(Key01Icon, "KeyIcon")
 export const LinkIcon = icon(Link01Icon, "LinkIcon")
 export const LogoutIcon = icon(Logout01Icon, "LogoutIcon")

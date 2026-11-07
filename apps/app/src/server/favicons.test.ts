@@ -7,6 +7,7 @@ import {
   ICON_TTL_MS,
   isPublicAddress,
   MISS_TTL_MS,
+  networkTransport,
 } from "~/server/favicons"
 import { createTestApp } from "~/server/test-app"
 
@@ -70,10 +71,32 @@ describe("isPublicAddress", () => {
     ["IPv4-mapped loopback", "::ffff:127.0.0.1"],
     ["IPv4-mapped link-local", "::ffff:169.254.169.254"],
     ["NAT64", "64:ff9b::a00:1"],
+    ["local-use NAT64", "64:ff9b:1::7f00:1"],
     ["6to4", "2002:a00:1::"],
     ["not an address", "example.com"],
   ])("should refuse %s", (_name, address) => {
     expect(isPublicAddress(address)).toBe(false)
+  })
+})
+
+describe("networkTransport", () => {
+  it("should hand back a gzip body as sent, not inflated", async () => {
+    const inflated = new Uint8Array(4 * 1024 * 1024)
+    const compressed = Bun.gzipSync(inflated)
+    const server = Bun.serve({
+      port: 0,
+      fetch: () => new Response(compressed, { headers: { "content-encoding": "gzip" } }),
+    })
+
+    try {
+      const url = new URL(`http://bomb.test:${server.port}/favicon.ico`)
+      const response = await networkTransport.request(url, "127.0.0.1", AbortSignal.timeout(2000))
+      const body = new Uint8Array(await response.arrayBuffer())
+
+      expect(body.byteLength).toBe(compressed.byteLength)
+    } finally {
+      await server.stop(true)
+    }
   })
 })
 
