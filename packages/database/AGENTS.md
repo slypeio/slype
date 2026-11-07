@@ -1,0 +1,24 @@
+# packages/database: agent guidelines
+
+`@wend/database` holds the Prisma schema, the migrations and the client. Read the root [`AGENTS.md`](../../AGENTS.md) first.
+
+## Migrations
+
+`bun install` generates the Prisma client. Change `prisma/schema.prisma`, then run `bun run db:migrate` to create the migration, and commit it. Read the generated SQL first.
+
+`db:migrate` is `prisma migrate dev`, which needs a terminal and can offer to reset the database. Never accept that on the shared `wend` database. To apply migrations without a prompt, run `bun run db:deploy`. To work on your own database, set `DATABASE_URL` for the command, because a variable that is already set wins over `.env`.
+
+The `Domain_workspaceId_required` check lives only in the migration, because Prisma cannot express it. A non-shared domain must have a workspace.
+
+## Case-insensitive columns
+
+Slugs and hostnames use the Postgres `citext` type, so unique indexes and plain equality ignore case. The first migration enables the extension. Two Prisma behaviors still need care:
+
+- **Never call `findUnique` by slug or hostname.** Prisma merges `findUnique` calls made in the same tick into one query, then matches rows to calls in memory, case-sensitively. A slug in another case comes back as null. Use `findLinkBySlug` and `findDomainByHostname` from `@wend/database`, which use `findFirst`.
+- **`contains` and `startsWith` stay case-sensitive on `citext` columns.** Pass `mode: "insensitive"` for a search that ignores case.
+
+## Test databases
+
+Tests that need Postgres use `createTestDatabase` from `@wend/database/test-database`. It builds a database with a random name from the migrations and drops it afterwards. Those tests skip when `DATABASE_URL` is unset or Postgres is down, and they fail instead when `CI` is set.
+
+The demo seed lives in `apps/api/scripts/seed.ts`. `apps/api/AGENTS.md` describes it.
