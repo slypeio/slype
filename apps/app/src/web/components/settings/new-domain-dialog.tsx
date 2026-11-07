@@ -16,7 +16,7 @@ import { submit, useAppForm } from "~/web/components/form"
 import { DnsRecord } from "~/web/components/settings/dns-record"
 import { orpc } from "~/web/lib/api"
 import { getDomainsQuery } from "~/web/lib/domain-queries"
-import { getTakeoverRecord } from "~/web/lib/errors"
+import { findTakeoverRecord } from "~/web/lib/errors"
 import { useActiveWorkspace } from "~/web/lib/workspaces"
 
 const newDomainSchema = z.object({
@@ -33,7 +33,7 @@ function NewDomainForm({ onCreated }: NewDomainFormProps) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const create = useMutation(orpc.domains.create.mutationOptions())
-  const [takeoverRecord, setTakeoverRecord] = useState<ReturnType<typeof getTakeoverRecord>>()
+  const [takeoverRecord, setTakeoverRecord] = useState<ReturnType<typeof findTakeoverRecord>>()
 
   const form = useAppForm({
     defaultValues: { hostname: "" },
@@ -52,7 +52,7 @@ function NewDomainForm({ onCreated }: NewDomainFormProps) {
             params: { domainId: domain.id },
           })
         } catch (error) {
-          const record = getTakeoverRecord(error)
+          const record = findTakeoverRecord(error)
 
           if (!record) {
             setTakeoverRecord(undefined)

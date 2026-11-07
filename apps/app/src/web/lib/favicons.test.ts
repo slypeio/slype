@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { getDestinationHostname, getFaviconUrl, getHostnameLetter } from "~/web/lib/favicons"
+import { findDestinationHostname, getFaviconUrl, getHostnameLetter } from "~/web/lib/favicons"
 
 describe("getFaviconUrl", () => {
   it("should stay on the dashboard's own origin", () => {
@@ -11,13 +11,13 @@ describe("getFaviconUrl", () => {
   })
 })
 
-describe("getDestinationHostname", () => {
+describe("findDestinationHostname", () => {
   it("should read the hostname of a URL", () => {
-    expect(getDestinationHostname("https://www.github.com/acme?x=1")).toBe("www.github.com")
+    expect(findDestinationHostname("https://www.github.com/acme?x=1")).toBe("www.github.com")
   })
 
   it("should return nothing for a value that is not a URL", () => {
-    expect(getDestinationHostname("not a url")).toBeUndefined()
+    expect(findDestinationHostname("not a url")).toBeUndefined()
   })
 })
 

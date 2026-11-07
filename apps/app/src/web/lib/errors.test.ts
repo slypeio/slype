@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test"
 import { ORPCError } from "@orpc/client"
 import {
   getApiErrorMessage,
-  getTakeoverRecord,
+  findTakeoverRecord,
   isConflict,
   isForbidden,
   isRecordMissing,
@@ -62,13 +62,13 @@ describe("getApiErrorMessage", () => {
   })
 })
 
-describe("getTakeoverRecord", () => {
+describe("findTakeoverRecord", () => {
   const record = { type: "TXT", name: "_wend-challenge.go.acme.com", value: "wend-verify=abc" }
 
   it("should read the record from a takeover conflict", () => {
     const error = new ORPCError("CONFLICT", { data: { record } })
 
-    expect(getTakeoverRecord(error)).toEqual(record)
+    expect(findTakeoverRecord(error)).toEqual(record)
   })
 
   it("should find no record on a domain that can't be taken over", () => {
@@ -76,13 +76,13 @@ describe("getTakeoverRecord", () => {
       message: "That domain belongs to another workspace, which must delete it first.",
     })
 
-    expect(getTakeoverRecord(error)).toBeUndefined()
+    expect(findTakeoverRecord(error)).toBeUndefined()
   })
 
   it("should ignore any other refusal", () => {
     const error = new ORPCError("FORBIDDEN", { data: { record } })
 
-    expect(getTakeoverRecord(error)).toBeUndefined()
+    expect(findTakeoverRecord(error)).toBeUndefined()
   })
 })
 

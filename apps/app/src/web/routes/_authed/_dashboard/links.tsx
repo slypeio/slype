@@ -33,14 +33,14 @@ import {
   type LinkItem,
   parseLinkFilters,
 } from "~/web/lib/links"
-import { getActiveWorkspace, useCurrentWorkspace } from "~/web/lib/workspaces"
+import { findActiveWorkspace, useCurrentWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/links")({
   validateSearch: parseLinkFilters,
   loaderDeps: ({ search }) => search,
   // Nothing here is awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient }, deps }) => {
-    const workspace = getActiveWorkspace(queryClient)
+    const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
       prefetchLinks(queryClient, workspace.id, deps)

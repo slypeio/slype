@@ -1,6 +1,6 @@
 import { mkdir, rename, rm } from "node:fs/promises"
 import { dirname } from "node:path"
-import { Reader } from "mmdb-lib"
+import { Reader } from "maxmind"
 
 interface DownloadOptions {
   download?: (url: string) => Promise<Response>

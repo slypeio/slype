@@ -13,7 +13,7 @@ export const workspacesQuery = orpc.workspaces.list.queryOptions()
  * The workspace on screen, for a route loader, which runs outside React. The `_authed` guard has
  * loaded the list by then, so this reads the cache. Undefined when the caller has no workspace.
  */
-export function getActiveWorkspace(queryClient: QueryClient) {
+export function findActiveWorkspace(queryClient: QueryClient) {
   return queryClient.getQueryData(workspacesQuery.queryKey)?.find(({ isActive }) => isActive)
 }
 

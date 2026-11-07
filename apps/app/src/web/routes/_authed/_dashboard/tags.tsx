@@ -22,24 +22,18 @@ import {
   TagIcon,
 } from "~/web/components/icons"
 import { TagDialog } from "~/web/components/links/tag-dialog"
-import {
-  ListRowText,
-  ListSkeleton,
-  ListTile,
-  listRowClasses,
-  listRowHoverClasses,
-  rowLinkClasses,
-} from "~/web/components/list-row"
+import { ListRowText, ListSkeleton, ListTile } from "~/web/components/list-row"
 import { ZonedTime } from "~/web/components/zoned-time"
 import { orpc } from "~/web/lib/api"
 import { tagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/web/lib/link-queries"
 import { formatLinkCount, type TagItem } from "~/web/lib/links"
-import { getActiveWorkspace, useCurrentWorkspace } from "~/web/lib/workspaces"
+import { listRowClasses, listRowHoverClasses, rowLinkClasses } from "~/web/lib/list-row"
+import { findActiveWorkspace, useCurrentWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/tags")({
   // Not awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient } }) => {
-    const workspace = getActiveWorkspace(queryClient)
+    const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
       void queryClient.prefetchQuery(tagsQuery(workspace.id))

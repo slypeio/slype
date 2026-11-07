@@ -2,7 +2,7 @@ import type { InferRouterOutputs } from "@orpc/server"
 import { z } from "zod"
 import type { AppRouter } from "~/server/rpc/router"
 import { destinationSchema, LINK_NOTES_MAX_LENGTH, slugSchema } from "~/shared/links"
-import { formatCompactCount } from "~/web/lib/stats"
+import { formatCompactCount, formatCount } from "~/web/lib/stats"
 
 type Outputs = InferRouterOutputs<AppRouter>
 
@@ -17,8 +17,6 @@ export const LINK_STATUSES = { active: "Active", archived: "Archived", blocked: 
 
 const BLOCKED_REASON = "A blocked link cannot change."
 const PERMANENT_SLUG_REASON = "A slug on a shared domain is permanent."
-
-const clickCountFormat = new Intl.NumberFormat("en-US")
 
 const idFilter = z.uuid().optional().catch(undefined)
 
@@ -79,10 +77,6 @@ export function getDestinationLabel(destination: string) {
   return `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/$/, "")}`
 }
 
-export function formatClicks(clicks: number) {
-  return clickCountFormat.format(clicks)
-}
-
 /** What a link list's clicks column holds before any link has a longer count. */
 export const DEFAULT_WIDEST_CLICKS = "12.3K"
 
@@ -102,7 +96,7 @@ export function getWidestClicks(
 }
 
 export function formatLinkCount(count: number) {
-  return count === 1 ? "1 link" : `${clickCountFormat.format(count)} links`
+  return count === 1 ? "1 link" : `${formatCount(count)} links`
 }
 
 /**
@@ -130,7 +124,7 @@ export function getLinkLimits({ status, isSharedDomain }: LinkRules) {
 }
 
 /** What a visitor gets from a link that no longer redirects. An active link needs no note. */
-export function getLinkStatusNote(status: LinkItem["status"]) {
+export function findLinkStatusNote(status: LinkItem["status"]) {
   switch (status) {
     case "active":
       return

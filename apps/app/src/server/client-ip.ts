@@ -17,7 +17,7 @@ export interface Fetchable {
  * it from the TCP peer.
  *
  * With no trusted proxy, the peer replaces the header. With one, the peer is appended, and
- * `getClientIp` walks the chain from the right past `trustedProxies`, as `better-auth` does. A client
+ * `findClientIp` walks the chain from the right past `trustedProxies`, as `better-auth` does. A client
  * that reaches the app directly is then still the first untrusted hop, whatever it sent.
  *
  * The address stays in this request and the in-memory rate limiter, and is never stored.
@@ -44,7 +44,7 @@ export function createFetch(handler: Fetchable, trustedProxies: string[]) {
  * `better-auth` uses for its rate limit. Returns null when no address can be trusted. An IPv6
  * address comes back cut to its /64 network.
  */
-export function getClientIp(headers: Headers, trustedProxies: string[]) {
+export function findClientIp(headers: Headers, trustedProxies: string[]) {
   const forwarded = headers.get(FORWARDED_HEADER)
 
   return forwarded ? getIPFromHeader(forwarded, { trustedProxies }) : null
