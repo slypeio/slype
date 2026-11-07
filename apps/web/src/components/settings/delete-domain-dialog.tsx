@@ -18,7 +18,7 @@ import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { isHostnameConfirmed } from "~/lib/domains"
-import { formatCount } from "~/lib/stats"
+import { formatLinkCount } from "~/lib/links"
 import { useActiveWorkspace } from "~/lib/workspaces"
 
 interface DomainToDelete {
@@ -29,10 +29,6 @@ interface DomainToDelete {
 
 interface DeleteDomainFormProps {
   domain: DomainToDelete
-}
-
-function getLinkCountLabel(linkCount: number) {
-  return linkCount === 1 ? "its 1 link" : `its ${formatCount(linkCount)} links`
 }
 
 /** The form is a child of the popup, so every opening starts empty. */
@@ -78,7 +74,7 @@ function DeleteDomainForm({ domain }: DeleteDomainFormProps) {
       <DialogBody>
         <DialogHeader
           title="Delete domain"
-          description={`This deletes ${domain.hostname}, ${getLinkCountLabel(domain.linkCount)}, all of its clicks and any API keys limited to it. You can't undo this.`}
+          description={`This deletes ${domain.hostname}, its ${formatLinkCount(domain.linkCount)}, all of its clicks and any API keys limited to it. You can't undo this.`}
         />
 
         <form.AppField name="confirmHostname">

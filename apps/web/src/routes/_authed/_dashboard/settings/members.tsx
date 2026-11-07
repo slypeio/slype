@@ -7,9 +7,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@dirstack/ui/skeleton"
 import { cn } from "@dirstack/ui/variants"
 import { getErrorMessage } from "@dirstack/utils"
+import type { InferRouterOutputs } from "@orpc/server"
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { canManageMember, getGrantableRoles, hasRole, type MemberRole } from "@wend/core/members"
+import type { AppRouter } from "api/orpc"
 import { Suspense, useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "~/components/confirm-dialog"
@@ -42,13 +44,7 @@ function membersQuery(workspaceId: string) {
   return orpc.members.list.queryOptions({ input: { workspaceId } })
 }
 
-interface Member {
-  userId: string
-  name: string
-  email: string
-  role: MemberRole
-  apiKeyCount: number
-}
+type Member = InferRouterOutputs<AppRouter>["members"]["list"][number]
 
 interface OwnRoleChange {
   member: Member

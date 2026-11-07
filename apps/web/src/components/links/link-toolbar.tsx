@@ -5,6 +5,7 @@ import { Skeleton } from "@dirstack/ui/skeleton"
 import { useEffect, useState } from "react"
 import {
   type DomainItem,
+  getDomainOptions,
   hasLinkFilters,
   LINK_STATUSES,
   type LinkFilters,
@@ -107,7 +108,7 @@ export function LinkToolbar({ filters, domains, tags, isLoading, onChange }: Lin
           label="Filter by domain"
           allLabel="All domains"
           value={filters.domainId}
-          options={Object.fromEntries(domains.map(({ id, hostname }) => [id, hostname]))}
+          options={getDomainOptions(domains)}
           onChange={domainId => onChange({ ...filters, domainId })}
         />
       )}
