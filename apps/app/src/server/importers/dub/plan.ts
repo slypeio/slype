@@ -2,7 +2,7 @@ import { z } from "zod"
 import { parseHostname } from "~/server/domains/hostname"
 import type { DubLink, DubSnapshot } from "~/server/importers/dub/client"
 import { urlSchema } from "~/server/rpc/domains"
-import { notesSchema, titleSchema } from "~/server/rpc/links"
+import { notesSchema } from "~/server/rpc/links"
 import { destinationSchema, slugSchema, tagNameSchema } from "~/shared/links"
 
 // Dub keeps a domain's root URL and its click total on a link with this key.
@@ -17,7 +17,6 @@ const clicksSchema = z.number().int().nonnegative().max(2_147_483_647)
 const linkSchema = z.object({
   slug: slugSchema,
   destination: destinationSchema,
-  title: titleSchema,
   notes: notesSchema,
   tags: z.array(tagNameSchema).max(MAX_TAGS_PER_LINK),
   clicks: clicksSchema,
@@ -122,7 +121,6 @@ export interface PlannedLink {
   hostname: string
   slug: string
   destination: string
-  title: string | null
   notes: string | null
   status: "active" | "archived"
   importedClicks: number
@@ -362,7 +360,6 @@ export function planImport(options: PlanOptions): ImportPlan {
       const parsed = linkSchema.safeParse({
         slug: link.key,
         destination,
-        title: getTextOrNull(link.title),
         notes: getTextOrNull(link.comments),
         tags: link.tags?.map(tag => tag.name) ?? [],
         clicks,
@@ -441,7 +438,6 @@ export function planImport(options: PlanOptions): ImportPlan {
         hostname,
         slug: parsed.data.slug,
         destination: parsed.data.destination,
-        title: parsed.data.title,
         notes: parsed.data.notes,
         status: archiveReason ? "archived" : "active",
         importedClicks: clicks,

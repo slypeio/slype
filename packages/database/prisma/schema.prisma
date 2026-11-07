@@ -165,7 +165,6 @@ model Link {
   domainId       String
   slug           String     @db.Citext // Keeps the case as typed and compares without it.
   destination    String
-  title          String?
   notes          String?
   status         LinkStatus @default(active)
   importedClicks Int        @default(0) // The lifetime total brought over from another service.

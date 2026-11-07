@@ -65,7 +65,6 @@ const linkSchema = z.object({
   trackConversion: z.boolean().nullish(),
   testVariants: z.array(z.unknown()).nullish(),
   folderId: z.string().nullish(),
-  title: z.string().nullish(),
   comments: z.string().nullish(),
   clicks: z.number().int().nonnegative(),
   createdAt: z.string(),
