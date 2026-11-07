@@ -48,6 +48,13 @@ jobs:
       - run: bun run check-types
       - run: bunx oxlint --deny-warnings . # Non-mutating. The repo's `lint` script uses --fix.
       - run: bunx oxfmt --check .
+      - run: bun run lint:comments # no issue IDs or agent markers in comments
+      - run: bun run lint:intl # every figure and date goes through lib/dates.ts or lib/stats.ts
+      - run: bun run lint:components # a shared component sits in components/, a non-component in lib/
+      - run: bun run lint:hosts # the dashboard loads nothing from a third-party host
+      - run: bun run lint:colors # every colour comes from the @dirstack/ui tokens
+      - run: bun run lint:names # a get* function always returns a value, a find* function may not
+      - run: bun run lint:knip # no unused files, exports or dependencies
       - run: bun run test
         env:
           DATABASE_URL: postgresql://wend:wend@127.0.0.1:5432/wend
