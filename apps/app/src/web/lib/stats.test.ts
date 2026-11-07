@@ -8,6 +8,7 @@ import {
 import {
   formatChartDay,
   formatCompactCount,
+  formatCount,
   formatShare,
   formatTooltipDay,
   getChartLabel,
@@ -16,7 +17,7 @@ import {
   getCountryName,
   getDayRange,
   getDeviceName,
-  getEmptyChart,
+  findEmptyChart,
   getLifetimeHint,
   getReferrerName,
   parseStatsSearch,
@@ -143,6 +144,16 @@ describe("getChartNote", () => {
   })
 })
 
+describe("formatCount", () => {
+  it("should group thousands", () => {
+    expect(formatCount(182_880)).toBe("182,880")
+  })
+
+  it("should show zero", () => {
+    expect(formatCount(0)).toBe("0")
+  })
+})
+
 describe("formatCompactCount", () => {
   it("should leave a count under a thousand as it is", () => {
     expect(formatCompactCount(950)).toBe("950")
@@ -188,25 +199,25 @@ describe("formatShare", () => {
   })
 })
 
-describe("getEmptyChart", () => {
+describe("findEmptyChart", () => {
   it("should return nothing when the range has clicks", () => {
-    expect(getEmptyChart({ clicks: 1, lifetimeClicks: 1, importedClicks: 0 }, 30)).toBeUndefined()
+    expect(findEmptyChart({ clicks: 1, lifetimeClicks: 1, importedClicks: 0 }, 30)).toBeUndefined()
   })
 
   it("should describe a new link with no clicks", () => {
-    const empty = getEmptyChart({ clicks: 0, lifetimeClicks: 0, importedClicks: 0 }, 30)
+    const empty = findEmptyChart({ clicks: 0, lifetimeClicks: 0, importedClicks: 0 }, 30)
 
     expect(empty?.title).toBe("No clicks yet")
   })
 
   it("should describe a link with imported clicks only", () => {
-    const empty = getEmptyChart({ clicks: 0, lifetimeClicks: 500, importedClicks: 500 }, 30)
+    const empty = findEmptyChart({ clicks: 0, lifetimeClicks: 500, importedClicks: 500 }, 30)
 
     expect(empty?.title).toBe("No dated clicks yet")
   })
 
   it("should point at a longer range when clicks exist outside this one", () => {
-    const empty = getEmptyChart({ clicks: 0, lifetimeClicks: 502, importedClicks: 500 }, 30)
+    const empty = findEmptyChart({ clicks: 0, lifetimeClicks: 502, importedClicks: 500 }, 30)
 
     expect(empty).toEqual({
       title: "No clicks in this range",
@@ -215,7 +226,7 @@ describe("getEmptyChart", () => {
   })
 
   it("should not offer a longer range on the longest one", () => {
-    const empty = getEmptyChart({ clicks: 0, lifetimeClicks: 502, importedClicks: 500 }, 366)
+    const empty = findEmptyChart({ clicks: 0, lifetimeClicks: 502, importedClicks: 500 }, 366)
 
     expect(empty?.description).toBe(
       "Older clicks still count toward the lifetime total, but 1 year is the longest range.",

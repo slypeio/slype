@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, type Mock, spyOn } from "bun:test"
-import { createRedirectHandler, getRequestHostname } from "./handler"
+import { createRedirectHandler, findRequestHostname } from "./handler"
 import type { ClickEvent, ClickStorage, LinkLookup, RedirectDomain, RedirectLink } from "./types"
 
 const domain: RedirectDomain = {
@@ -393,16 +393,16 @@ describe("createRedirectHandler", () => {
   })
 })
 
-describe("getRequestHostname", () => {
+describe("findRequestHostname", () => {
   it("should drop the port", () => {
-    expect(getRequestHostname(new Request("http://go.acme.com:8080/launch"))).toBe("go.acme.com")
+    expect(findRequestHostname(new Request("http://go.acme.com:8080/launch"))).toBe("go.acme.com")
   })
 
   it("should lowercase the hostname", () => {
-    expect(getRequestHostname(new Request("https://GO.Acme.com/launch"))).toBe("go.acme.com")
+    expect(findRequestHostname(new Request("https://GO.Acme.com/launch"))).toBe("go.acme.com")
   })
 
   it("should drop a trailing dot", () => {
-    expect(getRequestHostname(new Request("https://go.acme.com./launch"))).toBe("go.acme.com")
+    expect(findRequestHostname(new Request("https://go.acme.com./launch"))).toBe("go.acme.com")
   })
 })

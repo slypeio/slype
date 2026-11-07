@@ -28,7 +28,7 @@ export function getApiErrorMessage(error: unknown) {
 }
 
 /** The DNS record that would take a hostname over from a workspace that never proved it. */
-export function getTakeoverRecord(error: unknown) {
+export function findTakeoverRecord(error: unknown) {
   if (isConflict(error) && error instanceof ORPCError) {
     return recordSchema.safeParse(error.data).data?.record
   }

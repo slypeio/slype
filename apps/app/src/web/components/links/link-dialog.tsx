@@ -24,7 +24,7 @@ import {
   getKnownTagIds,
   getLinkFormValues,
   getLinkLimits,
-  getLinkStatusNote,
+  findLinkStatusNote,
   getLinkUpdateInput,
   getNewLinkInput,
   isDomainPending,
@@ -56,7 +56,7 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
   const update = useMutation(orpc.links.update.mutationOptions())
   const schema = link ? editLinkFormSchema : newLinkFormSchema
   const limits = link && getLinkLimits(link)
-  const statusNote = link && getLinkStatusNote(link.status)
+  const statusNote = link && findLinkStatusNote(link.status)
 
   const form = useAppForm({
     defaultValues: link

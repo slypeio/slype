@@ -23,7 +23,7 @@ import {
   getChartLabel,
   getChartNote,
   getChartPoints,
-  getEmptyChart,
+  findEmptyChart,
   getLifetimeHint,
   type Stats,
   STATS_RANGES,
@@ -40,7 +40,7 @@ interface StatsSummaryProps {
 }
 
 function StatsSummary({ stats }: StatsSummaryProps) {
-  const emptyChart = getEmptyChart(stats, stats.timeline.length)
+  const emptyChart = findEmptyChart(stats, stats.timeline.length)
 
   return (
     <Card>
@@ -170,7 +170,7 @@ export function StatsView<Data extends Stats>({
   const navigate = useNavigate()
   const stats = query.data
 
-  function getTitle() {
+  function renderTitle() {
     if (title && stats) {
       return title(stats)
     }
@@ -202,7 +202,7 @@ export function StatsView<Data extends Stats>({
       {/* A wrapping column sizes its line to the title block, so a long URL would widen the page. */}
       <SectionHeader
         wrap={false}
-        title={getTitle()}
+        title={renderTitle()}
         description={description?.(stats)}
         actions={
           <ViewPicker

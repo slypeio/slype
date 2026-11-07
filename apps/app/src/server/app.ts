@@ -60,7 +60,7 @@ export function createApp({ db, auth, linkLookup, domains, dubFetch, favicons }:
       return context.body(null, 401, { "cache-control": "no-store" })
     }
 
-    const favicon = await favicons.getFavicon(context.req.query("hostname") ?? "")
+    const favicon = await favicons.findFavicon(context.req.query("hostname") ?? "")
 
     if (favicon === "busy") {
       return context.body(null, 503, { "cache-control": "no-store" })

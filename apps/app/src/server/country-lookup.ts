@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import type { CountryLookup } from "@wend/redirect"
-import { type CountryResponse, Reader } from "mmdb-lib"
-import { getClientIp } from "~/server/client-ip"
+import { type CountryResponse, Reader } from "maxmind"
+import { findClientIp } from "~/server/client-ip"
 
 interface CountryLookupOptions {
   path: string
@@ -31,7 +31,7 @@ export function createCountryLookup({ path, trustedProxies }: CountryLookupOptio
 
   return {
     findCountry(request) {
-      const ip = database && getClientIp(request.headers, trustedProxies)
+      const ip = database && findClientIp(request.headers, trustedProxies)
 
       if (!ip) {
         return null

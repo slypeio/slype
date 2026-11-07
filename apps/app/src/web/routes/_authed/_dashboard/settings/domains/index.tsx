@@ -10,24 +10,19 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { Suspense, useState } from "react"
 import { hasRole } from "~/shared/members"
 import { ChartIcon, GlobeIcon, PlusIcon } from "~/web/components/icons"
-import {
-  ListRowText,
-  ListSkeleton,
-  ListTile,
-  listRowClasses,
-  listRowHoverClasses,
-} from "~/web/components/list-row"
+import { ListRowText, ListSkeleton, ListTile } from "~/web/components/list-row"
 import { NewDomainDialog } from "~/web/components/settings/new-domain-dialog"
 import { ZonedTime } from "~/web/components/zoned-time"
 import { getDomainsQuery } from "~/web/lib/domain-queries"
 import { getDomainStatus } from "~/web/lib/domains"
 import { formatLinkCount } from "~/web/lib/links"
-import { getActiveWorkspace, useActiveWorkspace } from "~/web/lib/workspaces"
+import { listRowClasses, listRowHoverClasses } from "~/web/lib/list-row"
+import { findActiveWorkspace, useActiveWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/domains/")({
   // Not awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient } }) => {
-    const workspace = getActiveWorkspace(queryClient)
+    const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
       void queryClient.prefetchQuery(getDomainsQuery(workspace.id))

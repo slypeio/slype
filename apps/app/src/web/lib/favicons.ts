@@ -4,7 +4,7 @@ export function getFaviconUrl(hostname: string) {
 }
 
 /** The hostname of a destination, or nothing for a value that is not a URL. */
-export function getDestinationHostname(destination: string) {
+export function findDestinationHostname(destination: string) {
   return URL.parse(destination)?.hostname
 }
 

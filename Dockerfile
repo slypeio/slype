@@ -3,7 +3,7 @@
 # The image holds the bundled server and the Prisma CLI that runs migrations on boot. It holds no
 # dashboard yet, because `@dirstack/ui` is not on npm. See docs/self-hosting.md for how to run it.
 
-ARG BUN_IMAGE=oven/bun:1.4.3-alpine@sha256:629e17411f1f129dbec3af78d5af9c9f2a937435c80349437206c6b0b7422373
+ARG BUN_IMAGE=oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a
 
 FROM ${BUN_IMAGE} AS manifests
 WORKDIR /app
@@ -12,6 +12,7 @@ COPY package.json bun.lock ./
 COPY apps/app/package.json apps/app/
 COPY packages/database/package.json packages/database/prisma.config.ts packages/database/
 COPY packages/database/prisma packages/database/prisma
+COPY packages/lint-names/package.json packages/lint-names/
 COPY packages/redirect/package.json packages/redirect/
 COPY packages/tsconfig/package.json packages/tsconfig/
 

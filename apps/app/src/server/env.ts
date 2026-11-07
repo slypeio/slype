@@ -1,26 +1,48 @@
-import { fileURLToPath } from "node:url"
+import { createEnv } from "@t3-oss/env-core"
+import { z } from "zod"
+import { countryEnv } from "~/server/country-env"
 
-export const IS_PRODUCTION = process.env.NODE_ENV === "production"
+// A comma-separated list. Unset or empty means no entries.
+const list = z
+  .string()
+  .optional()
+  .transform(value =>
+    (value ?? "")
+      .split(",")
+      .map(entry => entry.trim())
+      .filter(Boolean),
+  )
 
-// The main checkout's port. `devport run` sets another one in a worktree.
-export const API_PORT = Number(process.env.API_PORT ?? 6771)
+/**
+ * The server's settings, checked once at boot. Only the app's own secrets are required: every
+ * integration is optional, and a missing one turns its feature off rather than stopping the boot.
+ */
+export const env = createEnv({
+  extends: [countryEnv],
+  server: {
+    // Left unconstrained, so an install that names its own stage still boots.
+    NODE_ENV: z.string().default("development"),
+    // The main checkout's port. `devport run` sets another one in a worktree.
+    API_PORT: z.coerce.number().int().positive().default(6771),
+    BETTER_AUTH_SECRET: z.string({
+      error: "BETTER_AUTH_SECRET is not set. Generate one with `openssl rand -base64 32`.",
+    }),
+    BETTER_AUTH_URL: z.url({
+      protocol: /^https?$/,
+      hostname: /^[^.\s][^\s]*$/,
+      error: issue =>
+        issue.input === undefined
+          ? "BETTER_AUTH_URL is not set. Use the address the dashboard is served from."
+          : "BETTER_AUTH_URL must be a full URL, such as https://links.example.com.",
+    }),
+    // Proxy IPs or CIDR ranges. Empty means clients reach the app directly.
+    TRUSTED_PROXIES: list,
+    // Dub API keys, one per Dub workspace, for `bun run import:dub`.
+    DUB_API_KEYS: list,
+  },
+  runtimeEnv: process.env,
+  // Compose passes an unset variable as an empty string, which counts as unset.
+  emptyStringAsUndefined: true,
+})
 
-export const BETTER_AUTH_SECRET = process.env.BETTER_AUTH_SECRET
-export const BETTER_AUTH_URL = process.env.BETTER_AUTH_URL
-
-// Comma-separated proxy IPs or CIDR ranges. Empty means clients reach the app directly.
-export const TRUSTED_PROXIES = (process.env.TRUSTED_PROXIES ?? "")
-  .split(",")
-  .map(entry => entry.trim())
-  .filter(Boolean)
-
-// Comma-separated Dub API keys, one per Dub workspace, for `bun run import:dub`.
-export const DUB_API_KEYS = (process.env.DUB_API_KEYS ?? "")
-  .split(",")
-  .map(key => key.trim())
-  .filter(Boolean)
-
-// The country database. A missing file only leaves the country of each click empty.
-export const COUNTRY_DATABASE_PATH =
-  process.env.COUNTRY_DATABASE_PATH ??
-  fileURLToPath(new URL("../../data/country.mmdb", import.meta.url))
+export const IS_PRODUCTION = env.NODE_ENV === "production"

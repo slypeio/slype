@@ -3,7 +3,7 @@ import { skipWithoutPostgres } from "@wend/database/test-database"
 import {
   createFaviconService,
   type FaviconTransport,
-  getImageType,
+  findImageType,
   ICON_TTL_MS,
   isPublicAddress,
   MISS_TTL_MS,
@@ -100,18 +100,18 @@ describe("networkTransport", () => {
   })
 })
 
-describe("getImageType", () => {
+describe("findImageType", () => {
   it("should name raster images from their first bytes", () => {
-    expect(getImageType(PNG)).toBe("image/png")
-    expect(getImageType(ICO)).toBe("image/x-icon")
-    expect(getImageType(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0))).toBe("image/jpeg")
-    expect(getImageType(new TextEncoder().encode("GIF89a"))).toBe("image/gif")
-    expect(getImageType(new TextEncoder().encode("RIFF1234WEBPVP8 "))).toBe("image/webp")
+    expect(findImageType(PNG)).toBe("image/png")
+    expect(findImageType(ICO)).toBe("image/x-icon")
+    expect(findImageType(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0))).toBe("image/jpeg")
+    expect(findImageType(new TextEncoder().encode("GIF89a"))).toBe("image/gif")
+    expect(findImageType(new TextEncoder().encode("RIFF1234WEBPVP8 "))).toBe("image/webp")
   })
 
   it("should refuse an SVG and an HTML page", () => {
-    expect(getImageType(new TextEncoder().encode("<svg onload='alert(1)'>"))).toBeUndefined()
-    expect(getImageType(new TextEncoder().encode("<!doctype html>"))).toBeUndefined()
+    expect(findImageType(new TextEncoder().encode("<svg onload='alert(1)'>"))).toBeUndefined()
+    expect(findImageType(new TextEncoder().encode("<!doctype html>"))).toBeUndefined()
   })
 })
 
@@ -119,7 +119,7 @@ describe("createFaviconService", () => {
   it("should fetch the site's own icon from the checked address", async () => {
     const { sent, transport } = createFakeNetwork()
 
-    const favicon = await createFaviconService(transport).getFavicon("Acme.com")
+    const favicon = await createFaviconService(transport).findFavicon("Acme.com")
 
     expect(favicon).toEqual({ body: expect.anything(), contentType: "image/png" })
     expect(sent).toEqual([{ url: "https://acme.com/favicon.ico", address: PUBLIC_ADDRESS }])
@@ -130,7 +130,7 @@ describe("createFaviconService", () => {
       respond: () => new Response(ICO, { headers: { "content-type": "text/html" } }),
     })
 
-    const favicon = await createFaviconService(transport).getFavicon("acme.com")
+    const favicon = await createFaviconService(transport).findFavicon("acme.com")
 
     expect(favicon).toMatchObject({ contentType: "image/x-icon" })
   })
@@ -148,14 +148,14 @@ describe("createFaviconService", () => {
   ])("should send nothing for the hostname %p", async hostname => {
     const { sent, transport } = createFakeNetwork()
 
-    expect(await createFaviconService(transport).getFavicon(hostname)).toBeNull()
+    expect(await createFaviconService(transport).findFavicon(hostname)).toBeNull()
     expect(sent).toEqual([])
   })
 
   it("should refuse a name that resolves to a private address", async () => {
     const { sent, transport } = createFakeNetwork({ addresses: { "acme.com": ["10.0.0.5"] } })
 
-    expect(await createFaviconService(transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(transport).findFavicon("acme.com")).toBeNull()
     expect(sent).toEqual([])
   })
 
@@ -164,14 +164,14 @@ describe("createFaviconService", () => {
       addresses: { "acme.com": [PUBLIC_ADDRESS, "169.254.169.254"] },
     })
 
-    expect(await createFaviconService(transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(transport).findFavicon("acme.com")).toBeNull()
     expect(sent).toEqual([])
   })
 
   it("should refuse a name that resolves to nothing", async () => {
     const { transport } = createFakeNetwork({ addresses: { "acme.com": [] } })
 
-    expect(await createFaviconService(transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(transport).findFavicon("acme.com")).toBeNull()
   })
 
   it("should try IPv4 first and fall back to IPv6", async () => {
@@ -190,7 +190,7 @@ describe("createFaviconService", () => {
       },
     }
 
-    const favicon = await createFaviconService(transport).getFavicon("acme.com")
+    const favicon = await createFaviconService(transport).findFavicon("acme.com")
 
     expect(favicon).toMatchObject({ contentType: "image/png" })
     expect(sent).toEqual([PUBLIC_ADDRESS, ipv6])
@@ -205,7 +205,7 @@ describe("createFaviconService", () => {
           : new Response(PNG),
     })
 
-    const favicon = await createFaviconService(transport).getFavicon("acme.com")
+    const favicon = await createFaviconService(transport).findFavicon("acme.com")
 
     expect(favicon).toMatchObject({ contentType: "image/png" })
     expect(sent.at(-1)).toEqual({
@@ -224,7 +224,7 @@ describe("createFaviconService", () => {
   ])("should stop at a redirect to %s", async (_name, location) => {
     const { sent, transport } = createFakeNetwork({ respond: () => redirectTo(location) })
 
-    expect(await createFaviconService(transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(transport).findFavicon("acme.com")).toBeNull()
     expect(sent).toHaveLength(1)
   })
 
@@ -234,7 +234,7 @@ describe("createFaviconService", () => {
       respond: () => redirectTo("https://inner.acme.com/favicon.ico"),
     })
 
-    expect(await createFaviconService(transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(transport).findFavicon("acme.com")).toBeNull()
     expect(sent).toHaveLength(1)
   })
 
@@ -243,7 +243,7 @@ describe("createFaviconService", () => {
       respond: url => redirectTo(`https://${url.hostname}/next`),
     })
 
-    expect(await createFaviconService(transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(transport).findFavicon("acme.com")).toBeNull()
     expect(sent).toHaveLength(4)
   })
 
@@ -252,7 +252,7 @@ describe("createFaviconService", () => {
       respond: () => new Response(PNG, { headers: { "content-length": "999999" } }),
     })
 
-    expect(await createFaviconService(transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(transport).findFavicon("acme.com")).toBeNull()
   })
 
   it("should stop reading a body that runs past the limit without declaring it", async () => {
@@ -265,7 +265,7 @@ describe("createFaviconService", () => {
     })
     const { transport } = createFakeNetwork({ respond: () => new Response(stream) })
 
-    expect(await createFaviconService(transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(transport).findFavicon("acme.com")).toBeNull()
     expect(pulls).toBeLessThan(6)
   })
 
@@ -275,8 +275,8 @@ describe("createFaviconService", () => {
     })
     const html = createFakeNetwork({ respond: () => new Response("<!doctype html>") })
 
-    expect(await createFaviconService(missing.transport).getFavicon("acme.com")).toBeNull()
-    expect(await createFaviconService(html.transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(missing.transport).findFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(html.transport).findFavicon("acme.com")).toBeNull()
   })
 
   it("should treat a network failure as no icon, without rejecting", async () => {
@@ -286,7 +286,7 @@ describe("createFaviconService", () => {
       },
     })
 
-    expect(await createFaviconService(transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(transport).findFavicon("acme.com")).toBeNull()
   })
 
   it("should give up on a host that never answers", async () => {
@@ -295,7 +295,7 @@ describe("createFaviconService", () => {
       request: () => new Promise(() => {}),
     }
 
-    expect(await createFaviconService(transport).getFavicon("acme.com")).toBeNull()
+    expect(await createFaviconService(transport).findFavicon("acme.com")).toBeNull()
   }, 5000)
 
   it("should cache an icon until it expires", async () => {
@@ -303,13 +303,13 @@ describe("createFaviconService", () => {
     const { sent, transport } = createFakeNetwork()
     const service = createFaviconService(transport, () => time)
 
-    await service.getFavicon("acme.com")
+    await service.findFavicon("acme.com")
     time = ICON_TTL_MS - 1
-    await service.getFavicon("acme.com")
+    await service.findFavicon("acme.com")
     expect(sent).toHaveLength(1)
 
     time = ICON_TTL_MS
-    await service.getFavicon("acme.com")
+    await service.findFavicon("acme.com")
     expect(sent).toHaveLength(2)
   })
 
@@ -320,12 +320,12 @@ describe("createFaviconService", () => {
     })
     const service = createFaviconService(transport, () => time)
 
-    await service.getFavicon("acme.com")
-    await service.getFavicon("acme.com")
+    await service.findFavicon("acme.com")
+    await service.findFavicon("acme.com")
     expect(sent).toHaveLength(1)
 
     time = MISS_TTL_MS
-    await service.getFavicon("acme.com")
+    await service.findFavicon("acme.com")
     expect(sent).toHaveLength(2)
   })
 
@@ -333,7 +333,7 @@ describe("createFaviconService", () => {
     const { sent, transport } = createFakeNetwork()
     const service = createFaviconService(transport)
 
-    await Promise.all([service.getFavicon("acme.com"), service.getFavicon("acme.com")])
+    await Promise.all([service.findFavicon("acme.com"), service.findFavicon("acme.com")])
 
     expect(sent).toHaveLength(1)
   })
@@ -346,10 +346,10 @@ describe("createFaviconService", () => {
     const service = createFaviconService(transport)
 
     for (let index = 0; index < 32; index += 1) {
-      void service.getFavicon(`site-${index}.com`)
+      void service.findFavicon(`site-${index}.com`)
     }
 
-    expect(await service.getFavicon("one-more.com")).toBe("busy")
+    expect(await service.findFavicon("one-more.com")).toBe("busy")
   })
 
   it("should drop the oldest entries past the entry limit", async () => {
@@ -357,13 +357,13 @@ describe("createFaviconService", () => {
     const service = createFaviconService(transport)
 
     for (let index = 0; index <= 2000; index += 1) {
-      await service.getFavicon(`site-${index}.com`)
+      await service.findFavicon(`site-${index}.com`)
     }
 
-    await service.getFavicon("site-2000.com")
+    await service.findFavicon("site-2000.com")
     expect(sent).toHaveLength(2001)
 
-    await service.getFavicon("site-0.com")
+    await service.findFavicon("site-0.com")
     expect(sent).toHaveLength(2002)
   })
 })
