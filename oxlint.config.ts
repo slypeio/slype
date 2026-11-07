@@ -35,7 +35,7 @@ export default defineConfig({
   overrides: [
     {
       // The env modules read `process.env`, and a config file reads it before they load.
-      files: ["**/env.ts", "**/*.config.ts"],
+      files: ["**/env.ts", "**/country-env.ts", "**/*.config.ts"],
       rules: { "node/no-process-env": "off" },
     },
     {

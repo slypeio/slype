@@ -1,15 +1,15 @@
 import { $, SQL } from "bun"
 import { createClient } from "./client"
-import { CI, DATABASE_URL, getPrismaEnv } from "./env"
+import { env, getPrismaEnv } from "./env"
 
 const packageRoot = new URL("..", import.meta.url).pathname
 
 async function isPostgresReachable() {
-  if (!DATABASE_URL) {
+  if (!env.DATABASE_URL) {
     return false
   }
 
-  const server = new SQL(DATABASE_URL, { connectionTimeout: 2 })
+  const server = new SQL(env.DATABASE_URL, { connectionTimeout: 2 })
 
   try {
     await server`SELECT 1`
@@ -24,7 +24,7 @@ async function isPostgresReachable() {
 const reachable = await isPostgresReachable()
 
 // A skipped suite looks like a pass, so CI treats a missing Postgres as a failure.
-if (!reachable && CI) {
+if (!reachable && env.CI) {
   throw new Error("Postgres is unreachable. CI must run these tests, so start its service.")
 }
 
@@ -42,16 +42,16 @@ export const skipWithoutPostgres = !reachable
  * migrations. Each suite gets its own, because every worktree shares one Postgres.
  */
 export async function createTestDatabase() {
-  if (!DATABASE_URL) {
+  if (!env.DATABASE_URL) {
     throw new Error("DATABASE_URL is not set")
   }
 
   const name = `wend_test_${crypto.randomUUID().replaceAll("-", "")}`
-  const url = new URL(DATABASE_URL)
+  const url = new URL(env.DATABASE_URL)
   url.pathname = `/${name}`
   const databaseUrl = url.toString()
 
-  const server = new SQL(DATABASE_URL)
+  const server = new SQL(env.DATABASE_URL)
   await server.unsafe(`CREATE DATABASE "${name}"`)
 
   const db = createClient(databaseUrl)

@@ -1,17 +1,17 @@
 import { parseArgs } from "node:util"
 import { db } from "@wend/database"
-import { BETTER_AUTH_URL, DUB_API_KEYS } from "~/server/env"
+import { env } from "~/server/env"
 import { createDubClient, type DubSnapshot, parseDubApiKeys } from "~/server/importers/dub/client"
 import type { ImportReport } from "~/server/importers/dub/plan"
 import { previewDubImport } from "~/server/importers/dub/run"
 
 const { values } = parseArgs({ options: { workspace: { type: "string" } } })
 
-if (DUB_API_KEYS.length === 0) {
+if (env.DUB_API_KEYS.length === 0) {
   throw new Error("DUB_API_KEYS is not set. Use one Dub API key per workspace, comma-separated.")
 }
 
-if (values.workspace && DUB_API_KEYS.length > 1) {
+if (values.workspace && env.DUB_API_KEYS.length > 1) {
   throw new Error("--workspace compares one Dub workspace, so pass a single key.")
 }
 
@@ -95,11 +95,11 @@ async function getWorkspaceId() {
 }
 
 const workspaceId = await getWorkspaceId()
-const dashboardHostname = BETTER_AUTH_URL && new URL(BETTER_AUTH_URL).hostname
+const dashboardHostname = new URL(env.BETTER_AUTH_URL).hostname
 const snapshots: DubSnapshot[] = []
 const reports: ImportReport[] = []
 
-for (const apiKey of parseDubApiKeys(DUB_API_KEYS)) {
+for (const apiKey of parseDubApiKeys(env.DUB_API_KEYS)) {
   const snapshot = await createDubClient({ apiKey, fetch }).getSnapshot()
 
   snapshots.push(snapshot)
