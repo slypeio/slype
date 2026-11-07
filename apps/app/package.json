@@ -9,6 +9,7 @@
     "build": "vite build",
     "geo:update": "bun --env-file=../../.env scripts/update-country-database.ts",
     "import:dub": "bun --env-file=../../.env scripts/import-dub.ts",
+    "seed": "bun --env-file=../../.env scripts/seed.ts",
     "check-types": "tsc --noEmit && bun scripts/check-web-types.ts"
   },
   "dependencies": {
@@ -27,6 +28,7 @@
     "@wend/database": "workspace:*",
     "@wend/redirect": "workspace:*",
     "better-auth": "1.7.18",
+    "flag-icons": "7.5.0",
     "hono": "^4.13.13",
     "mmdb-lib": "3.0.4",
     "react": "^19.3.1",

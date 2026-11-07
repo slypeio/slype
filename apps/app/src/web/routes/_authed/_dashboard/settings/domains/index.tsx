@@ -3,22 +3,71 @@ import { Button } from "@dirstack/ui/button"
 import { Card } from "@dirstack/ui/card"
 import { EmptyState } from "@dirstack/ui/empty-state"
 import { SectionHeader } from "@dirstack/ui/section-header"
-import { formatNumber } from "@dirstack/utils"
+import { Skeleton } from "@dirstack/ui/skeleton"
+import { cn } from "@dirstack/ui/variants"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { useState } from "react"
+import { Suspense, useState } from "react"
 import { hasRole } from "~/shared/members"
-import { GlobeIcon, PlusIcon } from "~/web/components/icons"
+import { ChartIcon, GlobeIcon, PlusIcon } from "~/web/components/icons"
+import {
+  ListRowText,
+  ListSkeleton,
+  ListTile,
+  listRowClasses,
+  listRowHoverClasses,
+} from "~/web/components/list-row"
 import { NewDomainDialog } from "~/web/components/settings/new-domain-dialog"
+import { ZonedTime } from "~/web/components/zoned-time"
 import { getDomainsQuery } from "~/web/lib/domain-queries"
 import { getDomainStatus } from "~/web/lib/domains"
-import { useActiveWorkspace } from "~/web/lib/workspaces"
+import { formatLinkCount } from "~/web/lib/links"
+import { getActiveWorkspace, useActiveWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/domains/")({
+  // Not awaited, so a click navigates at once and the page reads the warm cache.
+  loader: ({ context: { queryClient } }) => {
+    const workspace = getActiveWorkspace(queryClient)
+
+    if (workspace) {
+      void queryClient.prefetchQuery(getDomainsQuery(workspace.id))
+    }
+  },
   component: DomainsPage,
 })
 
+const TITLE = "Domains"
+const DESCRIPTION = "Each domain serves its own links, once DNS proves it is yours."
+
+function DomainsSkeleton() {
+  return (
+    <>
+      <SectionHeader size="card" title={TITLE} description={DESCRIPTION} />
+
+      <ListSkeleton
+        rows={3}
+        label="Loading domains"
+        detailClassName="w-28"
+        trailing={
+          <>
+            <Skeleton className="h-5 w-16 shrink-0" />
+            <Skeleton className="size-7 shrink-0 pointer-coarse:size-10" />
+          </>
+        }
+      />
+    </>
+  )
+}
+
 function DomainsPage() {
+  return (
+    <Suspense fallback={<DomainsSkeleton />}>
+      <DomainsList />
+    </Suspense>
+  )
+}
+
+function DomainsList() {
   const workspace = useActiveWorkspace()
   const { data: domains } = useSuspenseQuery(getDomainsQuery(workspace.id))
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -34,8 +83,8 @@ function DomainsPage() {
     <>
       <SectionHeader
         size="card"
-        title="Domains"
-        description="Each domain serves its own links, once DNS proves it is yours."
+        title={TITLE}
+        description={DESCRIPTION}
         actions={domains.length > 0 && newDomainButton}
       />
 
@@ -54,20 +103,44 @@ function DomainsPage() {
             const status = getDomainStatus(domain)
 
             return (
-              <Link
-                key={domain.id}
-                to="/settings/domains/$domainId"
-                params={{ domainId: domain.id }}
-                className="flex items-center gap-3 px-4 py-3 hover:bg-fill-subtle md:px-5"
-              >
-                <span className="min-w-0 flex-1 truncate font-medium text-sm">
-                  {domain.hostname}
-                </span>
-                <span className="text-ink-muted text-xs tabular-nums max-sm:hidden">
-                  {domain.linkCount === 1 ? "1 link" : `${formatNumber(domain.linkCount)} links`}
-                </span>
-                <Badge tone={status.tone}>{status.label}</Badge>
-              </Link>
+              <div key={domain.id} className={cn(listRowClasses, listRowHoverClasses, "relative")}>
+                <ListTile>
+                  <GlobeIcon />
+                </ListTile>
+
+                <ListRowText
+                  title={
+                    // The link covers the row, and the stats link below sits above it.
+                    <Link
+                      to="/settings/domains/$domainId"
+                      params={{ domainId: domain.id }}
+                      className="after:absolute after:inset-0"
+                    >
+                      {domain.hostname}
+                    </Link>
+                  }
+                  detail={
+                    <>
+                      {formatLinkCount(domain.linkCount)} ·{" "}
+                      {/* Above the link that covers the row, so its hover reaches it. */}
+                      <ZonedTime date={domain.createdAt} className="relative z-1" />
+                    </>
+                  }
+                />
+
+                <Badge tone={status.tone} className="shrink-0">
+                  {status.label}
+                </Badge>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Stats for ${domain.hostname}`}
+                  prefix={<ChartIcon />}
+                  className="relative z-1 shrink-0 pointer-coarse:size-10"
+                  render={<Link to="/domains/$domainId/stats" params={{ domainId: domain.id }} />}
+                />
+              </div>
             )
           })}
         </Card>

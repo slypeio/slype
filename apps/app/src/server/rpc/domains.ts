@@ -45,6 +45,7 @@ function toDomainResponse(domain: Domain, workspaceId: string) {
   return {
     id: domain.id,
     hostname: domain.hostname,
+    createdAt: domain.createdAt,
     verificationStatus: domain.verificationStatus,
     verifiedAt: domain.verifiedAt,
     lastCheckedAt: domain.lastCheckedAt,

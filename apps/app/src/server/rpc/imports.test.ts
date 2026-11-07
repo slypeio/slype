@@ -43,7 +43,6 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
           domain: hostname,
           key: "pricing",
           url: "https://acme.com/pricing",
-          title: "Pricing",
           clicks: 90,
           tags: [{ name: "launch" }],
         }),
@@ -116,7 +115,6 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
         {
           slug: "pricing",
           destination: "https://acme.com/pricing",
-          title: "Pricing",
           status: "active",
           importedClicks: 90,
           createdAt: new Date("2026-01-15T10:00:00.000Z"),

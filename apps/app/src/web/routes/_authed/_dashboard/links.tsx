@@ -4,7 +4,6 @@ import { DisabledReason } from "@dirstack/ui/disabled-reason"
 import { EmptyState } from "@dirstack/ui/empty-state"
 import { Page } from "@dirstack/ui/page"
 import { SectionHeader } from "@dirstack/ui/section-header"
-import { Skeleton } from "@dirstack/ui/skeleton"
 import { getErrorMessage } from "@dirstack/utils"
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
@@ -13,48 +12,46 @@ import { toast } from "sonner"
 import { ConfirmDialog } from "~/web/components/confirm-dialog"
 import { AlertIcon, LinkIcon, PlusIcon, RefreshIcon } from "~/web/components/icons"
 import { LinkDialog } from "~/web/components/links/link-dialog"
-import { LinkRow } from "~/web/components/links/link-row"
+import { LinkListSkeleton, LinkRow } from "~/web/components/links/link-row"
 import { LinkToolbar } from "~/web/components/links/link-toolbar"
 import { orpc } from "~/web/lib/api"
 import {
   domainsQuery,
   linksQuery,
+  prefetchLinks,
   tagsQuery,
   useInvalidateLinks,
   useRefreshStaleRows,
 } from "~/web/lib/link-queries"
 import {
+  DEFAULT_WIDEST_CLICKS,
   getKnownFilters,
   getLinkLabel,
+  getWidestClicks,
   hasLinkFilters,
   type LinkFilters,
   type LinkItem,
   parseLinkFilters,
 } from "~/web/lib/links"
-import { useCurrentWorkspace } from "~/web/lib/workspaces"
+import { getActiveWorkspace, useCurrentWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/links")({
   validateSearch: parseLinkFilters,
+  loaderDeps: ({ search }) => search,
+  // Nothing here is awaited, so a click navigates at once and the page reads the warm cache.
+  loader: ({ context: { queryClient }, deps }) => {
+    const workspace = getActiveWorkspace(queryClient)
+
+    if (workspace) {
+      prefetchLinks(queryClient, workspace.id, deps)
+      void queryClient.prefetchQuery(domainsQuery(workspace.id))
+      void queryClient.prefetchQuery(tagsQuery(workspace.id))
+    }
+  },
   component: LinksPage,
 })
 
 const SKELETON_ROWS = 6
-
-function LinkListSkeleton() {
-  return (
-    <Card divided aria-busy aria-label="Loading links">
-      {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-        <div key={index} className="flex items-center gap-4 px-4 py-3">
-          <div className="min-w-0 flex-1 space-y-2">
-            <Skeleton className="h-4 w-48 max-w-full" />
-            <Skeleton className="h-3 w-72 max-w-full" />
-          </div>
-          <Skeleton className="h-4 w-16" />
-        </div>
-      ))}
-    </Card>
-  )
-}
 
 function LinksPage() {
   const workspace = useCurrentWorkspace()
@@ -87,6 +84,15 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
   const [deleting, setDeleting] = useState<LinkItem | null>(null)
 
   const rows = links.data?.pages.flatMap(page => page.links) ?? []
+
+  // Kept across pages and refetches, so a row's sparkline stays put. It can only grow.
+  const [widestClicks, setWidestClicks] = useState(DEFAULT_WIDEST_CLICKS)
+  const nextWidestClicks = getWidestClicks(rows, widestClicks)
+
+  if (nextWidestClicks !== widestClicks) {
+    setWidestClicks(nextWidestClicks)
+  }
+
   const domainRows = domains.data ?? []
   // A workspace with no links has nothing to search or filter.
   const isEmpty = links.isSuccess && rows.length === 0 && !hasLinkFilters(filters)
@@ -119,7 +125,7 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
 
   function renderList() {
     if (links.isPending) {
-      return <LinkListSkeleton />
+      return <LinkListSkeleton rows={SKELETON_ROWS} />
     }
 
     // A failed next page keeps `data`, so the rows already loaded stay on screen.
@@ -180,6 +186,7 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
             <LinkRow
               key={link.id}
               link={link}
+              widestClicks={widestClicks}
               onEdit={() => setDialog({ link })}
               onArchive={() => setArchiving(link)}
               onRestore={() => restore(link)}
@@ -228,6 +235,7 @@ function LinkList({ workspaceId }: { workspaceId: string }) {
           filters={filters}
           domains={domainRows}
           tags={tags.data ?? []}
+          isLoading={domains.isPending || tags.isPending}
           onChange={handleFiltersChange}
         />
       )}

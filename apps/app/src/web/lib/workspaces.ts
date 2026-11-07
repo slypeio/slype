@@ -1,8 +1,21 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
+import {
+  type QueryClient,
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { orpc } from "~/web/lib/api"
 
 export const workspacesQuery = orpc.workspaces.list.queryOptions()
+
+/**
+ * The workspace on screen, for a route loader, which runs outside React. The `_authed` guard has
+ * loaded the list by then, so this reads the cache. Undefined when the caller has no workspace.
+ */
+export function getActiveWorkspace(queryClient: QueryClient) {
+  return queryClient.getQueryData(workspacesQuery.queryKey)?.find(({ isActive }) => isActive)
+}
 
 /** Every workspace the user belongs to, oldest membership first. */
 export function useWorkspaces() {

@@ -117,6 +117,10 @@ The build downloads DB-IP's IP to Country Lite database to `/app/data/country.mm
 
 [IP Geolocation by DB-IP](https://db-ip.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The file is unchanged apart from decompression. Keep this credit if you redistribute the image.
 
+## Outbound requests
+
+To show site icons in the dashboard, the server asks each destination and referrer site for its `/favicon.ico`. Only your server contacts those sites, and no third party learns your destinations. It refuses private addresses, gives up after 3 seconds and keeps the answers in memory for a day. A blocked request only leaves a letter in place of the icon.
+
 ## Stopping
 
 `docker stop` sends `SIGTERM` to the server. The server finishes its requests, closes connections that are still open after 5 seconds, and saves buffered clicks to Postgres. That fits in Docker's default timeout of 10 seconds, so a running server never needs more. A migration at boot does, so keep the longer timeout from "Migrations and upgrades". The timeout is only an upper limit, and a running server still stops in about 5 seconds. A forced kill loses up to one second of clicks.

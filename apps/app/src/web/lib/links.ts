@@ -1,12 +1,8 @@
 import type { InferRouterOutputs } from "@orpc/server"
 import { z } from "zod"
 import type { AppRouter } from "~/server/rpc/router"
-import {
-  destinationSchema,
-  LINK_NOTES_MAX_LENGTH,
-  LINK_TITLE_MAX_LENGTH,
-  slugSchema,
-} from "~/shared/links"
+import { destinationSchema, LINK_NOTES_MAX_LENGTH, slugSchema } from "~/shared/links"
+import { formatCompactCount } from "~/web/lib/stats"
 
 type Outputs = InferRouterOutputs<AppRouter>
 
@@ -72,8 +68,37 @@ export function getShortUrl(link: Pick<LinkItem, "hostname" | "slug">) {
   return `https://${getLinkLabel(link)}`
 }
 
+/** A destination as a row shows it: the site and path alone. `title` carries the full URL. */
+export function getDestinationLabel(destination: string) {
+  const url = URL.parse(destination)
+
+  if (!url) {
+    return destination
+  }
+
+  return `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/$/, "")}`
+}
+
 export function formatClicks(clicks: number) {
   return clickCountFormat.format(clicks)
+}
+
+/** What a link list's clicks column holds before any link has a longer count. */
+export const DEFAULT_WIDEST_CLICKS = "12.3K"
+
+/**
+ * The longest count on a list, for the width of its clicks column. It starts from `current` and
+ * never gets shorter, so loading more rows or a refetch cannot narrow the column.
+ */
+export function getWidestClicks(
+  links: Pick<LinkItem, "clicks">[],
+  current = DEFAULT_WIDEST_CLICKS,
+) {
+  return links.reduce((widest, { clicks }) => {
+    const label = formatCompactCount(clicks)
+
+    return label.length > widest.length ? label : widest
+  }, current)
 }
 
 export function formatLinkCount(count: number) {
@@ -146,7 +171,6 @@ function createLinkFormSchema(slug: z.ZodType<string, string>) {
     domainId: z.string().min(1, "Pick a domain."),
     slug,
     destination: destinationSchema,
-    title: z.string().trim().max(LINK_TITLE_MAX_LENGTH, "Use at most 200 characters."),
     notes: z.string().trim().max(LINK_NOTES_MAX_LENGTH, "Use at most 2,000 characters."),
     tagIds: z.array(z.string()),
   })
@@ -169,17 +193,15 @@ export function getLinkFormValues(link: LinkItem): LinkFormValues {
     domainId: link.domainId,
     slug: link.slug,
     destination: link.destination,
-    title: link.title ?? "",
     notes: link.notes ?? "",
     tagIds: link.tags.map(tag => tag.id),
   }
 }
 
-/** Builds the fields both writes share. A cleared title or note becomes null, as the API wants. */
-function getLinkContent({ destination, title, notes, tagIds }: LinkFormValues) {
+/** Builds the fields both writes share. A cleared note becomes null, as the API wants. */
+function getLinkContent({ destination, notes, tagIds }: LinkFormValues) {
   return {
     destination,
-    title: title.trim() || null,
     notes: notes.trim() || null,
     tagIds,
   }

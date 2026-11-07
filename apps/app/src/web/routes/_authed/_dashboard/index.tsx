@@ -1,39 +1,8 @@
-import { Badge } from "@dirstack/ui/badge"
-import { Card } from "@dirstack/ui/card"
-import { EmptyState } from "@dirstack/ui/empty-state"
-import { Heading } from "@dirstack/ui/heading"
-import { Page } from "@dirstack/ui/page"
-import { createFileRoute } from "@tanstack/react-router"
-import { LinkIcon } from "~/web/components/icons"
-import { useCurrentWorkspace } from "~/web/lib/workspaces"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/_authed/_dashboard/")({
-  component: HomePage,
+  beforeLoad: () => {
+    // Links are what a workspace is for, so there is no separate home page.
+    throw redirect({ to: "/links", replace: true })
+  },
 })
-
-function HomePage() {
-  const workspace = useCurrentWorkspace()
-
-  if (!workspace) {
-    return null
-  }
-
-  return (
-    <Page>
-      <header className="flex items-center gap-2">
-        <Heading size="h4" as="h1" className="truncate">
-          {workspace.name}
-        </Heading>
-        <Badge className="capitalize">{workspace.role}</Badge>
-      </header>
-
-      <Card>
-        <EmptyState
-          icon={<LinkIcon />}
-          title="This workspace is ready"
-          description="Its domains, links and stats will show up here."
-        />
-      </Card>
-    </Page>
-  )
-}

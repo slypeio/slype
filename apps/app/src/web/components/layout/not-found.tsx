@@ -2,7 +2,7 @@ import { Button } from "@dirstack/ui/button"
 import { Card } from "@dirstack/ui/card"
 import { EmptyState } from "@dirstack/ui/empty-state"
 import { Link } from "@tanstack/react-router"
-import { FileIcon, HomeIcon } from "~/web/components/icons"
+import { FileIcon, LinkIcon } from "~/web/components/icons"
 
 /** The page for a URL no route matches. */
 export function NotFound() {
@@ -14,8 +14,8 @@ export function NotFound() {
           title="Page not found"
           description="This URL does not match any page."
           action={
-            <Button render={<Link to="/" />} prefix={<HomeIcon />}>
-              Go home
+            <Button render={<Link to="/links" />} prefix={<LinkIcon />}>
+              Go to links
             </Button>
           }
         />
