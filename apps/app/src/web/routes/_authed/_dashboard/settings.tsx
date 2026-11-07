@@ -3,8 +3,8 @@ import { Page } from "@dirstack/ui/page"
 import { Skeleton } from "@dirstack/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@dirstack/ui/tabs"
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router"
+import { hasRole } from "@wend/core/members"
 import { Suspense } from "react"
-import { hasRole } from "~/shared/members"
 import { useActiveWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings")({

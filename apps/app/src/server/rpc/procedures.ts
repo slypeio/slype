@@ -1,4 +1,6 @@
 import { ORPCError, os } from "@orpc/server"
+import type { ApiKeyScope } from "@wend/core/api-keys"
+import { hasRole } from "@wend/core/members"
 import {
   type ApiKeyModel,
   type MembershipRole,
@@ -12,8 +14,6 @@ import { hashApiKey } from "~/server/api-keys"
 import type { Auth } from "~/server/auth"
 import type { DomainServices } from "~/server/domains/verification"
 import type { DubFetch } from "~/server/importers/dub/client"
-import type { ApiKeyScope } from "~/shared/api-keys"
-import { hasRole } from "~/shared/members"
 
 export interface Context {
   db: PrismaClient

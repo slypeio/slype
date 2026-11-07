@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server"
+import { newWorkspaceSchema } from "@wend/core/workspace"
 import { z } from "zod"
 import { createDubClient, DubApiError, dubApiKeySchema } from "~/server/importers/dub/client"
 import { applyDubImport, previewDubImport } from "~/server/importers/dub/run"
@@ -10,7 +11,6 @@ import {
   workspaceInput,
 } from "~/server/rpc/procedures"
 import { createOwnedWorkspace } from "~/server/rpc/workspaces"
-import { newWorkspaceSchema } from "~/shared/workspace"
 
 const REFUSED_STATUSES = new Set([401, 403])
 

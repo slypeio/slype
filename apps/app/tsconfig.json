@@ -9,5 +9,5 @@
   },
   // Covers everything that builds without the linked `@dirstack/ui`, so it also runs in CI. The
   // screens are checked by `src/web/tsconfig.json`.
-  "include": ["src/server", "src/shared", "src/web/lib", "scripts", "vite.config.ts"]
+  "include": ["src/server", "src/web/lib", "scripts", "vite.config.ts"]
 }

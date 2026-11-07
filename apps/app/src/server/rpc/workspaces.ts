@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server"
+import { newWorkspaceSchema, workspaceNameSchema } from "@wend/core/workspace"
 import type { PrismaClient } from "@wend/database/client"
 import {
   authedProcedure,
@@ -6,7 +7,6 @@ import {
   requireRole,
   workspaceInput,
 } from "~/server/rpc/procedures"
-import { newWorkspaceSchema, workspaceNameSchema } from "~/shared/workspace"
 
 interface WorkspaceCreator {
   db: PrismaClient

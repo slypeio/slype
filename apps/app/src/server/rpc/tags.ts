@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server"
+import { tagNameSchema } from "@wend/core/links"
 import { z } from "zod"
 import {
   accessProcedure,
@@ -6,7 +7,6 @@ import {
   requireAccess,
   workspaceInput,
 } from "~/server/rpc/procedures"
-import { tagNameSchema } from "~/shared/links"
 
 const tagInput = workspaceInput.extend({ tagId: z.uuid() })
 
