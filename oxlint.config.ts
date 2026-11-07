@@ -20,6 +20,21 @@ const UTILS_FORMATTERS = {
   message: "Format figures and dates through ~/lib/stats or ~/lib/dates",
 }
 
+// The dashboard talks to the API through oRPC, so it reads only the router's types. A value
+// import would pull server code into the browser bundle.
+const API_TYPES_ONLY = {
+  name: "api/orpc",
+  allowTypeImports: true,
+  message: "Import only types from the API: the dashboard reaches it through oRPC",
+}
+
+// `@wend/core` sits below every other package and ships to the browser, so it imports no
+// workspace package and no server API.
+const CORE_IMPORTS = {
+  group: ["@wend/*", "node:*", "bun", "../**"],
+  message: "@wend/core holds shared rules and schemas only, with no server or workspace imports",
+}
+
 export default defineConfig({
   extends: [baseConfig],
   // The base config's plugins plus `unicorn` and `node`. Listing plugins replaces the inherited set.
@@ -49,14 +64,19 @@ export default defineConfig({
       "error",
       { checkArguments: false, checkArrowFunctionBody: false },
     ],
-    "no-restricted-imports": ["error", { paths: [UTILS_FORMATTERS], patterns: RELATIVE_IMPORTS }],
+    "no-restricted-imports": [
+      "error",
+      { paths: [UTILS_FORMATTERS, API_TYPES_ONLY], patterns: RELATIVE_IMPORTS },
+    ],
     "id-denylist": ["error", "err", "res", "req", "ctx", "opts", "prev", "idx", "evt", "cb"],
   },
   overrides: [
     {
       // The formatter homes.
       files: ["apps/web/src/lib/dates.ts", "apps/web/src/lib/stats.ts"],
-      rules: { "no-restricted-imports": ["error", { patterns: RELATIVE_IMPORTS }] },
+      rules: {
+        "no-restricted-imports": ["error", { paths: [API_TYPES_ONLY], patterns: RELATIVE_IMPORTS }],
+      },
     },
     {
       // The env modules read `process.env`, and a config file reads it before they load.
@@ -67,6 +87,10 @@ export default defineConfig({
       // Only the dashboard has the `~/*` alias, so the packages use relative imports.
       files: ["packages/**"],
       rules: { "no-restricted-imports": "off" },
+    },
+    {
+      files: ["packages/core/**"],
+      rules: { "no-restricted-imports": ["error", { patterns: [CORE_IMPORTS] }] },
     },
     {
       // The API uses relative imports too, so the dashboard can type check the router it imports.
