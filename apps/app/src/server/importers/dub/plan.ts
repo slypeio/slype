@@ -109,7 +109,7 @@ export interface ImportReport {
   domainsWithoutRootUrl: string[]
 }
 
-export interface PlannedDomain {
+interface PlannedDomain {
   id: string | null // Null on a domain the import creates.
   hostname: string
   importedClicks: number | null // Null leaves the stored total alone.
@@ -117,7 +117,7 @@ export interface PlannedDomain {
   notFoundUrl: string | null
 }
 
-export interface PlannedLink {
+interface PlannedLink {
   hostname: string
   slug: string
   destination: string

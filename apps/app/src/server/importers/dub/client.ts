@@ -71,9 +71,9 @@ const linkSchema = z.object({
   tags: z.array(tagSchema).nullish(),
 })
 
-export type DubWorkspace = z.infer<typeof workspaceSchema>
-export type DubDomain = z.infer<typeof domainSchema>
-export type DubTag = z.infer<typeof tagSchema>
+type DubWorkspace = z.infer<typeof workspaceSchema>
+type DubDomain = z.infer<typeof domainSchema>
+type DubTag = z.infer<typeof tagSchema>
 export type DubLink = z.infer<typeof linkSchema>
 
 /** Everything the importer reads from one Dub workspace. */

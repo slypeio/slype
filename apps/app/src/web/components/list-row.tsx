@@ -59,7 +59,7 @@ interface ListRowSkeletonProps {
 }
 
 /** A row while it loads, in the same frame, so the data lands without moving anything. */
-export function ListRowSkeleton({
+function ListRowSkeleton({
   trailing,
   titleClassName = "w-32",
   detailClassName,

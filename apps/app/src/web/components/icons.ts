@@ -26,7 +26,6 @@ import {
   Tablet01Icon,
   Tag01Icon,
   UnfoldMoreIcon,
-  UserMultipleIcon,
 } from "@hugeicons/core-free-icons"
 
 export const AlertIcon = icon(Alert02Icon, "AlertIcon")
@@ -55,4 +54,3 @@ export const SettingsIcon = icon(Settings01Icon, "SettingsIcon")
 export const SmartphoneIcon = icon(SmartphoneGlyph, "SmartphoneIcon")
 export const TabletIcon = icon(Tablet01Icon, "TabletIcon")
 export const TagIcon = icon(Tag01Icon, "TagIcon")
-export const UsersIcon = icon(UserMultipleIcon, "UsersIcon")
