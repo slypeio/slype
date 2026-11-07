@@ -9,13 +9,6 @@ import type { Context } from "./orpc/procedures"
 import { handleTlsCheck, TLS_CHECK_PATH } from "./services/domains/tls-check"
 import { type FaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./services/favicons"
 
-// A refusal is an answer, so only unexpected failures reach the log.
-function logUnexpectedError(error: unknown) {
-  if (!(error instanceof ORPCError) || error.status >= 500) {
-    console.error(error)
-  }
-}
-
 interface RequestServer {
   timeout?(request: Request, seconds: number): void
 }
@@ -28,6 +21,13 @@ interface AppServices extends Omit<Context, "headers" | "keepRequestOpen"> {
 const FAVICON_HEADERS = {
   "content-security-policy": "default-src 'none'; sandbox",
   "x-content-type-options": "nosniff",
+}
+
+// A refusal is an answer, so only unexpected failures reach the log.
+function logUnexpectedError(error: unknown) {
+  if (!(error instanceof ORPCError) || error.status >= 500) {
+    console.error(error)
+  }
 }
 
 export function createApp({ db, auth, linkLookup, domains, dubFetch, favicons }: AppServices) {

@@ -30,6 +30,12 @@ interface SignUpOptions {
   headers?: Record<string, string>
 }
 
+interface RestOptions {
+  key?: string
+  cookie?: string
+  body?: unknown
+}
+
 /** A DNS server held in memory. A name with no entry has no record, and `failure` breaks every lookup. */
 function createFakeDns() {
   const records = new Map<string, string[]>()
@@ -50,12 +56,6 @@ function createFakeDns() {
   }
 
   return { records, state, resolveTxt }
-}
-
-interface RestOptions {
-  key?: string
-  cookie?: string
-  body?: unknown
 }
 
 function getCookie(response: Response) {
