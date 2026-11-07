@@ -4,8 +4,9 @@ import { defineConfig } from "oxlint"
 // The base config's rule, repeated because setting the rule replaces its options.
 const RELATIVE_IMPORTS = ["./**", "../**"]
 
-// Every number and date formatter lives in `src/web/lib/dates.ts` or `src/web/lib/stats.ts`, so
-// the dashboard formats each figure one way. `bun run lint:intl` keeps `Intl` there too.
+// Every number and date formatter lives in `apps/web/src/lib/dates.ts` or
+// `apps/web/src/lib/stats.ts`, so the dashboard formats each figure one way. `bun run lint:intl`
+// keeps `Intl` there too.
 const UTILS_FORMATTERS = {
   name: "@dirstack/utils",
   importNames: [
@@ -16,7 +17,7 @@ const UTILS_FORMATTERS = {
     "formatNumber",
     "formatTime",
   ],
-  message: "Format figures and dates through ~/web/lib/stats or ~/web/lib/dates",
+  message: "Format figures and dates through ~/lib/stats or ~/lib/dates",
 }
 
 export default defineConfig({
@@ -54,7 +55,7 @@ export default defineConfig({
   overrides: [
     {
       // The formatter homes.
-      files: ["apps/app/src/web/lib/dates.ts", "apps/app/src/web/lib/stats.ts"],
+      files: ["apps/web/src/lib/dates.ts", "apps/web/src/lib/stats.ts"],
       rules: { "no-restricted-imports": ["error", { patterns: RELATIVE_IMPORTS }] },
     },
     {

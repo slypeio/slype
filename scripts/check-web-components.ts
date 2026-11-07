@@ -3,13 +3,13 @@ import { Glob } from "bun"
 /**
  * Checks where the dashboard's components live and what their files export.
  *
- * `src/web/components/<area>/` holds one screen area's components. A component two areas share
- * sits in `components/` itself, and everything that is not a component sits in `lib/`. CI type
- * checks `lib/` without the linked `@dirstack/ui`, so `lib/` imports no component and nothing
- * from `@dirstack/ui`. A file that breaks this still builds, and the next file copies its
+ * `apps/web/src/components/<area>/` holds one screen area's components. A component two areas
+ * share sits in `components/` itself, and everything that is not a component sits in `lib/`. CI
+ * type checks `lib/` without the linked `@dirstack/ui`, so `lib/` imports no component and
+ * nothing from `@dirstack/ui`. A file that breaks this still builds, and the next file copies its
  * import, so the check fails on:
  *
- * - an import of `~/web/components/<area>/` from a different area, from `components/` itself,
+ * - an import of `~/components/<area>/` from a different area, from `components/` itself,
  *   or from `lib/` (routes compose areas and may import any of them),
  * - an import of a component or of `@dirstack/ui` from `lib/`,
  * - a `.tsx` component file exporting anything but a component or a type,
@@ -18,8 +18,8 @@ import { Glob } from "bun"
  * - a `lib/` file exporting a component.
  */
 
-const ROOT = "apps/app/src/web"
-const COMPONENT_IMPORT = /from "~\/web\/components\/([^"]+)"/g
+const ROOT = "apps/web/src"
+const COMPONENT_IMPORT = /from "~\/components\/([^"]+)"/g
 const UI_IMPORT = /from "@dirstack\/ui[/"]/
 const AREA_IMPORT = /^([a-z-]+)\//
 
@@ -76,10 +76,10 @@ for await (const path of new Glob("**/*.{ts,tsx}").scan(ROOT)) {
       const targetArea = target.match(AREA_IMPORT)?.[1]
 
       if (inLib) {
-        failures.push(`${at}: lib/ imports the component ~/web/components/${target}`)
+        failures.push(`${at}: lib/ imports the component ~/components/${target}`)
       } else if (targetArea && area !== undefined && area !== targetArea) {
         failures.push(
-          `${at}: ~/web/components/${targetArea}/ is imported from outside its area; move the shared file up to components/`,
+          `${at}: ~/components/${targetArea}/ is imported from outside its area; move the shared file up to components/`,
         )
       }
     }

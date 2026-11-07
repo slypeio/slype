@@ -24,8 +24,8 @@ const PROJECTS = ["apps/*/tsconfig.json", "packages/*/tsconfig.json", "scripts/t
 
 // The dashboard screens import the linked `@dirstack/ui`. Without the link every type they read
 // from it is an error type, which the check skips, so they are checked only where it exists.
-const WEB_PROJECT = "apps/app/src/web/tsconfig.json"
-const UI_LINK = "apps/app/node_modules/@dirstack/ui/package.json"
+const WEB_PROJECT = "apps/web/src/tsconfig.json"
+const UI_LINK = "apps/web/node_modules/@dirstack/ui/package.json"
 
 const LOOKUP = /^(get|find)[A-Z]/
 
