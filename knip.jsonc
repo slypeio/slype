@@ -7,6 +7,10 @@
       // `@dirstack/ui` is linked from the Highseat checkout by `postinstall`, which CI does not have.
       "ignoreDependencies": ["@dirstack/ui", "flag-icons", "tailwindcss-animate"],
     },
+    "packages/core": {
+      // Its `./*` export makes every file an entry point, which knip would otherwise skip.
+      "includeEntryExports": true,
+    },
     "packages/database": {
       // Imported by the generated Prisma client, which is gitignored.
       "ignoreDependencies": ["@prisma/client"],
