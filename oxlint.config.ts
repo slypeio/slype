@@ -1,6 +1,24 @@
 import baseConfig from "@dirstack/kodeks/oxlint-tanstack"
 import { defineConfig } from "oxlint"
 
+// The base config's rule, repeated because setting the rule replaces its options.
+const RELATIVE_IMPORTS = ["./**", "../**"]
+
+// Every number and date formatter lives in `src/web/lib/dates.ts` or `src/web/lib/stats.ts`, so
+// the dashboard formats each figure one way. `bun run lint:intl` keeps `Intl` there too.
+const UTILS_FORMATTERS = {
+  name: "@dirstack/utils",
+  importNames: [
+    "formatCurrency",
+    "formatDate",
+    "formatDateRange",
+    "formatDateTime",
+    "formatNumber",
+    "formatTime",
+  ],
+  message: "Format figures and dates through ~/web/lib/stats or ~/web/lib/dates",
+}
+
 export default defineConfig({
   extends: [baseConfig],
   // The base config's plugins plus `unicorn` and `node`. Listing plugins replaces the inherited set.
@@ -30,9 +48,15 @@ export default defineConfig({
       "error",
       { checkArguments: false, checkArrowFunctionBody: false },
     ],
+    "no-restricted-imports": ["error", { paths: [UTILS_FORMATTERS], patterns: RELATIVE_IMPORTS }],
     "id-denylist": ["error", "err", "res", "req", "ctx", "opts", "prev", "idx", "evt", "cb"],
   },
   overrides: [
+    {
+      // The formatter homes.
+      files: ["apps/app/src/web/lib/dates.ts", "apps/app/src/web/lib/stats.ts"],
+      rules: { "no-restricted-imports": ["error", { patterns: RELATIVE_IMPORTS }] },
+    },
     {
       // The env modules read `process.env`, and a config file reads it before they load.
       files: ["**/env.ts", "**/country-env.ts", "**/*.config.ts"],

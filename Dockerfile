@@ -12,6 +12,7 @@ COPY package.json bun.lock ./
 COPY apps/app/package.json apps/app/
 COPY packages/database/package.json packages/database/prisma.config.ts packages/database/
 COPY packages/database/prisma packages/database/prisma
+COPY packages/lint-names/package.json packages/lint-names/
 COPY packages/redirect/package.json packages/redirect/
 COPY packages/tsconfig/package.json packages/tsconfig/
 
