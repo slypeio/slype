@@ -27,16 +27,18 @@ The repo is private for now and will become public under AGPLv3. Write every fil
 
 ## Stack
 
-Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Postgres, React and `@dirstack/ui`. Never use `@dirstack/ui` 1.x from npm. Until 2.0 is published, the app links `~/sites/highseat/packages/ui` locally, as the MVP plan describes. Make UI fixes in Highseat. Linting and formatting use Oxlint and Oxfmt. Tests use `bun test`.
+Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Postgres, React and `@dirstack/ui`. Never use `@dirstack/ui` 1.x from npm. Until 2.0 is published, the app links `~/sites/highseat/packages/ui` locally, as the MVP plan describes. Make UI fixes in Highseat. Linting and formatting use Oxlint with the `@dirstack/kodeks/oxlint-tanstack` preset, and Oxfmt. Tests use `bun test --isolate`, which gives each test file a fresh global, so no test can rely on state another file left behind. Dependencies use caret ranges. Keep `@better-auth/core` on the same version as `better-auth`, and keep Prisma on 7.x, because npm's `latest` tag points at an 8.0 release candidate.
 
 ## Project structure
 
 ```
 packages/database   Prisma schema, migrations and client
+packages/lint-names The `lint:names` check
 packages/redirect   Shared redirect handler with no Cloudflare imports
 packages/tsconfig   Shared TypeScript config
 apps/app            Bun server, the only thing in the Docker image
 apps/edge           Cloudflare Worker, deployed only for cloud
+scripts             Repo scripts, such as the `lint:components` check
 ```
 
 `apps/edge` arrives with its issue, and the other packages exist. In `apps/app`, `src/server` holds the Hono API, `src/web` holds the React dashboard and `src/shared` holds the schemas both use.
@@ -49,9 +51,25 @@ The app serves the hostname in `BETTER_AUTH_URL` and loopback hosts. Every other
 
 Start dev servers with `devport run`, not `bun run dev`, and print this checkout's URLs with `devport`. Each worktree gets its own ports. Check whether the URL already answers before you start a server, and stop only what you started.
 
-Docker Compose must pin `name: wend`, so every worktree shares one Postgres. Never bind mount a path from the repo directory: deleting that worktree breaks the container.
+Docker Compose must pin `name: wend`, so every worktree shares one Postgres. `bun run docker:down` and `docker:restart` therefore stop it for every worktree, so prefer `docker:up`, `docker:ps` and `docker:logs`. Never bind mount a path from the repo directory: deleting that worktree breaks the container.
 
 `docker compose up -d` starts Postgres on `127.0.0.1:6770`. Copy `.env.example` to `.env` to point the app at it.
+
+## Environment
+
+Each package reads `process.env` only in its `env.ts`, through `@t3-oss/env-core` and a Zod schema, and the `node/no-process-env` lint rule enforces that. The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. Every other variable is optional or has a default, and a new integration's variables must be optional too: a missing one turns its feature off. `COUNTRY_DATABASE_PATH` lives in `country-env.ts`, because the image build runs `geo:update` before any secret exists. An empty variable counts as unset, because Compose passes an unset one as an empty string.
+
+## Code rules
+
+CI checks each of these rules, so a change that breaks one fails there.
+
+- **Names**: a `get*` function always returns a value, and a `find*` function may return `undefined` or `null`. `bun run lint:names` reads each function's return type with the TypeScript 5 compiler API.
+- **Formatting a figure or date**: every `Intl` formatter and every `@dirstack/utils` formatter lives in `src/web/lib/dates.ts` or `src/web/lib/stats.ts`. Other code calls the functions there, such as `formatCount`. `bun run lint:intl` and an Oxlint rule enforce this.
+- **Component layout**: `src/web/components/<area>/` holds one screen area's components, and a component two areas share sits in `components/` itself. A component file exports only components and types, and everything else goes in `lib/`. `lib/` imports no component and nothing from `@dirstack/ui`, because CI type checks it without the link. A `.ts` file in `components/` is one that needs `@dirstack/ui` but renders nothing, such as `form.ts`. `bun run lint:components` enforces this.
+- **Hosts**: the dashboard loads nothing from a third-party host. `bun run lint:hosts` fails on an absolute URL in `src/web`, except in a `placeholder`, an `href` or a `.invalid` address.
+- **Colours**: every colour comes from the `@dirstack/ui` tokens. `bun run lint:colors` fails on a colour literal in `apps/app`.
+- **Comments**: no issue IDs, pull request numbers or agent markers. `bun run lint:comments` fails on them.
+- **Unused code**: no unused file, export or dependency. An export that nothing else imports loses its `export`. `bun run lint:knip` checks this, and `knip.jsonc` lists each exception with its reason.
 
 ## Docker image
 
@@ -171,14 +189,15 @@ The steps are in [`docs/importing-from-dub.md`](docs/importing-from-dub.md). The
 
 ## Verification checklist
 
-Run these before you open a pull request. CI runs steps 1 to 5 and step 9.
+Run these before you open a pull request. CI runs steps 1 to 6 and step 10.
 
 1. `bun install --frozen-lockfile`
 2. `bun run check-types`
 3. `bunx oxlint --deny-warnings .`
 4. `bunx oxfmt --check .`
-5. `cp .env.example .env` if the worktree has no `.env`, `docker compose up -d`, then `bun run test`. Without `.env` the database tests skip, the run still exits 0, and it prints a warning. Read the skip count.
-6. `devport run`, then confirm both processes start.
-7. `curl <api URL>/api/health` and `curl <app URL>/api/health`, using the URLs from `devport`. Both return `{"status":"ok"}`. The second request goes through the Vite proxy. The main checkout uses ports 6771 and 6773.
-8. Stop the server with Ctrl+C, or send `SIGTERM` to the `devport` process by its exact PID. Confirm nothing still listens on those ports.
-9. `bun run test:docker` if the change touches the image, the entrypoint or shutdown. CI runs this in its `docker` job.
+5. `bun run lint:comments`, `lint:intl`, `lint:components`, `lint:hosts`, `lint:colors`, `lint:names` and `lint:knip`. The `git grep` checks read only tracked files, so `git add` a new file first.
+6. `cp .env.example .env` if the worktree has no `.env`, `docker compose up -d`, then `bun run test`. Without `.env` the database tests skip, the run still exits 0, and it prints a warning. Read the skip count.
+7. `devport run`, then confirm both processes start.
+8. `curl <api URL>/api/health` and `curl <app URL>/api/health`, using the URLs from `devport`. Both return `{"status":"ok"}`. The second request goes through the Vite proxy. The main checkout uses ports 6771 and 6773.
+9. Stop the server with Ctrl+C, or send `SIGTERM` to the `devport` process by its exact PID. Confirm nothing still listens on those ports.
+10. `bun run test:docker` if the change touches the image, the entrypoint or shutdown. CI runs this in its `docker` job.
