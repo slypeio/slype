@@ -48,6 +48,7 @@ const PRIVATE_RANGES: [string, number, "ipv4" | "ipv6"][] = [
   ["240.0.0.0", 4, "ipv4"], // Reserved, and broadcast.
   ["::", 96, "ipv6"], // Unspecified, loopback and the old IPv4-compatible form.
   ["64:ff9b::", 96, "ipv6"], // NAT64, which embeds an IPv4 address.
+  ["64:ff9b:1::", 48, "ipv6"], // Local-use NAT64, which embeds one too.
   ["100::", 64, "ipv6"], // Discard.
   ["2001::", 23, "ipv6"], // Protocol assignments, which hold Teredo.
   ["2001:db8::", 32, "ipv6"], // Documentation.
@@ -74,7 +75,7 @@ export function isPublicAddress(address: string) {
 // The redirect is followed here, so a hop can never reach an address nobody checked. The TLS
 // certificate is still checked against the hostname, and pooled sockets stay off so one host's
 // connection never serves another.
-const networkTransport: FaviconTransport = {
+export const networkTransport: FaviconTransport = {
   async resolve(hostname) {
     const addresses = await lookup(hostname, { all: true })
 
@@ -88,6 +89,10 @@ const networkTransport: FaviconTransport = {
     return fetch(target, {
       redirect: "manual",
       keepalive: false,
+      // Bun inflates a gzip body despite `accept-encoding: identity`, before any size check, so
+      // a small compressed bomb would expand to gigabytes in memory. The raw bytes fail the
+      // image check instead.
+      decompress: false,
       tls: { serverName: url.hostname },
       headers: { host: url.host, accept: "image/*", "accept-encoding": "identity" },
       signal,
