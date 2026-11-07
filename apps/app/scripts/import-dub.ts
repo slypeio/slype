@@ -80,7 +80,7 @@ function getSlugsReusedAcrossDomains(snapshots: DubSnapshot[], reports: ImportRe
   return [...domainsBySlug.values()].filter(domains => domains.size > 1).length
 }
 
-async function getWorkspaceId() {
+async function findWorkspaceId() {
   if (!values.workspace) {
     return null
   }
@@ -94,7 +94,7 @@ async function getWorkspaceId() {
   return workspace.id
 }
 
-const workspaceId = await getWorkspaceId()
+const workspaceId = await findWorkspaceId()
 const dashboardHostname = new URL(env.BETTER_AUTH_URL).hostname
 const snapshots: DubSnapshot[] = []
 const reports: ImportReport[] = []

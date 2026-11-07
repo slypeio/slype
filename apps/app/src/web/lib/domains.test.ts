@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import {
-  getCheckMessage,
+  findCheckMessage,
   getDomainStatus,
   getKeyLimitLabel,
   isHostnameConfirmed,
@@ -29,14 +29,14 @@ describe("getDomainStatus", () => {
   })
 })
 
-describe("getCheckMessage", () => {
+describe("findCheckMessage", () => {
   it("should say nothing once the record is found", () => {
-    expect(getCheckMessage("found")).toBeUndefined()
+    expect(findCheckMessage("found")).toBeUndefined()
   })
 
   it("should tell a missing record from a failed lookup", () => {
-    expect(getCheckMessage("missing")).toContain("can't find")
-    expect(getCheckMessage("unknown")).toContain("lookup failed")
+    expect(findCheckMessage("missing")).toContain("can't find")
+    expect(findCheckMessage("unknown")).toContain("lookup failed")
   })
 })
 

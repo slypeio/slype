@@ -1,4 +1,4 @@
-import { getRequestHostname } from "@wend/redirect"
+import { findRequestHostname } from "@wend/redirect"
 import { createFetch, type Fetchable } from "~/server/client-ip"
 import { TLS_CHECK_PATH } from "~/server/domains/tls-check"
 
@@ -61,7 +61,7 @@ export function createServerFetch({
 }: ServerFetchOptions) {
   return createHostRouter({
     dashboardHostname,
-    getHostname: getRequestHostname,
+    getHostname: findRequestHostname,
     handleApp: createFetch(app, trustedProxies),
     handleRedirect: createFetch({ fetch: handleRedirect }, trustedProxies),
   })

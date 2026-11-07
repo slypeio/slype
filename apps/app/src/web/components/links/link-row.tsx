@@ -19,21 +19,21 @@ import {
   MoreIcon,
   RestoreIcon,
 } from "~/web/components/icons"
-import { ListTile, listRowHoverClasses } from "~/web/components/list-row"
+import { ListTile } from "~/web/components/list-row"
 import { ZonedTime } from "~/web/components/zoned-time"
-import { getDestinationHostname } from "~/web/lib/favicons"
+import { findDestinationHostname } from "~/web/lib/favicons"
 import {
   DEFAULT_WIDEST_CLICKS,
-  formatClicks,
   getDestinationLabel,
   getLinkLabel,
   getLinkLimits,
-  getLinkStatusNote,
+  findLinkStatusNote,
   getShortUrl,
   LINK_STATUSES,
   type LinkItem,
 } from "~/web/lib/links"
-import { formatCompactCount } from "~/web/lib/stats"
+import { listRowHoverClasses } from "~/web/lib/list-row"
+import { formatCompactCount, formatCount } from "~/web/lib/stats"
 
 // One line on a wider screen. A phone wraps it: the short link and menu, then where it goes. Every
 // item on the line is `gap-3` from the next. The arrow and destination count as one item.
@@ -190,8 +190,8 @@ export function LinkRow({
 }: LinkRowProps) {
   const limits = getLinkLimits(link)
   const label = getLinkLabel(link)
-  const note = getLinkStatusNote(link.status)
-  const hostname = getDestinationHostname(link.destination)
+  const note = findLinkStatusNote(link.status)
+  const hostname = findDestinationHostname(link.destination)
   const destination = getDestinationLabel(link.destination)
   const isActive = link.status === "active"
   const hasRecentClicks = link.dailyClicks.some(clicks => clicks > 0)
@@ -285,8 +285,8 @@ export function LinkRow({
           <Badge
             variant="outline"
             size="lg"
-            title={`${formatClicks(link.clicks)} ${clicksWord}`}
-            aria-label={`Stats for ${label}: ${formatClicks(link.clicks)} ${clicksWord}`}
+            title={`${formatCount(link.clicks)} ${clicksWord}`}
+            aria-label={`Stats for ${label}: ${formatCount(link.clicks)} ${clicksWord}`}
             className={CLICKS_CLASSES}
             render={<Link to="/links/$linkId/stats" params={{ linkId: link.id }} />}
           >

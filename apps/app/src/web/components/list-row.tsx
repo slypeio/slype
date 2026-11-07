@@ -2,16 +2,7 @@ import { Card } from "@dirstack/ui/card"
 import { Skeleton } from "@dirstack/ui/skeleton"
 import { cn } from "@dirstack/ui/variants"
 import type { ComponentProps, ReactNode } from "react"
-
-/** The frame every list row shares: one 48px line of a tile, text and what acts on the row. */
-export const listRowClasses = "flex min-h-12 items-center gap-3 px-4 py-2 md:px-5"
-
-export const listRowHoverClasses =
-  "transition-colors duration-150 ease-out-expo hover:bg-fill-subtle"
-
-/** A quiet figure at a row's end that leads somewhere, with room for a finger around it. */
-export const rowLinkClasses =
-  "shrink-0 text-ink-muted text-xs tabular-nums hover:text-ink hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
+import { listRowClasses } from "~/web/lib/list-row"
 
 /** The square at a row's start, for a row with no picture of its own. */
 export function ListTile({ className, ...props }: ComponentProps<"span">) {

@@ -3,7 +3,6 @@ import {
   DEFAULT_WIDEST_CLICKS,
   type DomainItem,
   editLinkFormSchema,
-  formatClicks,
   formatLinkCount,
   getDefaultDomainId,
   getDestinationLabel,
@@ -13,7 +12,7 @@ import {
   getLinkFormValues,
   getLinkLabel,
   getLinkLimits,
-  getLinkStatusNote,
+  findLinkStatusNote,
   getLinkUpdateInput,
   getNewLinkInput,
   getShortUrl,
@@ -112,15 +111,7 @@ describe("getLinkLabel and getShortUrl", () => {
   })
 })
 
-describe("formatClicks and formatLinkCount", () => {
-  it("should group thousands", () => {
-    expect(formatClicks(182_880)).toBe("182,880")
-  })
-
-  it("should show zero", () => {
-    expect(formatClicks(0)).toBe("0")
-  })
-
+describe("formatLinkCount", () => {
   it("should use the singular for one link", () => {
     expect(formatLinkCount(1)).toBe("1 link")
     expect(formatLinkCount(1228)).toBe("1,228 links")
@@ -154,14 +145,14 @@ describe("getLinkLimits", () => {
   })
 })
 
-describe("getLinkStatusNote", () => {
+describe("findLinkStatusNote", () => {
   it("should say nothing for an active link", () => {
-    expect(getLinkStatusNote("active")).toBeUndefined()
+    expect(findLinkStatusNote("active")).toBeUndefined()
   })
 
   it("should say what a visitor gets otherwise", () => {
-    expect(getLinkStatusNote("archived")).toContain("404")
-    expect(getLinkStatusNote("blocked")).toContain("410")
+    expect(findLinkStatusNote("archived")).toContain("404")
+    expect(findLinkStatusNote("blocked")).toContain("410")
   })
 })
 

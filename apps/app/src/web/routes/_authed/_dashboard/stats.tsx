@@ -4,14 +4,14 @@ import { StatsView } from "~/web/components/stats/stats-view"
 import { loadChart } from "~/web/components/stats/time-series-chart"
 import { parseStatsSearch } from "~/web/lib/stats"
 import { workspaceStatsQuery } from "~/web/lib/stats-queries"
-import { getActiveWorkspace, useActiveWorkspace } from "~/web/lib/workspaces"
+import { findActiveWorkspace, useActiveWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/stats")({
   validateSearch: parseStatsSearch,
   loaderDeps: ({ search }) => ({ days: search.days }),
   // Nothing here is awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient }, deps }) => {
-    const workspace = getActiveWorkspace(queryClient)
+    const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
       void queryClient.prefetchQuery(workspaceStatsQuery(workspace.id, deps.days))

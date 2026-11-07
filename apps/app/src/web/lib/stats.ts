@@ -96,7 +96,7 @@ export function getChartNote({ importedClicks }: StatsTotals) {
 }
 
 /** The message that replaces the chart when the range holds no clicks, or nothing when it has some. */
-export function getEmptyChart(
+export function findEmptyChart(
   { clicks, lifetimeClicks, importedClicks }: StatsTotals,
   rangeDays: number,
 ) {

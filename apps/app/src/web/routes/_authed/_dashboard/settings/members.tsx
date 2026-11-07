@@ -14,18 +14,19 @@ import { toast } from "sonner"
 import { canManageMember, getGrantableRoles, hasRole, type MemberRole } from "~/shared/members"
 import { ConfirmDialog } from "~/web/components/confirm-dialog"
 import { PlusIcon } from "~/web/components/icons"
-import { ListRowText, ListSkeleton, listRowClasses } from "~/web/components/list-row"
+import { ListRowText, ListSkeleton } from "~/web/components/list-row"
 import { InviteDialog } from "~/web/components/settings/invite-dialog"
 import { orpc } from "~/web/lib/api"
 import { getApiKeysQuery } from "~/web/lib/api-key-queries"
 import { sessionQuery } from "~/web/lib/auth"
+import { listRowClasses } from "~/web/lib/list-row"
 import { getRemovalNote, getRoleWithArticle, ROLE_LABELS } from "~/web/lib/members"
-import { getActiveWorkspace, useActiveWorkspace, workspacesQuery } from "~/web/lib/workspaces"
+import { findActiveWorkspace, useActiveWorkspace, workspacesQuery } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/members")({
   // Not awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient } }) => {
-    const workspace = getActiveWorkspace(queryClient)
+    const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
       void queryClient.prefetchQuery(membersQuery(workspace.id))
