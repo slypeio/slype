@@ -1,7 +1,7 @@
 import type { InferRouterOutputs } from "@orpc/server"
 import { destinationSchema, LINK_NOTES_MAX_LENGTH, slugSchema } from "@wend/core/links"
+import type { AppRouter } from "api/orpc"
 import { z } from "zod"
-import type { AppRouter } from "~/server/rpc/router"
 import { formatCompactCount, formatCount } from "~/web/lib/stats"
 
 type Outputs = InferRouterOutputs<AppRouter>

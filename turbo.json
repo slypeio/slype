@@ -26,11 +26,7 @@
       "dependsOn": ["^check-types"],
       "cache": false
     },
-    "dev:api": {
-      "cache": false,
-      "persistent": true
-    },
-    "dev:web": {
+    "dev": {
       "cache": false,
       "persistent": true
     }

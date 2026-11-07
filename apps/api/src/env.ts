@@ -1,0 +1,48 @@
+import { createEnv } from "@t3-oss/env-core"
+import { z } from "zod"
+import { countryEnv } from "./country-env"
+
+// A comma-separated list. Unset or empty means no entries.
+const list = z
+  .string()
+  .optional()
+  .transform(value =>
+    (value ?? "")
+      .split(",")
+      .map(entry => entry.trim())
+      .filter(Boolean),
+  )
+
+/**
+ * The server's settings, checked once at boot. Only the app's own secrets are required: every
+ * integration is optional, and a missing one turns its feature off rather than stopping the boot.
+ */
+export const env = createEnv({
+  extends: [countryEnv],
+  server: {
+    // Left unconstrained, so an install that names its own stage still boots.
+    NODE_ENV: z.string().default("development"),
+    // The main checkout's port. `devport run` sets another one in a worktree.
+    API_PORT: z.coerce.number().int().positive().default(6771),
+    BETTER_AUTH_SECRET: z.string({
+      error: "BETTER_AUTH_SECRET is not set. Generate one with `openssl rand -base64 32`.",
+    }),
+    BETTER_AUTH_URL: z.url({
+      protocol: /^https?$/,
+      hostname: /^[^.\s][^\s]*$/,
+      error: issue =>
+        issue.input === undefined
+          ? "BETTER_AUTH_URL is not set. Use the address the dashboard is served from."
+          : "BETTER_AUTH_URL must be a full URL, such as https://links.example.com.",
+    }),
+    // Proxy IPs or CIDR ranges. Empty means clients reach the app directly.
+    TRUSTED_PROXIES: list,
+    // Dub API keys, one per Dub workspace, for `bun run import:dub`.
+    DUB_API_KEYS: list,
+  },
+  runtimeEnv: process.env,
+  // Compose passes an unset variable as an empty string, which counts as unset.
+  emptyStringAsUndefined: true,
+})
+
+export const IS_PRODUCTION = env.NODE_ENV === "production"

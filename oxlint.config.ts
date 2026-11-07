@@ -63,9 +63,14 @@ export default defineConfig({
       rules: { "node/no-process-env": "off" },
     },
     {
-      // Only `apps/app` has the `~/*` alias, so shared packages use relative imports.
+      // Only the dashboard has the `~/*` alias, so the packages use relative imports.
       files: ["packages/**"],
       rules: { "no-restricted-imports": "off" },
+    },
+    {
+      // The API uses relative imports too, so the dashboard can type check the router it imports.
+      files: ["apps/api/**"],
+      rules: { "no-restricted-imports": ["error", { paths: [UTILS_FORMATTERS] }] },
     },
   ],
 })
