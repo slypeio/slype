@@ -1,6 +1,6 @@
 import { formatDate, formatNumber, shiftDayKey, ucFirst } from "@dirstack/utils"
 import type { InferRouterOutputs } from "@orpc/server"
-import type { AppRouter } from "~/server/rpc/router"
+import type { AppRouter } from "api/orpc"
 
 export type Stats = InferRouterOutputs<AppRouter>["stats"]["workspace"]
 

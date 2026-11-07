@@ -1,0 +1,71 @@
+# syntax=docker/dockerfile:1
+
+# The image holds the bundled server and the Prisma CLI that runs migrations on boot. It holds no
+# dashboard yet, because `@dirstack/ui` is not on npm. Build it from the repository root with
+# `docker build --file apps/api/Dockerfile .`. See docs/self-hosting.md for how to run it.
+
+ARG BUN_IMAGE=oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a
+
+FROM ${BUN_IMAGE} AS manifests
+WORKDIR /app
+# `bun install --frozen-lockfile` needs the manifest of every workspace in the lockfile.
+COPY package.json bun.lock ./
+COPY apps/api/package.json apps/api/
+COPY apps/app/package.json apps/app/
+COPY packages/core/package.json packages/core/
+COPY packages/database/package.json packages/database/prisma.config.ts packages/database/
+COPY packages/database/prisma packages/database/prisma
+COPY packages/lint-names/package.json packages/lint-names/
+COPY packages/redirect/package.json packages/redirect/
+COPY packages/tsconfig/package.json packages/tsconfig/
+
+FROM manifests AS server
+RUN bun install --frozen-lockfile --production
+COPY apps/api/scripts apps/api/scripts
+COPY apps/api/src apps/api/src
+COPY packages/core/src packages/core/src
+COPY packages/database/src packages/database/src
+COPY packages/redirect/src packages/redirect/src
+RUN bun build apps/api/src/index.ts --target=bun --outfile=dist/server.js
+
+# DB-IP's country database. Its CC BY 4.0 license requires this credit wherever the file travels.
+# A failed download leaves the country of each click empty, so it does not stop the build.
+ENV COUNTRY_DATABASE_PATH=/app/data/country.mmdb
+RUN mkdir data \
+  && echo "IP Geolocation by DB-IP (https://db-ip.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)." > data/NOTICE \
+  && (bun apps/api/scripts/update-country-database.ts || echo "Skipped the country database: the download failed. Rebuild with --no-cache to try again.")
+
+# The server is one bundled file, so the final image needs only what the Prisma CLI needs. The
+# files removed here are the largest ones the migrate commands never load. The CI image test runs
+# `migrate deploy`, `status` and `resolve`, so a Prisma upgrade that needs one of them fails there.
+FROM manifests AS migrations
+RUN bun install --frozen-lockfile --production --filter @wend/database \
+  && rm -rf node_modules/.bun/@electric-sql+pglite@* \
+    node_modules/.bun/@prisma+adapter-pg@* \
+    node_modules/.bun/@prisma+client@* \
+    node_modules/.bun/@typescript+* \
+    node_modules/.bun/prisma@*/node_modules/prisma/build/query_compiler_* \
+    node_modules/.bun/typescript@*
+
+FROM ${BUN_IMAGE}
+# `better-auth` rate limits only under `NODE_ENV=production`. `CHECKPOINT_DISABLE` stops the Prisma
+# CLI from calling Prisma's update check on every boot.
+ENV NODE_ENV=production \
+    API_PORT=6771 \
+    CHECKPOINT_DISABLE=1 \
+    COUNTRY_DATABASE_PATH=/app/data/country.mmdb
+WORKDIR /app
+COPY --from=migrations /app/package.json ./
+COPY --from=migrations /app/node_modules node_modules
+COPY --from=migrations /app/packages/database/node_modules packages/database/node_modules
+COPY --from=migrations /app/packages/database/package.json /app/packages/database/prisma.config.ts packages/database/
+COPY --from=migrations /app/packages/database/prisma packages/database/prisma
+COPY --from=server /app/dist/server.js ./
+COPY --from=server /app/data data
+COPY --chmod=755 apps/api/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+USER bun
+EXPOSE 6771
+# A loopback host always reaches the app, whatever `BETTER_AUTH_URL` says.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${API_PORT}/api/health" || exit 1
+ENTRYPOINT ["docker-entrypoint.sh"]

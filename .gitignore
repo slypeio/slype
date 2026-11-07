@@ -7,4 +7,4 @@ dist
 .DS_Store
 .generated
 *.mmdb
-!apps/app/src/server/testdata/*.mmdb
+!apps/api/src/services/testdata/*.mmdb

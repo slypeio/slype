@@ -1,10 +1,10 @@
 # Only these paths reach the build, so `.env` and other local files can never enter the image.
 *
-!apps/app/docker-entrypoint.sh
+!apps/api/docker-entrypoint.sh
+!apps/api/package.json
+!apps/api/scripts
+!apps/api/src
 !apps/app/package.json
-!apps/app/scripts
-!apps/app/src
-!apps/app/tsconfig.json
 !bun.lock
 !package.json
 !packages
@@ -12,3 +12,4 @@
 **/.generated
 **/node_modules
 **/*.test.ts
+**/*.e2e.ts

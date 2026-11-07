@@ -1,0 +1,412 @@
+// Builds the Docker image and tests it the way a self-hoster runs it: with only `DATABASE_URL` and
+// the app's own secrets, against an empty database. Run it with `bun run test:docker`. It creates
+// its own database on the server in `DATABASE_URL`, and removes everything it creates.
+import { strict as assert } from "node:assert"
+import { connect, type Socket } from "node:net"
+import { $, SQL } from "bun"
+
+const { DATABASE_URL } = Bun.env
+
+const API_PORT = 6771
+const DASHBOARD_HOSTNAME = "dashboard.test"
+const SHORT_HOSTNAME = "short.test"
+const DESTINATION = "https://example.com/from-the-docker-test"
+const BROWSER_USER_AGENT =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36"
+const COUNTRY_DATABASE_PATH = "/app/data/country.mmdb"
+const HEALTHY_TIMEOUT_MS = 90_000
+const STOP_TIMEOUT_MS = 10_000 // The default wait of `docker stop` before it sends SIGKILL.
+
+if (!DATABASE_URL) {
+  throw new Error("DATABASE_URL is not set. Run `cp .env.example .env`, or set the variable.")
+}
+
+const runId = crypto.randomUUID().replaceAll("-", "").slice(0, 12)
+const image = `wend-image-test:${runId}`
+const container = `wend-image-test-${runId}`
+const databaseName = `wend_image_test_${runId}`
+
+const server = new SQL(DATABASE_URL)
+const databaseUrl = new URL(DATABASE_URL)
+databaseUrl.pathname = `/${databaseName}`
+const database = new SQL(databaseUrl.toString())
+
+// The container reaches a Postgres published on this machine through the Docker host.
+const containerDatabaseUrl = new URL(databaseUrl)
+containerDatabaseUrl.hostname = "host.docker.internal"
+
+let baseUrl = ""
+
+function log(message: string) {
+  console.log(`[docker test] ${message}`)
+}
+
+function inspect(format: string) {
+  return $`docker inspect --format ${format} ${container}`.quiet().text()
+}
+
+function execute(command: string[]) {
+  return $`docker exec ${container} ${command}`.quiet().text()
+}
+
+function request(hostname: string, path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers)
+  headers.set("host", hostname)
+
+  return fetch(`${baseUrl}${path}`, {
+    ...init,
+    headers,
+    redirect: "manual",
+    signal: AbortSignal.timeout(5000),
+  })
+}
+
+/** Waits for the image's own health check, and fails at once if the container exits. */
+async function waitUntilHealthy() {
+  const deadline = Date.now() + HEALTHY_TIMEOUT_MS
+
+  while (Date.now() < deadline) {
+    const [state, health] = (await inspect("{{.State.Status}} {{.State.Health.Status}}"))
+      .trim()
+      .split(" ")
+
+    if (state !== "running") {
+      throw new Error(`The container stopped during boot. Its state is ${state}.`)
+    }
+
+    if (health === "healthy") {
+      const port = await $`docker port ${container} ${API_PORT}/tcp`.quiet().text()
+      baseUrl = `http://${port.trim().split("\n")[0]}`
+      return
+    }
+
+    await Bun.sleep(500)
+  }
+
+  throw new Error(`The container was not healthy after ${HEALTHY_TIMEOUT_MS} ms.`)
+}
+
+async function startContainer() {
+  await $`docker run --detach --name ${container} --publish 127.0.0.1::${API_PORT} --add-host host.docker.internal:host-gateway --env DATABASE_URL --env BETTER_AUTH_SECRET --env BETTER_AUTH_URL ${image}`
+    .env({
+      ...Bun.env,
+      DATABASE_URL: containerDatabaseUrl.toString(),
+      BETTER_AUTH_SECRET: crypto.randomUUID(),
+      BETTER_AUTH_URL: `http://${DASHBOARD_HOSTNAME}`,
+    })
+    .quiet()
+
+  await waitUntilHealthy()
+}
+
+async function checkContainerSetup() {
+  const environment = await inspect("{{json .Config.Env}}")
+
+  assert.doesNotMatch(environment, /CLOUDFLARE|STRIPE|GOOGLE/)
+  assert.notEqual((await execute(["id", "-u"])).trim(), "0", "The container runs as root")
+  assert.equal((await execute(["printenv", "NODE_ENV"])).trim(), "production")
+  assert.equal((await execute(["cat", "/proc/1/comm"])).trim(), "bun", "Bun is not PID 1")
+}
+
+/**
+ * A DB-IP outage during the build only leaves the file out, so it must not fail unrelated work. The
+ * `::warning` prefix is a GitHub Actions annotation. A file that exists must load.
+ */
+async function checkCountryDatabase() {
+  const { exitCode } = await $`docker exec ${container} test -s ${COUNTRY_DATABASE_PATH}`
+    .quiet()
+    .nothrow()
+
+  if (exitCode !== 0) {
+    console.log("::warning title=Country database::The build could not download the file.")
+    return
+  }
+
+  const logs = await $`docker logs ${container}`.quiet()
+
+  assert.doesNotMatch(logs.stderr.toString() + logs.stdout.toString(), /No country database/)
+}
+
+function runPrisma(command: string[]) {
+  return $`docker exec --workdir /app/packages/database ${container} bun run prisma ${command}`
+    .quiet()
+    .nothrow()
+}
+
+/** Operators recover with these commands, and only the boot runs `migrate deploy`. */
+async function checkMigrateCommands() {
+  const status = await runPrisma(["migrate", "status"])
+
+  assert.equal(status.exitCode, 0, status.stderr.toString())
+  assert.match(status.stdout.toString(), /Database schema is up to date/)
+
+  const migrations = await execute(["ls", "/app/packages/database/prisma/migrations"])
+  const [migration = ""] = migrations.split("\n")
+
+  // `resolve` refuses a migration that succeeded, and that answer needs a working command.
+  const resolve = await runPrisma(["migrate", "resolve", "--applied", migration])
+
+  assert.match(resolve.stderr.toString() + resolve.stdout.toString(), /P3008/)
+}
+
+async function checkHealthEndpoint() {
+  const response = await request(DASHBOARD_HOSTNAME, "/api/health")
+
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { status: "ok" })
+}
+
+/** The image has no dashboard build, and a request for one must leave the server running. */
+async function checkDashboardRequest() {
+  const response = await request(DASHBOARD_HOSTNAME, "/")
+
+  assert.equal(response.status, 404)
+  await checkHealthEndpoint()
+}
+
+async function signUp() {
+  const response = await request(DASHBOARD_HOSTNAME, "/api/auth/sign-up/email", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: `http://${DASHBOARD_HOSTNAME}` },
+    body: JSON.stringify({
+      name: "Docker Test",
+      email: `${runId}@example.com`,
+      password: crypto.randomUUID(),
+    }),
+  })
+
+  assert.equal(response.status, 200, await response.clone().text())
+
+  return response.headers
+    .getSetCookie()
+    .map(cookie => cookie.split(";")[0])
+    .join("; ")
+}
+
+async function callRpc<Output>(cookie: string, path: string, input: unknown) {
+  const response = await request(DASHBOARD_HOSTNAME, `/api/rpc/${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-csrf-token": "orpc", cookie },
+    body: JSON.stringify({ json: input }),
+  })
+
+  assert.equal(response.status, 200, await response.clone().text())
+
+  const { json } = (await response.json()) as { json: Output }
+
+  return json
+}
+
+/** A real domain proves itself through DNS, which this test cannot do for a test hostname. */
+async function createVerifiedDomain(cookie: string, workspaceId: string) {
+  const { id } = await callRpc<{ id: string }>(cookie, "domains/create", {
+    workspaceId,
+    hostname: SHORT_HOSTNAME,
+  })
+
+  await database`
+    UPDATE "Domain"
+    SET "verificationStatus" = 'verified', "verifiedAt" = now(), "lastCheckedAt" = now()
+    WHERE "id" = ${id}
+  `
+
+  return id
+}
+
+async function createLink(cookie: string) {
+  const workspace = await callRpc<{ id: string }>(cookie, "workspaces/create", {
+    name: "Docker Test",
+    slug: "docker-test",
+  })
+  const domainId = await createVerifiedDomain(cookie, workspace.id)
+  const { key } = await callRpc<{ key: string }>(cookie, "apiKeys/create", {
+    workspaceId: workspace.id,
+    name: "Docker test",
+    scopes: ["links:write"],
+  })
+
+  const response = await request(DASHBOARD_HOSTNAME, `/api/v1/workspaces/${workspace.id}/links`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    body: JSON.stringify({ domainId, slug: "docs", destination: DESTINATION }),
+  })
+
+  assert.equal(response.status, 201, await response.clone().text())
+}
+
+function followLink() {
+  return request(SHORT_HOSTNAME, "/docs", { headers: { "user-agent": BROWSER_USER_AGENT } })
+}
+
+async function checkRedirect() {
+  const response = await followLink()
+
+  assert.equal(response.status, 302)
+  assert.equal(response.headers.get("location"), DESTINATION)
+}
+
+/** `better-auth` limits sign-ins only under `NODE_ENV=production`, so this proves that setting. */
+async function checkSignInRateLimit() {
+  const statuses: number[] = []
+
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const response = await request(DASHBOARD_HOSTNAME, "/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: `http://${DASHBOARD_HOSTNAME}` },
+      body: JSON.stringify({ email: `${runId}@example.com`, password: "wrong-password" }),
+    })
+
+    statuses.push(response.status)
+  }
+
+  assert.ok(statuses.includes(429), `No sign-in was limited: ${statuses.join(", ")}`)
+}
+
+async function countClicks() {
+  const [{ count }] = await database`SELECT count(*)::int AS count FROM "Click"`
+
+  return count as number
+}
+
+/** Follows the link until the server stops answering, and counts the redirects it received. */
+async function followLinkUntilStopped() {
+  let redirects = 0
+
+  try {
+    while (true) {
+      const response = await followLink()
+      assert.equal(response.status, 302)
+      redirects++
+    }
+  } catch (error) {
+    if (error instanceof assert.AssertionError) {
+      throw error
+    }
+  }
+
+  return redirects
+}
+
+/** Opens a connection and writes `text` to it. An empty `text` leaves it silent. */
+function openConnection(text: string) {
+  const { hostname, port } = new URL(baseUrl)
+
+  return new Promise<Socket>((resolve, reject) => {
+    const socket = connect(Number(port), hostname, () => {
+      socket.write(text)
+      resolve(socket)
+    })
+
+    socket.once("error", reject)
+  })
+}
+
+async function stopContainer() {
+  const startedAt = Date.now()
+  await $`docker stop ${container}`.quiet()
+  const stopTime = Date.now() - startedAt
+
+  assert.ok(stopTime < STOP_TIMEOUT_MS, "The server ignored SIGTERM until SIGKILL")
+  assert.equal((await inspect("{{.State.ExitCode}}")).trim(), "0")
+
+  return stopTime
+}
+
+/**
+ * Stops the container during live traffic, with nothing to hold up the shutdown. The flush timer
+ * cannot run in that time, so the last clicks are saved only by the SIGTERM handler.
+ */
+async function checkStopKeepsClicks() {
+  const clicksBefore = await countClicks()
+  const followers = Array.from({ length: 4 }, () => followLinkUntilStopped())
+
+  await Bun.sleep(300)
+
+  const stopTime = await stopContainer()
+  const redirects = (await Promise.all(followers)).reduce((sum, count) => sum + count, 0)
+  const saved = (await countClicks()) - clicksBefore
+
+  log(`docker stop took ${stopTime} ms, ${redirects} redirects, ${saved} clicks saved`)
+
+  assert.ok(redirects > 0, "No redirect was served during the stop test")
+  // A request can be saved after its response is lost, so more rows than redirects is fine.
+  assert.ok(saved >= redirects, `Lost clicks: ${redirects} redirects, ${saved} saved`)
+}
+
+/** Browsers and proxies leave connections open, and none of these may outlast the shutdown. */
+async function checkStopWithOpenConnections() {
+  const connections = await Promise.all([
+    openConnection(""),
+    openConnection(`GET /api/health HTTP/1.1\r\nHost: ${DASHBOARD_HOSTNAME}\r\n\r\n`),
+    openConnection("GET /api/health HTTP/1.1\r\nHost: "),
+  ])
+
+  try {
+    const stopTime = await stopContainer()
+
+    log(`docker stop took ${stopTime} ms with open connections`)
+  } finally {
+    for (const connection of connections) {
+      connection.destroy()
+    }
+  }
+}
+
+/** A second boot finds every migration applied, and the data survives. */
+async function checkRestart() {
+  await $`docker start ${container}`.quiet()
+  await waitUntilHealthy()
+  await checkRedirect()
+}
+
+async function runChecks() {
+  log(`building ${image}`)
+  await $`docker build --file apps/api/Dockerfile --tag ${image} .`.cwd(
+    new URL("../../..", import.meta.url).pathname,
+  )
+
+  await server.unsafe(`CREATE DATABASE "${databaseName}"`)
+
+  log("starting the container against an empty database")
+  await startContainer()
+  await checkContainerSetup()
+  await checkCountryDatabase()
+  await checkMigrateCommands()
+  await checkHealthEndpoint()
+  await checkDashboardRequest()
+
+  log("signing up, creating a link and following its redirect")
+  const cookie = await signUp()
+  await createLink(cookie)
+  await checkRedirect()
+  await checkSignInRateLimit()
+
+  log("stopping the container during live traffic")
+  await checkStopKeepsClicks()
+
+  log("restarting the container")
+  await checkRestart()
+
+  log("stopping the container with open connections")
+  await checkStopWithOpenConnections()
+}
+
+async function removeEverything() {
+  await $`docker rm --force ${container}`.quiet().nothrow()
+  await $`docker image rm --force ${image}`.quiet().nothrow()
+  await database.close()
+  await server.unsafe(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`)
+  await server.close()
+}
+
+try {
+  await runChecks()
+  log("passed")
+} catch (error) {
+  console.error(error)
+  console.error("Container logs:")
+  await $`docker logs ${container}`.nothrow()
+  process.exitCode = 1
+} finally {
+  await removeEverything()
+}

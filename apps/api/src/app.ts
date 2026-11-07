@@ -1,0 +1,128 @@
+import { OpenAPIHandler } from "@orpc/openapi/fetch"
+import { onError, ORPCError } from "@orpc/server"
+import { RPCHandler } from "@orpc/server/fetch"
+import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
+import { Hono } from "hono"
+import { appRouter, restRouter } from "./orpc/index"
+import type { Context } from "./orpc/procedures"
+import { handleTlsCheck, TLS_CHECK_PATH } from "./services/domains/tls-check"
+import { type FaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./services/favicons"
+
+// A refusal is an answer, so only unexpected failures reach the log.
+function logUnexpectedError(error: unknown) {
+  if (!(error instanceof ORPCError) || error.status >= 500) {
+    console.error(error)
+  }
+}
+
+interface RequestServer {
+  timeout?(request: Request, seconds: number): void
+}
+
+interface AppServices extends Omit<Context, "headers" | "keepRequestOpen"> {
+  favicons: FaviconService
+}
+
+// An upstream file is untrusted, so nothing in it may run if someone opens this URL directly.
+const FAVICON_HEADERS = {
+  "content-security-policy": "default-src 'none'; sandbox",
+  "x-content-type-options": "nosniff",
+}
+
+export function createApp({ db, auth, linkLookup, domains, dubFetch, favicons }: AppServices) {
+  const app = new Hono<{ Bindings: RequestServer }>()
+
+  const rpcHandler = new RPCHandler(appRouter, {
+    plugins: [new SimpleCsrfProtectionHandlerPlugin()],
+    interceptors: [onError(logUnexpectedError)],
+  })
+  const restHandler = new OpenAPIHandler(restRouter, {
+    interceptors: [onError(logUnexpectedError)],
+  })
+
+  // Liveness only: the process is up and serving. It checks no dependency.
+  app.get("/api/health", context => {
+    return context.json({ status: "ok" })
+  })
+
+  app.get(TLS_CHECK_PATH, context => handleTlsCheck(db, context.req.query("domain")))
+
+  app.on(["GET", "POST"], "/api/auth/*", context => auth.handler(context.req.raw))
+
+  // The dashboard's `<img>` tags load this, so the session cookie is the only credential.
+  app.get("/api/favicon", async context => {
+    const session = await auth.api.getSession({
+      headers: context.req.raw.headers,
+      query: { disableRefresh: true },
+    })
+
+    if (!session) {
+      return context.body(null, 401, { "cache-control": "no-store" })
+    }
+
+    const favicon = await favicons.findFavicon(context.req.query("hostname") ?? "")
+
+    if (favicon === "busy") {
+      return context.body(null, 503, { "cache-control": "no-store" })
+    }
+
+    if (!favicon) {
+      return context.body(null, 404, {
+        "cache-control": `private, max-age=${MISS_TTL_MS / 1000}`,
+      })
+    }
+
+    return context.body(favicon.body, 200, {
+      ...FAVICON_HEADERS,
+      "content-type": favicon.contentType,
+      "cache-control": `private, max-age=${ICON_TTL_MS / 1000}`,
+    })
+  })
+
+  app.all("/api/rpc/*", async context => {
+    const { matched, response } = await rpcHandler.handle(context.req.raw, {
+      prefix: "/api/rpc",
+      context: {
+        db,
+        auth,
+        linkLookup,
+        domains,
+        dubFetch,
+        keepRequestOpen: () => context.env?.timeout?.(context.req.raw, 0),
+        headers: context.req.raw.headers,
+      },
+    })
+
+    return matched ? response : context.notFound()
+  })
+
+  app.all("/api/v1/*", async context => {
+    // This API has no CSRF check, so a browser's cookie must not sign a request in.
+    const headers = new Headers(context.req.raw.headers)
+    headers.delete("cookie")
+
+    const { matched, response } = await restHandler.handle(context.req.raw, {
+      prefix: "/api/v1",
+      context: {
+        db,
+        auth,
+        linkLookup,
+        domains,
+        dubFetch,
+        keepRequestOpen: () => context.env?.timeout?.(context.req.raw, 0),
+        headers,
+        apiKeyOnly: true,
+      },
+    })
+
+    if (matched) {
+      return response
+    }
+
+    const error = new ORPCError("NOT_FOUND", { message: "That API path does not exist." })
+
+    return context.json(error.toJSON(), 404)
+  })
+
+  return app
+}
