@@ -25,14 +25,13 @@ interface Stats {
   from: string
   to: string
   timeline: { date: string; clicks: number }[]
-  links: { id: string; hostname: string; slug: string; clicks: number }[]
+  links: { id: string; hostname: string; slug: string; destination: string; clicks: number }[]
   countries: Breakdown[]
   devices: Breakdown[]
   browsers: Breakdown[]
   referrers: Breakdown[]
   link?: {
     slug: string
-    title: string | null
     destination: string
     domainId: string
     hostname: string
@@ -136,7 +135,6 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
 
       expect(stats.link).toEqual({
         slug: link.slug,
-        title: null,
         destination: "https://acme.com/launch",
         domainId: domain.id,
         hostname: domain.hostname,
@@ -252,8 +250,20 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const { links } = await getStats("workspace", { workspaceId }, cookie)
 
       expect(links).toEqual([
-        { id: busyLink.id, hostname: domain.hostname, slug: busyLink.slug, clicks: 2 },
-        { id: quietLink.id, hostname: domain.hostname, slug: quietLink.slug, clicks: 1 },
+        {
+          id: busyLink.id,
+          hostname: domain.hostname,
+          slug: busyLink.slug,
+          destination: busyLink.destination,
+          clicks: 2,
+        },
+        {
+          id: quietLink.id,
+          hostname: domain.hostname,
+          slug: quietLink.slug,
+          destination: quietLink.destination,
+          clicks: 1,
+        },
       ])
     })
 

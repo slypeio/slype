@@ -151,8 +151,10 @@ async function getBreakdown(
 }
 
 async function getTopLinks(db: PrismaClient, scope: ClickScope, range: DayRange) {
-  const rows = await db.$queryRaw<{ id: string; hostname: string; slug: string; clicks: bigint }[]>`
-    SELECT link."id", domain."hostname"::text, link."slug"::text, count(*) AS clicks
+  const rows = await db.$queryRaw<
+    { id: string; hostname: string; slug: string; destination: string; clicks: bigint }[]
+  >`
+    SELECT link."id", domain."hostname"::text, link."slug"::text, link."destination", count(*) AS clicks
     FROM (${selectClicks(scope, range)}) AS scoped
     JOIN "Link" link ON link."id" = scoped."linkId"
     JOIN "Domain" domain ON domain."id" = link."domainId"
@@ -218,7 +220,6 @@ const link = authedProcedure
         id: true,
         importedClicks: true,
         slug: true,
-        title: true,
         destination: true,
         domainId: true,
         domain: { select: { hostname: true } },
@@ -236,7 +237,6 @@ const link = authedProcedure
       ...stats,
       link: {
         slug: found.slug,
-        title: found.title,
         destination: found.destination,
         domainId: found.domainId,
         hostname: found.domain.hostname,

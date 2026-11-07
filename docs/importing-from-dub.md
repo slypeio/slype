@@ -10,7 +10,7 @@ Each Dub API key belongs to one workspace, so you need one key per workspace. Cr
 |---|---|
 | Workspace name and slug | A workspace, with you as its owner |
 | Domain | A `pending` domain with its not found URL |
-| Link | A link with its slug, destination, title, comments and created date |
+| Link | A link with its slug, destination, comments and created date |
 | Lifetime link clicks | `Link.importedClicks` |
 | Tag | A tag, without its color |
 | `_root` row | `Domain.importedClicks`, and the root URL if Dub returns one |

@@ -61,7 +61,7 @@ Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before bu
 - `Workspace`: name, slug, plan
 - `Membership`: user, workspace, role (owner, admin or member)
 - `Domain`: workspace, hostname, verification status, verified time, last check time, failed check count, root URL, 404 URL, `shared` flag, `importedClicks`
-- `Link`: workspace, domain, slug, destination, title, notes, status (`active`, `archived` or `blocked`), `importedClicks`
+- `Link`: workspace, domain, slug, destination, notes, status (`active`, `archived` or `blocked`), `importedClicks`
 - `Tag` and `LinkTag`: tags belong to a workspace
 - `ApiKey`: hashed key, scopes, optional domain limit, the user who created it
 - `Click`: optional link, domain, time, country, device, browser, referrer, bot flag
@@ -129,6 +129,10 @@ An invite never matches on email. Sign-up verifies no address, so anyone could r
 1. Validate the link. In cloud, scan the destination with Google Web Risk. Self-hosters can add their own key, and scanning is off by default.
 2. Save the link and an `Outbox` row in one transaction.
 3. A job copies the change to KV and retries on failure.
+
+### Site icons
+
+The dashboard shows each destination's and referrer's icon. The server fetches the site's own `/favicon.ico` and serves it to signed-in users from `/api/favicon`, so a destination's hostname never reaches a third party. Every hop is checked against private addresses and pinned to the checked address. A site with no icon shows its first letter.
 
 ## Failure handling
 

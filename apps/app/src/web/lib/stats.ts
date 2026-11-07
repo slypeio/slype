@@ -54,8 +54,22 @@ export function formatCount(value: number) {
   return formatNumber(value)
 }
 
+/** A count at a glance, to one decimal: "950", "12.3K", "1.2M". */
 export function formatCompactCount(value: number) {
-  return formatNumber(value, { notation: "compact" })
+  return formatNumber(value, { notation: "compact", maximumFractionDigits: 1 })
+}
+
+/** One row's part of the range's clicks. A part too small to round to a tenth still shows as one. */
+export function formatShare(clicks: number, total: number) {
+  if (total <= 0) {
+    return ""
+  }
+
+  const share = clicks / total
+
+  return share > 0 && share < 0.001
+    ? "<0.1%"
+    : formatNumber(share, { style: "percent", maximumFractionDigits: 1 })
 }
 
 export function formatChartDay(date: Date) {
@@ -78,14 +92,7 @@ export function getChartLabel({ clicks, from, to }: Pick<Stats, "clicks" | "from
 export function getChartNote({ importedClicks }: StatsTotals) {
   const base = "Bots are left out, and days are UTC."
 
-  if (importedClicks === 0) {
-    return base
-  }
-
-  const imported =
-    importedClicks === 1 ? "1 imported click" : `${formatCount(importedClicks)} imported clicks`
-
-  return `The lifetime total includes ${imported}. Imports have no dates, so the chart never shows them. ${base}`
+  return importedClicks === 0 ? base : `Imports have no dates, so the chart skips them. ${base}`
 }
 
 /** The message that replaces the chart when the range holds no clicks, or nothing when it has some. */
@@ -144,4 +151,9 @@ export function getBrowserName(browser: string | null) {
 
 export function getReferrerName(referrer: string | null) {
   return referrer ?? "Direct"
+}
+
+/** The line under the lifetime total. The lifetime total counts imports, so it names them. */
+export function getLifetimeHint({ importedClicks }: Pick<Stats, "importedClicks">) {
+  return importedClicks > 0 ? `${formatCount(importedClicks)} imported` : "All time"
 }

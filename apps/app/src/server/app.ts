@@ -4,6 +4,7 @@ import { RPCHandler } from "@orpc/server/fetch"
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
 import { Hono } from "hono"
 import { handleTlsCheck, TLS_CHECK_PATH } from "~/server/domains/tls-check"
+import { type FaviconService, ICON_TTL_MS, MISS_TTL_MS } from "~/server/favicons"
 import type { Context } from "~/server/rpc/procedures"
 import { appRouter, restRouter } from "~/server/rpc/router"
 
@@ -18,13 +19,17 @@ interface RequestServer {
   timeout?(request: Request, seconds: number): void
 }
 
-export function createApp({
-  db,
-  auth,
-  linkLookup,
-  domains,
-  dubFetch,
-}: Omit<Context, "headers" | "keepRequestOpen">) {
+interface AppServices extends Omit<Context, "headers" | "keepRequestOpen"> {
+  favicons: FaviconService
+}
+
+// An upstream file is untrusted, so nothing in it may run if someone opens this URL directly.
+const FAVICON_HEADERS = {
+  "content-security-policy": "default-src 'none'; sandbox",
+  "x-content-type-options": "nosniff",
+}
+
+export function createApp({ db, auth, linkLookup, domains, dubFetch, favicons }: AppServices) {
   const app = new Hono<{ Bindings: RequestServer }>()
 
   const rpcHandler = new RPCHandler(appRouter, {
@@ -43,6 +48,36 @@ export function createApp({
   app.get(TLS_CHECK_PATH, context => handleTlsCheck(db, context.req.query("domain")))
 
   app.on(["GET", "POST"], "/api/auth/*", context => auth.handler(context.req.raw))
+
+  // The dashboard's `<img>` tags load this, so the session cookie is the only credential.
+  app.get("/api/favicon", async context => {
+    const session = await auth.api.getSession({
+      headers: context.req.raw.headers,
+      query: { disableRefresh: true },
+    })
+
+    if (!session) {
+      return context.body(null, 401, { "cache-control": "no-store" })
+    }
+
+    const favicon = await favicons.getFavicon(context.req.query("hostname") ?? "")
+
+    if (favicon === "busy") {
+      return context.body(null, 503, { "cache-control": "no-store" })
+    }
+
+    if (!favicon) {
+      return context.body(null, 404, {
+        "cache-control": `private, max-age=${MISS_TTL_MS / 1000}`,
+      })
+    }
+
+    return context.body(favicon.body, 200, {
+      ...FAVICON_HEADERS,
+      "content-type": favicon.contentType,
+      "cache-control": `private, max-age=${ICON_TTL_MS / 1000}`,
+    })
+  })
 
   app.all("/api/rpc/*", async context => {
     const { matched, response } = await rpcHandler.handle(context.req.raw, {

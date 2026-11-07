@@ -1,10 +1,12 @@
 import { describe, expect, it } from "bun:test"
 import {
+  DEFAULT_WIDEST_CLICKS,
   type DomainItem,
   editLinkFormSchema,
   formatClicks,
   formatLinkCount,
   getDefaultDomainId,
+  getDestinationLabel,
   getDomainOptions,
   getKnownFilters,
   getKnownTagIds,
@@ -15,6 +17,7 @@ import {
   getLinkUpdateInput,
   getNewLinkInput,
   getShortUrl,
+  getWidestClicks,
   hasLinkFilters,
   isDomainPending,
   type LinkFormValues,
@@ -33,7 +36,6 @@ const link = {
   hostname: "go.acme.com",
   slug: "launch",
   destination: "https://acme.com/",
-  title: null,
   notes: "For the newsletter",
   status: "active",
   isSharedDomain: false,
@@ -44,7 +46,6 @@ const values: LinkFormValues = {
   domainId: OTHER_ID,
   slug: "",
   destination: "https://acme.com/",
-  title: "",
   notes: "",
   tagIds: [],
 }
@@ -259,14 +260,13 @@ describe("getNewLinkInput", () => {
   })
 
   it("should turn blank text into null", () => {
-    const input = getNewLinkInput({ ...values, title: "  ", notes: "" })
+    const input = getNewLinkInput({ ...values, notes: "  " })
 
-    expect(input.title).toBeNull()
     expect(input.notes).toBeNull()
   })
 
   it("should trim text", () => {
-    expect(getNewLinkInput({ ...values, title: " Launch " }).title).toBe("Launch")
+    expect(getNewLinkInput({ ...values, notes: " Launch " }).notes).toBe("Launch")
   })
 })
 
@@ -276,7 +276,6 @@ describe("getLinkFormValues and getLinkUpdateInput", () => {
       domainId: OTHER_ID,
       slug: "launch",
       destination: "https://acme.com/",
-      title: "",
       notes: "For the newsletter",
       tagIds: [OTHER_ID],
     })
@@ -296,5 +295,50 @@ describe("getLinkFormValues and getLinkUpdateInput", () => {
     const input = getLinkUpdateInput(link, { ...getLinkFormValues(link), notes: "" })
 
     expect(input.notes).toBeNull()
+  })
+})
+
+describe("getDestinationLabel", () => {
+  it("should drop the scheme, the query and the fragment", () => {
+    expect(getDestinationLabel("https://acme.com/launch?ref=1#top")).toBe("acme.com/launch")
+    expect(getDestinationLabel("http://acme.com/launch")).toBe("acme.com/launch")
+  })
+
+  it("should drop a leading www", () => {
+    expect(getDestinationLabel("https://www.acme.com/launch")).toBe("acme.com/launch")
+  })
+
+  it("should drop the slash of a bare site", () => {
+    expect(getDestinationLabel("https://acme.com/")).toBe("acme.com")
+  })
+
+  it("should keep a port", () => {
+    expect(getDestinationLabel("https://acme.com:8443/a")).toBe("acme.com:8443/a")
+  })
+
+  it("should return a value that is not a URL as it is", () => {
+    expect(getDestinationLabel("not a url")).toBe("not a url")
+  })
+})
+
+describe("getWidestClicks", () => {
+  it("should use the longest compact count on the list", () => {
+    expect(getWidestClicks([{ clicks: 3 }, { clicks: 123_456 }, { clicks: 618 }])).toBe("123.5K")
+  })
+
+  it("should hold the default for a list of short counts", () => {
+    expect(getWidestClicks([{ clicks: 3 }, { clicks: 12_345 }])).toBe(DEFAULT_WIDEST_CLICKS)
+  })
+
+  it("should hold the default for an empty list", () => {
+    expect(getWidestClicks([])).toBe(DEFAULT_WIDEST_CLICKS)
+  })
+
+  it("should never get shorter than the current width", () => {
+    expect(getWidestClicks([{ clicks: 3 }], "123.5K")).toBe("123.5K")
+  })
+
+  it("should grow when a longer count arrives", () => {
+    expect(getWidestClicks([{ clicks: 123_456_789 }], "12.3K")).toBe("123.5M")
   })
 })

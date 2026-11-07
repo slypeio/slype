@@ -6,6 +6,7 @@ import { createAuth } from "~/server/auth"
 import { createFetch } from "~/server/client-ip"
 import { caddyDomainSetup } from "~/server/domains/caddy-setup"
 import type { DomainServices } from "~/server/domains/verification"
+import { createFaviconService } from "~/server/favicons"
 import { createFakeDub } from "~/server/importers/dub/test-dub"
 
 const BASE_URL = "http://localhost:6773"
@@ -87,7 +88,18 @@ export async function createTestApp({
     dashboardHostname: "app.wend.example",
   }
   const dub = createFakeDub()
-  const app = createApp({ db: database.db, auth, linkLookup, domains, dubFetch: dub.fetch })
+  const favicons = createFaviconService({
+    resolve: async () => ["93.184.216.34"],
+    request: async () => new Response(Uint8Array.of(0, 0, 1, 0, 1)),
+  })
+  const app = createApp({
+    db: database.db,
+    auth,
+    linkLookup,
+    domains,
+    dubFetch: dub.fetch,
+    favicons,
+  })
   const handleRedirect = createRedirectHandler({ linkLookup, clickStorage: { record() {} } })
   const serverFetch = createFetch(app, trustedProxies)
 
