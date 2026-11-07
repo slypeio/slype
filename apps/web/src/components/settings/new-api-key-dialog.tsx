@@ -19,6 +19,7 @@ import { submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { getDomainsQuery } from "~/lib/domain-queries"
+import { getDomainOptions } from "~/lib/links"
 import { useActiveWorkspace } from "~/lib/workspaces"
 
 const ALL_DOMAINS = "all"
@@ -151,10 +152,7 @@ function NewApiKeyFlow({ revealedKey, onCreated }: NewApiKeyFlowProps) {
             {field => (
               <field.SelectField
                 label="Domains"
-                items={{
-                  [ALL_DOMAINS]: "All domains",
-                  ...Object.fromEntries(domains.map(({ id, hostname }) => [id, hostname])),
-                }}
+                items={{ [ALL_DOMAINS]: "All domains", ...getDomainOptions(domains) }}
               />
             )}
           </form.AppField>

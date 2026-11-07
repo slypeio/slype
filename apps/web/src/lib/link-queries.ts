@@ -40,10 +40,6 @@ export function tagsQuery(workspaceId: string) {
   return orpc.tags.list.queryOptions({ input: { workspaceId } })
 }
 
-export function domainsQuery(workspaceId: string) {
-  return orpc.domains.list.queryOptions({ input: { workspaceId } })
-}
-
 /** A link write changes rows and tag counts, and a tag write changes the tags on rows. */
 function invalidateLinksAndTags(queryClient: QueryClient) {
   return Promise.all([

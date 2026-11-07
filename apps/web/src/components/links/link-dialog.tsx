@@ -19,12 +19,12 @@ import { tagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/lib/link-q
 import {
   type DomainItem,
   editLinkFormSchema,
+  findLinkStatusNote,
   getDefaultDomainId,
   getDomainOptions,
   getKnownTagIds,
   getLinkFormValues,
   getLinkLimits,
-  findLinkStatusNote,
   getLinkUpdateInput,
   getNewLinkInput,
   isDomainPending,
@@ -40,11 +40,6 @@ interface LinkFormProps {
   /** The domain the list is filtered to, which a new link starts on. */
   filteredDomainId?: string
   onClose: () => void
-}
-
-interface LinkDialogProps extends Omit<LinkFormProps, "link"> {
-  /** What the dialog is open for. An object with no link is a new link, and null closes it. */
-  target: { link?: LinkItem } | null
 }
 
 /** The fields of a new or existing link. The form is a child of the popup, so it opens fresh. */
@@ -179,6 +174,11 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
       </DialogFooter>
     </Form>
   )
+}
+
+interface LinkDialogProps extends Omit<LinkFormProps, "link"> {
+  /** What the dialog is open for. An object with no link is a new link, and null closes it. */
+  target: { link?: LinkItem } | null
 }
 
 /** New link and Edit link. A phone shows this as a bottom sheet. */
