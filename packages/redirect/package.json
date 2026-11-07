@@ -13,11 +13,11 @@
   },
   "dependencies": {
     "@wend/database": "workspace:*",
-    "isbot": "5.2.2",
-    "ua-parser-js": "2.0.10"
+    "isbot": "^5.2.2",
+    "ua-parser-js": "^2.0.10"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.3",
+    "@types/bun": "^1.4.4",
     "@wend/tsconfig": "workspace:*",
     "typescript": "^7.0.2"
   }
