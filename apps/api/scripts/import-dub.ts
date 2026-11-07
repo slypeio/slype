@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util"
+import { sumBy } from "@dirstack/utils"
 import { db } from "@wend/database"
 import { env } from "../src/env"
 import {
@@ -6,7 +7,7 @@ import {
   type DubSnapshot,
   parseDubApiKeys,
 } from "../src/services/importers/dub/client"
-import type { ImportReport } from "../src/services/importers/dub/plan"
+import { type ImportReport, ROOT_KEY } from "../src/services/importers/dub/plan"
 import { previewDubImport } from "../src/services/importers/dub/run"
 
 const { values } = parseArgs({ options: { workspace: { type: "string" } } })
@@ -17,10 +18,6 @@ if (env.DUB_API_KEYS.length === 0) {
 
 if (values.workspace && env.DUB_API_KEYS.length > 1) {
   throw new Error("--workspace compares one Dub workspace, so pass a single key.")
-}
-
-function sum(numbers: number[]) {
-  return numbers.reduce((total, value) => total + value, 0)
 }
 
 function printProblems(title: string, problems: { shortLink: string; reason: string }[]) {
@@ -74,7 +71,7 @@ function getSlugsReusedAcrossDomains(snapshots: DubSnapshot[], reports: ImportRe
   const domainsBySlug = new Map<string, Set<string>>()
 
   for (const link of snapshots.flatMap(snapshot => snapshot.links)) {
-    if (hostnames.has(link.domain) && link.key !== "_root") {
+    if (hostnames.has(link.domain) && link.key !== ROOT_KEY) {
       const slug = link.key.toLowerCase()
 
       domainsBySlug.set(slug, (domainsBySlug.get(slug) ?? new Set()).add(link.domain))
@@ -117,17 +114,17 @@ const skipped = reports.flatMap(report => report.skippedDomains)
 const rootRows = domains.filter(domain => domain.rootClicks !== null).length
 
 console.log("\nTotal")
-console.log(`  Rows from Dub: ${sum(reports.map(report => report.dubRows))}`)
+console.log(`  Rows from Dub: ${sumBy(reports, report => report.dubRows)}`)
 console.log(`  Domains to import: ${domains.length}`)
-console.log(`  Active links: ${sum(domains.map(domain => domain.activeLinks))}`)
-console.log(`  Archived links: ${sum(domains.map(domain => domain.archivedLinks))}`)
+console.log(`  Active links: ${sumBy(domains, domain => domain.activeLinks)}`)
+console.log(`  Archived links: ${sumBy(domains, domain => domain.archivedLinks)}`)
 console.log(`  Root rows, stored on the domain: ${rootRows}`)
-console.log(`  Rows skipped with their domain: ${sum(skipped.map(domain => domain.links))}`)
-console.log(`  Link clicks: ${sum(domains.map(domain => domain.linkClicks))}`)
-console.log(`  Root clicks: ${sum(domains.map(domain => domain.rootClicks ?? 0))}`)
-console.log(`  Clicks skipped with their domain: ${sum(skipped.map(domain => domain.clicks))}`)
-console.log(`  Collisions: ${sum(reports.map(report => report.collisions.length))}`)
-console.log(`  Invalid: ${sum(reports.map(report => report.invalid.length))}`)
+console.log(`  Rows skipped with their domain: ${sumBy(skipped, domain => domain.links)}`)
+console.log(`  Link clicks: ${sumBy(domains, domain => domain.linkClicks)}`)
+console.log(`  Root clicks: ${sumBy(domains, domain => domain.rootClicks ?? 0)}`)
+console.log(`  Clicks skipped with their domain: ${sumBy(skipped, domain => domain.clicks)}`)
+console.log(`  Collisions: ${sumBy(reports, report => report.collisions.length)}`)
+console.log(`  Invalid: ${sumBy(reports, report => report.invalid.length)}`)
 console.log(`  Slugs reused across domains: ${getSlugsReusedAcrossDomains(snapshots, reports)}`)
 console.log(
   `  Domains with no root URL from Dub: ${reports.flatMap(report => report.domainsWithoutRootUrl).join(", ") || "none"}`,

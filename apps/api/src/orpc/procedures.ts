@@ -11,7 +11,7 @@ import {
 import type { PostgresLinkLookup } from "@wend/redirect/postgres"
 import { z } from "zod"
 import { hashApiKey } from "../lib/api-keys"
-import type { Auth } from "../lib/auth"
+import { type Auth, findSession } from "../lib/auth"
 import type { DomainServices } from "../services/domains/verification"
 import type { DubFetch } from "../services/importers/dub/client"
 
@@ -61,11 +61,7 @@ const publicProcedure = os.$context<Context>()
 
 /** A procedure that answers 401 unless the caller has a valid session. */
 export const authedProcedure = publicProcedure.use(async ({ context, next }) => {
-  // A refresh here would extend the session row without sending the browser a renewed cookie.
-  const session = await context.auth.api.getSession({
-    headers: context.headers,
-    query: { disableRefresh: true },
-  })
+  const session = await findSession(context.auth, context.headers)
 
   if (!session) {
     throw new ORPCError("UNAUTHORIZED", { message: "Sign in to continue." })
@@ -100,7 +96,7 @@ async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promis
     })
   }
 
-  const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
+  const session = await findSession(auth, headers)
 
   if (!session) {
     throw new ORPCError("UNAUTHORIZED", { message: "Sign in or send an API key to continue." })

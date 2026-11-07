@@ -137,7 +137,7 @@ const create = authedProcedure
 
     // Only a claim that never proved ownership can be taken over. A pending domain that was verified
     // once belongs to a real owner who lost a DNS record, and it holds their links and clicks.
-    if (existing && existing.verifiedAt !== null) {
+    if (existing.verifiedAt !== null) {
       throw new ORPCError("CONFLICT", {
         message: "That domain belongs to another workspace, which must delete it first.",
       })

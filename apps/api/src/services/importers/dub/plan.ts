@@ -1,3 +1,4 @@
+import { sumBy } from "@dirstack/utils"
 import { destinationSchema, slugSchema, tagNameSchema } from "@wend/core/links"
 import { z } from "zod"
 import { parseHostname } from "../../../lib/hostname"
@@ -6,7 +7,7 @@ import { notesSchema } from "../../../orpc/routers/links"
 import type { DubLink, DubSnapshot } from "./client"
 
 // Dub keeps a domain's root URL and its click total on a link with this key.
-const ROOT_KEY = "_root"
+export const ROOT_KEY = "_root"
 
 const MAX_TAGS_PER_LINK = 50
 
@@ -272,7 +273,7 @@ export function planImport(options: PlanOptions): ImportPlan {
       hostname,
       reason: "The Dub workspace does not own this domain.",
       links: links.length,
-      clicks: links.reduce((total, link) => total + link.clicks, 0),
+      clicks: sumBy(links, link => link.clicks),
     })
   }
 
@@ -291,7 +292,7 @@ export function planImport(options: PlanOptions): ImportPlan {
         hostname: dubDomain.slug,
         reason: block ?? "",
         links: rows.length,
-        clicks: rows.reduce((total, link) => total + link.clicks, 0),
+        clicks: sumBy(rows, link => link.clicks),
       })
       continue
     }

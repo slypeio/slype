@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server"
 import { newWorkspaceSchema, workspaceNameSchema } from "@wend/core/workspace"
 import type { PrismaClient } from "@wend/database/client"
+import type { z } from "zod"
 import { authedProcedure, isUniqueConflict, requireRole, workspaceInput } from "../procedures"
 
 interface WorkspaceCreator {
@@ -9,15 +10,10 @@ interface WorkspaceCreator {
   user: { id: string }
 }
 
-interface WorkspaceInput {
-  name: string
-  slug: string
-}
-
 /** Creates a workspace with the caller as its owner, and switches their session to it. */
 export async function createOwnedWorkspace(
   { db, session, user }: WorkspaceCreator,
-  input: WorkspaceInput,
+  input: z.infer<typeof newWorkspaceSchema>,
 ) {
   try {
     // One nested write, so a workspace never exists without its owner.

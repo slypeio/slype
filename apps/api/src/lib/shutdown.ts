@@ -1,10 +1,3 @@
-interface ShutdownOptions {
-  server: { stop(closeActiveConnections?: boolean): Promise<void> }
-  backgroundTasks: { settle(): Promise<void> }
-  clickStorage: { close(): Promise<void> }
-  gracePeriodMs?: number
-}
-
 // `docker stop` sends SIGKILL after 10 seconds, and saving the clicks must finish before that.
 const DEFAULT_GRACE_PERIOD_MS = 5000
 
@@ -27,6 +20,13 @@ export function createBackgroundTasks() {
   }
 
   return { waitUntil, settle }
+}
+
+interface ShutdownOptions {
+  server: { stop(closeActiveConnections?: boolean): Promise<void> }
+  backgroundTasks: { settle(): Promise<void> }
+  clickStorage: { close(): Promise<void> }
+  gracePeriodMs?: number
 }
 
 /**
