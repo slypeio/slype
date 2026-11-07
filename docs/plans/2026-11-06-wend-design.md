@@ -73,7 +73,7 @@ Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before bu
 - `AbuseReport`: cloud report form only
 - `Outbox`: pending changes to copy to KV
 
-`better-auth` owns the user, session, account and verification tables. Sign-up uses email and password with no verification step, so a self-hosted instance needs no email provider. `Session` adds `activeWorkspaceId`, the workspace that browser last switched to. Its `ipAddress` column exists because `better-auth` writes to it, and a hook keeps it null.
+`better-auth` owns the user, session, account and verification tables. Sign-up uses email and password with no verification step, so a self-hosted instance needs no email provider. Sign-up is open on every instance from the first day, by design: anyone who reaches the dashboard can create an account and its own workspaces. `Session` adds `activeWorkspaceId`, the workspace that browser last switched to. Its `ipAddress` column exists because `better-auth` writes to it, and a hook keeps it null.
 
 `Link` has its own workspace, because a shared domain holds links from many workspaces. `Domain.workspaceId` is null only on a shared domain, and a database check enforces that. `importedClicks` holds lifetime totals from another service: link clicks on `Link` and root clicks on `Domain`.
 
