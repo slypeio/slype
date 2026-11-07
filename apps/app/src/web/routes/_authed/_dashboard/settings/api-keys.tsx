@@ -11,20 +11,21 @@ import { hasRole } from "~/shared/members"
 import { ConfirmDialog } from "~/web/components/confirm-dialog"
 import { HintBadge } from "~/web/components/hint-badge"
 import { KeyIcon, PlusIcon } from "~/web/components/icons"
-import { ListRowText, ListSkeleton, ListTile, listRowClasses } from "~/web/components/list-row"
+import { ListRowText, ListSkeleton, ListTile } from "~/web/components/list-row"
 import { NewApiKeyDialog } from "~/web/components/settings/new-api-key-dialog"
 import { ZonedTime } from "~/web/components/zoned-time"
 import { orpc } from "~/web/lib/api"
 import { getApiKeysQuery } from "~/web/lib/api-key-queries"
 import { getDomainsQuery } from "~/web/lib/domain-queries"
 import { getKeyLimitLabel } from "~/web/lib/domains"
-import { getActiveWorkspace, useActiveWorkspace } from "~/web/lib/workspaces"
+import { listRowClasses } from "~/web/lib/list-row"
+import { findActiveWorkspace, useActiveWorkspace } from "~/web/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/api-keys")({
   // Not awaited, so a click navigates at once and the page reads the warm cache. A plain member
   // has no access, and a refused prefetch would reload the workspace list for nothing.
   loader: ({ context: { queryClient } }) => {
-    const workspace = getActiveWorkspace(queryClient)
+    const workspace = findActiveWorkspace(queryClient)
 
     if (workspace && hasRole(workspace.role, "admin")) {
       void queryClient.prefetchQuery(getApiKeysQuery(workspace.id))

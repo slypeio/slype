@@ -77,7 +77,7 @@ function waitForNextTask() {
  * Reads the hostname a request was sent to, without its port or a trailing dot. A malformed `Host`
  * header leaves the request with no usable URL, so this returns nothing for one.
  */
-export function getRequestHostname(request: Request) {
+export function findRequestHostname(request: Request) {
   return URL.parse(request.url)?.hostname.replace(/\.$/, "")
 }
 
@@ -166,7 +166,7 @@ export function createRedirectHandler({
       return createTextResponse("Method not allowed", 405, { Allow: "GET, HEAD" })
     }
 
-    const hostname = getRequestHostname(request)
+    const hostname = findRequestHostname(request)
 
     if (hostname === undefined) {
       return createTextResponse("Bad request", 400)

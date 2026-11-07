@@ -22,7 +22,7 @@ export function getDomainStatus({ verificationStatus, isDnsLost }: DomainState):
 }
 
 /** What to say after a manual check that did not verify the domain. */
-export function getCheckMessage(check: DomainCheck) {
+export function findCheckMessage(check: DomainCheck) {
   if (check === "found") {
     return
   }

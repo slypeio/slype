@@ -8,7 +8,7 @@ import { Favicon } from "~/web/components/favicon"
 import { Flag } from "~/web/components/flag"
 import { LinkIcon } from "~/web/components/icons"
 import { BrowserMark, DeviceMark } from "~/web/components/stats/device-icons"
-import { getDestinationHostname } from "~/web/lib/favicons"
+import { findDestinationHostname } from "~/web/lib/favicons"
 import {
   formatCount,
   formatShare,
@@ -122,7 +122,7 @@ function getReferrerIcon(referrer: string | null) {
 
 function getLinkRow(link: Stats["links"][number], search: StatsSearch): BreakdownRow {
   const label = `${link.hostname}/${link.slug}`
-  const hostname = getDestinationHostname(link.destination)
+  const hostname = findDestinationHostname(link.destination)
 
   return {
     key: link.id,

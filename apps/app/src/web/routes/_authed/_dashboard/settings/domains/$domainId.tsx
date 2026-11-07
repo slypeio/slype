@@ -22,7 +22,7 @@ import { DeleteDomainButton } from "~/web/components/settings/delete-domain-dial
 import { DnsRecord } from "~/web/components/settings/dns-record"
 import { orpc } from "~/web/lib/api"
 import { getDomainsQuery } from "~/web/lib/domain-queries"
-import { type DomainCheck, getCheckMessage, getDomainStatus } from "~/web/lib/domains"
+import { type DomainCheck, findCheckMessage, getDomainStatus } from "~/web/lib/domains"
 import { isRecordMissing } from "~/web/lib/errors"
 import { useActiveWorkspace } from "~/web/lib/workspaces"
 
@@ -68,7 +68,7 @@ function VerificationCard() {
   const [check, setCheck] = useState<DomainCheck>()
   const canManage = hasRole(workspace.role, "admin")
   const isVerified = domain.verificationStatus === "verified"
-  const checkMessage = check && !isVerified ? getCheckMessage(check) : undefined
+  const checkMessage = check && !isVerified ? findCheckMessage(check) : undefined
 
   function handleVerify() {
     verify.mutate(

@@ -9,7 +9,6 @@ import {
   DialogTrigger,
 } from "@dirstack/ui/dialog"
 import { Form } from "@dirstack/ui/form"
-import { formatNumber } from "@dirstack/utils"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
@@ -19,6 +18,7 @@ import { orpc } from "~/web/lib/api"
 import { getApiKeysQuery } from "~/web/lib/api-key-queries"
 import { getDomainsQuery } from "~/web/lib/domain-queries"
 import { isHostnameConfirmed } from "~/web/lib/domains"
+import { formatCount } from "~/web/lib/stats"
 import { useActiveWorkspace } from "~/web/lib/workspaces"
 
 interface DomainToDelete {
@@ -32,7 +32,7 @@ interface DeleteDomainFormProps {
 }
 
 function getLinkCountLabel(linkCount: number) {
-  return linkCount === 1 ? "its 1 link" : `its ${formatNumber(linkCount)} links`
+  return linkCount === 1 ? "its 1 link" : `its ${formatCount(linkCount)} links`
 }
 
 /** The form is a child of the popup, so every opening starts empty. */

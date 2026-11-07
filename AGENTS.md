@@ -112,7 +112,7 @@ The redirect handler fills `device`, `browser`, `isBot` and `referrer` from the 
 
 The self-hosted lookup reads a local MMDB file. `bun run geo:update` downloads DB-IP's IP to Country Lite database to `COUNTRY_DATABASE_PATH`, with no account, and the server loads it at boot. A missing or corrupt file leaves the country empty and is never a boot error. The file is gitignored. The database is licensed under CC BY 4.0, so any page that shows country data must credit DB-IP with a link to `https://db-ip.com`.
 
-The address comes from `getClientIp` in `client-ip.ts`, so any new entry point must wrap its handler in `createFetch`. Never read `cf-connecting-ip` or `cf-ipcountry` in `apps/app`, because a client can forge both.
+The address comes from `findClientIp` in `client-ip.ts`, so any new entry point must wrap its handler in `createFetch`. Never read `cf-connecting-ip` or `cf-ipcountry` in `apps/app`, because a client can forge both.
 
 A click is a bot when `isbot` matches its user agent or it has no user agent. Bots stay in `Click` and out of all stats. Stats days are UTC.
 
@@ -142,7 +142,7 @@ The linked package resolves its imports from the Highseat checkout. A dependency
 
 Stats screens live at `/stats`, `/links/$linkId/stats` and `/domains/$domainId/stats`, and they take an optional `days` search param. Their route files end the first segment with `_` (`links_.$linkId.stats.tsx`), so they stay full pages whatever `links` or `domains` routes exist beside them. Link to them from any screen.
 
-A route's `loader` warms its page's queries and is never awaited, so a click navigates at once. The loader and the page must build the same query, so stats pages take theirs from `lib/stats-queries.ts`. A loader reads the workspace with `getActiveWorkspace`. Prefetch nothing the caller's role cannot read: a refused prefetch reloads the workspace list.
+A route's `loader` warms its page's queries and is never awaited, so a click navigates at once. The loader and the page must build the same query, so stats pages take theirs from `lib/stats-queries.ts`. A loader reads the workspace with `findActiveWorkspace`. Prefetch nothing the caller's role cannot read: a refused prefetch reloads the workspace list.
 
 A `Tooltip` opens on hover and focus alone. Text that a phone must reach goes on a `HintBadge`, which also opens on a tap.
 

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { connect } from "node:net"
 import { createTestDatabase, skipWithoutPostgres } from "@wend/database/test-database"
-import { createRedirectHandler, getRequestHostname } from "@wend/redirect"
+import { createRedirectHandler, findRequestHostname } from "@wend/redirect"
 import {
   createPostgresClickStorage,
   createPostgresLinkLookup,
@@ -15,7 +15,7 @@ type TestDatabase = Awaited<ReturnType<typeof createTestDatabase>>
 describe("createHostRouter", () => {
   const routeByHost = createHostRouter({
     dashboardHostname: "app.wend.example",
-    getHostname: getRequestHostname,
+    getHostname: findRequestHostname,
     handleApp: () => new Response("app"),
     handleRedirect: () => new Response("redirect"),
   })
@@ -106,7 +106,7 @@ describe.skipIf(skipWithoutPostgres)("the server", () => {
       port: 0,
       fetch: createHostRouter({
         dashboardHostname: "app.wend.example",
-        getHostname: getRequestHostname,
+        getHostname: findRequestHostname,
         handleApp: () => Response.json({ status: "ok" }),
         handleRedirect: request => handleRedirect(request),
       }),

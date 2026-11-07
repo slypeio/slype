@@ -141,7 +141,7 @@ function getShortLink({ domain, key }: DubLink) {
 }
 
 /** Dub sends an empty string for some empty fields, and the link endpoints refuse that. */
-function getTextOrNull(value: string | null | undefined) {
+function nullIfEmpty(value: string | null | undefined) {
   if (!value) {
     return null
   }
@@ -154,7 +154,7 @@ function formatIssues(error: z.ZodError) {
 }
 
 /** Finds why a domain cannot be imported into this workspace, if anything stops it. */
-function getDomainBlock(
+function findDomainBlock(
   hostname: string,
   existing: WendState["domains"][number] | undefined,
   { workspaceId, dashboardHostname }: PlanOptions,
@@ -185,7 +185,7 @@ function getRepairedDestination(url: string) {
  * either would become public and permanent. An expiry date still in the future counts too, because
  * Wend could not end the link on that date.
  */
-function getArchiveReason(link: DubLink) {
+function findArchiveReason(link: DubLink) {
   if (link.password) {
     return "Protected by a password on Dub, which Wend lacks."
   }
@@ -283,7 +283,7 @@ export function planImport(options: PlanOptions): ImportPlan {
     const hostname = parseHostname(dubDomain.slug)
     const existing = hostname ? existingDomains.get(hostname) : undefined
     const block = hostname
-      ? getDomainBlock(hostname, existing, options)
+      ? findDomainBlock(hostname, existing, options)
       : "This is not a public hostname."
 
     if (!hostname || block) {
@@ -318,7 +318,7 @@ export function planImport(options: PlanOptions): ImportPlan {
     }
 
     function parseDomainUrl(value: string | null | undefined, field: string) {
-      const parsed = urlSchema.safeParse(getTextOrNull(value))
+      const parsed = urlSchema.safeParse(nullIfEmpty(value))
 
       if (parsed.success) {
         return parsed.data ?? null
@@ -360,7 +360,7 @@ export function planImport(options: PlanOptions): ImportPlan {
       const parsed = linkSchema.safeParse({
         slug: link.key,
         destination,
-        notes: getTextOrNull(link.comments),
+        notes: nullIfEmpty(link.comments),
         tags: link.tags?.map(tag => tag.name) ?? [],
         clicks,
         createdAt: link.createdAt,
@@ -394,7 +394,7 @@ export function planImport(options: PlanOptions): ImportPlan {
         }
       }
 
-      const archiveReason = getArchiveReason(link)
+      const archiveReason = findArchiveReason(link)
       const current = existing && existingLinks.get(`${existing.id}/${slugKey}`)
 
       if (current && current.status === "blocked") {

@@ -184,7 +184,7 @@ function startsWith(body: Uint8Array, bytes: number[], offset = 0) {
  * Names a raster image from its first bytes, because a server's own content type can say anything.
  * An SVG can carry script, so it counts as no image at all.
  */
-export function getImageType(body: Uint8Array) {
+export function findImageType(body: Uint8Array) {
   if (startsWith(body, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
     return "image/png"
   }
@@ -237,7 +237,7 @@ async function fetchFavicon(hostname: string, transport: FaviconTransport, signa
     }
 
     const body = await readBody(response)
-    const contentType = body && getImageType(body)
+    const contentType = body && findImageType(body)
 
     return body && contentType ? { body, contentType } : null
   }
@@ -294,7 +294,7 @@ export function createFaviconService(transport = networkTransport, now = Date.no
   }
 
   /** Answers with an icon, null for a host without one, or "busy" when too many loads are running. */
-  async function getFavicon(value: string) {
+  async function findFavicon(value: string) {
     const hostname = parseHostname(value)
 
     if (!hostname) {
@@ -330,5 +330,5 @@ export function createFaviconService(transport = networkTransport, now = Date.no
     return load
   }
 
-  return { getFavicon }
+  return { findFavicon }
 }
