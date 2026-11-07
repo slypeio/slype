@@ -8,7 +8,12 @@ import {
 } from "@wend/core/members"
 import type { Prisma } from "@wend/database/client"
 import { z } from "zod"
-import { createInviteToken, getSpentInviteIdentifier, parseInviteToken } from "../../lib/invites"
+import {
+  createInviteToken,
+  getSpentInviteIdentifier,
+  type Invite,
+  parseInviteToken,
+} from "../../lib/invites"
 import {
   authedProcedure,
   type Context,
@@ -90,37 +95,11 @@ async function deleteMember(
   await transaction.apiKey.deleteMany({ where: { workspaceId, createdById: userId } })
 }
 
-/** Loads the invite in a token, and refuses one that can no longer be used. */
-async function getUsableInvite({ auth, db }: Context, token: string) {
-  const invite = parseInviteToken(auth.options.secret, token)
-
-  if (!invite) {
-    throw new ORPCError("BAD_REQUEST", { message: INVALID_INVITE_MESSAGE })
-  }
-
-  if (invite.expiresAt < Date.now()) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: "This invite link has expired. Ask for a new one.",
-    })
-  }
-
-  await assertInviteUsable(db, invite)
-
-  return invite
-}
-
-interface InviteRef {
-  id: string
-  workspaceId: string
-  invitedById: string
-  role: MemberRole
-}
-
 /**
  * An invite ends when someone uses it. It is suspended while its inviter cannot grant its role, and
  * works again if they regain that right, because nothing records the suspension.
  */
-async function assertInviteUsable(db: Prisma.TransactionClient, invite: InviteRef) {
+async function assertInviteUsable(db: Prisma.TransactionClient, invite: Omit<Invite, "expiresAt">) {
   const { workspaceId, invitedById, role } = invite
   const inviter = await db.membership.findUnique({
     where: { workspaceId_userId: { workspaceId, userId: invitedById } },
@@ -141,6 +120,25 @@ async function assertInviteUsable(db: Prisma.TransactionClient, invite: InviteRe
       message: "This invite link was already used. Ask for a new one.",
     })
   }
+}
+
+/** Loads the invite in a token, and refuses one that can no longer be used. */
+async function getUsableInvite({ auth, db }: Context, token: string) {
+  const invite = parseInviteToken(auth.options.secret, token)
+
+  if (!invite) {
+    throw new ORPCError("BAD_REQUEST", { message: INVALID_INVITE_MESSAGE })
+  }
+
+  if (invite.expiresAt < Date.now()) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "This invite link has expired. Ask for a new one.",
+    })
+  }
+
+  await assertInviteUsable(db, invite)
+
+  return invite
 }
 
 const list = authedProcedure

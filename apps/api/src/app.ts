@@ -3,6 +3,7 @@ import { onError, ORPCError } from "@orpc/server"
 import { RPCHandler } from "@orpc/server/fetch"
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
 import { Hono } from "hono"
+import { findSession } from "./lib/auth"
 import { appRouter, restRouter } from "./orpc/index"
 import type { Context } from "./orpc/procedures"
 import { handleTlsCheck, TLS_CHECK_PATH } from "./services/domains/tls-check"
@@ -40,6 +41,22 @@ export function createApp({ db, auth, linkLookup, domains, dubFetch, favicons }:
     interceptors: [onError(logUnexpectedError)],
   })
 
+  function getHandlerContext(
+    request: Request,
+    server: RequestServer | undefined,
+    headers: Headers,
+  ) {
+    return {
+      db,
+      auth,
+      linkLookup,
+      domains,
+      dubFetch,
+      keepRequestOpen: () => server?.timeout?.(request, 0),
+      headers,
+    } satisfies Context
+  }
+
   // Liveness only: the process is up and serving. It checks no dependency.
   app.get("/api/health", context => {
     return context.json({ status: "ok" })
@@ -51,10 +68,7 @@ export function createApp({ db, auth, linkLookup, domains, dubFetch, favicons }:
 
   // The dashboard's `<img>` tags load this, so the session cookie is the only credential.
   app.get("/api/favicon", async context => {
-    const session = await auth.api.getSession({
-      headers: context.req.raw.headers,
-      query: { disableRefresh: true },
-    })
+    const session = await findSession(auth, context.req.raw.headers)
 
     if (!session) {
       return context.body(null, 401, { "cache-control": "no-store" })
@@ -82,15 +96,7 @@ export function createApp({ db, auth, linkLookup, domains, dubFetch, favicons }:
   app.all("/api/rpc/*", async context => {
     const { matched, response } = await rpcHandler.handle(context.req.raw, {
       prefix: "/api/rpc",
-      context: {
-        db,
-        auth,
-        linkLookup,
-        domains,
-        dubFetch,
-        keepRequestOpen: () => context.env?.timeout?.(context.req.raw, 0),
-        headers: context.req.raw.headers,
-      },
+      context: getHandlerContext(context.req.raw, context.env, context.req.raw.headers),
     })
 
     return matched ? response : context.notFound()
@@ -103,16 +109,7 @@ export function createApp({ db, auth, linkLookup, domains, dubFetch, favicons }:
 
     const { matched, response } = await restHandler.handle(context.req.raw, {
       prefix: "/api/v1",
-      context: {
-        db,
-        auth,
-        linkLookup,
-        domains,
-        dubFetch,
-        keepRequestOpen: () => context.env?.timeout?.(context.req.raw, 0),
-        headers,
-        apiKeyOnly: true,
-      },
+      context: { ...getHandlerContext(context.req.raw, context.env, headers), apiKeyOnly: true },
     })
 
     if (matched) {
