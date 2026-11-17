@@ -42,11 +42,14 @@ export function getDayRange(days = DEFAULT_RANGE_DAYS, now = new Date()) {
 }
 
 /** A stats day as the chart draws it. Parsing a bare day reads it as UTC midnight. */
-export function getChartPoints(timeline: Stats["timeline"]) {
+/** One point per UTC day. Today is still running, so the chart draws it dashed. */
+export function getChartPoints(timeline: Stats["timeline"], now = new Date()) {
+  const today = now.toISOString().slice(0, 10)
+
   return timeline.map(({ date, clicks }) => ({
     date: new Date(date),
     value: clicks,
-    bar: clicks,
+    ...(date === today && { partial: true }),
   }))
 }
 
