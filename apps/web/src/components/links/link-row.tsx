@@ -72,7 +72,7 @@ const TAGS_CLASSES = "w-28 shrink-0 max-xl:hidden min-[1400px]:w-47"
 const ONE_TAG_ONLY_CLASSES = "shrink-0 min-[1400px]:hidden"
 const TWO_TAGS_ONLY_CLASSES = "shrink-0 max-[1399px]:hidden"
 
-// The sparkline ends one gap before the column that holds the widest pill.
+// The sparkline ends one gap before the column that holds the widest count.
 const FIGURES_CLASSES =
   "flex shrink-0 items-center justify-end gap-3 max-sm:order-3 md:min-w-30 xl:min-w-48"
 
