@@ -11,6 +11,7 @@ import { hasRole } from "@wend/core/members"
 import { Suspense, useState } from "react"
 import { ChartIcon, GlobeIcon, PlusIcon } from "~/components/icons"
 import { ListRowText, ListSkeleton, ListTile } from "~/components/list-row"
+import { RowAction } from "~/components/row-action"
 import { NewDomainDialog } from "~/components/settings/new-domain-dialog"
 import { ZonedTime } from "~/components/zoned-time"
 import { getDomainsQuery } from "~/lib/domain-queries"
@@ -127,12 +128,10 @@ function DomainsList() {
                   {status.label}
                 </Badge>
 
-                <Button
-                  variant="ghost"
-                  size="sm"
+                <RowAction
                   aria-label={`Stats for ${domain.hostname}`}
                   prefix={<ChartIcon />}
-                  className="relative z-1 shrink-0 pointer-coarse:size-10"
+                  className="relative z-1"
                   render={<Link to="/domains/$domainId/stats" params={{ domainId: domain.id }} />}
                 />
               </div>
