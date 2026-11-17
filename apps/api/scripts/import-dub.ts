@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util"
-import { sumBy } from "@dirstack/utils"
+import { sumBy } from "@underpin/utils"
 import { db } from "@wend/database"
 import { env } from "../src/env"
 import {

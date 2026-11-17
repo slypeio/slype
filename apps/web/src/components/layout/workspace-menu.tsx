@@ -1,4 +1,3 @@
-import { getErrorMessage } from "@dirstack/utils"
 import { EntityAvatar } from "@underpin/ui/entity-avatar"
 import {
   Menu,
@@ -12,6 +11,7 @@ import {
   MenuTrigger,
 } from "@underpin/ui/menu"
 import { NavButton } from "@underpin/ui/nav-button"
+import { getErrorMessage } from "@underpin/utils"
 import { useState } from "react"
 import { toast } from "sonner"
 import { ChevronsUpDownIcon, PlusIcon } from "~/components/icons"
