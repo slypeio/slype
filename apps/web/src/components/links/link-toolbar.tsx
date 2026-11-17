@@ -107,10 +107,10 @@ export function LinkToolbar({ filters, domains, tags, isLoading, onChange }: Lin
         {isFiltered && (
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             prefix={<CancelIcon />}
             aria-label="Clear the search and filters"
-            className="absolute top-1/2 right-0.5 -translate-y-1/2"
+            className="absolute top-1/2 right-1 -translate-y-1/2"
             onClick={() => {
               setText("")
               onChange({})
