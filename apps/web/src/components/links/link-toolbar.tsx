@@ -1,8 +1,9 @@
 import { Button } from "@underpin/ui/button"
-import { SearchInput } from "@underpin/ui/search-input"
+import { Input } from "@underpin/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@underpin/ui/select"
 import { Skeleton } from "@underpin/ui/skeleton"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { CancelIcon, SearchIcon } from "~/components/icons"
 import {
   type DomainItem,
   getDomainOptions,
@@ -62,6 +63,8 @@ interface LinkToolbarProps {
 export function LinkToolbar({ filters, domains, tags, isLoading, onChange }: LinkToolbarProps) {
   const [text, setText] = useState(filters.search ?? "")
   const [appliedSearch, setAppliedSearch] = useState(filters.search)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const isFiltered = hasLinkFilters(filters) || text.trim() !== ""
 
   // The URL changed without typing: the back button, or clearing the filters. A search that came
   // from this field stays as typed, because the URL holds it without its trailing space.
@@ -87,14 +90,37 @@ export function LinkToolbar({ filters, domains, tags, isLoading, onChange }: Lin
 
   return (
     <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2">
-      <SearchInput
-        value={text}
-        placeholder="Search links"
-        maxLength={200}
-        aria-label="Search links"
-        className="min-w-0 flex-1 max-sm:col-span-2 sm:min-w-56"
-        onValueChange={setText}
-      />
+      {/* The reset sits inside the search field, so the filters after it never move. */}
+      <div className="relative min-w-0 flex-1 max-sm:col-span-2 sm:min-w-56">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-muted" />
+
+        <Input
+          ref={inputRef}
+          value={text}
+          placeholder="Search links"
+          maxLength={200}
+          aria-label="Search links"
+          className={isFiltered ? "pr-9 pl-8.5 md:pr-20" : "pl-8.5"}
+          onChange={event => setText(event.target.value)}
+        />
+
+        {isFiltered && (
+          <Button
+            variant="ghost"
+            size="sm"
+            prefix={<CancelIcon />}
+            aria-label="Clear the search and filters"
+            className="absolute top-1/2 right-0.5 -translate-y-1/2"
+            onClick={() => {
+              setText("")
+              onChange({})
+              inputRef.current?.focus()
+            }}
+          >
+            <span className="max-md:hidden">Clear</span>
+          </Button>
+        )}
+      </div>
 
       {isLoading && (
         <>
@@ -130,12 +156,6 @@ export function LinkToolbar({ filters, domains, tags, isLoading, onChange }: Lin
         options={LINK_STATUSES}
         onChange={status => onChange({ ...filters, status: status as LinkFilters["status"] })}
       />
-
-      {hasLinkFilters(filters) && (
-        <Button variant="ghost" onClick={() => onChange({})}>
-          Clear filters
-        </Button>
-      )}
     </div>
   )
 }
