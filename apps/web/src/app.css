@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@dirstack/ui/styles.css";
+@import "@underpin/ui/styles.css";
 
 /* Tailwind's own `container` steps up at every breakpoint. The page is fluid to one cap instead. */
 @utility container {

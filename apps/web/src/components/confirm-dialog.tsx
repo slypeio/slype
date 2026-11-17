@@ -1,4 +1,5 @@
-import { Button, type ButtonProps } from "@dirstack/ui/button"
+import { getErrorMessage } from "@dirstack/utils"
+import { Button, type ButtonProps } from "@underpin/ui/button"
 import {
   Dialog,
   DialogBody,
@@ -7,8 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   useDialogValue,
-} from "@dirstack/ui/dialog"
-import { getErrorMessage } from "@dirstack/utils"
+} from "@underpin/ui/dialog"
 import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
 

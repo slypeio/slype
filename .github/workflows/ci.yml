@@ -52,7 +52,7 @@ jobs:
       - run: bun run lint:intl # every figure and date goes through lib/dates.ts or lib/stats.ts
       - run: bun run lint:components # a shared component sits in components/, a non-component in lib/
       - run: bun run lint:hosts # the dashboard loads nothing from a third-party host
-      - run: bun run lint:colors # every colour comes from the @dirstack/ui tokens
+      - run: bun run lint:colors # every colour comes from the @underpin/ui tokens
       - run: bun run lint:names # a get* function always returns a value, a find* function may not
       - run: bun run lint:knip # no unused files, exports or dependencies
       - run: bun run test

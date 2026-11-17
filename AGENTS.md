@@ -27,7 +27,7 @@ The repo is private for now and will become public under AGPLv3. Write every fil
 
 ## Stack
 
-Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Postgres, React and `@dirstack/ui`. Never use `@dirstack/ui` 1.x from npm. Until 2.0 is published, `apps/web` links `~/sites/highseat/packages/ui` locally, as the MVP plan describes. Make UI fixes in Highseat. Linting and formatting use Oxlint with the `@dirstack/kodeks/oxlint-tanstack` preset, and Oxfmt. Tests use `bun test --isolate`, which gives each test file a fresh global, so no test can rely on state another file left behind. Dependencies use caret ranges. Keep `@better-auth/core` on the same version as `better-auth`, and keep Prisma on 7.x, because npm's `latest` tag points at an 8.0 release candidate.
+Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Postgres, React and `@underpin/ui`, installed from npm. Its source lives in Highseat's `packages/ui`, so make UI fixes there. Linting and formatting use Oxlint with the `@dirstack/kodeks/oxlint-tanstack` preset, and Oxfmt. Tests use `bun test --isolate`, which gives each test file a fresh global, so no test can rely on state another file left behind. Dependencies use caret ranges. Keep `@better-auth/core` on the same version as `better-auth`, and keep Prisma on 7.x, because npm's `latest` tag points at an 8.0 release candidate.
 
 ## Project structure
 
@@ -74,7 +74,7 @@ Each package reads `process.env` only in its `env.ts`, through `@t3-oss/env-core
 CI checks each of these rules, so a change that breaks one fails there.
 
 - **Names**: a `get*` function always returns a value, and a `find*` function may return `undefined` or `null`. `bun run lint:names` reads each function's return type with the TypeScript 5 compiler API.
-- **Colours**: every colour comes from the `@dirstack/ui` tokens. `bun run lint:colors` fails on a colour literal in `apps/api/src`, `apps/web` or `packages/core/src`.
+- **Colours**: every colour comes from the `@underpin/ui` tokens. `bun run lint:colors` fails on a colour literal in `apps/api/src`, `apps/web` or `packages/core/src`.
 - **Comments**: no issue IDs, pull request numbers or agent markers. `bun run lint:comments` fails on them.
 - **Unused code**: no unused file, export or dependency. An export that nothing else imports loses its `export`. `bun run lint:knip` checks this, and `knip.jsonc` lists each exception with its reason.
 - **Imports**: `apps/web` uses the `~/*` alias for its own files. `apps/api` and the packages use relative imports, so the dashboard can type check the router it imports.

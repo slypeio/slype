@@ -1,5 +1,3 @@
-import { homedir } from "node:os"
-import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
@@ -23,16 +21,11 @@ export default defineConfig({
   ],
   resolve: {
     alias: { "~": fileURLToPath(new URL("src", import.meta.url)) },
-    // The linked `@dirstack/ui` resolves imports from the Highseat checkout, so anything that holds
-    // module state must come from this app, or the page loads two copies of it.
-    dedupe: ["react", "react-dom", "@base-ui/react", "@tanstack/react-form", "sonner"],
   },
   server: {
     port: APP_PORT,
     // BETTER_AUTH_URL is pinned to this port, so fail instead of picking another.
     strictPort: true,
-    // The linked `@dirstack/ui` and its fonts live outside this repo.
-    fs: { allow: ["../..", join(homedir(), "sites/highseat")] },
     // `changeOrigin` stays off, so the API sees the host the browser used.
     proxy: {
       "/api": { target: `http://localhost:${API_PORT}`, changeOrigin: false },

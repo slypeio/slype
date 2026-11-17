@@ -1,10 +1,10 @@
-import { Skeleton } from "@dirstack/ui/skeleton"
-import type { TimeSeriesChartProps } from "@dirstack/ui/time-series-chart"
+import { Skeleton } from "@underpin/ui/skeleton"
+import type { TimeSeriesChartProps } from "@underpin/ui/time-series-chart"
 import { lazy, Suspense } from "react"
 
 /** Starts loading the chart library, so a route can have it ready before its page renders. */
 export function loadChart() {
-  return import("@dirstack/ui/time-series-chart")
+  return import("@underpin/ui/time-series-chart")
 }
 
 const LazyTimeSeriesChart = lazy(async () => {

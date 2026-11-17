@@ -1,5 +1,5 @@
-import { CopyInput } from "@dirstack/ui/copy-input"
-import { Label } from "@dirstack/ui/label"
+import { CopyInput } from "@underpin/ui/copy-input"
+import { Label } from "@underpin/ui/label"
 import { useId } from "react"
 
 interface DnsRecordFieldProps {
