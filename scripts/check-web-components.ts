@@ -6,8 +6,7 @@ import { Glob } from "bun"
  * `apps/web/src/components/<area>/` holds one screen area's components. A component two areas
  * share sits in `components/` itself, and everything that is not a component sits in `lib/`.
  * `lib/` renders nothing, so it imports no component and nothing from `@underpin/ui`. A file that
- * breaks this still builds, and the next file copies its
- * import, so the check fails on:
+ * breaks this still builds, and the next file copies its import, so the check fails on:
  *
  * - an import of `~/components/<area>/` from a different area, from `components/` itself,
  *   or from `lib/` (routes compose areas and may import any of them),
@@ -69,7 +68,7 @@ for await (const path of new Glob("**/*.{ts,tsx}").scan(ROOT)) {
     const at = `${path}:${index + 1}`
 
     if (inLib && UI_IMPORT.test(line)) {
-      failures.push(`${at}: lib/ imports @underpin/ui, which renders UI`)
+      failures.push(`${at}: lib/ imports @underpin/ui; move the file to components/`)
     }
 
     for (const [, target = ""] of line.matchAll(COMPONENT_IMPORT)) {
