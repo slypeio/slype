@@ -32,7 +32,7 @@ CI checks each of these rules, so a change that breaks one fails there.
 
 The dashboard uses TanStack Router and Query.
 
-Stats screens live at `/stats`, `/links/$linkId/stats` and `/domains/$domainId/stats`, and they take an optional `days` search param. Their route files end the first segment with `_` (`links_.$linkId.stats.tsx`), so they stay full pages whatever `links` or `domains` routes exist beside them. Link to them from any screen.
+Stats screens live at `/stats`, `/links/$linkId` and `/domains/$domainId/stats`, and they take an optional `days` search param. Their route files end the first segment with `_` (`links_.$linkId.tsx`), so they stay full pages whatever `links` or `domains` routes exist beside them. Link to them from any screen.
 
 A route's `loader` warms its page's queries and is never awaited, so a click navigates at once. The loader and the page must build the same query, so stats pages take theirs from `src/lib/stats-queries.ts`. A loader reads the workspace with `findActiveWorkspace`. Prefetch nothing the caller's role cannot read: a refused prefetch reloads the workspace list.
 
