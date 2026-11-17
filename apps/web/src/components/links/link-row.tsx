@@ -52,10 +52,6 @@ const ROW_LINK_CLASSES =
 // What acts on its own sits above the covering link.
 const ABOVE_ROW_LINK = "relative z-1"
 
-// Revealed on hover and keyboard focus, and always shown to a finger, which cannot hover.
-const REVEAL_CLASSES =
-  "opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
-
 // The short link keeps its length and the destination truncates first.
 const SHORT_LINK_CLASSES =
   "flex min-w-0 items-center gap-3 max-sm:grow max-sm:basis-[calc(100%-6.5rem)] sm:max-w-1/2 sm:shrink-0"
@@ -212,7 +208,7 @@ export function LinkRow({
   const clicksWord = link.clicks === 1 ? "click" : "clicks"
 
   return (
-    <li className={cn(ROW_CLASSES, listRowHoverClasses, rowPressClasses, "group relative")}>
+    <li className={cn(ROW_CLASSES, listRowHoverClasses, rowPressClasses, "relative")}>
       {hostname ? (
         <Favicon hostname={hostname} tile className={cn(!isActive && "opacity-50 grayscale")} />
       ) : (
@@ -257,7 +253,7 @@ export function LinkRow({
             size="xs"
             tooltip="Copy link"
             aria-label={`Copy ${label}`}
-            className={cn(COPY_CLASSES, ABOVE_ROW_LINK, REVEAL_CLASSES)}
+            className={cn(COPY_CLASSES, ABOVE_ROW_LINK)}
           />
         )}
       </div>
