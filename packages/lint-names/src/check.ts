@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import ts from "lint-names-typescript"
 
@@ -21,11 +20,6 @@ interface Problem {
 const ROOT = join(import.meta.dir, "../../..")
 
 const PROJECTS = ["apps/*/tsconfig.json", "packages/*/tsconfig.json", "scripts/tsconfig.json"]
-
-// The dashboard screens import the linked `@dirstack/ui`. Without the link every type they read
-// from it is an error type, which the check skips, so they are checked only where it exists.
-const WEB_PROJECT = "apps/web/src/tsconfig.json"
-const UI_LINK = "apps/web/node_modules/@dirstack/ui/package.json"
 
 const LOOKUP = /^(get|find)[A-Z]/
 
@@ -105,13 +99,6 @@ function checkProject(configPath: string, seen: Set<string>, problems: Problem[]
 const seen = new Set<string>()
 const problems: Problem[] = []
 const projects = PROJECTS.flatMap(pattern => [...new Bun.Glob(pattern).scanSync({ cwd: ROOT })])
-
-// The web project goes first, so its files are read with the types of the linked package.
-if (existsSync(join(ROOT, UI_LINK))) {
-  projects.unshift(WEB_PROJECT)
-} else {
-  console.warn("Skipped the dashboard screens: @dirstack/ui is not linked.")
-}
 
 for (const path of projects) {
   checkProject(join(ROOT, path), seen, problems)

@@ -1,5 +1,5 @@
-import { buttonVariants } from "@dirstack/ui/button"
-import { Nav } from "@dirstack/ui/nav"
+import { buttonVariants } from "@underpin/ui/button"
+import { Nav } from "@underpin/ui/nav"
 import type { ReactNode } from "react"
 import { MobileHeader } from "~/components/layout/mobile-header"
 import { SidebarNav } from "~/components/layout/sidebar-nav"

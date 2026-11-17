@@ -1,4 +1,5 @@
-import { EntityAvatar } from "@dirstack/ui/entity-avatar"
+import { getErrorMessage } from "@dirstack/utils"
+import { EntityAvatar } from "@underpin/ui/entity-avatar"
 import {
   Menu,
   MenuContent,
@@ -9,9 +10,8 @@ import {
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
-} from "@dirstack/ui/menu"
-import { NavButton } from "@dirstack/ui/nav-button"
-import { getErrorMessage } from "@dirstack/utils"
+} from "@underpin/ui/menu"
+import { NavButton } from "@underpin/ui/nav-button"
 import { useState } from "react"
 import { toast } from "sonner"
 import { ChevronsUpDownIcon, PlusIcon } from "~/components/icons"

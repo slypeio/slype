@@ -28,7 +28,7 @@ function createForm(attempt: (form: AnyFormApi) => void, name = "acme") {
 
   field.mount()
 
-  /** Submits the way `Form` from `@dirstack/ui` does. */
+  /** Submits the way `Form` from `@underpin/ui` does. */
   async function press() {
     await form.validate("submit")
     await form.handleSubmit()

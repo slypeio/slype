@@ -1,4 +1,4 @@
-import { RelativeTime, type RelativeTimeProps } from "@dirstack/ui/relative-time"
+import { RelativeTime, type RelativeTimeProps } from "@underpin/ui/relative-time"
 import { formatExactAgo, formatRelativeDate, getDateStamps } from "~/lib/dates"
 
 interface ZonedTimeProps extends Omit<RelativeTimeProps, "tooltip" | "stamps" | "children"> {}

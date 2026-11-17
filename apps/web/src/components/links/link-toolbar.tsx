@@ -1,7 +1,7 @@
-import { Button } from "@dirstack/ui/button"
-import { SearchInput } from "@dirstack/ui/search-input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@dirstack/ui/select"
-import { Skeleton } from "@dirstack/ui/skeleton"
+import { Button } from "@underpin/ui/button"
+import { SearchInput } from "@underpin/ui/search-input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@underpin/ui/select"
+import { Skeleton } from "@underpin/ui/skeleton"
 import { useEffect, useState } from "react"
 import {
   type DomainItem,
