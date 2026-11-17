@@ -132,7 +132,7 @@ function getLinkRow(link: Stats["links"][number], search: StatsSearch): Breakdow
     icon: hostname ? <Favicon hostname={hostname} /> : <LinkIcon className="size-4" />,
     overlay: (
       <Link
-        to="/links/$linkId/stats"
+        to="/links/$linkId"
         params={{ linkId: link.id }}
         search={search}
         aria-label={`Stats for ${label}`}
