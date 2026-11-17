@@ -1,7 +1,7 @@
-import { slugify } from "@dirstack/utils"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { Form } from "@underpin/ui/form"
+import { slugify } from "@underpin/utils"
 import { newWorkspaceSchema } from "@wend/core/workspace"
 import type { ReactNode } from "react"
 import { setFieldError, submit, useAppForm } from "~/components/form"

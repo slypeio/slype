@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
-import { DAY_MS } from "@dirstack/utils"
+import { DAY_MS } from "@underpin/utils"
 import { MEMBER_ROLES, type MemberRole } from "@wend/core/members"
 import { z } from "zod"
 

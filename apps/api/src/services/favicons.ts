@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises"
 import { BlockList, isIP } from "node:net"
-import { DAY_MS, HOUR_MS } from "@dirstack/utils"
+import { DAY_MS, HOUR_MS } from "@underpin/utils"
 import { parseHostname } from "../lib/hostname"
 
 export interface Favicon {
