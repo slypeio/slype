@@ -76,8 +76,7 @@ const TWO_TAGS_ONLY_CLASSES = "shrink-0 max-[1399px]:hidden"
 const FIGURES_CLASSES =
   "flex shrink-0 items-center justify-end gap-3 max-sm:order-3 md:min-w-30 xl:min-w-48"
 
-const CLICKS_CLASSES =
-  "flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ink-muted text-xs tabular-nums [&_svg]:size-3.5"
+const CLICKS_CLASSES = "shrink-0 [&_svg]:size-3"
 
 const SPARKLINE_CLASSES = "h-5 w-16 shrink-0 max-xl:hidden"
 
@@ -151,7 +150,7 @@ function Clicks({ label, word }: ClicksProps) {
     <>
       <ChartIcon />
       <span>
-        <span className="text-ink-secondary">{label}</span> {word}
+        {label} <span className="text-ink-muted">{word}</span>
       </span>
     </>
   )
@@ -171,9 +170,13 @@ interface ClicksColumnProps {
 function ClicksColumn({ widestClicks, children }: ClicksColumnProps) {
   return (
     <div className="grid shrink-0 justify-items-end [&>*]:col-start-1 [&>*]:row-start-1">
-      <span aria-hidden className={cn(CLICKS_CLASSES, "invisible max-sm:hidden")}>
+      <Badge
+        aria-hidden
+        variant="outline"
+        className={cn(CLICKS_CLASSES, "invisible max-sm:hidden")}
+      >
         <Clicks label={widestClicks} word="clicks" />
-      </span>
+      </Badge>
 
       {children}
     </div>
@@ -296,9 +299,13 @@ export function LinkRow({
         />
 
         <ClicksColumn widestClicks={widestClicks}>
-          <span title={`${formatCount(link.clicks)} ${clicksWord}`} className={CLICKS_CLASSES}>
+          <Badge
+            variant="outline"
+            title={`${formatCount(link.clicks)} ${clicksWord}`}
+            className={CLICKS_CLASSES}
+          >
             <Clicks label={formatCompactCount(link.clicks)} word={clicksWord} />
-          </span>
+          </Badge>
         </ClicksColumn>
       </div>
 
@@ -404,7 +411,7 @@ export function LinkListSkeleton({ rows }: LinkListSkeletonProps) {
             <div className={FIGURES_CLASSES}>
               <Skeleton className={SPARKLINE_CLASSES} />
               <ClicksColumn widestClicks={DEFAULT_WIDEST_CLICKS}>
-                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-5 w-18" />
               </ClicksColumn>
             </div>
 
