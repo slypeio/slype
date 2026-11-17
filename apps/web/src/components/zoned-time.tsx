@@ -1,18 +1,13 @@
 import { RelativeTime, type RelativeTimeProps } from "@underpin/ui/relative-time"
-import { formatExactAgo, formatRelativeDate, getDateStamps } from "~/lib/dates"
+import { formatFullDate, formatShortDate } from "~/lib/dates"
 
 interface ZonedTimeProps extends Omit<RelativeTimeProps, "tooltip" | "stamps" | "children"> {}
 
-/** How long ago something happened. On hover: the exact span, then UTC and the reader's clock. */
+/** A moment printed short, "Oct 12" or "3h", with the full date and time on hover. */
 export function ZonedTime({ date, ...props }: ZonedTimeProps) {
   return (
-    <RelativeTime
-      date={date}
-      tooltip={formatExactAgo(date)}
-      stamps={getDateStamps(date)}
-      {...props}
-    >
-      {formatRelativeDate(date)}
+    <RelativeTime date={date} tooltip={formatFullDate(date)} {...props}>
+      {formatShortDate(date)}
     </RelativeTime>
   )
 }
