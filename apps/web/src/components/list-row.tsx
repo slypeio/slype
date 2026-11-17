@@ -1,6 +1,6 @@
-import { Card } from "@dirstack/ui/card"
-import { Skeleton } from "@dirstack/ui/skeleton"
-import { cn } from "@dirstack/ui/variants"
+import { Card } from "@underpin/ui/card"
+import { Skeleton } from "@underpin/ui/skeleton"
+import { cn } from "@underpin/ui/variants"
 import type { ComponentProps, ReactNode } from "react"
 import { listRowClasses } from "~/lib/list-row"
 

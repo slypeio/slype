@@ -1,5 +1,5 @@
-import { TextLink } from "@dirstack/ui/text-link"
 import { createFileRoute, redirect } from "@tanstack/react-router"
+import { TextLink } from "@underpin/ui/text-link"
 import { AuthCard } from "~/components/auth-card"
 import { AuthPage } from "~/components/auth-page"
 import { WorkspaceForm } from "~/components/workspace-form"

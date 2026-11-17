@@ -1,4 +1,3 @@
-import { icon } from "@dirstack/ui/icon"
 import {
   Add01Icon,
   Alert02Icon,
@@ -27,6 +26,7 @@ import {
   Tag01Icon,
   UnfoldMoreIcon,
 } from "@hugeicons/core-free-icons"
+import { icon } from "@underpin/ui/icon"
 
 export const AlertIcon = icon(Alert02Icon, "AlertIcon")
 export const ArchiveIcon = icon(Archive02Icon, "ArchiveIcon")

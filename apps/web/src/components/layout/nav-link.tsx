@@ -1,6 +1,6 @@
-import { Button } from "@dirstack/ui/button"
-import { navItem } from "@dirstack/ui/nav"
 import { createLink } from "@tanstack/react-router"
+import { Button } from "@underpin/ui/button"
+import { navItem } from "@underpin/ui/nav"
 import type { ComponentProps, ReactNode } from "react"
 
 interface NavLinkRowProps extends ComponentProps<"a"> {

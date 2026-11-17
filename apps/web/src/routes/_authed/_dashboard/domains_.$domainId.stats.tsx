@@ -1,6 +1,6 @@
-import { InlineAction } from "@dirstack/ui/inline-action"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { InlineAction } from "@underpin/ui/inline-action"
 import { StatsView } from "~/components/stats/stats-view"
 import { loadChart } from "~/components/stats/time-series-chart"
 import { parseStatsSearch } from "~/lib/stats"

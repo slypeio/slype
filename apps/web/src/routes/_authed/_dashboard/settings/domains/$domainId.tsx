@@ -1,14 +1,14 @@
-import { Badge } from "@dirstack/ui/badge"
-import { Button } from "@dirstack/ui/button"
-import { Callout, CalloutText } from "@dirstack/ui/callout"
-import { Card, CardFooter, CardHeader, CardPanel } from "@dirstack/ui/card"
-import { Form } from "@dirstack/ui/form"
-import { FormSection } from "@dirstack/ui/form-section"
-import { Heading } from "@dirstack/ui/heading"
-import { InlineAction } from "@dirstack/ui/inline-action"
 import { getErrorMessage } from "@dirstack/utils"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, type ErrorComponentProps, Link } from "@tanstack/react-router"
+import { Badge } from "@underpin/ui/badge"
+import { Button } from "@underpin/ui/button"
+import { Callout, CalloutText } from "@underpin/ui/callout"
+import { Card, CardFooter, CardHeader, CardPanel } from "@underpin/ui/card"
+import { Form } from "@underpin/ui/form"
+import { FormSection } from "@underpin/ui/form-section"
+import { Heading } from "@underpin/ui/heading"
+import { InlineAction } from "@underpin/ui/inline-action"
 import { optionalDomainUrlSchema } from "@wend/core/domain"
 import { hasRole } from "@wend/core/members"
 import { useState } from "react"
@@ -219,7 +219,7 @@ function DomainPage() {
       <RedirectsCard key={`${domain.rootUrl}|${domain.notFoundUrl}`} />
 
       {hasRole(workspace.role, "admin") && (
-        <Card danger>
+        <Card>
           <CardPanel className="flex flex-wrap items-center justify-between gap-3">
             <CardHeader
               size="panel"
