@@ -96,7 +96,20 @@ describe("getChartPoints", () => {
   it("should place each day at UTC midnight", () => {
     const [point] = getChartPoints([{ date: "2026-11-06", clicks: 4 }])
 
-    expect(point).toEqual({ date: new Date("2026-11-06T00:00:00.000Z"), value: 4, bar: 4 })
+    expect(point).toEqual({ date: new Date("2026-11-06T00:00:00.000Z"), value: 4 })
+  })
+
+  it("should mark today as still running", () => {
+    const now = new Date("2026-11-06T15:00:00.000Z")
+    const points = getChartPoints(
+      [
+        { date: "2026-11-05", clicks: 9 },
+        { date: "2026-11-06", clicks: 2 },
+      ],
+      now,
+    )
+
+    expect(points.map(point => point.partial)).toEqual([undefined, true])
   })
 })
 
