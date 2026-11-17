@@ -64,7 +64,11 @@ function RoleSelect({ member, roles, onChange }: RoleSelectProps) {
       value={member.role}
       onValueChange={role => role !== null && role !== member.role && onChange(role)}
     >
-      <SelectTrigger aria-label={`Role of ${member.name}`} className="w-28 shrink-0 self-center">
+      <SelectTrigger
+        size="sm"
+        aria-label={`Role of ${member.name}`}
+        className="w-28 shrink-0 self-center"
+      >
         <SelectValue />
       </SelectTrigger>
 
@@ -90,8 +94,8 @@ function MembersSkeleton() {
         detailClassName="w-36"
         trailing={
           <>
-            <Skeleton className="h-control w-28 shrink-0" />
-            <Skeleton className="h-control w-18 shrink-0" />
+            <Skeleton className="h-7 w-28 shrink-0" />
+            <Skeleton className="h-7 w-16 shrink-0" />
           </>
         }
       />
@@ -222,6 +226,7 @@ function MembersList() {
                 <Button
                   variant="secondary"
                   tone="danger"
+                  size="sm"
                   onClick={() => setWorkspaceToLeave(workspace)}
                 >
                   Leave
@@ -229,7 +234,12 @@ function MembersList() {
               )}
 
               {!isSelf && isManageable && (
-                <Button variant="secondary" tone="danger" onClick={() => setMemberToRemove(member)}>
+                <Button
+                  variant="secondary"
+                  tone="danger"
+                  size="sm"
+                  onClick={() => setMemberToRemove(member)}
+                >
                   Remove
                 </Button>
               )}
