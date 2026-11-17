@@ -172,7 +172,7 @@ function TagList({ workspaceId }: TagListProps) {
   }
 
   return (
-    <Page width="narrow">
+    <Page width="narrow" className="mx-auto">
       <SectionHeader
         title="Tags"
         actions={
