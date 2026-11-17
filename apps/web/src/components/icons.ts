@@ -1,12 +1,13 @@
 import {
   Add01Icon,
   Alert02Icon,
-  ArchiveIcon as ArchiveGlyph,
   ArchiveArrowUpIcon,
+  ArchiveIcon as ArchiveGlyph,
   ArrowLeft01Icon,
   ArrowReloadHorizontalIcon,
   ArrowRight02Icon,
   BrowserIcon as BrowserGlyph,
+  Cancel01Icon,
   ChartColumnIcon,
   ChromeIcon as ChromeGlyph,
   ComputerIcon as ComputerGlyph,
@@ -21,6 +22,7 @@ import {
   MoreHorizontalIcon,
   PencilEdit02Icon,
   SafariIcon as SafariGlyph,
+  Search01Icon,
   Settings01Icon,
   SmartphoneIcon as SmartphoneGlyph,
   SquareLock01Icon,
@@ -37,6 +39,7 @@ export const ArrowLeftIcon = icon(ArrowLeft01Icon, "ArrowLeftIcon")
 export const BlockedIcon = icon(UnavailableIcon, "BlockedIcon")
 export const BrowserIcon = icon(BrowserGlyph, "BrowserIcon")
 export const ArrowRightIcon = icon(ArrowRight02Icon, "ArrowRightIcon")
+export const CancelIcon = icon(Cancel01Icon, "CancelIcon")
 export const ChartIcon = icon(ChartColumnIcon, "ChartIcon")
 export const ChromeIcon = icon(ChromeGlyph, "ChromeIcon")
 export const ChevronsUpDownIcon = icon(UnfoldMoreIcon, "ChevronsUpDownIcon")
@@ -56,6 +59,7 @@ export const PlusIcon = icon(Add01Icon, "PlusIcon")
 export const RefreshIcon = icon(ArrowReloadHorizontalIcon, "RefreshIcon")
 export const RestoreIcon = icon(ArchiveArrowUpIcon, "RestoreIcon")
 export const SafariIcon = icon(SafariGlyph, "SafariIcon")
+export const SearchIcon = icon(Search01Icon, "SearchIcon")
 export const SettingsIcon = icon(Settings01Icon, "SettingsIcon")
 export const SmartphoneIcon = icon(SmartphoneGlyph, "SmartphoneIcon")
 export const TabletIcon = icon(Tablet01Icon, "TabletIcon")
