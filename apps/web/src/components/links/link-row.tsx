@@ -326,7 +326,7 @@ export function LinkRow({
               }
             >
               <ExternalLinkIcon />
-              Open short link
+              Open link
             </MenuItem>
           )}
 
