@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # The image holds the bundled server and the Prisma CLI that runs migrations on boot. It holds no
-# dashboard yet. Build it from the repository root with
-# `docker build --file apps/api/Dockerfile .`. See docs/self-hosting.md for how to run it.
+# dashboard yet. Build it from the repository root with `docker build --file apps/api/Dockerfile .`.
+# See docs/self-hosting.md for how to run it.
 
 ARG BUN_IMAGE=oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a
 
