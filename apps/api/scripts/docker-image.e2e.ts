@@ -3,7 +3,7 @@
 // its own database on the server in `DATABASE_URL`, and removes everything it creates.
 import { strict as assert } from "node:assert"
 import { connect, type Socket } from "node:net"
-import { sum } from "@dirstack/utils"
+import { sum } from "@underpin/utils"
 import { $, SQL } from "bun"
 
 const { DATABASE_URL } = Bun.env

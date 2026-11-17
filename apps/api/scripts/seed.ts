@@ -1,4 +1,4 @@
-import { chunk, DAY_MS, getRandomElement } from "@dirstack/utils"
+import { chunk, DAY_MS, getRandomElement } from "@underpin/utils"
 import { db } from "@wend/database"
 import { hashPassword } from "better-auth/crypto"
 import { IS_PRODUCTION } from "../src/env"

@@ -1,4 +1,4 @@
-import baseConfig from "@dirstack/kodeks/oxlint-tanstack"
+import baseConfig from "@underpin/config/oxlint-tanstack"
 import { defineConfig } from "oxlint"
 
 // The base config's rule, repeated because setting the rule replaces its options.
@@ -8,7 +8,7 @@ const RELATIVE_IMPORTS = ["./**", "../**"]
 // `apps/web/src/lib/stats.ts`, so the dashboard formats each figure one way. `bun run lint:intl`
 // keeps `Intl` there too.
 const UTILS_FORMATTERS = {
-  name: "@dirstack/utils",
+  name: "@underpin/utils",
   importNames: [
     "formatCurrency",
     "formatDate",

@@ -1,4 +1,4 @@
-import { DAY_MS, HOUR_MS, MINUTE_MS } from "@dirstack/utils"
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "@underpin/utils"
 
 const relativeFormat = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" })
 
