@@ -10,26 +10,20 @@ src/router.tsx      The TanStack Router instance
 src/routes/         One file per route. Vite regenerates `src/routeTree.gen.ts`, which is committed
 src/components/     Components, one folder per screen area
 src/lib/            Everything that is not a component: queries, schemas, formatters, the oRPC client
-scripts/            `check-web-types.ts`, the type check of the screens
 ```
 
 The dashboard talks to the API only through oRPC. `src/lib/api.ts` builds the client from the `AppRouter` type in `api/orpc`. Import only types from the API, and shared schemas and role rules from `@wend/core`. Oxlint fails on a value import from `api/orpc`, because it would pull server code into the browser bundle.
 
-## The UI link and the type check
+## The UI package
 
-The root `postinstall` script links `~/sites/highseat/packages/ui` into `apps/web/node_modules/@dirstack/ui`, and it skips the link when that folder is missing. CI has no link, so the code splits in two:
-
-- **`apps/web/tsconfig.json`** covers `src/lib`, `scripts` and `vite.config.ts`, and it runs in CI. Keep `src/lib` free of `@dirstack/ui` imports. Tests of dashboard code belong there too.
-- **`apps/web/src/tsconfig.json`** covers all of `src`. `check-types` runs it only when the link exists, and prints a warning when it skips it. Turbo never caches this task, because it does not hash the linked package.
-
-The linked package resolves its imports from the Highseat checkout. A dependency that holds module state and is shared with the app must be in `resolve.dedupe` in `vite.config.ts`.
+The components come from `@underpin/ui`, installed from npm. Its source lives in Highseat's `packages/ui`, so a fix to a component goes there and reaches Wend in a new release. `apps/web/tsconfig.json` covers all of `src` and `vite.config.ts`, and `check-types` runs it everywhere, CI included.
 
 ## Code rules
 
 CI checks each of these rules, so a change that breaks one fails there.
 
 - **Formatting a figure or date**: every `Intl` formatter and every `@dirstack/utils` formatter lives in `src/lib/dates.ts` or `src/lib/stats.ts`. Other code calls the functions there, such as `formatCount`. `bun run lint:intl` and an Oxlint rule enforce this.
-- **Component layout**: `src/components/<area>/` holds one screen area's components, and a component two areas share sits in `components/` itself. A component file exports only components and types, and everything else goes in `lib/`. `lib/` imports no component and nothing from `@dirstack/ui`, because CI type checks it without the link. A `.ts` file in `components/` is one that needs `@dirstack/ui` but renders nothing, such as `form.ts`. `bun run lint:components` enforces this.
+- **Component layout**: `src/components/<area>/` holds one screen area's components, and a component two areas share sits in `components/` itself. A component file exports only components and types, and everything else goes in `lib/`. `lib/` holds code that renders nothing, so it imports no component and nothing from `@underpin/ui`. A `.ts` file in `components/` is one that needs `@underpin/ui` but renders nothing, such as `form.ts`. `bun run lint:components` enforces this.
 - **Hosts**: the dashboard loads nothing from a third-party host. `bun run lint:hosts` fails on an absolute URL in `src`, except in a `placeholder`, an `href` or a `.invalid` address.
 - **Favicons**: load a site's icon from `/api/favicon?hostname=` through the favicon component. Never point an `<img>` at a destination's own host or at a third party such as Google.
 - **Country data**: any page that shows country data credits DB-IP with a link to `https://db-ip.com`, as its CC BY 4.0 license requires.

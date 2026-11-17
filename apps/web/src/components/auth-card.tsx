@@ -1,7 +1,7 @@
-import { Card, CardFooter, CardPanel } from "@dirstack/ui/card"
-import { descriptionClasses } from "@dirstack/ui/classes"
-import { Heading } from "@dirstack/ui/heading"
-import { cn } from "@dirstack/ui/variants"
+import { Card, CardFooter, CardPanel } from "@underpin/ui/card"
+import { descriptionClasses } from "@underpin/ui/classes"
+import { Heading } from "@underpin/ui/heading"
+import { cn } from "@underpin/ui/variants"
 import type { ReactNode } from "react"
 
 interface AuthCardProps {

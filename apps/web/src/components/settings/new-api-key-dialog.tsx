@@ -1,7 +1,8 @@
-import { Button } from "@dirstack/ui/button"
-import { Callout, CalloutText } from "@dirstack/ui/callout"
-import { Checkbox } from "@dirstack/ui/checkbox"
-import { CopyInput } from "@dirstack/ui/copy-input"
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
+import { Button } from "@underpin/ui/button"
+import { Callout, CalloutText } from "@underpin/ui/callout"
+import { Checkbox } from "@underpin/ui/checkbox"
+import { CopyInput } from "@underpin/ui/copy-input"
 import {
   Dialog,
   DialogBody,
@@ -9,9 +10,8 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
-} from "@dirstack/ui/dialog"
-import { fieldError, Form } from "@dirstack/ui/form"
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
+} from "@underpin/ui/dialog"
+import { fieldError, Form } from "@underpin/ui/form"
 import { API_KEY_SCOPES, type ApiKeyScope } from "@wend/core/api-keys"
 import { useId, useState } from "react"
 import { z } from "zod"

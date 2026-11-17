@@ -1,4 +1,4 @@
-import { Nav } from "@dirstack/ui/nav"
+import { Nav } from "@underpin/ui/nav"
 import { ChartIcon, LinkIcon, SettingsIcon, TagIcon } from "~/components/icons"
 import { NavLink } from "~/components/layout/nav-link"
 

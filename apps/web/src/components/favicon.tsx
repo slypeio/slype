@@ -1,4 +1,4 @@
-import { cn } from "@dirstack/ui/variants"
+import { cn } from "@underpin/ui/variants"
 import { useState } from "react"
 import { getFaviconUrl, getHostnameLetter } from "~/lib/favicons"
 

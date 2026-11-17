@@ -27,16 +27,12 @@ Waves 1 and 2 stay small on purpose. Parallel threads collide until the schema a
 - **Packages**: `packages/redirect`, `packages/database` and `packages/core` are the shared packages. Add others only when a second consumer exists.
 - **Highseat**: copy patterns, and check each one against the self-hosting rules in `AGENTS.md`.
 
-## `@dirstack/ui` for now
+## `@underpin/ui`
 
-The MVP links `~/sites/highseat/packages/ui` locally, because 2.0 is not on npm yet. HS-328 tracks publishing it.
+The MVP first linked `~/sites/highseat/packages/ui` locally, because 2.0 was not on npm yet. Since 2.0.0 shipped as `@underpin/ui`, `apps/web` installs it from npm like any other dependency.
 
-- A `postinstall` script creates the link in `apps/web` in each worktree.
-- Vite needs `resolve.dedupe` for `react`, `react-dom` and `@base-ui/react`.
-- To update, run `git pull` and `bun install` in `~/sites/highseat`.
-- UI fixes go in Highseat, never through the link from a Wend branch.
-
-The dashboard can't build in CI or Docker until HS-328 ships. WND-13 tests the API and redirects first, and WND-15 is blocked by HS-328.
+- UI fixes go in Highseat's `packages/ui` and reach Wend in a new release.
+- The dashboard type check and build run in CI too.
 
 ## Autonomous run
 

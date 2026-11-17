@@ -1,6 +1,6 @@
-import { Badge } from "@dirstack/ui/badge"
-import { showTooltip, Tooltip } from "@dirstack/ui/tooltip"
-import { cn } from "@dirstack/ui/variants"
+import { Badge } from "@underpin/ui/badge"
+import { showTooltip, Tooltip } from "@underpin/ui/tooltip"
+import { cn } from "@underpin/ui/variants"
 import { type ComponentProps, type MouseEvent, useId } from "react"
 
 interface HintBadgeProps extends Omit<ComponentProps<typeof Badge>, "render" | "children"> {

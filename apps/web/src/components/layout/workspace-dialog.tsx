@@ -5,7 +5,7 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
-} from "@dirstack/ui/dialog"
+} from "@underpin/ui/dialog"
 import { WorkspaceForm } from "~/components/workspace-form"
 
 interface WorkspaceDialogProps {

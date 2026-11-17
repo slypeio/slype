@@ -32,8 +32,7 @@
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
     "docker:ps": "docker compose ps",
-    "docker:restart": "docker compose restart",
-    "postinstall": "test ! -f scripts/link-ui.ts || bun scripts/link-ui.ts"
+    "docker:restart": "docker compose restart"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

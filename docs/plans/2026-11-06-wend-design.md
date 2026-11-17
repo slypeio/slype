@@ -4,7 +4,7 @@ Status: approved on 2026-11-06.
 
 ## Product
 
-Wend is an open source link shortener with self-hosting as the first-class option, and a paid cloud version. It connects many custom domains to one workspace and has a modern dashboard built with `@dirstack/ui`.
+Wend is an open source link shortener with self-hosting as the first-class option, and a paid cloud version. It connects many custom domains to one workspace and has a modern dashboard built with `@underpin/ui`.
 
 The pitch is one Docker container plus Postgres. Dub's self-hosting guide depends on Vercel, Upstash, Tinybird and hosted MySQL, and it does not support Docker. `Shlink` has the features but a weak interface.
 
@@ -14,7 +14,7 @@ The first user is Piotr: 3 Dub workspaces, 5 domains, 344 links and 182,880 life
 
 - AGPLv3, with every feature open. Cloud sells hosting only.
 - A contributor agreement from day one, so relicensing stays possible.
-- `@dirstack/ui` must be public under an open license before self-hosters can build from source. It is currently `private` inside the Highseat repo. The MVP links it locally until 2.0 is published, so the dashboard only builds on Piotr's machine for now.
+- `@underpin/ui` is public on npm under the MIT license, so self-hosters can build the dashboard from source.
 - No code is copied from Dub.
 
 ## Version 1 scope

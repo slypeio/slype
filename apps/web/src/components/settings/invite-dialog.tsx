@@ -1,6 +1,7 @@
-import { Button } from "@dirstack/ui/button"
-import { Callout, CalloutText } from "@dirstack/ui/callout"
-import { CopyInput } from "@dirstack/ui/copy-input"
+import { useMutation } from "@tanstack/react-query"
+import { Button } from "@underpin/ui/button"
+import { Callout, CalloutText } from "@underpin/ui/callout"
+import { CopyInput } from "@underpin/ui/copy-input"
 import {
   Dialog,
   DialogBody,
@@ -8,9 +9,8 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
-} from "@dirstack/ui/dialog"
-import { Form } from "@dirstack/ui/form"
-import { useMutation } from "@tanstack/react-query"
+} from "@underpin/ui/dialog"
+import { Form } from "@underpin/ui/form"
 import { getGrantableRoles, MEMBER_ROLES, type MemberRole } from "@wend/core/members"
 import { useState } from "react"
 import { z } from "zod"
