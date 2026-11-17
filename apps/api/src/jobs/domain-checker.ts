@@ -1,4 +1,4 @@
-import { chunk, HOUR_MS, MINUTE_MS } from "@dirstack/utils"
+import { chunk, HOUR_MS, MINUTE_MS } from "@underpin/utils"
 import type { DomainModel as Domain, Prisma } from "@wend/database/client"
 import { checkVerificationRecord, isResolverHealthy } from "../services/domains/dns"
 import { type DomainServices, markPending, markVerified } from "../services/domains/verification"
