@@ -30,8 +30,6 @@ import {
   type StatsSearch,
 } from "~/lib/stats"
 
-const CHART_COLOR = "var(--color-chart-1)"
-
 // Two lines on a phone, whichever note it holds, so the longer note never moves the page.
 const NOTE_CLASSES = "px-4 py-3 text-ink-muted text-xs/5 max-sm:min-h-16 md:px-5"
 
@@ -68,8 +66,6 @@ function StatsSummary({ stats }: StatsSummaryProps) {
             <TimeSeriesChart
               data={getChartPoints(stats.timeline)}
               label="Clicks"
-              shape="bar"
-              barColor={CHART_COLOR}
               formatTick={formatCompactCount}
               formatValue={formatCount}
               formatDate={formatChartDay}
