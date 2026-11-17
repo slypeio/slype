@@ -56,7 +56,7 @@ function ApiKeysSkeleton() {
         trailing={
           <>
             <Skeleton className="h-5 w-16 shrink-0" />
-            <Skeleton className="h-control w-18 shrink-0" />
+            <Skeleton className="h-7 w-16 shrink-0" />
           </>
         }
       />
@@ -129,7 +129,12 @@ function ApiKeysList() {
                 variant="outline"
               />
 
-              <Button variant="secondary" tone="danger" onClick={() => setKeyToRevoke(apiKey)}>
+              <Button
+                variant="secondary"
+                tone="danger"
+                size="sm"
+                onClick={() => setKeyToRevoke(apiKey)}
+              >
                 Revoke
               </Button>
             </div>
