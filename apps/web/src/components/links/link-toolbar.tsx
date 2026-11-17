@@ -2,6 +2,7 @@ import { Button } from "@underpin/ui/button"
 import { Input } from "@underpin/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@underpin/ui/select"
 import { Skeleton } from "@underpin/ui/skeleton"
+import { cn } from "@underpin/ui/variants"
 import { useEffect, useRef, useState } from "react"
 import { CancelIcon, SearchIcon } from "~/components/icons"
 import {
@@ -88,6 +89,12 @@ export function LinkToolbar({ filters, domains, tags, isLoading, onChange }: Lin
     return () => clearTimeout(timer)
   }, [text, filters, onChange])
 
+  function handleClear() {
+    setText("")
+    onChange({})
+    inputRef.current?.focus()
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2">
       {/* The reset sits inside the search field, so the filters after it never move. */}
@@ -100,7 +107,7 @@ export function LinkToolbar({ filters, domains, tags, isLoading, onChange }: Lin
           placeholder="Search links"
           maxLength={200}
           aria-label="Search links"
-          className={isFiltered ? "pr-9 pl-8.5 md:pr-20" : "pl-8.5"}
+          className={cn("pl-8.5", isFiltered && "pr-9 md:pr-20")}
           onChange={event => setText(event.target.value)}
         />
 
@@ -111,11 +118,7 @@ export function LinkToolbar({ filters, domains, tags, isLoading, onChange }: Lin
             prefix={<CancelIcon />}
             aria-label="Clear the search and filters"
             className="absolute top-1/2 right-1 -translate-y-1/2"
-            onClick={() => {
-              setText("")
-              onChange({})
-              inputRef.current?.focus()
-            }}
+            onClick={handleClear}
           >
             <span className="max-md:hidden">Clear</span>
           </Button>
