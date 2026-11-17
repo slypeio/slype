@@ -23,6 +23,7 @@ import {
 } from "~/components/icons"
 import { TagDialog } from "~/components/links/tag-dialog"
 import { ListRowText, ListSkeleton, ListTile } from "~/components/list-row"
+import { RowAction } from "~/components/row-action"
 import { ZonedTime } from "~/components/zoned-time"
 import { orpc } from "~/lib/api"
 import { tagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/lib/link-queries"
@@ -140,15 +141,7 @@ function TagList({ workspaceId }: TagListProps) {
 
             <Menu>
               <MenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Actions for ${tag.name}`}
-                    prefix={<MoreIcon />}
-                    className="shrink-0 pointer-coarse:size-10"
-                  />
-                }
+                render={<RowAction aria-label={`Actions for ${tag.name}`} prefix={<MoreIcon />} />}
               />
 
               <MenuContent align="end" label={`Actions for ${tag.name}`}>

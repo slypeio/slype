@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
-import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { rowPressClasses } from "@underpin/ui/classes"
 import { CopyButton } from "@underpin/ui/copy-button"
@@ -24,6 +23,7 @@ import {
   RestoreIcon,
 } from "~/components/icons"
 import { ListTile } from "~/components/list-row"
+import { RowAction } from "~/components/row-action"
 import { ZonedTime } from "~/components/zoned-time"
 import { findDestinationHostname } from "~/lib/favicons"
 import {
@@ -80,7 +80,8 @@ const TWO_TAGS_ONLY_CLASSES = "shrink-0 max-[1399px]:hidden"
 const FIGURES_CLASSES =
   "flex shrink-0 items-center justify-end gap-3 max-sm:order-3 md:min-w-30 xl:min-w-48"
 
-const CLICKS_CLASSES = "h-7 shrink-0 gap-1.5 rounded-md px-2 text-xs tabular-nums [&_svg]:size-3.5"
+const CLICKS_CLASSES =
+  "flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ink-muted text-xs tabular-nums [&_svg]:size-3.5"
 
 const SPARKLINE_CLASSES = "h-5 w-16 shrink-0 max-xl:hidden"
 
@@ -154,7 +155,7 @@ function Clicks({ label, word }: ClicksProps) {
     <>
       <ChartIcon />
       <span>
-        {label} <span className="text-ink-muted">{word}</span>
+        <span className="text-ink-secondary">{label}</span> {word}
       </span>
     </>
   )
@@ -167,21 +168,16 @@ interface ClicksColumnProps {
 }
 
 /**
- * Holds a pill at the right edge of a column as wide as the list's widest pill. An invisible pill
- * with that count shares the cell, so the width comes from the real font and nothing to its left
- * moves from row to row. A phone stacks no columns, so the pill sizes itself there.
+ * Holds a count at the right edge of a column as wide as the list's widest count. An invisible
+ * count with that figure shares the cell, so the width comes from the real font and nothing to its
+ * left moves from row to row. A phone stacks no columns, so the count sizes itself there.
  */
 function ClicksColumn({ widestClicks, children }: ClicksColumnProps) {
   return (
     <div className="grid shrink-0 justify-items-end [&>*]:col-start-1 [&>*]:row-start-1">
-      <Badge
-        aria-hidden
-        variant="outline"
-        size="lg"
-        className={cn(CLICKS_CLASSES, "invisible max-sm:hidden")}
-      >
+      <span aria-hidden className={cn(CLICKS_CLASSES, "invisible max-sm:hidden")}>
         <Clicks label={widestClicks} word="clicks" />
-      </Badge>
+      </span>
 
       {children}
     </div>
@@ -304,26 +300,19 @@ export function LinkRow({
         />
 
         <ClicksColumn widestClicks={widestClicks}>
-          <Badge
-            variant="outline"
-            size="lg"
-            aria-label={`${formatCount(link.clicks)} ${clicksWord}`}
-            className={CLICKS_CLASSES}
-          >
+          <span title={`${formatCount(link.clicks)} ${clicksWord}`} className={CLICKS_CLASSES}>
             <Clicks label={formatCompactCount(link.clicks)} word={clicksWord} />
-          </Badge>
+          </span>
         </ClicksColumn>
       </div>
 
       <Menu>
         <MenuTrigger
           render={
-            <Button
-              variant="ghost"
-              size="sm"
+            <RowAction
               aria-label={`Actions for ${label}`}
               prefix={<MoreIcon />}
-              className={cn(MENU_CLASSES, ABOVE_ROW_LINK, REVEAL_CLASSES)}
+              className={cn(MENU_CLASSES, ABOVE_ROW_LINK)}
             />
           }
         />
@@ -419,7 +408,7 @@ export function LinkListSkeleton({ rows }: LinkListSkeletonProps) {
             <div className={FIGURES_CLASSES}>
               <Skeleton className={SPARKLINE_CLASSES} />
               <ClicksColumn widestClicks={DEFAULT_WIDEST_CLICKS}>
-                <Skeleton className="h-7 w-20" />
+                <Skeleton className="h-3 w-16" />
               </ClicksColumn>
             </div>
 
