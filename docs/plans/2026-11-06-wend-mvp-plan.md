@@ -29,10 +29,7 @@ Waves 1 and 2 stay small on purpose. Parallel threads collide until the schema a
 
 ## `@underpin/ui`
 
-The MVP first linked `~/sites/highseat/packages/ui` locally, because 2.0 was not on npm yet. Since 2.0.0 shipped as `@underpin/ui`, `apps/web` installs it from npm like any other dependency.
-
-- UI fixes go in Highseat's `packages/ui` and reach Wend in a new release.
-- The dashboard type check and build run in CI too.
+`apps/web` installs `@underpin/ui` from npm like any other dependency. UI fixes go in Highseat's `packages/ui` and reach Wend in a new release.
 
 ## Autonomous run
 
