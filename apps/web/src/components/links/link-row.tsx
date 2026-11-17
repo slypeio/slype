@@ -13,9 +13,11 @@ import { HintBadge } from "~/components/hint-badge"
 import {
   ArchiveIcon,
   ArrowRightIcon,
+  BlockedIcon,
   ChartIcon,
   DeleteIcon,
   EditIcon,
+  LockIcon,
   MoreIcon,
   RestoreIcon,
 } from "~/components/icons"
@@ -44,13 +46,16 @@ const ROW_CLASSES =
 const SHORT_LINK_CLASSES =
   "flex min-w-0 items-center gap-3 max-sm:grow max-sm:basis-[calc(100%-6.5rem)] sm:max-w-1/2 sm:shrink-0"
 
-// The date follows the destination directly, and the rest of the line's space falls after it.
+// The destination takes the line's free space and truncates against the columns after it.
 const TRAIL_CLASSES =
   "flex min-w-0 flex-1 items-center gap-3 text-ink-muted text-xs max-sm:order-2 max-sm:ml-11"
 
 const DESTINATION_CLASSES = "flex min-w-0 items-center gap-1.5"
 
-const DATE_CLASSES = "shrink-0 whitespace-nowrap max-md:hidden"
+// Right-aligned against the fixed columns after it, so the dates line up down the list. The
+// minimum fits "Aug 30", and only a date with its year widens the column.
+const DATE_CLASSES =
+  "min-w-11 shrink-0 whitespace-nowrap text-right text-ink-muted text-xs tabular-nums max-md:hidden"
 
 // Two tags need a wide screen, so the destination keeps its room below that.
 const TAGS_CLASSES = "w-28 shrink-0 max-xl:hidden min-[1400px]:w-47"
@@ -224,11 +229,17 @@ export function LinkRow({
             label={LINK_STATUSES[link.status]}
             hint={note}
             tone={link.status === "blocked" ? "danger" : "neutral"}
+            prefix={link.status === "blocked" ? <BlockedIcon /> : <ArchiveIcon />}
           />
         )}
 
         {link.isSharedDomain && limits.slug && (
-          <HintBadge label="Shared" hint={limits.slug} variant="outline" />
+          <HintBadge
+            label="Permanent"
+            hint="Shared domain. The slug can't change."
+            variant="outline"
+            prefix={<LockIcon />}
+          />
         )}
 
         {isActive && (
@@ -264,8 +275,6 @@ export function LinkRow({
             </span>
           )}
         </p>
-
-        <ZonedTime date={link.createdAt} className={DATE_CLASSES} />
       </div>
 
       {link.tags.length > 0 ? (
@@ -273,6 +282,8 @@ export function LinkRow({
       ) : (
         <span aria-hidden className={TAGS_CLASSES} />
       )}
+
+      <ZonedTime date={link.createdAt} className={DATE_CLASSES} />
 
       <div className={FIGURES_CLASSES}>
         {/* No recent clicks leaves the column empty, so nothing beside it moves. */}
@@ -374,13 +385,15 @@ export function LinkListSkeleton({ rows }: LinkListSkeletonProps) {
                 <Skeleton className="size-3.5 shrink-0" />
                 <Skeleton className={cn("h-3 max-w-full", widths?.destination)} />
               </div>
-
-              <Skeleton className={cn("h-3 w-16", DATE_CLASSES)} />
             </div>
 
             <div className={cn(TAGS_CLASSES, "flex justify-end gap-1")}>
               <Skeleton className="h-5 w-14 shrink-0" />
               <Skeleton className={cn("h-5 w-16", TWO_TAGS_ONLY_CLASSES)} />
+            </div>
+
+            <div className={cn(DATE_CLASSES, "flex justify-end")}>
+              <Skeleton className="h-3 w-12" />
             </div>
 
             <div className={FIGURES_CLASSES}>

@@ -1,7 +1,7 @@
 import {
   Add01Icon,
   Alert02Icon,
-  Archive02Icon,
+  ArchiveIcon as ArchiveGlyph,
   ArchiveArrowUpIcon,
   ArrowLeft01Icon,
   ArrowReloadHorizontalIcon,
@@ -22,15 +22,18 @@ import {
   SafariIcon as SafariGlyph,
   Settings01Icon,
   SmartphoneIcon as SmartphoneGlyph,
+  SquareLock01Icon,
   Tablet01Icon,
   Tag01Icon,
+  UnavailableIcon,
   UnfoldMoreIcon,
 } from "@hugeicons/core-free-icons"
 import { icon } from "@underpin/ui/icon"
 
 export const AlertIcon = icon(Alert02Icon, "AlertIcon")
-export const ArchiveIcon = icon(Archive02Icon, "ArchiveIcon")
+export const ArchiveIcon = icon(ArchiveGlyph, "ArchiveIcon")
 export const ArrowLeftIcon = icon(ArrowLeft01Icon, "ArrowLeftIcon")
+export const BlockedIcon = icon(UnavailableIcon, "BlockedIcon")
 export const BrowserIcon = icon(BrowserGlyph, "BrowserIcon")
 export const ArrowRightIcon = icon(ArrowRight02Icon, "ArrowRightIcon")
 export const ChartIcon = icon(ChartColumnIcon, "ChartIcon")
@@ -43,6 +46,7 @@ export const FileIcon = icon(File01Icon, "FileIcon")
 export const GlobeIcon = icon(Globe02Icon, "GlobeIcon")
 export const KeyIcon = icon(Key01Icon, "KeyIcon")
 export const LinkIcon = icon(Link01Icon, "LinkIcon")
+export const LockIcon = icon(SquareLock01Icon, "LockIcon")
 export const LogoutIcon = icon(Logout01Icon, "LogoutIcon")
 export const MenuIcon = icon(Menu01Icon, "MenuIcon")
 export const MoreIcon = icon(MoreHorizontalIcon, "MoreIcon")
