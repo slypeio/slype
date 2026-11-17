@@ -15,6 +15,7 @@ import {
   Globe02Icon,
   Key01Icon,
   Link01Icon,
+  LinkSquare02Icon,
   Logout01Icon,
   Menu01Icon,
   MoreHorizontalIcon,
@@ -42,6 +43,7 @@ export const ChevronsUpDownIcon = icon(UnfoldMoreIcon, "ChevronsUpDownIcon")
 export const ComputerIcon = icon(ComputerGlyph, "ComputerIcon")
 export const DeleteIcon = icon(Delete02Icon, "DeleteIcon")
 export const EditIcon = icon(PencilEdit02Icon, "EditIcon")
+export const ExternalLinkIcon = icon(LinkSquare02Icon, "ExternalLinkIcon")
 export const FileIcon = icon(File01Icon, "FileIcon")
 export const GlobeIcon = icon(Globe02Icon, "GlobeIcon")
 export const KeyIcon = icon(Key01Icon, "KeyIcon")
