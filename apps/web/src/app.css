@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "@underpin/ui/styles.css";
 
-/* Wend's gray is neutral, with no hue, like Geist's and Radix's. The accent stays the package's. */
+/* Wend's gray is neutral, with no hue. The accent stays the package's. */
 @theme {
   --gray-chroma: 0;
 }
