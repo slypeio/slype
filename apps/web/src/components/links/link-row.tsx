@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
+import { rowPressClasses } from "@underpin/ui/classes"
 import { CopyButton } from "@underpin/ui/copy-button"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@underpin/ui/menu"
 import { Skeleton } from "@underpin/ui/skeleton"
@@ -17,6 +18,7 @@ import {
   ChartIcon,
   DeleteIcon,
   EditIcon,
+  ExternalLinkIcon,
   LockIcon,
   MoreIcon,
   RestoreIcon,
@@ -42,6 +44,18 @@ import { formatCompactCount, formatCount } from "~/lib/stats"
 const ROW_CLASSES =
   "flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:flex-nowrap md:px-5"
 
+// The short link covers the row, so a click anywhere opens the link's page. Its focus ring is
+// drawn around the whole row, since the covering box is what a click reaches.
+const ROW_LINK_CLASSES =
+  "truncate font-medium text-copy outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
+
+// What acts on its own sits above the covering link.
+const ABOVE_ROW_LINK = "relative z-1"
+
+// Revealed on hover and keyboard focus, and always shown to a finger, which cannot hover.
+const REVEAL_CLASSES =
+  "opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+
 // The short link keeps its length and the destination truncates first.
 const SHORT_LINK_CLASSES =
   "flex min-w-0 items-center gap-3 max-sm:grow max-sm:basis-[calc(100%-6.5rem)] sm:max-w-1/2 sm:shrink-0"
@@ -66,8 +80,7 @@ const TWO_TAGS_ONLY_CLASSES = "shrink-0 max-[1399px]:hidden"
 const FIGURES_CLASSES =
   "flex shrink-0 items-center justify-end gap-3 max-sm:order-3 md:min-w-30 xl:min-w-48"
 
-const CLICKS_CLASSES =
-  "relative h-7 shrink-0 gap-1.5 rounded-md px-2 text-xs tabular-nums [&_svg]:size-3.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0"
+const CLICKS_CLASSES = "h-7 shrink-0 gap-1.5 rounded-md px-2 text-xs tabular-nums [&_svg]:size-3.5"
 
 const SPARKLINE_CLASSES = "h-5 w-16 shrink-0 max-xl:hidden"
 
@@ -84,7 +97,7 @@ interface LinkTagProps {
 
 function LinkTag({ tag, className }: LinkTagProps) {
   return (
-    <li className={cn("flex min-w-0", className)}>
+    <li className={cn("flex min-w-0", ABOVE_ROW_LINK, className)}>
       <Badge className="max-w-20" render={<Link to="/links" search={{ tagId: tag.id }} />}>
         {/* On a child, because `text-overflow` has no effect on a flex container. */}
         <span className="truncate">{tag.name}</span>
@@ -203,7 +216,7 @@ export function LinkRow({
   const clicksWord = link.clicks === 1 ? "click" : "clicks"
 
   return (
-    <li className={cn(ROW_CLASSES, listRowHoverClasses)}>
+    <li className={cn(ROW_CLASSES, listRowHoverClasses, rowPressClasses, "group relative")}>
       {hostname ? (
         <Favicon hostname={hostname} tile className={cn(!isActive && "opacity-50 grayscale")} />
       ) : (
@@ -211,18 +224,14 @@ export function LinkRow({
       )}
 
       <div className={SHORT_LINK_CLASSES}>
-        {isActive ? (
-          <a
-            href={getShortUrl(link)}
-            target="_blank"
-            rel="noreferrer"
-            className="truncate font-medium text-copy text-ink hover:underline"
-          >
-            {label}
-          </a>
-        ) : (
-          <span className="truncate font-medium text-copy text-ink-muted">{label}</span>
-        )}
+        <Link
+          to="/links/$linkId"
+          params={{ linkId: link.id }}
+          data-press-target
+          className={cn(ROW_LINK_CLASSES, isActive ? "text-ink" : "text-ink-muted")}
+        >
+          {label}
+        </Link>
 
         {note && (
           <HintBadge
@@ -230,6 +239,7 @@ export function LinkRow({
             hint={note}
             tone={link.status === "blocked" ? "danger" : "neutral"}
             prefix={link.status === "blocked" ? <BlockedIcon /> : <ArchiveIcon />}
+            className={ABOVE_ROW_LINK}
           />
         )}
 
@@ -239,6 +249,7 @@ export function LinkRow({
             hint="Shared domain. The slug can't change."
             variant="outline"
             prefix={<LockIcon />}
+            className={ABOVE_ROW_LINK}
           />
         )}
 
@@ -250,7 +261,7 @@ export function LinkRow({
             size="xs"
             tooltip="Copy link"
             aria-label={`Copy ${label}`}
-            className={COPY_CLASSES}
+            className={cn(COPY_CLASSES, ABOVE_ROW_LINK, REVEAL_CLASSES)}
           />
         )}
       </div>
@@ -265,7 +276,7 @@ export function LinkRow({
               target="_blank"
               rel="noreferrer"
               title={link.destination}
-              className="min-w-0 truncate hover:text-ink hover:underline"
+              className={cn(ABOVE_ROW_LINK, "min-w-0 truncate hover:text-ink hover:underline")}
             >
               {destination}
             </a>
@@ -296,10 +307,8 @@ export function LinkRow({
           <Badge
             variant="outline"
             size="lg"
-            title={`${formatCount(link.clicks)} ${clicksWord}`}
-            aria-label={`Stats for ${label}: ${formatCount(link.clicks)} ${clicksWord}`}
+            aria-label={`${formatCount(link.clicks)} ${clicksWord}`}
             className={CLICKS_CLASSES}
-            render={<Link to="/links/$linkId/stats" params={{ linkId: link.id }} />}
           >
             <Clicks label={formatCompactCount(link.clicks)} word={clicksWord} />
           </Badge>
@@ -314,16 +323,27 @@ export function LinkRow({
               size="sm"
               aria-label={`Actions for ${label}`}
               prefix={<MoreIcon />}
-              className={MENU_CLASSES}
+              className={cn(MENU_CLASSES, ABOVE_ROW_LINK, REVEAL_CLASSES)}
             />
           }
         />
 
         <MenuContent align="end" label={`Actions for ${label}`}>
-          <MenuItem render={<Link to="/links/$linkId/stats" params={{ linkId: link.id }} />}>
-            <ChartIcon />
-            Stats
-          </MenuItem>
+          {isActive && (
+            <MenuItem
+              render={
+                <a
+                  href={getShortUrl(link)}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Open ${label} in a new tab`}
+                />
+              }
+            >
+              <ExternalLinkIcon />
+              Open short link
+            </MenuItem>
+          )}
 
           <MenuItem disabledReason={limits.edit} onClick={onEdit}>
             <EditIcon />
