@@ -27,7 +27,7 @@ The repo is private for now and will become public under AGPLv3. Write every fil
 
 ## Stack
 
-Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Postgres, React and `@underpin/ui`, installed from npm. Its source lives in Highseat's `packages/ui`, so make UI fixes there. Linting and formatting use Oxlint with the `@underpin/config/oxlint-tanstack` preset, and Oxfmt. Tests use `bun test --isolate`, which gives each test file a fresh global, so no test can rely on state another file left behind. Dependencies use caret ranges. Keep `@better-auth/core` on the same version as `better-auth`, and keep Prisma on 7.x, because npm's `latest` tag points at an 8.0 release candidate.
+Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Postgres, React and `@underpin/ui`, installed from npm. Its source lives in Highseat's `packages/ui`, so make UI fixes there. Linting and formatting use Oxlint with the `@underpin/config/oxlint-tanstack` preset, and Oxfmt. Tests use `bun test --isolate`, which gives each test file a fresh global, so no test can rely on state another file left behind. Dependencies use caret ranges. Keep Prisma on 7.x, because npm's `latest` tag points at an 8.0 release candidate.
 
 ## Project structure
 

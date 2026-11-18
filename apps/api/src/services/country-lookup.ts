@@ -1,19 +1,16 @@
-import { readFileSync } from "node:fs"
+import { type GeoDatabase, openGeoDatabase } from "@underpin/analytics/geo"
+import { resolveClientIp } from "@underpin/utils/http"
 import type { CountryLookup } from "@wend/redirect"
-import { type CountryResponse, Reader } from "maxmind"
-import { findClientIp } from "../lib/client-ip"
+import { findSocketAddress } from "../lib/client-ip"
 
 interface CountryLookupOptions {
   path: string
   trustedProxies: string[]
 }
 
-// DB-IP marks an address with no known country as `ZZ`.
-const UNKNOWN_COUNTRY = "ZZ"
-
-function openDatabase(path: string) {
+function openDatabase(path: string): GeoDatabase | undefined {
   try {
-    return new Reader<CountryResponse>(readFileSync(path))
+    return openGeoDatabase(path)
   } catch {
     console.warn(
       `No country database at ${path}, so clicks have no country. Run bun run geo:update.`,
@@ -22,24 +19,32 @@ function openDatabase(path: string) {
 }
 
 /**
- * Finds a visitor's country in a local MMDB file. The address comes from `x-forwarded-for`, so the
- * request must pass through `createFetch`. It lives only for this call, and only the country leaves.
- * A file that is missing or corrupt turns the lookup off, and never stops the server.
+ * Finds a visitor's country in a local MMDB file. The address is the TCP peer, or the client a
+ * trusted proxy names, so the request must pass through `createFetch`. It lives only for this
+ * call, and only the country leaves. An address with no country of its own counts in the country
+ * its block is registered to. A file that is missing or corrupt turns the lookup off, and never
+ * stops the server.
  */
 export function createCountryLookup({ path, trustedProxies }: CountryLookupOptions): CountryLookup {
   const database = openDatabase(path)
 
   return {
     findCountry(request) {
-      const ip = database && findClientIp(request.headers, trustedProxies)
+      const client =
+        database &&
+        resolveClientIp(request.headers, {
+          trustedProxies,
+          socketAddress: findSocketAddress(request),
+        })
 
-      if (!ip) {
+      if (!client) {
         return null
       }
 
-      const country = database.get(ip)?.country?.iso_code
+      // The database gives an empty string for an address it cannot place.
+      const country = database.lookupCountry(client.ip)
 
-      return country && country !== UNKNOWN_COUNTRY ? country : null
+      return country === "" ? null : country
     },
   }
 }
