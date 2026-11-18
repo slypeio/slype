@@ -1,5 +1,3 @@
-import { getIPFromHeader } from "@better-auth/core/utils/ip"
-
 const FORWARDED_HEADER = "x-forwarded-for"
 
 interface PeerSource {
@@ -11,14 +9,18 @@ export interface Fetchable {
   fetch(request: Request, server?: PeerSource): Response | Promise<Response>
 }
 
+// Each request's TCP peer, for code that only receives the request. A weak map lets the address go
+// with the request, so it never outlives it.
+const socketAddresses = new WeakMap<Request, string>()
+
 /**
- * Wraps a handler for `Bun.serve`, so it sees the real client. `better-auth` rate limits by
- * `x-forwarded-for` and the country lookup reads it. Any client can send that header, so this sets
- * it from the TCP peer.
+ * Wraps a handler for `Bun.serve`, so it sees the real client. It remembers the TCP peer for
+ * `findSocketAddress`, which the country lookup reads.
  *
- * With no trusted proxy, the peer replaces the header. With one, the peer is appended, and
- * `findClientIp` walks the chain from the right past `trustedProxies`, as `better-auth` does. A client
- * that reaches the app directly is then still the first untrusted hop, whatever it sent.
+ * `better-auth` rate limits by `x-forwarded-for`, and any client can send that header, so this
+ * also sets it from the peer. With no trusted proxy, the peer replaces the header. With one, the
+ * peer is appended, and `better-auth` walks the chain from the right past `trustedProxies`. A
+ * client that reaches the app directly is then still the first untrusted hop, whatever it sent.
  *
  * The address stays in this request and the in-memory rate limiter, and is never stored.
  */
@@ -35,17 +37,15 @@ export function createFetch(handler: Fetchable, trustedProxies: string[]) {
       request.headers.set(FORWARDED_HEADER, peer)
     }
 
+    if (peer) {
+      socketAddresses.set(request, peer)
+    }
+
     return handler.fetch(request, server)
   }
 }
 
-/**
- * Reads the client address from a request that passed through `createFetch`, with the code
- * `better-auth` uses for its rate limit. Returns null when no address can be trusted. An IPv6
- * address comes back cut to its /64 network.
- */
-export function findClientIp(headers: Headers, trustedProxies: string[]) {
-  const forwarded = headers.get(FORWARDED_HEADER)
-
-  return forwarded ? getIPFromHeader(forwarded, { trustedProxies }) : null
+/** The TCP peer of a request that passed through `createFetch`, or undefined for any other. */
+export function findSocketAddress(request: Request) {
+  return socketAddresses.get(request)
 }
