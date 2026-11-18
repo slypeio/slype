@@ -1,7 +1,8 @@
 import { detectBot } from "@underpin/analytics/bots"
-import { parseUserAgent as parseNames } from "@underpin/analytics/user-agent"
+import { parseUserAgent as parseBrowserNames } from "@underpin/analytics/user-agent"
 
-// Real user agents stay well under this, and a client can send a far longer header.
+// Real user agents stay well under this, and a client can send a far longer header. The bot check
+// reads the whole header, because a crawler token can sit anywhere in it.
 const MAX_USER_AGENT_LENGTH = 512
 
 /**
@@ -9,15 +10,15 @@ const MAX_USER_AGENT_LENGTH = 512
  * user agent that names no device counts as desktop, and only an empty one has no device.
  */
 export function parseUserAgent(userAgent: string | null) {
-  const text = userAgent?.slice(0, MAX_USER_AGENT_LENGTH) ?? ""
-  const { browserFamily, deviceType } = parseNames(text)
-
-  // A browser too old for real traffic still counts as a person, as it always has here.
-  const bot = detectBot(text)
+  const { browserFamily, deviceType } = parseBrowserNames(
+    userAgent?.slice(0, MAX_USER_AGENT_LENGTH),
+  )
+  const botReason = detectBot(userAgent)
 
   return {
     device: deviceType || null,
     browser: browserFamily || null,
-    isBot: bot === "crawler" || bot === "missing",
+    // A browser too old for real traffic, the "spoofed" reason, still counts as a person.
+    isBot: botReason === "crawler" || botReason === "missing",
   }
 }

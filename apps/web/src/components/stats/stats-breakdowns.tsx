@@ -6,7 +6,7 @@ import { TextLink } from "@underpin/ui/text-link"
 import { cn } from "@underpin/ui/variants"
 import type { ReactNode } from "react"
 import { Favicon } from "~/components/favicon"
-import { LinkIcon } from "~/components/icons"
+import { GlobeIcon, LinkIcon } from "~/components/icons"
 import { findDestinationHostname } from "~/lib/favicons"
 import { getLinkLabel } from "~/lib/links"
 import {
@@ -165,7 +165,13 @@ export function StatsBreakdowns({ stats, search, showLinks }: StatsBreakdownsPro
           key: value ?? "none",
           label: getCountryName(value),
           clicks,
-          icon: <Flag code={value} />,
+          icon: (
+            <Flag
+              code={value}
+              className="rounded-xs outline outline-ink/10 -outline-offset-1"
+              fallback={<GlobeIcon className="size-4 text-ink-muted" />}
+            />
+          ),
         }))}
         total={total}
         footer={<CountryCredit />}
@@ -202,7 +208,7 @@ export function StatsBreakdowns({ stats, search, showLinks }: StatsBreakdownsPro
           key: value ?? "none",
           label: getBrowserName(value),
           clicks,
-          icon: <BrowserIcon name={value} />,
+          icon: <BrowserIcon name={value} className="text-ink-muted" />,
         }))}
         total={total}
         bodyClassName={SHORT_LIST.className}

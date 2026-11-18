@@ -9,8 +9,8 @@ export interface Fetchable {
   fetch(request: Request, server?: PeerSource): Response | Promise<Response>
 }
 
-// Each request's TCP peer, for code that only receives the request. A weak map lets the address go
-// with the request, so it never outlives it.
+// Holds each request's TCP peer for code that receives only the request. A weak map drops the
+// address with the request, so it never outlives it.
 const socketAddresses = new WeakMap<Request, string>()
 
 /**
@@ -45,7 +45,7 @@ export function createFetch(handler: Fetchable, trustedProxies: string[]) {
   }
 }
 
-/** The TCP peer of a request that passed through `createFetch`, or undefined for any other. */
+/** Returns the TCP peer of a request that went through `createFetch`, or undefined otherwise. */
 export function findSocketAddress(request: Request) {
   return socketAddresses.get(request)
 }
