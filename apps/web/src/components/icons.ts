@@ -6,11 +6,8 @@ import {
   ArrowLeft01Icon,
   ArrowReloadHorizontalIcon,
   ArrowRight02Icon,
-  BrowserIcon as BrowserGlyph,
   Cancel01Icon,
   ChartColumnIcon,
-  ChromeIcon as ChromeGlyph,
-  ComputerIcon as ComputerGlyph,
   Delete02Icon,
   File01Icon,
   Globe02Icon,
@@ -21,12 +18,9 @@ import {
   Menu01Icon,
   MoreHorizontalIcon,
   PencilEdit02Icon,
-  SafariIcon as SafariGlyph,
   Search01Icon,
   Settings01Icon,
-  SmartphoneIcon as SmartphoneGlyph,
   SquareLock01Icon,
-  Tablet01Icon,
   Tag01Icon,
   UnavailableIcon,
   UnfoldMoreIcon,
@@ -37,13 +31,10 @@ export const AlertIcon = icon(Alert02Icon, "AlertIcon")
 export const ArchiveIcon = icon(ArchiveGlyph, "ArchiveIcon")
 export const ArrowLeftIcon = icon(ArrowLeft01Icon, "ArrowLeftIcon")
 export const BlockedIcon = icon(UnavailableIcon, "BlockedIcon")
-export const BrowserIcon = icon(BrowserGlyph, "BrowserIcon")
 export const ArrowRightIcon = icon(ArrowRight02Icon, "ArrowRightIcon")
 export const CancelIcon = icon(Cancel01Icon, "CancelIcon")
 export const ChartIcon = icon(ChartColumnIcon, "ChartIcon")
-export const ChromeIcon = icon(ChromeGlyph, "ChromeIcon")
 export const ChevronsUpDownIcon = icon(UnfoldMoreIcon, "ChevronsUpDownIcon")
-export const ComputerIcon = icon(ComputerGlyph, "ComputerIcon")
 export const DeleteIcon = icon(Delete02Icon, "DeleteIcon")
 export const EditIcon = icon(PencilEdit02Icon, "EditIcon")
 export const ExternalLinkIcon = icon(LinkSquare02Icon, "ExternalLinkIcon")
@@ -58,9 +49,6 @@ export const MoreIcon = icon(MoreHorizontalIcon, "MoreIcon")
 export const PlusIcon = icon(Add01Icon, "PlusIcon")
 export const RefreshIcon = icon(ArrowReloadHorizontalIcon, "RefreshIcon")
 export const RestoreIcon = icon(ArchiveArrowUpIcon, "RestoreIcon")
-export const SafariIcon = icon(SafariGlyph, "SafariIcon")
 export const SearchIcon = icon(Search01Icon, "SearchIcon")
 export const SettingsIcon = icon(Settings01Icon, "SettingsIcon")
-export const SmartphoneIcon = icon(SmartphoneGlyph, "SmartphoneIcon")
-export const TabletIcon = icon(Tablet01Icon, "TabletIcon")
 export const TagIcon = icon(Tag01Icon, "TagIcon")
