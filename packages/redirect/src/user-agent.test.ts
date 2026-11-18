@@ -50,8 +50,19 @@ describe("parseUserAgent", () => {
     expect(parseUserAgent("").isBot).toBe(true)
   })
 
-  it("should give a client it cannot read no device or browser", () => {
-    expect(parseUserAgent("curl/8.7.1")).toMatchObject({ device: null, browser: null })
+  it("should give a client it cannot read no browser, and count it as desktop", () => {
+    expect(parseUserAgent("curl/8.7.1")).toMatchObject({ device: "desktop", browser: null })
+  })
+
+  it("should not flag a browser only for being old", () => {
+    const oldChrome =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.77 Safari/537.36"
+
+    expect(parseUserAgent(oldChrome)).toEqual({
+      device: "desktop",
+      browser: "Chrome",
+      isBot: false,
+    })
   })
 
   it("should read a very long user agent by its start", () => {
