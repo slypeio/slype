@@ -1,10 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
   "workspaces": {
-    "apps/web": {
-      // `components/flag.tsx` reads its SVGs through `import.meta.glob`, which knip does not see.
-      "ignoreDependencies": ["flag-icons"],
-    },
     "packages/core": {
       // Its `./*` export makes every file an entry point, which knip would otherwise skip.
       "includeEntryExports": true,

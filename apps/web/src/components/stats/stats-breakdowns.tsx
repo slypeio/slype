@@ -1,13 +1,12 @@
 import { Link } from "@tanstack/react-router"
+import { BrowserIcon, DeviceIcon, Flag } from "@underpin/analytics-react"
 import { BarList, rowSpanClasses } from "@underpin/ui/bar-list"
 import { BreakdownCard } from "@underpin/ui/breakdown-card"
 import { TextLink } from "@underpin/ui/text-link"
 import { cn } from "@underpin/ui/variants"
 import type { ReactNode } from "react"
 import { Favicon } from "~/components/favicon"
-import { Flag } from "~/components/flag"
 import { LinkIcon } from "~/components/icons"
-import { BrowserMark, DeviceMark } from "~/components/stats/device-icons"
 import { findDestinationHostname } from "~/lib/favicons"
 import { getLinkLabel } from "~/lib/links"
 import {
@@ -191,7 +190,7 @@ export function StatsBreakdowns({ stats, search, showLinks }: StatsBreakdownsPro
           key: value ?? "none",
           label: getDeviceName(value),
           clicks,
-          icon: <DeviceMark name={value} />,
+          icon: <DeviceIcon type={value} className="text-ink-muted" />,
         }))}
         total={total}
         bodyClassName={SHORT_LIST.className}
@@ -203,7 +202,7 @@ export function StatsBreakdowns({ stats, search, showLinks }: StatsBreakdownsPro
           key: value ?? "none",
           label: getBrowserName(value),
           clicks,
-          icon: <BrowserMark name={value} />,
+          icon: <BrowserIcon name={value} />,
         }))}
         total={total}
         bodyClassName={SHORT_LIST.className}
