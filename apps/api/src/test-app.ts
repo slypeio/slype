@@ -89,8 +89,10 @@ export async function createTestApp({
   }
   const dub = createFakeDub()
   const favicons = createFaviconService({
-    resolve: async () => ["93.184.216.34"],
-    request: async () => new Response(Uint8Array.of(0, 0, 1, 0, 1)),
+    provider: {
+      name: "fake",
+      find: async () => ({ body: Uint8Array.of(0, 0, 1, 0, 1), contentType: "image/x-icon" }),
+    },
   })
   const app = createApp({
     db: database.db,
