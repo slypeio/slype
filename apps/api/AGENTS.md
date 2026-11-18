@@ -98,7 +98,7 @@ The flow and its reasons are in the design doc, and the setup steps are in [`doc
 
 The dashboard loads site icons from `GET /api/favicon?hostname=`, and `src/services/favicons.ts` fetches each site's own `/favicon.ico`. A destination's hostname never goes to a third party such as Google. The route needs a session.
 
-Icons come from `directProvider` in `@underpin/analytics/favicon`, which downloads through `downloadPublicUrl` from `@underpin/fetch`: every hop, redirects included, must resolve to public addresses only, and the connection uses the checked address. Never hand this code a plain `fetch`. Never log its errors, because they can quote an address. Only raster images pass, by their first bytes, because an SVG can carry script. A failure is cached for an hour, like a miss, so a site that is down is not asked again on every view. A site with no usable icon shows its first letter.
+Icons come from `directProvider` in `@underpin/favicon`, which downloads through `downloadPublicUrl` from `@underpin/fetch`: every hop, redirects included, must resolve to public addresses only, and the connection uses the checked address. Never hand this code a plain `fetch`. Never log its errors, because they can quote an address. Only raster images pass, by their first bytes, because an SVG can carry script. A failure is cached for an hour, like a miss, so a site that is down is not asked again on every view. A site with no usable icon shows its first letter.
 
 ## Dub importer
 
