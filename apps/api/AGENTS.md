@@ -77,7 +77,7 @@ The redirect handler fills `device`, `browser`, `isBot` and `referrer` from the 
 
 The self-hosted lookup in `src/services/country-lookup.ts` reads a local MMDB file. `bun run geo:update` downloads DB-IP's IP to Country Lite database to `COUNTRY_DATABASE_PATH`, with no account, and the server loads it at boot. A missing or corrupt file leaves the country empty and is never a boot error. The file is gitignored. The database is licensed under CC BY 4.0, so any page that shows country data must credit DB-IP with a link to `https://db-ip.com`.
 
-The lookup passes the TCP peer from `findSocketAddress` in `src/lib/client-ip.ts` to `resolveClientIp` from `@underpin/utils`, so any new entry point must wrap its handler in `createFetch`. An address with no country of its own counts in the country its block is registered to. Never read `cf-connecting-ip` or `cf-ipcountry` in `apps/api`, because a client can forge both.
+The lookup passes the TCP peer from `findSocketAddress` in `src/lib/client-ip.ts` to `resolveClientIp` from `@underpin/utils/http`, so any new entry point must wrap its handler in `createFetch`. An address with no country of its own counts in the country its block is registered to. Never read `cf-connecting-ip` or `cf-ipcountry` in `apps/api`, because a client can forge both.
 
 `parseUserAgent` in `@wend/redirect` reads the browser and device with `@underpin/analytics`. A click is a bot when `detectBot` gives `crawler` or `missing`. Its `spoofed` reason, a browser too old for real traffic, still counts as a person. A user agent that names no device counts as desktop. Bots stay in `Click` and out of all stats. Stats days are UTC.
 

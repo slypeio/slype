@@ -30,12 +30,14 @@ export function createCountryLookup({ path, trustedProxies }: CountryLookupOptio
 
   return {
     findCountry(request) {
-      const client =
-        database &&
-        resolveClientIp(request.headers, {
-          trustedProxies,
-          socketAddress: findSocketAddress(request),
-        })
+      if (!database) {
+        return null
+      }
+
+      const client = resolveClientIp(request.headers, {
+        trustedProxies,
+        socketAddress: findSocketAddress(request),
+      })
 
       if (!client) {
         return null

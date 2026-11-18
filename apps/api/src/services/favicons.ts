@@ -16,12 +16,6 @@ interface CacheEntry {
   expiresAt: number
 }
 
-interface FaviconServiceOptions {
-  /** Where icons come from. Tests pass a fake, so they never reach the network. */
-  provider?: FaviconProvider
-  now?: () => number
-}
-
 const FETCH_TIMEOUT_MS = 3000
 const MAX_CACHE_ENTRIES = 2000
 const MAX_CACHE_BYTES = 16 * 1024 * 1024
@@ -55,6 +49,12 @@ async function loadFavicon(hostname: string, provider: FaviconProvider): Promise
 }
 
 export type FaviconService = ReturnType<typeof createFaviconService>
+
+interface FaviconServiceOptions {
+  /** Where icons come from. Tests pass a fake, so they never reach the network. */
+  provider?: FaviconProvider
+  now?: () => number
+}
 
 /**
  * Fetches a site's own `/favicon.ico` through `directProvider`, so a destination's hostname never
