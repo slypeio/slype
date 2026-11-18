@@ -12,7 +12,7 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@underpin/analytics": "^0.1.1",
+    "@underpin/analytics": "^0.3.0",
     "@wend/database": "workspace:*"
   },
   "devDependencies": {
