@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test"
 import dns, { type LookupAddress } from "node:dns"
-import { directProvider, type FaviconProvider } from "@underpin/analytics/favicon"
+import { directProvider, type FaviconProvider } from "@underpin/favicon"
 import { skipWithoutPostgres } from "@wend/database/test-database"
 import { createTestApp } from "../test-app"
 import { createFaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./favicons"

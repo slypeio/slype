@@ -2,7 +2,7 @@ import {
   directProvider,
   type FaviconProvider,
   findFavicon as findProviderFavicon,
-} from "@underpin/analytics/favicon"
+} from "@underpin/favicon"
 import { DAY_MS, HOUR_MS } from "@underpin/utils"
 import { parseHostname } from "../lib/hostname"
 
