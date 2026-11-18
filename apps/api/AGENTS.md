@@ -77,9 +77,9 @@ The redirect handler fills `device`, `browser`, `isBot` and `referrer` from the 
 
 The self-hosted lookup in `src/services/country-lookup.ts` reads a local MMDB file. `bun run geo:update` downloads DB-IP's IP to Country Lite database to `COUNTRY_DATABASE_PATH`, with no account, and the server loads it at boot. A missing or corrupt file leaves the country empty and is never a boot error. The file is gitignored. The database is licensed under CC BY 4.0, so any page that shows country data must credit DB-IP with a link to `https://db-ip.com`.
 
-The address comes from `findClientIp` in `src/lib/client-ip.ts`, so any new entry point must wrap its handler in `createFetch`. Never read `cf-connecting-ip` or `cf-ipcountry` in `apps/api`, because a client can forge both.
+The lookup passes the TCP peer from `findSocketAddress` in `src/lib/client-ip.ts` to `resolveClientIp` from `@underpin/utils`, so any new entry point must wrap its handler in `createFetch`. An address with no country of its own counts in the country its block is registered to. Never read `cf-connecting-ip` or `cf-ipcountry` in `apps/api`, because a client can forge both.
 
-A click is a bot when `isbot` matches its user agent or it has no user agent. Bots stay in `Click` and out of all stats. Stats days are UTC.
+`parseUserAgent` in `@wend/redirect` reads the browser and device with `@underpin/analytics`. A click is a bot when `detectBot` gives `crawler` or `missing`. Its `spoofed` reason, a browser too old for real traffic, still counts as a person. A user agent that names no device counts as desktop. Bots stay in `Click` and out of all stats. Stats days are UTC.
 
 Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the recorded clicks. Imported clicks have no dates, so they never appear in a date range. On a shared domain, a workspace sees only its own links, and root clicks and `Domain.importedClicks` belong to no workspace.
 
@@ -98,7 +98,7 @@ The flow and its reasons are in the design doc, and the setup steps are in [`doc
 
 The dashboard loads site icons from `GET /api/favicon?hostname=`, and `src/services/favicons.ts` fetches each site's own `/favicon.ico`. A destination's hostname never goes to a third party such as Google. The route needs a session.
 
-Every hop goes through `requestPublicUrl`: it resolves the name, refuses the name if any address is private, and pins the request to a checked address. Redirects are followed by hand so each hop repeats that check. Never hand this code a plain `fetch`. Never log its errors, because they can quote an address. Only raster images pass, by their first bytes, because an SVG can carry script. A site with no usable icon shows its first letter.
+Icons come from `directProvider` in `@underpin/analytics/favicon`, which downloads through `downloadPublicUrl` from `@underpin/fetch`: every hop, redirects included, must resolve to public addresses only, and the connection uses the checked address. Never hand this code a plain `fetch`. Never log its errors, because they can quote an address. Only raster images pass, by their first bytes, because an SVG can carry script. A failure is cached for an hour, like a miss, so a site that is down is not asked again on every view. A site with no usable icon shows its first letter.
 
 ## Dub importer
 

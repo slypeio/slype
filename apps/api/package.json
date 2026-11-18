@@ -15,11 +15,11 @@
     "test:docker": "bun --env-file=../../.env scripts/docker-image.e2e.ts"
   },
   "dependencies": {
-    "@better-auth/core": "^1.7.18",
     "@orpc/openapi": "^1.16.2",
     "@orpc/server": "^1.16.2",
     "@t3-oss/env-core": "^0.13.11",
-    "@underpin/utils": "^3.4.0",
+    "@underpin/analytics": "^0.1.1",
+    "@underpin/utils": "^3.5.0",
     "@wend/core": "workspace:*",
     "@wend/database": "workspace:*",
     "@wend/redirect": "workspace:*",
