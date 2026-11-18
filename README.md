@@ -13,6 +13,6 @@ One workspace can hold many custom domains, each with its own root and 404 URLs.
 
 ## The name
 
-To wend is to go somewhere, often by a winding route, as in "wend your way home". The word comes from Old English *wendan*, "to turn" or "to go", and it shares a root with *wind*, as in winding a road. A short link does the same: it turns a visitor toward the place they meant to go.
+To wend is to travel your own way, as in "wend your way home". That's what a redirect does: a short link sends each visitor on to where they're going.
 
-The past tense of *wend* was *went*. English later lent that form to *go*, so every "went" you say is borrowed from this word.
+The word comes from Old English *wendan*, "to turn" or "to go". Its old past tense was *went*, which English later lent to *go*.
