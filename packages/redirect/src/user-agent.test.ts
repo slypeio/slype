@@ -65,6 +65,12 @@ describe("parseUserAgent", () => {
     })
   })
 
+  it("should flag a crawler token that sits past the parsed length", () => {
+    const userAgent = `${CHROME_ON_MAC} ${"x".repeat(600)} ${GOOGLEBOT}`
+
+    expect(parseUserAgent(userAgent)).toEqual({ device: "desktop", browser: "Chrome", isBot: true })
+  })
+
   it("should read a very long user agent by its start", () => {
     expect(parseUserAgent(`${GOOGLEBOT}${"x".repeat(100_000)}`).isBot).toBe(true)
   })
