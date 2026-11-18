@@ -54,7 +54,7 @@
         "@tanstack/react-form": "^1.33.5",
         "@tanstack/react-query": "^5.104.5",
         "@tanstack/react-router": "^1.170.45",
-        "@underpin/analytics-react": "^0.1.0",
+        "@underpin/analytics-react": "^0.1.2",
         "@underpin/ui": "^2.0.0",
         "@underpin/utils": "^3.5.0",
         "@wend/core": "workspace:*",
@@ -723,7 +723,7 @@
 
     "@underpin/analytics": ["@underpin/analytics@0.3.0", "", { "dependencies": { "@underpin/utils": "^3.5.0", "isbot": "^5.2.2", "maxmind": "^5.0.7", "tiny-lru": "^13.1.1", "ua-parser-js": "^1.0.41", "yaml": "^2.9.1" }, "bin": { "underpin-referers": "dist/referrer-dataset/cli.js" } }, "sha512-AZ8I40r7dttaeFCjPI5xzyHRZSuMQhg+FraMPzwTSDaDMJY3Tpp27ZG/thrc9JtRSqORFQ8DgghP2RbuY4xOwA=="],
 
-    "@underpin/analytics-react": ["@underpin/analytics-react@0.1.0", "", { "peerDependencies": { "react": ">=19" } }, "sha512-YoC89IdRuCX2AcemzH8BoNGM4RHQDX5E5uaucfjQidTEMntSxc3BpCn/EAVbL8t2UQPnk7/UGivqPOxkdAFEUQ=="],
+    "@underpin/analytics-react": ["@underpin/analytics-react@0.1.2", "", { "peerDependencies": { "react": ">=19" } }, "sha512-7w95ppFDHwusWdwm5HsJ471mBAwr9MSC22fdVfZ6tYeyVzojf405RD9hFjzeHtXys2qYsmJDlNNT9SXCAxf5cw=="],
 
     "@underpin/config": ["@underpin/config@1.12.1", "", { "peerDependencies": { "@commitlint/cli": ">=21", "@commitlint/config-conventional": ">=21", "conventional-changelog-conventionalcommits": ">=10", "eslint-plugin-better-tailwindcss": ">=4", "lefthook": ">=2", "oxfmt": ">=0.58", "oxlint": ">=1.73", "semantic-release": ">=25", "typescript": ">=5" }, "optionalPeers": ["@commitlint/cli", "@commitlint/config-conventional", "conventional-changelog-conventionalcommits", "eslint-plugin-better-tailwindcss", "lefthook", "oxfmt", "oxlint", "semantic-release", "typescript"], "bin": { "kodeks": "bin/underpin.js", "underpin": "bin/underpin.js" } }, "sha512-fMmo1g5b9kajSyRDH8YXrSwOKeaqAzMshskSLL+dXP+OmwRzh4oMHRtpLPtS+P0/etFG13aA+X858f2QD7OhzA=="],
 
