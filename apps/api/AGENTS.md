@@ -79,7 +79,7 @@ The self-hosted lookup in `src/services/country-lookup.ts` reads a local MMDB fi
 
 The lookup passes the TCP peer from `findSocketAddress` in `src/lib/client-ip.ts` to `resolveClientIp` from `@underpin/utils/http`, so any new entry point must wrap its handler in `createFetch`. An address with no country of its own counts in the country its block is registered to. Never read `cf-connecting-ip` or `cf-ipcountry` in `apps/api`, because a client can forge both.
 
-`parseUserAgent` in `@wend/redirect` reads the browser and device with `@underpin/analytics`. A click is a bot when `detectBot` gives `crawler` or `missing`. Its `spoofed` reason, a browser too old for real traffic, still counts as a person. A user agent that names no device counts as desktop. Bots stay in `Click` and out of all stats. Stats days are UTC.
+`parseUserAgent` in `@wend/redirect` reads the browser and device with `@underpin/analytics`, and passes it the `UAParser` class from `ua-parser-js` 2.x. Only 2.x gets new patterns, and its AGPL license fits Wend, which is AGPL too. A closed-source fork needs a PRO license for it. A click is a bot when `detectBot` gives `crawler` or `missing`. Its `spoofed` reason, a browser too old for real traffic, still counts as a person. A user agent that names no device counts as desktop. Bots stay in `Click` and out of all stats. Stats days are UTC.
 
 Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the recorded clicks. Imported clicks have no dates, so they never appear in a date range. On a shared domain, a workspace sees only its own links, and root clicks and `Domain.importedClicks` belong to no workspace.
 

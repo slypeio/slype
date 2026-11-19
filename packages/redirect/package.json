@@ -12,8 +12,9 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@underpin/analytics": "^0.3.0",
-    "@wend/database": "workspace:*"
+    "@underpin/analytics": "^0.4.0",
+    "@wend/database": "workspace:*",
+    "ua-parser-js": "^2.0.10"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",
