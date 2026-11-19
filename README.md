@@ -16,3 +16,7 @@ One workspace can hold many custom domains, each with its own root and 404 URLs.
 To wend is to travel your own way, as in "wend your way home". That's what a redirect does: a short link sends each visitor on to where they're going.
 
 The word comes from Old English *wendan*, "to turn" or "to go". Its old past tense was *went*, which English later lent to *go*.
+
+## License
+
+Wend is licensed under the [GNU Affero General Public License v3.0](LICENSE). If you run a modified version as a network service, you must offer its source to the people who use it.
