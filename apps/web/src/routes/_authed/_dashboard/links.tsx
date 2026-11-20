@@ -9,7 +9,7 @@ import { getErrorMessage } from "@underpin/utils"
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "~/components/confirm-dialog"
-import { LinkIcon, PlusIcon, RefreshIcon, SearchIcon } from "~/components/icons"
+import { LinkIcon, PlusIcon, SearchIcon } from "~/components/icons"
 import { LinkDialog } from "~/components/links/link-dialog"
 import { LinkTable } from "~/components/links/link-table"
 import { LinkToolbar } from "~/components/links/link-toolbar"
@@ -130,16 +130,7 @@ function LinkList({ workspaceId }: LinkListProps) {
           kind="error"
           title="Links did not load"
           description={getErrorMessage(links.error)}
-          action={
-            <Button
-              variant="secondary"
-              size="sm"
-              prefix={<RefreshIcon />}
-              onClick={() => void links.refetch()}
-            >
-              Try again
-            </Button>
-          }
+          onRetry={() => void links.refetch()}
         />
       )
     }

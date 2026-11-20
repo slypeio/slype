@@ -6,6 +6,7 @@ import { createDataTableColumnHelper, type DataTableState } from "@underpin/ui/d
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import {
   TableActionsCell,
+  TableActionsMenu,
   TableCell,
   TableDateCell,
   TableIdentityCell,
@@ -27,7 +28,6 @@ import {
   RestoreIcon,
 } from "~/components/icons"
 import { RouterRowLink } from "~/components/router-row-link"
-import { RowMenu } from "~/components/row-menu"
 import { ZonedTime } from "~/components/zoned-time"
 import { findDestinationHostname } from "~/lib/favicons"
 import {
@@ -71,7 +71,7 @@ function LinkMenu({ link }: LinkMenuProps) {
   }
 
   return (
-    <RowMenu label={`Actions for ${label}`}>
+    <TableActionsMenu label={`Actions for ${label}`}>
       {link.status === "active" && (
         <MenuItem
           render={
@@ -111,7 +111,7 @@ function LinkMenu({ link }: LinkMenuProps) {
         <DeleteIcon />
         Delete
       </MenuItem>
-    </RowMenu>
+    </TableActionsMenu>
   )
 }
 
@@ -277,10 +277,7 @@ const NO_ROWS: LinkItem[] = []
 
 interface LinkTableProps extends LinkActions {
   links: LinkItem[] | undefined
-  /**
-   * Every link the filters match, across all pages. Unknown while no page has arrived, and the
-   * table then draws no footer: a count of 0 would move a failed later page back to page 1.
-   */
+  /** Every link the filters match, across all pages. Unknown until a page arrives. */
   total: number | undefined
   loading: boolean
   state: DataTableState
@@ -314,7 +311,7 @@ export function LinkTable({
         getRowLabel={getLinkLabel}
         state={state}
         onStateChange={onStateChange}
-        pagination={total === undefined ? undefined : { type: "pages", total }}
+        pagination={{ type: "pages", total }}
         loading={loading}
         message={message}
         getRowHref={link =>

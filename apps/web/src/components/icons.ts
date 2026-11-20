@@ -15,7 +15,6 @@ import {
   LinkSquare02Icon,
   Logout01Icon,
   Menu01Icon,
-  MoreHorizontalIcon,
   PencilEdit02Icon,
   Search01Icon,
   Settings01Icon,
@@ -43,7 +42,6 @@ export const LinkIcon = icon(Link01Icon, "LinkIcon")
 export const LockIcon = icon(SquareLock01Icon, "LockIcon")
 export const LogoutIcon = icon(Logout01Icon, "LogoutIcon")
 export const MenuIcon = icon(Menu01Icon, "MenuIcon")
-export const MoreIcon = icon(MoreHorizontalIcon, "MoreIcon")
 export const PlusIcon = icon(Add01Icon, "PlusIcon")
 export const RefreshIcon = icon(ArrowReloadHorizontalIcon, "RefreshIcon")
 export const RestoreIcon = icon(ArchiveArrowUpIcon, "RestoreIcon")
