@@ -46,4 +46,7 @@ export const destinationSchema = z
 
 export const LINK_NOTES_MAX_LENGTH = 2000
 
+/** The last page the link list reads, which keeps its row offset inside what Postgres takes. */
+export const LINK_LIST_MAX_PAGE = 1_000_000
+
 export const tagNameSchema = createTextSchema(50, "Enter a name.")

@@ -76,7 +76,7 @@ describe("parseLinkSearch", () => {
   })
 
   it("should drop page 1 and a page it cannot read", () => {
-    for (const page of [1, 0, -2, 2.5, "abc"]) {
+    for (const page of [1, 0, -2, 2.5, "abc", 2_000_000]) {
       expect(parseLinkSearch({ page }).page).toBeUndefined()
     }
   })
