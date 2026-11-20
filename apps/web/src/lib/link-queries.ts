@@ -1,7 +1,7 @@
 import { keepPreviousData, type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { orpc } from "~/lib/api"
 import { isForbidden, isRecordMissing } from "~/lib/errors"
-import type { LinkFilters } from "~/lib/links"
+import type { LinkFilters, LinkPage } from "~/lib/links"
 
 /** Rows on a page of the link list, which the table's footer counts by too. */
 export const LINKS_PER_PAGE = 25
@@ -13,6 +13,8 @@ const PREFETCH_STALE_MS = 10_000
 export function linksQuery(workspaceId: string, filters: LinkFilters, page: number) {
   return orpc.links.list.queryOptions({
     input: { workspaceId, ...filters, page, perPage: LINKS_PER_PAGE },
+    // A request with `page` always gets the paged answer, never the deprecated cursor one.
+    select: answer => answer as LinkPage,
     placeholderData: keepPreviousData,
     // Clicks arrive all the time, so coming back to the list always asks for fresh counts.
     staleTime: 0,
