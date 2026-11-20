@@ -3,22 +3,16 @@ import { orpc } from "~/lib/api"
 import { isForbidden, isRecordMissing } from "~/lib/errors"
 import type { LinkFilters } from "~/lib/links"
 
-const PAGE_SIZE = 50
+/** Rows on a page of the link list, which the table's footer counts by too. */
+export const LINKS_PER_PAGE = 25
 
 // Long enough that a hover and the click after it share one request.
 const PREFETCH_STALE_MS = 10_000
 
-/** The link list, one page at a time. The last page stays on screen while the next filter loads. */
-export function linksQuery(workspaceId: string, filters: LinkFilters) {
-  return orpc.links.list.infiniteOptions({
-    input: (cursor: string | undefined) => ({
-      workspaceId,
-      ...filters,
-      cursor,
-      limit: PAGE_SIZE,
-    }),
-    initialPageParam: undefined,
-    getNextPageParam: page => page.nextCursor ?? undefined,
+/** One page of the link list. The last page stays on screen, dimmed, while the next one loads. */
+export function linksQuery(workspaceId: string, filters: LinkFilters, page: number) {
+  return orpc.links.list.queryOptions({
+    input: { workspaceId, ...filters, page, perPage: LINKS_PER_PAGE },
     placeholderData: keepPreviousData,
     // Clicks arrive all the time, so coming back to the list always asks for fresh counts.
     staleTime: 0,
@@ -26,12 +20,17 @@ export function linksQuery(workspaceId: string, filters: LinkFilters) {
 }
 
 /**
- * Warms the list a route is about to show. The list's own `staleTime` of 0 would refetch on every
+ * Warms the page a route is about to show. The list's own `staleTime` of 0 would refetch on every
  * hover, so this one waits a moment. The mounted list still refetches once in the background.
  */
-export function prefetchLinks(queryClient: QueryClient, workspaceId: string, filters: LinkFilters) {
-  void queryClient.prefetchInfiniteQuery({
-    ...linksQuery(workspaceId, filters),
+export function prefetchLinks(
+  queryClient: QueryClient,
+  workspaceId: string,
+  filters: LinkFilters,
+  page: number,
+) {
+  void queryClient.prefetchQuery({
+    ...linksQuery(workspaceId, filters, page),
     staleTime: PREFETCH_STALE_MS,
   })
 }
