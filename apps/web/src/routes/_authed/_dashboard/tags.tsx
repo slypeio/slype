@@ -1,19 +1,31 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
+import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
+import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
+import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
 import { SectionHeader } from "@underpin/ui/section-header"
-import { TableMessage } from "@underpin/ui/table"
+import {
+  TableActionsCell,
+  TableActionsMenu,
+  TableDateCell,
+  TableIdentityCell,
+  TableMessage,
+  TableNumberCell,
+} from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "~/components/confirm-dialog"
-import { PlusIcon, TagIcon } from "~/components/icons"
+import { DeleteIcon, EditIcon, PlusIcon, TagIcon } from "~/components/icons"
 import { TagDialog } from "~/components/links/tag-dialog"
-import { TagTable } from "~/components/links/tag-table"
+import { RouterRowLink } from "~/components/router-row-link"
+import { ZonedTime } from "~/components/zoned-time"
 import { orpc } from "~/lib/api"
 import { tagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/lib/link-queries"
 import { formatLinkCount, type TagItem } from "~/lib/links"
+import { formatCount } from "~/lib/stats"
 import { findActiveWorkspace, useCurrentWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/tags")({
@@ -28,14 +40,12 @@ export const Route = createFileRoute("/_authed/_dashboard/tags")({
   component: TagsPage,
 })
 
+const column = createDataTableColumnHelper<TagItem>()
+
 function TagsPage() {
   const workspace = useCurrentWorkspace()
 
-  if (!workspace) {
-    return null
-  }
-
-  return <TagList workspaceId={workspace.id} />
+  return workspace && <TagList workspaceId={workspace.id} />
 }
 
 interface TagListProps {
@@ -43,6 +53,7 @@ interface TagListProps {
 }
 
 function TagList({ workspaceId }: TagListProps) {
+  const router = useRouter()
   const tags = useQuery(tagsQuery(workspaceId))
   const remove = useMutation(orpc.tags.delete.mutationOptions())
   const invalidate = useInvalidateLinks()
@@ -51,32 +62,66 @@ function TagList({ workspaceId }: TagListProps) {
   const [dialog, setDialog] = useState<{ tag?: TagItem } | null>(null)
   const [deleting, setDeleting] = useState<TagItem | null>(null)
 
+  // Built once: the menu only calls state setters, which never change.
+  const columns = useMemo(
+    () =>
+      column.columns([
+        column.display({
+          id: "tag",
+          header: "Tag",
+          cell: ({ row }) => (
+            <TableIdentityCell
+              leading={<TagIcon className="size-4 text-ink-muted" />}
+              title={<DataTableRowLink>{row.original.name}</DataTableRowLink>}
+            />
+          ),
+        }),
+        column.display({
+          id: "links",
+          header: "Links",
+          meta: { width: "5rem", align: "end" },
+          cell: ({ row }) => (
+            <TableNumberCell>{formatCount(row.original.linkCount)}</TableNumberCell>
+          ),
+        }),
+        column.display({
+          id: "createdAt",
+          header: "Created",
+          meta: { width: "6.5rem", align: "end", priority: "medium" },
+          cell: ({ row }) => (
+            <TableDateCell>
+              <ZonedTime date={row.original.createdAt} />
+            </TableDateCell>
+          ),
+        }),
+        column.display({
+          id: "menu",
+          header: () => <span className="sr-only">Actions</span>,
+          meta: { width: "3.5rem", skeleton: false },
+          cell: ({ row: { original: tag } }) => (
+            <TableActionsCell>
+              <TableActionsMenu label={`Actions for ${tag.name}`}>
+                <MenuItem onClick={() => setDialog({ tag })}>
+                  <EditIcon />
+                  Edit
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem danger onClick={() => setDeleting(tag)}>
+                  <DeleteIcon />
+                  Delete
+                </MenuItem>
+              </TableActionsMenu>
+            </TableActionsCell>
+          ),
+        }),
+      ]),
+    [],
+  )
+
   async function deleteTag(tag: TagItem) {
     await remove.mutateAsync({ workspaceId, tagId: tag.id })
     await invalidate()
     toast.success("Tag deleted")
-  }
-
-  function renderMessage() {
-    if (tags.isError) {
-      return (
-        <TableMessage
-          kind="error"
-          title="Tags did not load"
-          description={getErrorMessage(tags.error)}
-          onRetry={() => void tags.refetch()}
-        />
-      )
-    }
-
-    return (
-      <TableMessage
-        kind="empty"
-        icon={<TagIcon />}
-        title="No tags yet"
-        description="Tags group links, so the link list can filter by them."
-      />
-    )
   }
 
   return (
@@ -90,12 +135,33 @@ function TagList({ workspaceId }: TagListProps) {
         }
       />
 
-      <TagTable
-        tags={tags.data}
+      <DataTable
+        aria-label="Tags"
+        columns={columns}
+        data={tags.data ?? []}
+        getRowId={tag => tag.id}
+        getRowLabel={tag => tag.name}
+        getRowHref={tag => router.buildLocation({ to: "/links", search: { tagId: tag.id } }).href}
+        renderRowLink={<RouterRowLink />}
+        format={formatCount}
         loading={tags.isPending}
-        message={renderMessage()}
-        onEdit={tag => setDialog({ tag })}
-        onDelete={setDeleting}
+        message={
+          tags.isError ? (
+            <TableMessage
+              kind="error"
+              title="Tags did not load"
+              description={getErrorMessage(tags.error)}
+              onRetry={() => void tags.refetch()}
+            />
+          ) : (
+            <TableMessage
+              kind="empty"
+              icon={<TagIcon />}
+              title="No tags yet"
+              description="Tags group links, so the link list can filter by them."
+            />
+          )
+        }
       />
 
       <TagDialog target={dialog} workspaceId={workspaceId} onClose={() => setDialog(null)} />
