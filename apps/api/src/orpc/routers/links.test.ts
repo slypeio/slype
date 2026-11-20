@@ -15,8 +15,11 @@ interface LinkBody {
 }
 
 interface LinkPage {
-  links: LinkBody[]
-  nextCursor: string | null
+  items: LinkBody[]
+  total: number
+  page: number
+  perPage: number
+  pageCount: number
 }
 
 const DESTINATION = "https://acme.com/pricing"
@@ -91,7 +94,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(edited.body).toMatchObject({ destination: "https://acme.com/plans", notes: null })
       expect(tagged.body.tags).toEqual([{ id: tag.id, name: "launch" }])
       expect(archived.body.status).toBe("archived")
-      expect(listed.body.links).toMatchObject([
+      expect(listed.body.items).toMatchObject([
         { id: link.id, status: "archived", tags: [{ name: "launch" }] },
       ])
     })
@@ -157,7 +160,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       async function getIds(query: string) {
         const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?${query}`, { key })
 
-        return body.links.map(({ id }) => id)
+        return body.items.map(({ id }) => id)
       }
 
       expect(await getIds("status=archived")).toEqual([archived.id])
@@ -193,7 +196,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       await recordClicks(setup, link.id, false, 2)
       await recordClicks(setup, link.id, true, 5)
 
-      const { links } = await listLinks(setup)
+      const { items: links } = await listLinks(setup)
 
       expect(links[0]?.clicks).toBe(102)
     })
@@ -205,7 +208,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
 
       await recordClicks(setup, busy.id, false, 3)
 
-      const { links } = await listLinks(setup)
+      const { items: links } = await listLinks(setup)
       const clicksById = new Map(links.map(link => [link.id, link.clicks]))
 
       expect(clicksById.get(quiet.id)).toBe(0)
@@ -218,7 +221,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       await createLink(setup)
       await recordClicks(setup, null, false, 4)
 
-      const { links } = await listLinks(setup)
+      const { items: links } = await listLinks(setup)
 
       expect(links[0]?.clicks).toBe(0)
     })
@@ -226,7 +229,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     it("should answer with an empty page when nothing matches", async () => {
       const setup = await createSetup()
 
-      expect((await listLinks(setup)).links).toEqual([])
+      expect((await listLinks(setup)).items).toEqual([])
     })
 
     it("should say which links sit on a shared domain", async () => {
@@ -236,7 +239,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       await createLink(setup)
       await createLink(setup, { domainId: shared.id })
 
-      const { links } = await listLinks(setup)
+      const { items: links } = await listLinks(setup)
 
       expect(links.filter(link => link.isSharedDomain)).toHaveLength(1)
       expect(links).toHaveLength(2)
@@ -552,7 +555,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
         { key: setup.key },
       )
 
-      expect(body.links).toEqual([])
+      expect(body.items).toEqual([])
     })
 
     it("should answer 409 for a taken slug in any case, on create and on rename", async () => {
@@ -902,7 +905,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
         { key: setup.key },
       )
 
-      return body.links.map(({ destination }) => destination)
+      return body.items.map(({ destination }) => destination)
     }
 
     it("should treat `%`, `_` and a backslash as plain characters", async () => {
@@ -1000,7 +1003,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     async function listLinks({ key, path }: Pick<Setup, "key" | "path">) {
       const { body } = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
 
-      return body.links
+      return body.items
     }
 
     it("should count each of the last 30 days, ending today", async () => {
@@ -1094,12 +1097,12 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       await createLink(setup)
       await createLink(setup)
 
-      const { body } = await testApp.rest<LinkPage>("GET", `${setup.path}/links?limit=1`, {
+      const { body } = await testApp.rest<LinkPage>("GET", `${setup.path}/links?perPage=1`, {
         key: setup.key,
       })
 
-      expect(body.links).toHaveLength(1)
-      expect(body.links[0]?.dailyClicks).toHaveLength(30)
+      expect(body.items).toHaveLength(1)
+      expect(body.items[0]?.dailyClicks).toHaveLength(30)
     })
   })
 
@@ -1155,36 +1158,66 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
 
       const { body } = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
 
-      expect(body.links.map(({ id }) => id)).toEqual([inside.id])
+      expect(body.items.map(({ id }) => id)).toEqual([inside.id])
     })
   })
 
   describe("edge cases", () => {
-    it("should page through links, newest first, with a stable cursor", async () => {
+    it("should page through links, newest first, with the count", async () => {
       const setup = await createSetup()
       const { key, path } = setup
       const first = await createLink(setup)
       const second = await createLink(setup)
       const third = await createLink(setup)
 
-      const page = await testApp.rest<LinkPage>("GET", `${path}/links?limit=2`, { key })
-      await testApp.rest("DELETE", `${path}/links/${page.body.links[1]?.id}`, { key })
-      const next = await testApp.rest<LinkPage>(
-        "GET",
-        `${path}/links?limit=2&cursor=${page.body.nextCursor}`,
-        { key },
-      )
+      const page = await testApp.rest<LinkPage>("GET", `${path}/links?perPage=2`, { key })
+      const next = await testApp.rest<LinkPage>("GET", `${path}/links?perPage=2&page=2`, { key })
 
-      expect(page.body.links.map(({ id }) => id)).toEqual([third.id, second.id])
-      expect(page.body.nextCursor).toBe(second.id)
-      expect(next.body.links.map(({ id }) => id)).toEqual([first.id])
-      expect(next.body.nextCursor).toBeNull()
+      expect(page.body.items.map(({ id }) => id)).toEqual([third.id, second.id])
+      expect(next.body.items.map(({ id }) => id)).toEqual([first.id])
+      expect(page.body).toMatchObject({ total: 3, page: 1, perPage: 2, pageCount: 2 })
+      expect(next.body).toMatchObject({ total: 3, page: 2, perPage: 2, pageCount: 2 })
+    })
+
+    it("should count only the links the filters match", async () => {
+      const setup = await createSetup()
+      const { key, path } = setup
+
+      await createLink(setup, { slug: "match-one" })
+      await createLink(setup, { slug: "match-two" })
+      await createLink(setup, { slug: "other" })
+
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?search=match`, { key })
+
+      expect(body.items).toHaveLength(2)
+      expect(body).toMatchObject({ total: 2, pageCount: 1 })
+    })
+
+    it("should answer a page past the end with no rows and the real count", async () => {
+      const setup = await createSetup()
+
+      await createLink(setup)
+
+      const { body } = await testApp.rest<LinkPage>("GET", `${setup.path}/links?page=5`, {
+        key: setup.key,
+      })
+
+      expect(body.items).toEqual([])
+      expect(body).toMatchObject({ total: 1, page: 5, perPage: 25, pageCount: 1 })
+    })
+
+    it("should answer one empty page for a workspace with no links", async () => {
+      const { key, path } = await createSetup()
+
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
+
+      expect(body).toEqual({ items: [], total: 0, page: 1, perPage: 25, pageCount: 1 })
     })
 
     it("should reject a page size above the limit", async () => {
       const { key, path } = await createSetup()
 
-      const { status } = await testApp.rest("GET", `${path}/links?limit=101`, { key })
+      const { status } = await testApp.rest("GET", `${path}/links?perPage=101`, { key })
 
       expect(status).toBe(400)
     })
