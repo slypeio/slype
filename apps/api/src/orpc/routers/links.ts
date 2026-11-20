@@ -20,6 +20,9 @@ import {
 } from "../procedures"
 
 const MAX_PAGE_SIZE = 100
+const DEFAULT_PAGE_SIZE = 25
+// Keeps the row offset a page asks for inside what Postgres takes.
+const MAX_PAGE = 1_000_000
 const DAILY_CLICK_DAYS = 30
 const GENERATED_SLUG_LENGTH = 7
 const GENERATED_SLUG_ATTEMPTS = 5
@@ -243,13 +246,13 @@ const list = accessProcedure
       tagId: z.uuid().optional(),
       status: z.enum(LinkStatus).optional(),
       search: createTextSchema(200).optional(),
-      cursor: z.uuid().optional(),
-      limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
+      page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
+      perPage: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
     }),
   )
   .use(requireAccess({ role: "member", scope: "links:read" }))
   .handler(async ({ context, input }) => {
-    const { cursor, domainId, limit, search, status, tagId } = input
+    const { domainId, page, perPage, search, status, tagId } = input
 
     if (domainId) {
       requireDomainAccess(context, domainId)
@@ -261,37 +264,45 @@ const list = accessProcedure
       mode: "insensitive",
     } as const
 
-    // IDs are UUIDv7, so they sort by creation time and stay stable when a link is deleted.
-    const links = await context.db.link.findMany({
-      where: {
-        workspaceId: context.workspace.id,
-        domainId: context.domainLimit ?? domainId,
-        status,
-        id: cursor ? { lt: cursor } : undefined,
-        tags: tagId ? { some: { tagId } } : undefined,
-        OR: search ? [{ slug: contains }, { destination: contains }] : undefined,
-      },
-      include: linkInclude,
-      orderBy: { id: "desc" },
-      take: limit + 1,
-    })
-    const page = links.slice(0, limit)
+    const where = {
+      workspaceId: context.workspace.id,
+      domainId: context.domainLimit ?? domainId,
+      status,
+      tags: tagId ? { some: { tagId } } : undefined,
+      OR: search ? [{ slug: contains }, { destination: contains }] : undefined,
+    } satisfies Prisma.LinkWhereInput
+
+    // IDs are UUIDv7, so they sort by creation time. A page past the end comes back empty, with
+    // the count that tells the caller where the last page is.
+    const [total, links] = await Promise.all([
+      context.db.link.count({ where }),
+      context.db.link.findMany({
+        where,
+        include: linkInclude,
+        orderBy: { id: "desc" },
+        skip: (page - 1) * perPage,
+        take: perPage,
+      }),
+    ])
     const [clicks, dailyClicks] = await Promise.all([
-      countLinkClicks(context.db, page),
+      countLinkClicks(context.db, links),
       countDailyClicks(
         context.db,
         context,
-        page.map(link => link.id),
+        links.map(link => link.id),
       ),
     ])
 
     return {
-      links: page.map((link, index) => ({
+      items: links.map((link, index) => ({
         ...serializeLink(link),
         clicks: clicks[index] ?? 0,
         dailyClicks: dailyClicks.get(link.id) ?? [],
       })),
-      nextCursor: links.length > limit ? (page.at(-1)?.id ?? null) : null,
+      total,
+      page,
+      perPage,
+      pageCount: Math.max(1, Math.ceil(total / perPage)),
     }
   })
 
