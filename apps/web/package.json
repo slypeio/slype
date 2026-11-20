@@ -19,7 +19,7 @@
     "@tanstack/react-router": "^1.170.45",
     "@tanstack/react-table": "^9.3.1",
     "@underpin/analytics-react": "^0.1.2",
-    "@underpin/ui": "^2.1.0",
+    "@underpin/ui": "^2.2.0",
     "@underpin/utils": "^3.5.0",
     "@wend/core": "workspace:*",
     "better-auth": "^1.7.18",
