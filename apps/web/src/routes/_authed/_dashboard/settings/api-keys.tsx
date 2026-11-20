@@ -43,11 +43,12 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/api-keys")({
   component: ApiKeysPage,
 })
 
-// The key, its scopes, then the revoke button.
+// The key, its scopes, then the revoke button. The last two take their content's width, so a
+// phone keeps the most room for the name.
 const COLUMNS: TableColumn[] = [
   { width: "minmax(0,1fr)" },
-  { width: "6.5rem" },
-  { width: "6rem", align: "end", skeleton: false },
+  { width: "auto" },
+  { width: "auto", align: "end", skeleton: false },
 ]
 
 const SKELETON_ROWS = 2
@@ -62,6 +63,9 @@ function ApiKeysList() {
   const options = getApiKeysQuery(workspace.id)
   const apiKeys = useQuery(options)
   const domains = useQuery(getDomainsQuery(workspace.id))
+  // A key's row names its domain, so the rows wait for both lists. A failed refetch keeps the rows.
+  const isPending = apiKeys.isPending || domains.isPending
+  const error = apiKeys.data && domains.data ? null : (apiKeys.error ?? domains.error)
   const queryClient = useQueryClient()
   const revoke = useMutation(orpc.apiKeys.revoke.mutationOptions())
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -90,22 +94,22 @@ function ApiKeysList() {
 
       <Table layout="list" aria-label="API keys" columns={COLUMNS}>
         <TableBody>
-          {apiKeys.isPending &&
+          {isPending &&
             Array.from({ length: SKELETON_ROWS }, (_, index) => (
               <TableSkeletonRow key={index} size="identity" index={index} />
             ))}
 
-          {apiKeys.isError && (
+          {error && (
             <TableMessage
               kind="error"
               title="API keys did not load"
-              description={getErrorMessage(apiKeys.error)}
+              description={getErrorMessage(error)}
               action={
                 <Button
                   variant="secondary"
                   size="sm"
                   prefix={<RefreshIcon />}
-                  onClick={() => void apiKeys.refetch()}
+                  onClick={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
                 >
                   Try again
                 </Button>
@@ -113,7 +117,7 @@ function ApiKeysList() {
             />
           )}
 
-          {apiKeys.data?.length === 0 && (
+          {domains.data && apiKeys.data?.length === 0 && (
             <TableMessage
               kind="empty"
               icon={<KeyIcon />}
@@ -123,40 +127,43 @@ function ApiKeysList() {
             />
           )}
 
-          {apiKeys.data?.map(apiKey => (
-            <TableRow key={apiKey.id} size="identity">
-              <TableIdentityCell
-                leading={<KeyIcon className="size-4 text-ink-muted" />}
-                title={apiKey.name}
-                detail={
-                  <>
-                    {getKeyLimitLabel(apiKey.domainId, domains.data ?? [])} ·{" "}
-                    <ZonedTime date={apiKey.createdAt} />
-                    {apiKey.createdBy && ` · ${apiKey.createdBy.name}`}
-                  </>
-                }
-              />
-
-              <TableCell>
-                <HintBadge
-                  label={apiKey.scopes.length === 1 ? "1 scope" : `${apiKey.scopes.length} scopes`}
-                  hint={apiKey.scopes.join(", ")}
-                  variant="outline"
+          {domains.data &&
+            apiKeys.data?.map(apiKey => (
+              <TableRow key={apiKey.id} size="identity">
+                <TableIdentityCell
+                  leading={<KeyIcon className="size-4 text-ink-muted" />}
+                  title={apiKey.name}
+                  detail={
+                    <>
+                      {getKeyLimitLabel(apiKey.domainId, domains.data)} ·{" "}
+                      <ZonedTime date={apiKey.createdAt} />
+                      {apiKey.createdBy && ` · ${apiKey.createdBy.name}`}
+                    </>
+                  }
                 />
-              </TableCell>
 
-              <TableCell align="end">
-                <Button
-                  variant="secondary"
-                  tone="danger"
-                  size="sm"
-                  onClick={() => setKeyToRevoke(apiKey)}
-                >
-                  Revoke
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
+                <TableCell>
+                  <HintBadge
+                    label={
+                      apiKey.scopes.length === 1 ? "1 scope" : `${apiKey.scopes.length} scopes`
+                    }
+                    hint={apiKey.scopes.join(", ")}
+                    variant="outline"
+                  />
+                </TableCell>
+
+                <TableCell align="end">
+                  <Button
+                    variant="secondary"
+                    tone="danger"
+                    size="sm"
+                    onClick={() => setKeyToRevoke(apiKey)}
+                  >
+                    Revoke
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
         </TableBody>
       </Table>
 

@@ -162,6 +162,31 @@ function LinkBadges({ link }: LinkBadgesProps) {
   )
 }
 
+interface LinkDestinationProps {
+  link: LinkItem
+}
+
+/** Where the link goes. An active link's destination opens in a new tab, above the row link. */
+function LinkDestination({ link }: LinkDestinationProps) {
+  const label = `→ ${getDestinationLabel(link.destination)}`
+
+  if (link.status !== "active") {
+    return <span title={link.destination}>{label}</span>
+  }
+
+  return (
+    <a
+      href={link.destination}
+      target="_blank"
+      rel="noreferrer"
+      title={link.destination}
+      className={cn(ABOVE_ROW_LINK, "hover:text-ink hover:underline")}
+    >
+      {label}
+    </a>
+  )
+}
+
 const column = createDataTableColumnHelper<LinkItem>()
 
 const COLUMNS = column.columns([
@@ -176,7 +201,7 @@ const COLUMNS = column.columns([
           leading={hostname && <Favicon hostname={hostname} tile />}
           title={<DataTableRowLink>{getLinkLabel(link)}</DataTableRowLink>}
           extras={<LinkBadges link={link} />}
-          detail={<span title={link.destination}>→ {getDestinationLabel(link.destination)}</span>}
+          detail={<LinkDestination link={link} />}
         />
       )
     },

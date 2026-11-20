@@ -42,11 +42,12 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/members")({
   component: MembersPage,
 })
 
-// The person, their role, then what the caller can do to them.
+// The person, their role, then what the caller can do to them. The last two take their content's
+// width, so a phone keeps the most room for the name.
 const COLUMNS: TableColumn[] = [
   { width: "minmax(0,1fr)" },
-  { width: "8rem" },
-  { width: "6rem", align: "end", skeleton: false },
+  { width: "auto" },
+  { width: "auto", align: "end", skeleton: false },
 ]
 
 const SKELETON_ROWS = 3
@@ -78,7 +79,7 @@ function RoleSelect({ member, roles, onChange }: RoleSelectProps) {
       <SelectTrigger
         size="sm"
         aria-label={`Role of ${member.name}`}
-        className="w-28 shrink-0 self-center"
+        className="w-28 shrink-0 self-center max-sm:w-24"
       >
         <SelectValue />
       </SelectTrigger>
@@ -175,7 +176,8 @@ function MembersPage() {
               <TableSkeletonRow key={index} size="identity" index={index} />
             ))}
 
-          {members.isError && (
+          {/* A failed refetch keeps the rows. */}
+          {members.isError && !members.data && (
             <TableMessage
               kind="error"
               title="Members did not load"
@@ -201,7 +203,10 @@ function MembersPage() {
             return (
               <TableRow key={member.userId} size="identity">
                 <TableIdentityCell
-                  leading={<EntityAvatar size="md" name={member.name} className="size-7" />}
+                  // The narrowest table gives the avatar's room to the name.
+                  leading={
+                    <EntityAvatar size="md" name={member.name} className="size-7 @max-xs:hidden" />
+                  }
                   title={
                     <>
                       {member.name}
