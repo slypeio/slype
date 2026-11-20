@@ -1,24 +1,32 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { EmptyState } from "@underpin/ui/empty-state"
 import { SectionHeader } from "@underpin/ui/section-header"
-import { Skeleton } from "@underpin/ui/skeleton"
+import {
+  Table,
+  type TableColumn,
+  TableBody,
+  TableCell,
+  TableIdentityCell,
+  TableMessage,
+  TableRow,
+  TableSkeletonRow,
+} from "@underpin/ui/table"
+import { getErrorMessage } from "@underpin/utils"
 import { hasRole } from "@wend/core/members"
-import { Suspense, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "~/components/confirm-dialog"
 import { HintBadge } from "~/components/hint-badge"
-import { KeyIcon, PlusIcon } from "~/components/icons"
-import { ListRowText, ListSkeleton, ListTile } from "~/components/list-row"
+import { KeyIcon, PlusIcon, RefreshIcon } from "~/components/icons"
 import { NewApiKeyDialog } from "~/components/settings/new-api-key-dialog"
 import { ZonedTime } from "~/components/zoned-time"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { getKeyLimitLabel } from "~/lib/domains"
-import { listRowClasses } from "~/lib/list-row"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/api-keys")({
@@ -35,40 +43,25 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/api-keys")({
   component: ApiKeysPage,
 })
 
-const TITLE = "API keys"
-const DESCRIPTION =
-  "Keys let scripts use the REST API. Removing a member revokes the keys they created."
+// The key, its scopes, then the revoke button.
+const COLUMNS: TableColumn[] = [
+  { width: "minmax(0,1fr)" },
+  { width: "6.5rem" },
+  { width: "6rem", align: "end", skeleton: false },
+]
+
+const SKELETON_ROWS = 2
 
 interface KeyToRevoke {
   id: string
   name: string
 }
 
-function ApiKeysSkeleton() {
-  return (
-    <>
-      <SectionHeader size="card" title={TITLE} description={DESCRIPTION} />
-
-      <ListSkeleton
-        rows={2}
-        label="Loading API keys"
-        detailClassName="w-56"
-        trailing={
-          <>
-            <Skeleton className="h-5 w-16 shrink-0" />
-            <Skeleton className="h-7 w-16 shrink-0" />
-          </>
-        }
-      />
-    </>
-  )
-}
-
 function ApiKeysList() {
   const workspace = useActiveWorkspace()
   const options = getApiKeysQuery(workspace.id)
-  const { data: apiKeys } = useSuspenseQuery(options)
-  const { data: domains } = useSuspenseQuery(getDomainsQuery(workspace.id))
+  const apiKeys = useQuery(options)
+  const domains = useQuery(getDomainsQuery(workspace.id))
   const queryClient = useQueryClient()
   const revoke = useMutation(orpc.apiKeys.revoke.mutationOptions())
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -90,57 +83,82 @@ function ApiKeysList() {
     <>
       <SectionHeader
         size="card"
-        title={TITLE}
-        description={DESCRIPTION}
-        actions={apiKeys.length > 0 && newKeyButton}
+        title="API keys"
+        description="Keys let scripts use the REST API. Removing a member revokes the keys they created."
+        actions={!!apiKeys.data?.length && newKeyButton}
       />
 
-      {apiKeys.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<KeyIcon />}
-            title="No API keys yet"
-            description="Create a key to manage links and tags from a script."
-            action={newKeyButton}
-          />
-        </Card>
-      ) : (
-        <Card divided>
-          {apiKeys.map(apiKey => (
-            <div key={apiKey.id} className={listRowClasses}>
-              <ListTile>
-                <KeyIcon />
-              </ListTile>
+      <Table layout="list" aria-label="API keys" columns={COLUMNS}>
+        <TableBody>
+          {apiKeys.isPending &&
+            Array.from({ length: SKELETON_ROWS }, (_, index) => (
+              <TableSkeletonRow key={index} size="identity" index={index} />
+            ))}
 
-              <ListRowText
+          {apiKeys.isError && (
+            <TableMessage
+              kind="error"
+              title="API keys did not load"
+              description={getErrorMessage(apiKeys.error)}
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  prefix={<RefreshIcon />}
+                  onClick={() => void apiKeys.refetch()}
+                >
+                  Try again
+                </Button>
+              }
+            />
+          )}
+
+          {apiKeys.data?.length === 0 && (
+            <TableMessage
+              kind="empty"
+              icon={<KeyIcon />}
+              title="No API keys yet"
+              description="Create a key to manage links and tags from a script."
+              action={newKeyButton}
+            />
+          )}
+
+          {apiKeys.data?.map(apiKey => (
+            <TableRow key={apiKey.id} size="identity">
+              <TableIdentityCell
+                leading={<KeyIcon className="size-4 text-ink-muted" />}
                 title={apiKey.name}
                 detail={
                   <>
-                    {getKeyLimitLabel(apiKey.domainId, domains)} ·{" "}
+                    {getKeyLimitLabel(apiKey.domainId, domains.data ?? [])} ·{" "}
                     <ZonedTime date={apiKey.createdAt} />
                     {apiKey.createdBy && ` · ${apiKey.createdBy.name}`}
                   </>
                 }
               />
 
-              <HintBadge
-                label={apiKey.scopes.length === 1 ? "1 scope" : `${apiKey.scopes.length} scopes`}
-                hint={apiKey.scopes.join(", ")}
-                variant="outline"
-              />
+              <TableCell>
+                <HintBadge
+                  label={apiKey.scopes.length === 1 ? "1 scope" : `${apiKey.scopes.length} scopes`}
+                  hint={apiKey.scopes.join(", ")}
+                  variant="outline"
+                />
+              </TableCell>
 
-              <Button
-                variant="secondary"
-                tone="danger"
-                size="sm"
-                onClick={() => setKeyToRevoke(apiKey)}
-              >
-                Revoke
-              </Button>
-            </div>
+              <TableCell align="end">
+                <Button
+                  variant="secondary"
+                  tone="danger"
+                  size="sm"
+                  onClick={() => setKeyToRevoke(apiKey)}
+                >
+                  Revoke
+                </Button>
+              </TableCell>
+            </TableRow>
           ))}
-        </Card>
-      )}
+        </TableBody>
+      </Table>
 
       <NewApiKeyDialog open={isDialogOpen} onOpenChange={setIsDialogOpen} />
 
@@ -173,9 +191,5 @@ function ApiKeysPage() {
     )
   }
 
-  return (
-    <Suspense fallback={<ApiKeysSkeleton />}>
-      <ApiKeysList />
-    </Suspense>
-  )
+  return <ApiKeysList />
 }

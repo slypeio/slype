@@ -1,27 +1,32 @@
 import type { InferRouterOutputs } from "@orpc/server"
-import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
-import { Card } from "@underpin/ui/card"
 import { EntityAvatar } from "@underpin/ui/entity-avatar"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@underpin/ui/select"
-import { Skeleton } from "@underpin/ui/skeleton"
-import { cn } from "@underpin/ui/variants"
+import {
+  Table,
+  type TableColumn,
+  TableBody,
+  TableCell,
+  TableIdentityCell,
+  TableMessage,
+  TableRow,
+  TableSkeletonRow,
+} from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
 import { canManageMember, getGrantableRoles, hasRole, type MemberRole } from "@wend/core/members"
 import type { AppRouter } from "api/orpc"
-import { Suspense, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "~/components/confirm-dialog"
-import { PlusIcon } from "~/components/icons"
-import { ListRowText, ListSkeleton } from "~/components/list-row"
+import { PlusIcon, RefreshIcon } from "~/components/icons"
 import { InviteDialog } from "~/components/settings/invite-dialog"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { sessionQuery } from "~/lib/auth"
-import { listRowClasses } from "~/lib/list-row"
 import { getRemovalNote, getRoleWithArticle, ROLE_LABELS } from "~/lib/members"
 import { findActiveWorkspace, useActiveWorkspace, workspacesQuery } from "~/lib/workspaces"
 
@@ -37,8 +42,14 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/members")({
   component: MembersPage,
 })
 
-const TITLE = "Members"
-const DESCRIPTION = "Everyone who can work in this workspace."
+// The person, their role, then what the caller can do to them.
+const COLUMNS: TableColumn[] = [
+  { width: "minmax(0,1fr)" },
+  { width: "8rem" },
+  { width: "6rem", align: "end", skeleton: false },
+]
+
+const SKELETON_ROWS = 3
 
 function membersQuery(workspaceId: string) {
   return orpc.members.list.queryOptions({ input: { workspaceId } })
@@ -83,39 +94,11 @@ function RoleSelect({ member, roles, onChange }: RoleSelectProps) {
   )
 }
 
-function MembersSkeleton() {
-  return (
-    <>
-      <SectionHeader size="card" title={TITLE} description={DESCRIPTION} />
-
-      <ListSkeleton
-        rows={3}
-        label="Loading members"
-        detailClassName="w-36"
-        trailing={
-          <>
-            <Skeleton className="h-7 w-28 shrink-0" />
-            <Skeleton className="h-7 w-16 shrink-0" />
-          </>
-        }
-      />
-    </>
-  )
-}
-
 function MembersPage() {
-  return (
-    <Suspense fallback={<MembersSkeleton />}>
-      <MembersList />
-    </Suspense>
-  )
-}
-
-function MembersList() {
   const workspace = useActiveWorkspace()
   const { data: session } = useQuery(sessionQuery)
   const options = membersQuery(workspace.id)
-  const { data: members } = useSuspenseQuery(options)
+  const members = useQuery(options)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [isInviteOpen, setIsInviteOpen] = useState(false)
@@ -127,7 +110,7 @@ function MembersList() {
   const remove = useMutation(orpc.members.remove.mutationOptions())
   const leave = useMutation(orpc.members.leave.mutationOptions())
 
-  const ownerCount = members.filter(({ role }) => role === "owner").length
+  const ownerCount = members.data?.filter(({ role }) => role === "owner").length ?? 0
   const canManage = hasRole(workspace.role, "admin")
 
   /** Workspaces carry the caller's role, which a change to their own row alters. */
@@ -174,8 +157,8 @@ function MembersList() {
     <>
       <SectionHeader
         size="card"
-        title={TITLE}
-        description={DESCRIPTION}
+        title="Members"
+        description="Everyone who can work in this workspace."
         actions={
           canManage && (
             <Button variant="secondary" prefix={<PlusIcon />} onClick={() => setIsInviteOpen(true)}>
@@ -185,68 +168,95 @@ function MembersList() {
         }
       />
 
-      <Card divided>
-        {members.map(member => {
-          const isSelf = member.userId === session?.user.id
-          const isLastOwner = member.role === "owner" && ownerCount === 1
-          const isManageable = canManageMember(workspace.role, member.role) && !isLastOwner
+      <Table layout="list" aria-label="Members" columns={COLUMNS}>
+        <TableBody>
+          {members.isPending &&
+            Array.from({ length: SKELETON_ROWS }, (_, index) => (
+              <TableSkeletonRow key={index} size="identity" index={index} />
+            ))}
 
-          return (
-            <div key={member.userId} className={cn(listRowClasses, "flex-wrap")}>
-              <EntityAvatar size="md" name={member.name} className="size-8" />
+          {members.isError && (
+            <TableMessage
+              kind="error"
+              title="Members did not load"
+              description={getErrorMessage(members.error)}
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  prefix={<RefreshIcon />}
+                  onClick={() => void members.refetch()}
+                >
+                  Try again
+                </Button>
+              }
+            />
+          )}
 
-              <ListRowText
-                className="basis-40"
-                title={
-                  <>
-                    {member.name}
-                    {isSelf && <span className="text-ink-muted"> (you)</span>}
-                  </>
-                }
-                detail={member.email}
-              />
+          {members.data?.map(member => {
+            const isSelf = member.userId === session?.user.id
+            const isLastOwner = member.role === "owner" && ownerCount === 1
+            const isManageable = canManageMember(workspace.role, member.role) && !isLastOwner
 
-              {isManageable ? (
-                <RoleSelect
-                  member={member}
-                  roles={getGrantableRoles(workspace.role)}
-                  onChange={role => {
-                    if (isSelf) {
-                      setOwnRoleChange({ member, role })
-                    } else {
-                      handleRoleChange(member, role)
-                    }
-                  }}
+            return (
+              <TableRow key={member.userId} size="identity">
+                <TableIdentityCell
+                  leading={<EntityAvatar size="md" name={member.name} className="size-7" />}
+                  title={
+                    <>
+                      {member.name}
+                      {isSelf && <span className="text-ink-muted"> (you)</span>}
+                    </>
+                  }
+                  detail={member.email}
                 />
-              ) : (
-                <Badge>{ROLE_LABELS[member.role]}</Badge>
-              )}
 
-              {isSelf && !isLastOwner && (
-                <Button
-                  variant="secondary"
-                  tone="danger"
-                  size="sm"
-                  onClick={() => setWorkspaceToLeave(workspace)}
-                >
-                  Leave
-                </Button>
-              )}
+                <TableCell>
+                  {isManageable ? (
+                    <RoleSelect
+                      member={member}
+                      roles={getGrantableRoles(workspace.role)}
+                      onChange={role => {
+                        if (isSelf) {
+                          setOwnRoleChange({ member, role })
+                        } else {
+                          handleRoleChange(member, role)
+                        }
+                      }}
+                    />
+                  ) : (
+                    <Badge>{ROLE_LABELS[member.role]}</Badge>
+                  )}
+                </TableCell>
 
-              {!isSelf && isManageable && (
-                <Button
-                  variant="secondary"
-                  tone="danger"
-                  size="sm"
-                  onClick={() => setMemberToRemove(member)}
-                >
-                  Remove
-                </Button>
-              )}
-            </div>
-          )
-        })}
-      </Card>
+                <TableCell align="end">
+                  {isSelf && !isLastOwner && (
+                    <Button
+                      variant="secondary"
+                      tone="danger"
+                      size="sm"
+                      onClick={() => setWorkspaceToLeave(workspace)}
+                    >
+                      Leave
+                    </Button>
+                  )}
+
+                  {!isSelf && isManageable && (
+                    <Button
+                      variant="secondary"
+                      tone="danger"
+                      size="sm"
+                      onClick={() => setMemberToRemove(member)}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
 
       <InviteDialog open={isInviteOpen} onOpenChange={setIsInviteOpen} />
 

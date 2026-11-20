@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test"
 import {
-  DEFAULT_WIDEST_CLICKS,
   type DomainItem,
   editLinkFormSchema,
   findLinkStatusNote,
   formatLinkCount,
+  formatPageParam,
   getDefaultDomainId,
   getDestinationLabel,
   getDomainOptions,
@@ -16,13 +16,13 @@ import {
   getLinkUpdateInput,
   getNewLinkInput,
   getShortUrl,
-  getWidestClicks,
   hasLinkFilters,
+  hasUnreadablePage,
   isDomainPending,
   type LinkFormValues,
   type LinkItem,
   newLinkFormSchema,
-  parseLinkFilters,
+  parseLinkSearch,
   type TagItem,
 } from "~/lib/links"
 
@@ -53,21 +53,56 @@ function createDomain(id: string, verificationStatus: DomainItem["verificationSt
   return { id, verificationStatus } as DomainItem
 }
 
-describe("parseLinkFilters", () => {
+describe("parseLinkSearch", () => {
   it("should keep valid filters", () => {
     const filters = { search: "pricing", domainId: ID, tagId: OTHER_ID, status: "archived" }
 
-    expect(parseLinkFilters(filters)).toEqual(filters as never)
+    expect(parseLinkSearch(filters)).toEqual(filters as never)
   })
 
   it("should drop values that cannot be filters", () => {
-    const filters = parseLinkFilters({ domainId: "nope", tagId: 4, status: "deleted", search: " " })
+    const filters = parseLinkSearch({ domainId: "nope", tagId: 4, status: "deleted", search: " " })
 
     expect(hasLinkFilters(filters)).toBe(false)
   })
 
   it("should ignore unknown keys", () => {
-    expect(parseLinkFilters({ page: 2 })).toEqual({} as never)
+    expect(parseLinkSearch({ sort: "clicks" })).toEqual({} as never)
+  })
+
+  it("should read a later page, from a number or the URL's text", () => {
+    expect(parseLinkSearch({ page: 3 }).page).toBe(3)
+    expect(parseLinkSearch({ page: "4" }).page).toBe(4)
+  })
+
+  it("should drop page 1 and a page it cannot read", () => {
+    for (const page of [1, 0, -2, 2.5, "abc"]) {
+      expect(parseLinkSearch({ page }).page).toBeUndefined()
+    }
+  })
+})
+
+describe("hasUnreadablePage", () => {
+  it("should flag a page the list dropped", () => {
+    const raw = { page: 1 }
+
+    expect(hasUnreadablePage(raw, parseLinkSearch(raw))).toBe(true)
+  })
+
+  it("should pass a readable page and a URL with none", () => {
+    expect(hasUnreadablePage({ page: 2 }, parseLinkSearch({ page: 2 }))).toBe(false)
+    expect(hasUnreadablePage({}, parseLinkSearch({}))).toBe(false)
+  })
+})
+
+describe("formatPageParam", () => {
+  it("should leave page 1 out of the URL", () => {
+    expect(formatPageParam(1)).toBeUndefined()
+    expect(formatPageParam(undefined)).toBeUndefined()
+  })
+
+  it("should keep a later page", () => {
+    expect(formatPageParam(2)).toBe(2)
   })
 })
 
@@ -309,27 +344,5 @@ describe("getDestinationLabel", () => {
 
   it("should return a value that is not a URL as it is", () => {
     expect(getDestinationLabel("not a url")).toBe("not a url")
-  })
-})
-
-describe("getWidestClicks", () => {
-  it("should use the longest compact count on the list", () => {
-    expect(getWidestClicks([{ clicks: 3 }, { clicks: 123_456 }, { clicks: 618 }])).toBe("123.5K")
-  })
-
-  it("should hold the default for a list of short counts", () => {
-    expect(getWidestClicks([{ clicks: 3 }, { clicks: 12_345 }])).toBe(DEFAULT_WIDEST_CLICKS)
-  })
-
-  it("should hold the default for an empty list", () => {
-    expect(getWidestClicks([])).toBe(DEFAULT_WIDEST_CLICKS)
-  })
-
-  it("should never get shorter than the current width", () => {
-    expect(getWidestClicks([{ clicks: 3 }], "123.5K")).toBe("123.5K")
-  })
-
-  it("should grow when a longer count arrives", () => {
-    expect(getWidestClicks([{ clicks: 123_456_789 }], "12.3K")).toBe("123.5M")
   })
 })
