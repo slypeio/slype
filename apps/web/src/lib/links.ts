@@ -1,5 +1,10 @@
 import type { InferRouterOutputs } from "@orpc/server"
-import { destinationSchema, LINK_NOTES_MAX_LENGTH, slugSchema } from "@wend/core/links"
+import {
+  destinationSchema,
+  LINK_LIST_MAX_PAGE,
+  LINK_NOTES_MAX_LENGTH,
+  slugSchema,
+} from "@wend/core/links"
 import type { AppRouter } from "api/orpc"
 import { z } from "zod"
 import { formatCount } from "~/lib/stats"
@@ -31,7 +36,7 @@ export type LinkFilters = z.infer<typeof linkFiltersSchema>
 
 /** Page 1 is left out of the URL, so `?page=` names only a later page. */
 const linkSearchSchema = linkFiltersSchema.extend({
-  page: z.coerce.number().int().min(2).optional().catch(undefined),
+  page: z.coerce.number().int().min(2).max(LINK_LIST_MAX_PAGE).optional().catch(undefined),
 })
 
 export type LinkSearch = z.infer<typeof linkSearchSchema>
@@ -41,7 +46,7 @@ export function parseLinkSearch(search: Record<string, unknown>) {
   return linkSearchSchema.parse(search)
 }
 
-/** Whether the URL names a page the list cannot read (`?page=1`, `?page=abc`), to drop it. */
+/** Whether the URL names a page the list cannot read (`?page=1`, `?page=abc`, a page past the API's last), to drop it. */
 export function hasUnreadablePage(raw: Record<string, unknown>, search: LinkSearch) {
   return "page" in raw && search.page === undefined
 }

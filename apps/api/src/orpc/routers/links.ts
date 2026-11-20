@@ -4,6 +4,7 @@ import { dayKey, shiftDayKey } from "@underpin/utils"
 import {
   createTextSchema,
   destinationSchema,
+  LINK_LIST_MAX_PAGE,
   LINK_NOTES_MAX_LENGTH,
   slugSchema,
 } from "@wend/core/links"
@@ -21,8 +22,6 @@ import {
 
 const MAX_PAGE_SIZE = 100
 const DEFAULT_PAGE_SIZE = 25
-// Keeps the row offset a page asks for inside what Postgres takes.
-const MAX_PAGE = 1_000_000
 const DAILY_CLICK_DAYS = 30
 const GENERATED_SLUG_LENGTH = 7
 const GENERATED_SLUG_ATTEMPTS = 5
@@ -246,7 +245,7 @@ const list = accessProcedure
       tagId: z.uuid().optional(),
       status: z.enum(LinkStatus).optional(),
       search: createTextSchema(200).optional(),
-      page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
+      page: z.coerce.number().int().min(1).max(LINK_LIST_MAX_PAGE).default(1),
       perPage: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
     }),
   )
