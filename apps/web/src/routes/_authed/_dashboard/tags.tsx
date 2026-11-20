@@ -8,7 +8,7 @@ import { getErrorMessage } from "@underpin/utils"
 import { useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "~/components/confirm-dialog"
-import { PlusIcon, RefreshIcon, TagIcon } from "~/components/icons"
+import { PlusIcon, TagIcon } from "~/components/icons"
 import { TagDialog } from "~/components/links/tag-dialog"
 import { TagTable } from "~/components/links/tag-table"
 import { orpc } from "~/lib/api"
@@ -64,16 +64,7 @@ function TagList({ workspaceId }: TagListProps) {
           kind="error"
           title="Tags did not load"
           description={getErrorMessage(tags.error)}
-          action={
-            <Button
-              variant="secondary"
-              size="sm"
-              prefix={<RefreshIcon />}
-              onClick={() => void tags.refetch()}
-            >
-              Try again
-            </Button>
-          }
+          onRetry={() => void tags.refetch()}
         />
       )
     }

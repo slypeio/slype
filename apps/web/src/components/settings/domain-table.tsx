@@ -1,10 +1,11 @@
 import { Link, useRouter } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
-import { DataTableRowLink } from "@underpin/ui/data-table"
+import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { MenuItem } from "@underpin/ui/menu"
 import {
   TableActionsCell,
+  TableActionsMenu,
   TableBadgeCell,
   TableCell,
   TableDateCell,
@@ -12,8 +13,7 @@ import {
 } from "@underpin/ui/table"
 import type { ReactNode } from "react"
 import { ChartIcon, GlobeIcon } from "~/components/icons"
-import { RowMenu } from "~/components/row-menu"
-import { StaticTable } from "~/components/static-table"
+import { RouterRowLink } from "~/components/router-row-link"
 import { ZonedTime } from "~/components/zoned-time"
 import { getDomainStatus } from "~/lib/domains"
 import type { DomainItem } from "~/lib/links"
@@ -68,18 +68,21 @@ const COLUMNS = column.columns([
     meta: { width: "3.5rem", skeleton: false },
     cell: ({ row: { original: domain } }) => (
       <TableActionsCell>
-        <RowMenu label={`Actions for ${domain.hostname}`}>
+        <TableActionsMenu label={`Actions for ${domain.hostname}`}>
           <MenuItem
             render={<Link to="/domains/$domainId/stats" params={{ domainId: domain.id }} />}
           >
             <ChartIcon />
             View stats
           </MenuItem>
-        </RowMenu>
+        </TableActionsMenu>
       </TableActionsCell>
     ),
   }),
 ])
+
+/** The rows while the list loads, one array so the table's input stays stable. */
+const NO_ROWS: DomainItem[] = []
 
 interface DomainTableProps {
   domains: DomainItem[] | undefined
@@ -93,10 +96,12 @@ export function DomainTable({ domains, loading, message }: DomainTableProps) {
   const router = useRouter()
 
   return (
-    <StaticTable
+    <DataTable
       aria-label="Domains"
       columns={COLUMNS}
-      data={domains}
+      data={domains ?? NO_ROWS}
+      renderRowLink={<RouterRowLink />}
+      format={formatCount}
       getRowId={domain => domain.id}
       getRowLabel={domain => domain.hostname}
       loading={loading}

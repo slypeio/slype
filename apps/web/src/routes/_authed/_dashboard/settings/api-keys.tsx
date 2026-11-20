@@ -20,7 +20,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "~/components/confirm-dialog"
 import { HintBadge } from "~/components/hint-badge"
-import { KeyIcon, PlusIcon, RefreshIcon } from "~/components/icons"
+import { KeyIcon, PlusIcon } from "~/components/icons"
 import { NewApiKeyDialog } from "~/components/settings/new-api-key-dialog"
 import { ZonedTime } from "~/components/zoned-time"
 import { orpc } from "~/lib/api"
@@ -104,16 +104,7 @@ function ApiKeysList() {
               kind="error"
               title="API keys did not load"
               description={getErrorMessage(error)}
-              action={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  prefix={<RefreshIcon />}
-                  onClick={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
-                >
-                  Try again
-                </Button>
-              }
+              onRetry={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
             />
           )}
 

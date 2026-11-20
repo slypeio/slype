@@ -36,7 +36,7 @@ Stats screens live at `/stats`, `/links/$linkId` and `/domains/$domainId/stats`,
 
 A route's `loader` warms its page's queries and is never awaited, so a click navigates at once. The loader and the page must build the same query, so stats pages take theirs from `src/lib/stats-queries.ts`. A loader reads the workspace with `findActiveWorkspace`. Prefetch nothing the caller's role cannot read: a refused prefetch reloads the workspace list.
 
-Every list renders through the table parts of `@underpin/ui`. A table with column names is a `DataTable` (`StaticTable` for a short one that shows every row), and its columns live in the area's `*-table.tsx`. A settings-style list (members, API keys) uses `Table` with `layout="list"`. A row opens its record through `getRowHref` and `RouterRowLink`, and its "…" menu is a `RowMenu` in a `TableActionsCell`. A paged list keeps its page in `?page=`, 1-based and left out on page 1, and a new filter goes back to page 1.
+Every list renders through the table parts of `@underpin/ui`. A table with column names is a `DataTable`, and its columns live in the area's `*-table.tsx`. A settings-style list (members, API keys) uses `Table` with `layout="list"`. A row opens its record through `getRowHref` and `RouterRowLink`, and its "…" menu is a `TableActionsMenu` in a `TableActionsCell`. A failed load shows `TableMessage kind="error"` with `onRetry`. A paged list keeps its page in `?page=`, 1-based and left out on page 1, and a new filter goes back to page 1.
 
 A `Tooltip` opens on hover and focus alone. Text that a phone must reach goes on a `HintBadge`, which also opens on a tap.
 

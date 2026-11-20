@@ -22,7 +22,7 @@ import type { AppRouter } from "api/orpc"
 import { useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "~/components/confirm-dialog"
-import { PlusIcon, RefreshIcon } from "~/components/icons"
+import { PlusIcon } from "~/components/icons"
 import { InviteDialog } from "~/components/settings/invite-dialog"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
@@ -182,16 +182,7 @@ function MembersPage() {
               kind="error"
               title="Members did not load"
               description={getErrorMessage(members.error)}
-              action={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  prefix={<RefreshIcon />}
-                  onClick={() => void members.refetch()}
-                >
-                  Try again
-                </Button>
-              }
+              onRetry={() => void members.refetch()}
             />
           )}
 

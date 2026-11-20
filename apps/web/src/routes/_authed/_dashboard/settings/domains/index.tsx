@@ -6,7 +6,7 @@ import { TableMessage } from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
 import { hasRole } from "@wend/core/members"
 import { useState } from "react"
-import { GlobeIcon, PlusIcon, RefreshIcon } from "~/components/icons"
+import { GlobeIcon, PlusIcon } from "~/components/icons"
 import { DomainTable } from "~/components/settings/domain-table"
 import { NewDomainDialog } from "~/components/settings/new-domain-dialog"
 import { getDomainsQuery } from "~/lib/domain-queries"
@@ -54,16 +54,7 @@ function DomainsPage() {
               kind="error"
               title="Domains did not load"
               description={getErrorMessage(domains.error)}
-              action={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  prefix={<RefreshIcon />}
-                  onClick={() => void domains.refetch()}
-                >
-                  Try again
-                </Button>
-              }
+              onRetry={() => void domains.refetch()}
             />
           ) : (
             <TableMessage
