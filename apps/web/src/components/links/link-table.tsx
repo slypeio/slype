@@ -13,6 +13,7 @@ import {
   TableSparklineCell,
   TableTagsCell,
 } from "@underpin/ui/table"
+import { cn } from "@underpin/ui/variants"
 import { createContext, type ReactNode, use } from "react"
 import { Favicon } from "~/components/favicon"
 import { HintBadge } from "~/components/hint-badge"
@@ -154,7 +155,7 @@ function LinkBadges({ link }: LinkBadgesProps) {
           size="xs"
           tooltip="Copy link"
           aria-label={`Copy ${label}`}
-          className={`${COPY_CLASSES} ${ABOVE_ROW_LINK}`}
+          className={cn(COPY_CLASSES, ABOVE_ROW_LINK)}
         />
       )}
     </>
@@ -190,7 +191,7 @@ const COLUMNS = column.columns([
           <Badge
             key={tag.id}
             size="sm"
-            className={`max-w-20 ${ABOVE_ROW_LINK}`}
+            className={cn("max-w-20", ABOVE_ROW_LINK)}
             render={<Link to="/links" search={{ tagId: tag.id }} />}
           >
             {/* On a child, because `text-overflow` has no effect on a flex container. */}
