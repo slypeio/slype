@@ -2,11 +2,11 @@ import type { InferRouterOutputs } from "@orpc/server"
 import { destinationSchema, LINK_NOTES_MAX_LENGTH, slugSchema } from "@wend/core/links"
 import type { AppRouter } from "api/orpc"
 import { z } from "zod"
-import { formatCompactCount, formatCount } from "~/lib/stats"
+import { formatCount } from "~/lib/stats"
 
 type Outputs = InferRouterOutputs<AppRouter>
 
-export type LinkItem = Outputs["links"]["list"]["links"][number]
+export type LinkItem = Outputs["links"]["list"]["items"][number]
 export type TagItem = Outputs["tags"]["list"][number]
 export type DomainItem = Outputs["domains"]["list"][number]
 
@@ -29,9 +29,26 @@ const linkFiltersSchema = z.object({
 
 export type LinkFilters = z.infer<typeof linkFiltersSchema>
 
-/** Reads the filters from the URL. A value someone edited by hand drops out instead of failing. */
-export function parseLinkFilters(search: Record<string, unknown>) {
-  return linkFiltersSchema.parse(search)
+/** Page 1 is left out of the URL, so `?page=` names only a later page. */
+const linkSearchSchema = linkFiltersSchema.extend({
+  page: z.coerce.number().int().min(2).optional().catch(undefined),
+})
+
+export type LinkSearch = z.infer<typeof linkSearchSchema>
+
+/** Reads the URL. A value someone edited by hand drops out instead of failing. */
+export function parseLinkSearch(search: Record<string, unknown>) {
+  return linkSearchSchema.parse(search)
+}
+
+/** Whether the URL names a page the list cannot read (`?page=1`, `?page=abc`), to drop it. */
+export function hasUnreadablePage(raw: Record<string, unknown>, search: LinkSearch) {
+  return "page" in raw && search.page === undefined
+}
+
+/** The URL's page for the list's 1-based page: page 1 leaves it out. */
+export function formatPageParam(page: number | undefined) {
+  return page !== undefined && page > 1 ? page : undefined
 }
 
 /**
@@ -75,24 +92,6 @@ export function getDestinationLabel(destination: string) {
   }
 
   return `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/$/, "")}`
-}
-
-/** What a link list's clicks column holds before any link has a longer count. */
-export const DEFAULT_WIDEST_CLICKS = "12.3K"
-
-/**
- * The longest count on a list, for the width of its clicks column. It starts from `current` and
- * never gets shorter, so loading more rows or a refetch cannot narrow the column.
- */
-export function getWidestClicks(
-  links: Pick<LinkItem, "clicks">[],
-  current = DEFAULT_WIDEST_CLICKS,
-) {
-  return links.reduce((widest, { clicks }) => {
-    const label = formatCompactCount(clicks)
-
-    return label.length > widest.length ? label : widest
-  }, current)
 }
 
 export function formatLinkCount(count: number) {

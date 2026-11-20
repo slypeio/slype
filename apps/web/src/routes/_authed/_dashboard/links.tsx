@@ -1,22 +1,22 @@
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query"
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { useMutation, useQuery } from "@tanstack/react-query"
+import { createFileRoute, Link, redirect } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
-import { Card } from "@underpin/ui/card"
 import { DisabledReason } from "@underpin/ui/disabled-reason"
-import { EmptyState } from "@underpin/ui/empty-state"
 import { Page } from "@underpin/ui/page"
 import { SectionHeader } from "@underpin/ui/section-header"
+import { TableMessage } from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "~/components/confirm-dialog"
-import { AlertIcon, LinkIcon, PlusIcon, RefreshIcon } from "~/components/icons"
+import { LinkIcon, PlusIcon, RefreshIcon, SearchIcon } from "~/components/icons"
 import { LinkDialog } from "~/components/links/link-dialog"
-import { LinkListSkeleton, LinkRow } from "~/components/links/link-row"
+import { LinkTable } from "~/components/links/link-table"
 import { LinkToolbar } from "~/components/links/link-toolbar"
 import { orpc } from "~/lib/api"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import {
+  LINKS_PER_PAGE,
   linksQuery,
   prefetchLinks,
   tagsQuery,
@@ -24,34 +24,38 @@ import {
   useRefreshStaleRows,
 } from "~/lib/link-queries"
 import {
-  DEFAULT_WIDEST_CLICKS,
+  formatPageParam,
   getKnownFilters,
   getLinkLabel,
-  getWidestClicks,
   hasLinkFilters,
+  hasUnreadablePage,
   type LinkFilters,
   type LinkItem,
-  parseLinkFilters,
+  parseLinkSearch,
 } from "~/lib/links"
 import { findActiveWorkspace, useCurrentWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/links")({
-  validateSearch: parseLinkFilters,
+  validateSearch: parseLinkSearch,
+  // `?page=1` and a page the list cannot read drop out, so the address shows what the list shows.
+  beforeLoad: ({ location, search }) => {
+    if (hasUnreadablePage(location.search, search)) {
+      throw redirect({ to: "/links", search: { ...search, page: undefined }, replace: true })
+    }
+  },
   loaderDeps: ({ search }) => search,
   // Nothing here is awaited, so a click navigates at once and the page reads the warm cache.
-  loader: ({ context: { queryClient }, deps }) => {
+  loader: ({ context: { queryClient }, deps: { page, ...filters } }) => {
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      prefetchLinks(queryClient, workspace.id, deps)
+      prefetchLinks(queryClient, workspace.id, filters, page ?? 1)
       void queryClient.prefetchQuery(getDomainsQuery(workspace.id))
       void queryClient.prefetchQuery(tagsQuery(workspace.id))
     }
   },
   component: LinksPage,
 })
-
-const SKELETON_ROWS = 6
 
 function LinksPage() {
   const workspace = useCurrentWorkspace()
@@ -68,7 +72,7 @@ interface LinkListProps {
 }
 
 function LinkList({ workspaceId }: LinkListProps) {
-  const search = Route.useSearch()
+  const { page = 1, search, domainId, tagId, status } = Route.useSearch()
   const navigate = Route.useNavigate()
   const invalidate = useInvalidateLinks()
   const refreshStaleRows = useRefreshStaleRows()
@@ -76,10 +80,10 @@ function LinkList({ workspaceId }: LinkListProps) {
   const domains = useQuery(getDomainsQuery(workspaceId))
   const tags = useQuery(tagsQuery(workspaceId))
   const filters = useMemo(
-    () => getKnownFilters(search, domains.data, tags.data),
-    [search, domains.data, tags.data],
+    () => getKnownFilters({ search, domainId, tagId, status }, domains.data, tags.data),
+    [search, domainId, tagId, status, domains.data, tags.data],
   )
-  const links = useInfiniteQuery(linksQuery(workspaceId, filters))
+  const links = useQuery(linksQuery(workspaceId, filters, page))
   const update = useMutation(orpc.links.update.mutationOptions())
   const remove = useMutation(orpc.links.delete.mutationOptions())
 
@@ -87,22 +91,14 @@ function LinkList({ workspaceId }: LinkListProps) {
   const [archiving, setArchiving] = useState<LinkItem | null>(null)
   const [deleting, setDeleting] = useState<LinkItem | null>(null)
 
-  const rows = links.data?.pages.flatMap(page => page.links) ?? []
-
-  // Kept across pages and refetches, so a row's sparkline stays put. It can only grow.
-  const [widestClicks, setWidestClicks] = useState(DEFAULT_WIDEST_CLICKS)
-  const nextWidestClicks = getWidestClicks(rows, widestClicks)
-
-  if (nextWidestClicks !== widestClicks) {
-    setWidestClicks(nextWidestClicks)
-  }
-
   const domainRows = domains.data ?? []
+  const isFiltered = hasLinkFilters(filters)
   // A workspace with no links has nothing to search or filter.
-  const isEmpty = links.isSuccess && rows.length === 0 && !hasLinkFilters(filters)
+  const isEmpty = links.data?.total === 0 && !isFiltered
   const hasNoDomain = domains.isSuccess && domainRows.length === 0
   const noDomainReason = hasNoDomain ? "Add a domain to this workspace first." : undefined
 
+  // A new filter starts over on page 1, since the page the reader was on holds other links.
   const handleFiltersChange = useCallback(
     (next: LinkFilters) => void navigate({ search: next, replace: true }),
     [navigate],
@@ -127,97 +123,61 @@ function LinkList({ workspaceId }: LinkListProps) {
     toast.success("Link deleted")
   }
 
-  function renderList() {
-    if (links.isPending) {
-      return <LinkListSkeleton rows={SKELETON_ROWS} />
-    }
-
-    // A failed next page keeps `data`, so the rows already loaded stay on screen.
-    if (!links.data) {
+  function renderMessage() {
+    if (links.isError && !links.data) {
       return (
-        <Card>
-          <EmptyState
-            icon={<AlertIcon />}
-            title="Links did not load"
-            description={getErrorMessage(links.error)}
-            action={
-              <Button
-                variant="secondary"
-                prefix={<RefreshIcon />}
-                onClick={() => void links.refetch()}
-              >
-                Try again
-              </Button>
-            }
-          />
-        </Card>
+        <TableMessage
+          kind="error"
+          title="Links did not load"
+          description={getErrorMessage(links.error)}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              prefix={<RefreshIcon />}
+              onClick={() => void links.refetch()}
+            >
+              Try again
+            </Button>
+          }
+        />
       )
     }
 
-    if (rows.length === 0) {
+    if (isFiltered) {
       return (
-        <Card>
-          {hasLinkFilters(filters) ? (
-            <EmptyState
-              icon={<LinkIcon />}
-              title="No links match"
-              description="Try another search, or clear the filters."
-            />
-          ) : (
-            <EmptyState
-              icon={<LinkIcon />}
-              title="No links yet"
-              description={
-                hasNoDomain
-                  ? "Links live on a domain. Add a domain to this workspace first."
-                  : "Create a link, then share it to start counting clicks."
-              }
-              action={
-                hasNoDomain && (
-                  <Button render={<Link to="/settings/domains" />}>Open domain settings</Button>
-                )
-              }
-            />
-          )}
-        </Card>
+        <TableMessage
+          kind="filtered"
+          icon={filters.search ? <SearchIcon /> : undefined}
+          title="No links match"
+          description="Try another search, or clear the filters."
+          action={
+            <Button variant="secondary" size="sm" onClick={() => handleFiltersChange({})}>
+              Clear filters
+            </Button>
+          }
+        />
       )
     }
 
     return (
-      <>
-        <Card render={<ul aria-busy={links.isPlaceholderData} />} divided>
-          {rows.map(link => (
-            <LinkRow
-              key={link.id}
-              link={link}
-              widestClicks={widestClicks}
-              onEdit={() => setDialog({ link })}
-              onArchive={() => setArchiving(link)}
-              onRestore={() => restore(link)}
-              onDelete={() => setDeleting(link)}
-            />
-          ))}
-        </Card>
-
-        {links.hasNextPage && (
-          <div className="flex items-center justify-center gap-3 max-sm:flex-col">
-            {links.isFetchNextPageError && (
-              <p role="alert" className="text-copy text-danger-ink">
-                More links did not load.
-              </p>
-            )}
-
-            <Button
-              variant="secondary"
-              isPending={links.isFetchingNextPage}
-              className="max-sm:w-full"
-              onClick={() => void links.fetchNextPage()}
-            >
-              {links.isFetchNextPageError ? "Try again" : "Load more"}
+      <TableMessage
+        kind="empty"
+        icon={<LinkIcon />}
+        title="No links yet"
+        description={
+          hasNoDomain
+            ? "Links live on a domain. Add a domain to this workspace first."
+            : "Create a link, then share it to start counting clicks."
+        }
+        action={
+          hasNoDomain && (
+            <Button size="sm" render={<Link to="/settings/domains" />}>
+              Open domain settings
             </Button>
-          </div>
-        )}
-      </>
+          )
+        }
+      />
     )
   }
 
@@ -244,7 +204,23 @@ function LinkList({ workspaceId }: LinkListProps) {
         />
       )}
 
-      {renderList()}
+      <LinkTable
+        links={links.data?.items}
+        total={links.data?.total}
+        loading={links.isPending || links.isPlaceholderData}
+        state={{ page, perPage: LINKS_PER_PAGE }}
+        onStateChange={(next, { replace }) =>
+          void navigate({
+            search: previous => ({ ...previous, page: formatPageParam(next.page) }),
+            replace,
+          })
+        }
+        message={renderMessage()}
+        onEdit={link => setDialog({ link })}
+        onArchive={setArchiving}
+        onRestore={restore}
+        onDelete={setDeleting}
+      />
 
       <LinkDialog
         target={dialog}

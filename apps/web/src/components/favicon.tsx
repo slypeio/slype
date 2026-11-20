@@ -4,7 +4,7 @@ import { getFaviconUrl, getHostnameLetter } from "~/lib/favicons"
 
 interface FaviconProps {
   hostname: string
-  /** Sets the icon on a 32px tile, the size of a list row's leading element. */
+  /** Sets the icon on a 28px tile, the size of a table's identity cell mark. */
   tile?: boolean
   className?: string
 }
@@ -25,7 +25,7 @@ export function Favicon({ hostname, tile, className }: FaviconProps) {
       className={cn(
         "relative flex shrink-0 items-center justify-center overflow-clip bg-fill font-medium text-ink-muted",
         tile
-          ? "size-8 rounded-md text-xs outline outline-ink/10 -outline-offset-1"
+          ? "size-7 rounded-md text-xs outline outline-ink/10 -outline-offset-1"
           : "size-4 rounded-xs text-2xs/none",
         className,
       )}
@@ -37,13 +37,13 @@ export function Favicon({ hostname, tile, className }: FaviconProps) {
           key={hostname}
           src={getFaviconUrl(hostname)}
           alt=""
-          width={tile ? 18 : 16}
-          height={tile ? 18 : 16}
+          width={16}
+          height={16}
           loading="lazy"
           // A white plate in dark mode, because many icons are black on nothing.
           className={cn(
             "absolute rounded-xs bg-[light-dark(transparent,white)] object-contain",
-            tile ? "size-4.5" : "size-4",
+            "size-4",
             !isLoaded && "opacity-0",
           )}
           onLoad={() => setLoaded(hostname)}

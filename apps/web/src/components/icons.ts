@@ -5,7 +5,6 @@ import {
   ArchiveIcon as ArchiveGlyph,
   ArrowLeft01Icon,
   ArrowReloadHorizontalIcon,
-  ArrowRight02Icon,
   Cancel01Icon,
   ChartColumnIcon,
   Delete02Icon,
@@ -31,7 +30,6 @@ export const AlertIcon = icon(Alert02Icon, "AlertIcon")
 export const ArchiveIcon = icon(ArchiveGlyph, "ArchiveIcon")
 export const ArrowLeftIcon = icon(ArrowLeft01Icon, "ArrowLeftIcon")
 export const BlockedIcon = icon(UnavailableIcon, "BlockedIcon")
-export const ArrowRightIcon = icon(ArrowRight02Icon, "ArrowRightIcon")
 export const CancelIcon = icon(Cancel01Icon, "CancelIcon")
 export const ChartIcon = icon(ChartColumnIcon, "ChartIcon")
 export const ChevronsUpDownIcon = icon(UnfoldMoreIcon, "ChevronsUpDownIcon")
