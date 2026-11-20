@@ -1,12 +1,17 @@
 import { useRouter } from "@tanstack/react-router"
-import { DataTableRowLink } from "@underpin/ui/data-table"
+import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
-import { TableActionsCell, TableCell, TableDateCell, TableNumberCell } from "@underpin/ui/table"
+import {
+  TableActionsCell,
+  TableActionsMenu,
+  TableCell,
+  TableDateCell,
+  TableNumberCell,
+} from "@underpin/ui/table"
 import { createContext, type ReactNode, use } from "react"
 import { DeleteIcon, EditIcon, TagIcon } from "~/components/icons"
-import { RowMenu } from "~/components/row-menu"
-import { StaticTable } from "~/components/static-table"
+import { RouterRowLink } from "~/components/router-row-link"
 import { ZonedTime } from "~/components/zoned-time"
 import type { TagItem } from "~/lib/links"
 import { formatCount } from "~/lib/stats"
@@ -31,7 +36,7 @@ function TagMenu({ tag }: TagMenuProps) {
   }
 
   return (
-    <RowMenu label={`Actions for ${tag.name}`}>
+    <TableActionsMenu label={`Actions for ${tag.name}`}>
       <MenuItem onClick={() => actions.onEdit(tag)}>
         <EditIcon />
         Edit
@@ -43,7 +48,7 @@ function TagMenu({ tag }: TagMenuProps) {
         <DeleteIcon />
         Delete
       </MenuItem>
-    </RowMenu>
+    </TableActionsMenu>
   )
 }
 
@@ -88,6 +93,9 @@ const COLUMNS = column.columns([
   }),
 ])
 
+/** The rows while the list loads, one array so the table's input stays stable. */
+const NO_ROWS: TagItem[] = []
+
 interface TagTableProps extends TagActions {
   tags: TagItem[] | undefined
   loading: boolean
@@ -101,10 +109,12 @@ export function TagTable({ tags, loading, message, onEdit, onDelete }: TagTableP
 
   return (
     <TagActionsContext value={{ onEdit, onDelete }}>
-      <StaticTable
+      <DataTable
         aria-label="Tags"
         columns={COLUMNS}
-        data={tags}
+        data={tags ?? NO_ROWS}
+        renderRowLink={<RouterRowLink />}
+        format={formatCount}
         getRowId={tag => tag.id}
         getRowLabel={tag => tag.name}
         loading={loading}
