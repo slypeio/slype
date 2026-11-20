@@ -14,6 +14,11 @@ interface LinkBody {
   tags: { id: string; name: string }[]
 }
 
+interface LegacyLinkPage {
+  links: LinkBody[]
+  nextCursor: string | null
+}
+
 interface LinkPage {
   items: LinkBody[]
   total: number
@@ -89,7 +94,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
         key,
         body: { status: "archived" },
       })
-      const listed = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
+      const listed = await testApp.rest<LinkPage>("GET", `${path}/links?page=1`, { key })
 
       expect(edited.body).toMatchObject({ destination: "https://acme.com/plans", notes: null })
       expect(tagged.body.tags).toEqual([{ id: tag.id, name: "launch" }])
@@ -158,7 +163,9 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       })
 
       async function getIds(query: string) {
-        const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?${query}`, { key })
+        const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?page=1&${query}`, {
+          key,
+        })
 
         return body.items.map(({ id }) => id)
       }
@@ -183,7 +190,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     }
 
     async function listLinks({ key, path }: Setup, query = "") {
-      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links${query}`, { key })
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?page=1${query}`, { key })
 
       return body
     }
@@ -551,7 +558,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
 
       const { body } = await testApp.rest<LinkPage>(
         "GET",
-        `${setup.path}/links?domainId=${shared.id}`,
+        `${setup.path}/links?page=1&domainId=${shared.id}`,
         { key: setup.key },
       )
 
@@ -901,7 +908,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     async function search(setup: Setup, term: string) {
       const { body } = await testApp.rest<LinkPage>(
         "GET",
-        `${setup.path}/links?search=${encodeURIComponent(term)}`,
+        `${setup.path}/links?page=1&search=${encodeURIComponent(term)}`,
         { key: setup.key },
       )
 
@@ -1001,7 +1008,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     }
 
     async function listLinks({ key, path }: Pick<Setup, "key" | "path">) {
-      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?page=1`, { key })
 
       return body.items
     }
@@ -1156,7 +1163,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     it("should list only its own domain when no filter is given", async () => {
       const { limitedKey: key, path, inside } = await createLimitedSetup()
 
-      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?page=1`, { key })
 
       expect(body.items.map(({ id }) => id)).toEqual([inside.id])
     })
@@ -1187,7 +1194,9 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       await createLink(setup, { slug: "match-two" })
       await createLink(setup, { slug: "other" })
 
-      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?search=match`, { key })
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?page=1&search=match`, {
+        key,
+      })
 
       expect(body.items).toHaveLength(2)
       expect(body).toMatchObject({ total: 2, pageCount: 1 })
@@ -1209,9 +1218,61 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     it("should answer one empty page for a workspace with no links", async () => {
       const { key, path } = await createSetup()
 
-      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links`, { key })
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?page=1`, { key })
 
       expect(body).toEqual({ items: [], total: 0, page: 1, perPage: 25, pageCount: 1 })
+    })
+
+    it("should keep the deprecated cursor form, paging to the end", async () => {
+      const setup = await createSetup()
+      const { key, path } = setup
+      const first = await createLink(setup)
+      const second = await createLink(setup)
+      const third = await createLink(setup)
+
+      const page = await testApp.rest<LegacyLinkPage>("GET", `${path}/links?limit=2`, { key })
+      await testApp.rest("DELETE", `${path}/links/${page.body.links[1]?.id}`, { key })
+      const next = await testApp.rest<LegacyLinkPage>(
+        "GET",
+        `${path}/links?limit=2&cursor=${page.body.nextCursor}`,
+        { key },
+      )
+
+      expect(page.body.links.map(({ id }) => id)).toEqual([third.id, second.id])
+      expect(page.body.nextCursor).toBe(second.id)
+      expect(next.body.links.map(({ id }) => id)).toEqual([first.id])
+      expect(next.body.nextCursor).toBeNull()
+      expect(next.body).not.toHaveProperty("items")
+    })
+
+    it("should answer a request with no paging fields in the cursor form, 50 at a time", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+
+      const { body } = await testApp.rest<LegacyLinkPage>("GET", `${setup.path}/links`, {
+        key: setup.key,
+      })
+
+      expect(body).toEqual({ links: [expect.objectContaining({ id: link.id })], nextCursor: null })
+    })
+
+    it("should cap the deprecated limit as before", async () => {
+      const { key, path } = await createSetup()
+
+      const { status } = await testApp.rest("GET", `${path}/links?limit=101`, { key })
+
+      expect(status).toBe(400)
+    })
+
+    it("should refuse a request that mixes both forms", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+
+      const { status } = await testApp.rest("GET", `${setup.path}/links?page=1&cursor=${link.id}`, {
+        key: setup.key,
+      })
+
+      expect(status).toBe(400)
     })
 
     it("should reject a page size above the limit", async () => {
