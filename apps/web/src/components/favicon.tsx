@@ -42,8 +42,7 @@ export function Favicon({ hostname, tile, className }: FaviconProps) {
           loading="lazy"
           // A white plate in dark mode, because many icons are black on nothing.
           className={cn(
-            "absolute rounded-xs bg-[light-dark(transparent,white)] object-contain",
-            "size-4",
+            "absolute size-4 rounded-xs bg-[light-dark(transparent,white)] object-contain",
             !isLoaded && "opacity-0",
           )}
           onLoad={() => setLoaded(hostname)}

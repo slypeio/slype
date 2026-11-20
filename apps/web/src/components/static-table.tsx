@@ -7,6 +7,9 @@ import { formatCount } from "~/lib/stats"
 /** A table with nothing to page, sort or search holds no state, so it keeps this one. */
 const NO_STATE: DataTableState = {}
 
+/** The rows while the list loads, one array so the table's input stays stable. */
+const NO_ROWS: never[] = []
+
 function ignoreStateChange() {}
 
 interface StaticTableProps<TData extends RowData> extends Omit<
@@ -16,9 +19,6 @@ interface StaticTableProps<TData extends RowData> extends Omit<
   /** Every row, or `undefined` while they load. */
   data: TData[] | undefined
 }
-
-/** The rows while the list loads, one array so the table's input stays stable. */
-const NO_ROWS: never[] = []
 
 /**
  * A short list that shows every row at once, such as domains or tags: no toolbar and no footer,
