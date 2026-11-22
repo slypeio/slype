@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { InlineAction } from "@underpin/ui/inline-action"
+import { BackLink } from "@underpin/ui/section-header"
 import { StatsView } from "~/components/stats/stats-view"
 import { loadChart } from "~/components/stats/time-series-chart"
 import { parseStatsSearch } from "~/lib/stats"
@@ -45,11 +45,7 @@ function DomainStatsPage() {
           ? "A shared domain. These stats cover this workspace's links."
           : undefined
       }
-      breadcrumbs={() => (
-        <nav aria-label="Breadcrumb" className="text-ink-muted text-sm">
-          <InlineAction render={<Link to="/stats" search={search} />}>Stats</InlineAction>
-        </nav>
-      )}
+      back={<BackLink render={<Link to="/stats" search={search} />}>Stats</BackLink>}
     />
   )
 }
