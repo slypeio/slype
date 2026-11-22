@@ -4,7 +4,6 @@ import {
   editLinkFormSchema,
   findLinkStatusNote,
   formatLinkCount,
-  formatPageParam,
   getDefaultDomainId,
   getDestinationLabel,
   getDomainOptions,
@@ -92,17 +91,6 @@ describe("hasUnreadablePage", () => {
   it("should pass a readable page and a URL with none", () => {
     expect(hasUnreadablePage({ page: 2 }, parseLinkSearch({ page: 2 }))).toBe(false)
     expect(hasUnreadablePage({}, parseLinkSearch({}))).toBe(false)
-  })
-})
-
-describe("formatPageParam", () => {
-  it("should leave page 1 out of the URL", () => {
-    expect(formatPageParam(1)).toBeUndefined()
-    expect(formatPageParam(undefined)).toBeUndefined()
-  })
-
-  it("should keep a later page", () => {
-    expect(formatPageParam(2)).toBe(2)
   })
 })
 

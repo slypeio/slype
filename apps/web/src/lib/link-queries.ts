@@ -1,10 +1,7 @@
 import { keepPreviousData, type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { orpc } from "~/lib/api"
 import { isForbidden, isRecordMissing } from "~/lib/errors"
-import type { LinkFilters, LinkPage } from "~/lib/links"
-
-/** Rows on a page of the link list, which the table's footer counts by too. */
-export const LINKS_PER_PAGE = 25
+import { LINKS_PER_PAGE, type LinkFilters, type LinkPage } from "~/lib/links"
 
 // Long enough that a hover and the click after it share one request.
 const PREFETCH_STALE_MS = 10_000
