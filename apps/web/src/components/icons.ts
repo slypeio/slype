@@ -3,9 +3,7 @@ import {
   Alert02Icon,
   ArchiveArrowUpIcon,
   ArchiveIcon as ArchiveGlyph,
-  ArrowLeft01Icon,
   ArrowReloadHorizontalIcon,
-  Cancel01Icon,
   ChartColumnIcon,
   Delete02Icon,
   File01Icon,
@@ -14,7 +12,6 @@ import {
   Link01Icon,
   LinkSquare02Icon,
   Logout01Icon,
-  Menu01Icon,
   PencilEdit02Icon,
   Search01Icon,
   Settings01Icon,
@@ -27,9 +24,7 @@ import { icon } from "@underpin/ui/icon"
 
 export const AlertIcon = icon(Alert02Icon, "AlertIcon")
 export const ArchiveIcon = icon(ArchiveGlyph, "ArchiveIcon")
-export const ArrowLeftIcon = icon(ArrowLeft01Icon, "ArrowLeftIcon")
 export const BlockedIcon = icon(UnavailableIcon, "BlockedIcon")
-export const CancelIcon = icon(Cancel01Icon, "CancelIcon")
 export const ChartIcon = icon(ChartColumnIcon, "ChartIcon")
 export const ChevronsUpDownIcon = icon(UnfoldMoreIcon, "ChevronsUpDownIcon")
 export const DeleteIcon = icon(Delete02Icon, "DeleteIcon")
@@ -41,7 +36,6 @@ export const KeyIcon = icon(Key01Icon, "KeyIcon")
 export const LinkIcon = icon(Link01Icon, "LinkIcon")
 export const LockIcon = icon(SquareLock01Icon, "LockIcon")
 export const LogoutIcon = icon(Logout01Icon, "LogoutIcon")
-export const MenuIcon = icon(Menu01Icon, "MenuIcon")
 export const PlusIcon = icon(Add01Icon, "PlusIcon")
 export const RefreshIcon = icon(ArrowReloadHorizontalIcon, "RefreshIcon")
 export const RestoreIcon = icon(ArchiveArrowUpIcon, "RestoreIcon")
