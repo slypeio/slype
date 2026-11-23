@@ -1,11 +1,14 @@
 import { describe, expect, it } from "bun:test"
-import { LINK_TABLE_SEARCH } from "~/components/links/link-table"
+import { getLinkTableSearch } from "~/components/links/link-table"
 import { parseLinkSearch } from "~/lib/links"
 
 const ID = "0b9f2a4e-3c1d-4e5f-8a7b-6c5d4e3f2a1b"
 const OTHER_ID = "1c0a3b5f-4d2e-4f6a-9b8c-7d6e5f4a3b2c"
 
-describe("LINK_TABLE_SEARCH", () => {
+// Before the domains and tags load, every filter in the URL stands.
+const LINK_TABLE_SEARCH = getLinkTableSearch(undefined, undefined)
+
+describe("getLinkTableSearch", () => {
   it("should read an old ?search= link and its filters", () => {
     const state = LINK_TABLE_SEARCH.read(
       parseLinkSearch({ search: "launch", page: 3, domainId: ID, status: "archived" }),
@@ -41,5 +44,12 @@ describe("LINK_TABLE_SEARCH", () => {
     const params = LINK_TABLE_SEARCH.write({ filters: { status: [] } })
 
     expect(params).toHaveProperty("status", undefined)
+  })
+
+  it("should drop a tag the workspace does not have, so an old link reads as unfiltered", () => {
+    const table = getLinkTableSearch(undefined, [])
+    const state = table.read(parseLinkSearch({ tagId: ID }))
+
+    expect(state.filters).toEqual({ domainId: [], tagId: [], status: [] })
   })
 })

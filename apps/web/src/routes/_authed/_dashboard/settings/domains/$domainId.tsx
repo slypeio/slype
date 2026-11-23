@@ -237,11 +237,9 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
         title={`Delete ${domain.hostname}?`}
         confirmDescription={`This deletes ${domain.hostname}, its ${formatLinkCount(domain.linkCount)}, all of its clicks and any API keys limited to it.`}
         action="Delete domain"
-        confirmText={domain.hostname}
-        confirmMatch="loose"
+        confirm={{ text: domain.hostname, match: "loose", onTextChange: setTypedHostname }}
         open={open}
         onOpenChange={onOpenChange}
-        onConfirmTextChange={setTypedHostname}
         onConfirm={deleteDomain}
         onError={error => toast.error(getErrorMessage(error))}
       />
