@@ -75,7 +75,8 @@ export function TagField({ workspaceId }: TagFieldProps) {
 
     if (createdIds.length > 0) {
       await invalidate()
-      field.handleChange([...tagIds, ...createdIds])
+      // Read again after the awaits, so a tag picked or removed meanwhile stays as it is.
+      field.handleChange([...field.state.value, ...createdIds])
     }
   }
 
