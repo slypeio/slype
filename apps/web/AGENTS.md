@@ -25,7 +25,7 @@ CI checks each of these rules, so a change that breaks one fails there.
 - **Formatting a figure or date**: every `Intl` formatter and every `@underpin/utils` formatter lives in `src/lib/dates.ts` or `src/lib/stats.ts`. Other code calls the functions there, such as `formatCount`. `bun run lint:intl` and an Oxlint rule enforce this.
 - **Component layout**: `src/components/<area>/` holds one screen area's components, and a component two areas share sits in `components/` itself. A component file exports only components and types, and everything else goes in `lib/`. `lib/` holds code that renders nothing, so it imports no component and nothing from `@underpin/ui`. A `.ts` file in `components/` is one that needs `@underpin/ui` but renders nothing, such as `form.ts`. `bun run lint:components` enforces this.
 - **Hosts**: the dashboard loads nothing from a third-party host. `bun run lint:hosts` fails on an absolute URL in `src`, except in a `placeholder`, an `href` or a `.invalid` address.
-- **Favicons**: load a site's icon from `/api/favicon?hostname=` through the favicon component. Never point an `<img>` at a destination's own host or at a third party such as Google.
+- **Favicons**: load a site's icon from `/api/favicon?hostname=` through `Favicon` from `@underpin/ui/favicon`, with the URL from `getFaviconUrl`. Never point an `<img>` at a destination's own host or at a third party such as Google.
 - **Country data**: any page that shows country data credits DB-IP with a link to `https://db-ip.com`, as its CC BY 4.0 license requires.
 
 ## Routes and queries

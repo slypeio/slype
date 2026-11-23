@@ -1,10 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
+import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
+import { RelativeTime } from "@underpin/ui/relative-time"
 import { RouterRowLink } from "@underpin/ui/router"
 import { SectionHeader } from "@underpin/ui/section-header"
 import {
@@ -18,12 +20,11 @@ import {
 import { getErrorMessage } from "@underpin/utils"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { ConfirmDialog } from "~/components/confirm-dialog"
 import { DeleteIcon, EditIcon, PlusIcon, TagIcon } from "~/components/icons"
 import { TagDialog } from "~/components/links/tag-dialog"
-import { ZonedTime } from "~/components/zoned-time"
 import { orpc } from "~/lib/api"
-import { tagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/lib/link-queries"
+import { DISPLAY_LOCALE, formatShortDate, HOUR_CYCLE } from "~/lib/dates"
+import { tagsQuery, useConfirmFailure, useInvalidateLinks } from "~/lib/link-queries"
 import { formatLinkCount, type TagItem } from "~/lib/links"
 import { formatCount } from "~/lib/stats"
 import { findActiveWorkspace, useCurrentWorkspace } from "~/lib/workspaces"
@@ -57,7 +58,7 @@ function TagList({ workspaceId }: TagListProps) {
   const tags = useQuery(tagsQuery(workspaceId))
   const remove = useMutation(orpc.tags.delete.mutationOptions())
   const invalidate = useInvalidateLinks()
-  const refreshStaleRows = useRefreshStaleRows()
+  const reportFailure = useConfirmFailure()
 
   const [dialog, setDialog] = useState<{ tag?: TagItem } | null>(null)
   const [deleting, setDeleting] = useState<TagItem | null>(null)
@@ -90,7 +91,13 @@ function TagList({ workspaceId }: TagListProps) {
           meta: { width: "6.5rem", align: "end", priority: "medium" },
           cell: ({ row }) => (
             <TableDateCell>
-              <ZonedTime date={row.original.createdAt} />
+              <RelativeTime
+                date={row.original.createdAt}
+                locale={DISPLAY_LOCALE}
+                hourCycle={HOUR_CYCLE}
+              >
+                {formatShortDate(row.original.createdAt)}
+              </RelativeTime>
             </TableDateCell>
           ),
         }),
@@ -166,7 +173,7 @@ function TagList({ workspaceId }: TagListProps) {
 
       <TagDialog target={dialog} workspaceId={workspaceId} onClose={() => setDialog(null)} />
 
-      <ConfirmDialog
+      <ConfirmItemDialog
         item={deleting}
         title="Delete this tag?"
         description={tag =>
@@ -175,7 +182,7 @@ function TagList({ workspaceId }: TagListProps) {
         action="Delete tag"
         onClose={() => setDeleting(null)}
         onConfirm={deleteTag}
-        onFailure={refreshStaleRows}
+        onError={error => reportFailure(error, () => setDeleting(null))}
       />
     </Page>
   )

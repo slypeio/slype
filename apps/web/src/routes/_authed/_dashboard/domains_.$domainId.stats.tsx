@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { BackLink } from "@underpin/ui/section-header"
+import { loadTimeSeriesChart } from "@underpin/ui/time-series-chart"
 import { StatsView } from "~/components/stats/stats-view"
-import { loadChart } from "~/components/stats/time-series-chart"
 import { parseStatsSearch } from "~/lib/stats"
 import { domainStatsQuery } from "~/lib/stats-queries"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authed/_dashboard/domains_/$domainId/sta
 
     if (workspace) {
       void queryClient.prefetchQuery(domainStatsQuery(workspace.id, params.domainId, deps.days))
-      void loadChart()
+      void loadTimeSeriesChart()
     }
   },
   // A fresh mount keeps one record's numbers from standing in while the next record's load.

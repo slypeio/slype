@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { formatFullDate, formatShortDate } from "~/lib/dates"
+import { formatShortDate } from "~/lib/dates"
 
 const NOW = new Date("2026-11-06T12:00:00.000Z")
 
@@ -32,12 +32,5 @@ describe("formatShortDate", () => {
 
   it("should read the day on the reader's clock", () => {
     expect(formatShortDate("2026-10-12T23:30:00.000Z", NOW, "Europe/Warsaw")).toBe("Oct 13")
-  })
-})
-
-describe("formatFullDate", () => {
-  it("should print the date and a 24-hour time on the reader's clock", () => {
-    expect(formatFullDate(NOW, "UTC")).toBe("November 6, 2026 at 12:00")
-    expect(formatFullDate(NOW, "Europe/Warsaw")).toBe("November 6, 2026 at 13:00")
   })
 })

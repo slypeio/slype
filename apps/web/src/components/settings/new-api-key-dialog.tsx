@@ -1,8 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
-import { Button } from "@underpin/ui/button"
 import { Callout, CalloutText } from "@underpin/ui/callout"
 import { Checkbox } from "@underpin/ui/checkbox"
-import { CopyInput } from "@underpin/ui/copy-input"
+import { CopySecret } from "@underpin/ui/copy-secret"
 import {
   Dialog,
   DialogBody,
@@ -77,26 +76,19 @@ function NewApiKeyFlow({ revealedKey, onCreated }: NewApiKeyFlowProps) {
 
   if (revealedKey) {
     return (
-      <>
-        <DialogBody>
-          <DialogHeader
-            title="Copy your API key"
-            description="Use it in the Authorization header as a Bearer token."
-          />
-
-          <CopyInput aria-label="API key" value={revealedKey} className="font-mono" />
-
-          <Callout tone="warning">
-            <CalloutText>
-              Copy this key now. Wend stores only a hash of it, so nobody can show it to you again.
-            </CalloutText>
-          </Callout>
-        </DialogBody>
-
-        <DialogFooter>
-          <DialogClose render={<Button />}>Done</DialogClose>
-        </DialogFooter>
-      </>
+      <CopySecret
+        replacing
+        title="Copy your API key"
+        description="Use it in the Authorization header as a Bearer token."
+        label="API key"
+        value={revealedKey}
+      >
+        <Callout tone="warning">
+          <CalloutText>
+            Copy this key now. Wend stores only a hash of it, so nobody can show it to you again.
+          </CalloutText>
+        </Callout>
+      </CopySecret>
     )
   }
 

@@ -81,7 +81,7 @@ The lookup passes the TCP peer from `findSocketAddress` in `src/lib/client-ip.ts
 
 `parseUserAgent` in `@wend/redirect` reads the browser and device with `@underpin/analytics`, and passes it the `UAParser` class from `ua-parser-js` 2.x. Only 2.x gets new patterns, and its AGPL license fits Wend, which is AGPL too. A closed-source fork needs a PRO license for it. A click is a bot when `detectBot` gives `crawler` or `missing`. Its `spoofed` reason, a browser too old for real traffic, still counts as a person. A user agent that names no device counts as desktop. Bots stay in `Click` and out of all stats. Stats days are UTC.
 
-Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the recorded clicks. Imported clicks have no dates, so they never appear in a date range. On a shared domain, a workspace sees only its own links, and root clicks and `Domain.importedClicks` belong to no workspace.
+Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the recorded clicks. Imported clicks have no dates, so they never appear in a date range. On a shared domain, a workspace sees only its own links, and root clicks and `Domain.importedClicks` belong to no workspace. `previousClicks` counts the same number of days just before the range, so the dashboard can show the change beside the range's clicks.
 
 `Click` has no workspace column. Start any query on it from `linkId` or `domainId`, as `selectClicks` in `src/orpc/routers/stats.ts` does, so it uses an index.
 

@@ -1,5 +1,11 @@
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "@underpin/utils"
 
+/** The language of every date and figure the dashboard prints, for the parts that format their own. */
+export const DISPLAY_LOCALE = "en-US"
+
+/** Stamps read on a 24-hour clock. */
+export const HOUR_CYCLE = "h23"
+
 /** The reader's own zone. Tests pass a fixed one. */
 const READER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -32,14 +38,4 @@ export function formatShortDate(date: Date | string, now = new Date(), timeZone 
     day: "numeric",
     year: sameYear ? undefined : "numeric",
   }).format(instant)
-}
-
-/** The full moment on the reader's clock, for the hover: "October 12, 2026 at 14:32". */
-export function formatFullDate(date: Date | string, timeZone = READER_ZONE) {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    dateStyle: "long",
-    timeStyle: "short",
-    hourCycle: "h23",
-  }).format(new Date(date))
 }

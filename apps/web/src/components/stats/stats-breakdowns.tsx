@@ -2,12 +2,12 @@ import { Link } from "@tanstack/react-router"
 import { BrowserIcon, DeviceIcon, Flag } from "@underpin/analytics-react"
 import { BarList, rowSpanClasses } from "@underpin/ui/bar-list"
 import { BreakdownCard } from "@underpin/ui/breakdown-card"
+import { Favicon } from "@underpin/ui/favicon"
 import { TextLink } from "@underpin/ui/text-link"
 import { cn } from "@underpin/ui/variants"
 import type { ReactNode } from "react"
-import { Favicon } from "~/components/favicon"
 import { GlobeIcon, LinkIcon } from "~/components/icons"
-import { findDestinationHostname } from "~/lib/favicons"
+import { findDestinationHostname, getFaviconUrl } from "~/lib/favicons"
 import { getLinkLabel } from "~/lib/links"
 import {
   formatCount,
@@ -117,7 +117,11 @@ function CountryCredit() {
 }
 
 function getReferrerIcon(referrer: string | null) {
-  return referrer ? <Favicon hostname={referrer} /> : <LinkIcon className="size-4 text-ink-muted" />
+  return referrer ? (
+    <Favicon src={getFaviconUrl(referrer)} name={referrer} />
+  ) : (
+    <LinkIcon className="size-4 text-ink-muted" />
+  )
 }
 
 function getLinkRow(link: Stats["links"][number], search: StatsSearch): BreakdownRow {
@@ -128,7 +132,11 @@ function getLinkRow(link: Stats["links"][number], search: StatsSearch): Breakdow
     key: link.id,
     label,
     clicks: link.clicks,
-    icon: hostname ? <Favicon hostname={hostname} /> : <LinkIcon className="size-4" />,
+    icon: hostname ? (
+      <Favicon src={getFaviconUrl(hostname)} name={hostname} />
+    ) : (
+      <LinkIcon className="size-4" />
+    ),
     overlay: (
       <Link
         to="/links/$linkId"

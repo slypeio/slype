@@ -3,9 +3,6 @@ import { LINKS_PER_PAGE, type LinkSearch } from "~/lib/links"
 
 const KEYS = { query: "search" } as const
 
-/** The renamed params, which `useDataTableRoute` takes as its type argument. */
-export type LinkTableKeys = typeof KEYS
-
 /** The filters the list takes one value of each, as the API does. */
 const FILTER_KEYS = ["domainId", "tagId", "status"] as const
 
@@ -19,6 +16,6 @@ export const LINK_TABLE_SEARCH = createDataTableSearch({
   perPage: LINKS_PER_PAGE,
   readFilters: (search: LinkSearch) =>
     Object.fromEntries(FILTER_KEYS.map(key => [key, search[key] ? [search[key]] : []])),
-  // The newest pick wins, since the API filters by one domain, one tag and one status.
-  writeFilters: filters => Object.fromEntries(FILTER_KEYS.map(key => [key, filters[key]?.at(-1)])),
+  // Each facet picks one value, since the API filters by one domain, one tag and one status.
+  writeFilters: filters => Object.fromEntries(FILTER_KEYS.map(key => [key, filters[key]?.[0]])),
 })

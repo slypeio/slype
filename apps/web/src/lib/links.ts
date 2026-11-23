@@ -74,6 +74,18 @@ export function getKnownFilters(
   }
 }
 
+/**
+ * The table's filters, one list per field, built from filters `getKnownFilters` cleaned up, so a
+ * facet change never carries an unknown ID from an old URL along with it.
+ */
+export function getTableFilters({ domainId, tagId, status }: LinkFilters) {
+  return {
+    domainId: domainId ? [domainId] : [],
+    tagId: tagId ? [tagId] : [],
+    status: status ? [status] : [],
+  }
+}
+
 export function hasLinkFilters({ search, domainId, tagId, status }: LinkFilters) {
   return [search, domainId, tagId, status].some(Boolean)
 }

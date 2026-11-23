@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
+import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { EntityAvatar } from "@underpin/ui/entity-avatar"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@underpin/ui/select"
@@ -21,7 +22,6 @@ import { canManageMember, getGrantableRoles, hasRole, type MemberRole } from "@w
 import type { AppRouter } from "api/orpc"
 import { useState } from "react"
 import { toast } from "sonner"
-import { ConfirmDialog } from "~/components/confirm-dialog"
 import { PlusIcon } from "~/components/icons"
 import { InviteDialog } from "~/components/settings/invite-dialog"
 import { orpc } from "~/lib/api"
@@ -256,16 +256,17 @@ function MembersPage() {
 
       <InviteDialog open={isInviteOpen} onOpenChange={setIsInviteOpen} />
 
-      <ConfirmDialog
+      <ConfirmItemDialog
         item={memberToRemove}
         title="Remove member"
         description={member => `Remove ${member.name}? ${getRemovalNote(member)}`}
         action="Remove member"
         onClose={() => setMemberToRemove(null)}
         onConfirm={handleRemove}
+        onError={error => toast.error(getErrorMessage(error))}
       />
 
-      <ConfirmDialog
+      <ConfirmItemDialog
         item={ownRoleChange}
         title="Change your role"
         description={({ role }) =>
@@ -274,9 +275,10 @@ function MembersPage() {
         action="Change my role"
         onClose={() => setOwnRoleChange(null)}
         onConfirm={handleOwnRoleChange}
+        onError={error => toast.error(getErrorMessage(error))}
       />
 
-      <ConfirmDialog
+      <ConfirmItemDialog
         item={workspaceToLeave}
         title="Leave workspace"
         description={({ name }) =>
@@ -285,6 +287,7 @@ function MembersPage() {
         action="Leave workspace"
         onClose={() => setWorkspaceToLeave(null)}
         onConfirm={handleLeave}
+        onError={error => toast.error(getErrorMessage(error))}
       />
     </>
   )

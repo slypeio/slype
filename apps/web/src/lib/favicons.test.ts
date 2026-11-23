@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { findDestinationHostname, getFaviconUrl, getHostnameLetter } from "~/lib/favicons"
+import { findDestinationHostname, getFaviconUrl } from "~/lib/favicons"
 
 describe("getFaviconUrl", () => {
   it("should stay on the dashboard's own origin", () => {
@@ -18,15 +18,5 @@ describe("findDestinationHostname", () => {
 
   it("should return nothing for a value that is not a URL", () => {
     expect(findDestinationHostname("not a url")).toBeUndefined()
-  })
-})
-
-describe("getHostnameLetter", () => {
-  it("should use the first letter of the name", () => {
-    expect(getHostnameLetter("github.com")).toBe("G")
-  })
-
-  it("should skip a leading www", () => {
-    expect(getHostnameLetter("www.linkedin.com")).toBe("L")
   })
 })
