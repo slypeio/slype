@@ -1,10 +1,27 @@
 import { useQueryErrorResetBoundary } from "@tanstack/react-query"
-import { type ErrorComponentProps, useRouter } from "@tanstack/react-router"
+import { type ErrorComponentProps, Link, useRouter } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { EmptyState } from "@underpin/ui/empty-state"
+import { NotFound } from "@underpin/ui/not-found"
 import { useEffect } from "react"
-import { AlertIcon, RefreshIcon } from "~/components/icons"
+import { AlertIcon, FileIcon, LinkIcon, RefreshIcon } from "~/components/icons"
+
+/** The page for a URL no route matches, or for a record that no longer exists. */
+export function NotFoundPage() {
+  return (
+    <div className="mx-auto w-full max-w-lg p-5">
+      <NotFound
+        icon={<FileIcon />}
+        action={
+          <Button render={<Link to="/links" />} prefix={<LinkIcon />}>
+            Go to links
+          </Button>
+        }
+      />
+    </div>
+  )
+}
 
 /** The fallback for a failed load or a render error, in place of a white screen. */
 export function RouterError({ error, reset }: ErrorComponentProps) {
