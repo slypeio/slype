@@ -51,7 +51,7 @@ function InvitePage() {
 
   return (
     <AuthPage logo={<Logo />}>
-      {invite.isPending && <AuthCardSkeleton />}
+      {invite.isPending && <AuthCardSkeleton mark={false} />}
 
       {invite.isError && (
         <AuthCard title="This invite can't be used" footer={accountFooter}>
