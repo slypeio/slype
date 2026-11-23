@@ -6,11 +6,6 @@
   --gray-chroma: 0;
 }
 
-/* Tailwind's own `container` steps up at every breakpoint. The page is fluid to one cap instead. */
-@utility container {
-  @apply mx-auto max-w-7xl! px-4 md:px-6;
-}
-
 @layer base {
   body {
     @apply bg-canvas font-sans text-ink antialiased;

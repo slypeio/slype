@@ -6,8 +6,15 @@ import { Callout, CalloutText } from "@underpin/ui/callout"
 import { Card, CardFooter, CardHeader, CardPanel } from "@underpin/ui/card"
 import { Form } from "@underpin/ui/form"
 import { FormSection } from "@underpin/ui/form-section"
-import { Heading } from "@underpin/ui/heading"
-import { InlineAction } from "@underpin/ui/inline-action"
+import { ActionsMenu, MenuItem, MenuSeparator } from "@underpin/ui/menu"
+import {
+  BackLink,
+  SectionHeader,
+  SectionHeaderActions,
+  SectionHeaderBack,
+  SectionHeaderBody,
+  SectionHeaderTitle,
+} from "@underpin/ui/section-header"
 import { getErrorMessage } from "@underpin/utils"
 import { optionalDomainUrlSchema } from "@wend/core/domain"
 import { hasRole } from "@wend/core/members"
@@ -15,10 +22,10 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 import { submit, useAppForm } from "~/components/form"
-import { ArrowLeftIcon } from "~/components/icons"
+import { ChartIcon, DeleteIcon } from "~/components/icons"
 import { NotFound } from "~/components/layout/not-found"
 import { RouterError } from "~/components/layout/router-error"
-import { DeleteDomainButton } from "~/components/settings/delete-domain-dialog"
+import { DeleteDomainDialog } from "~/components/settings/delete-domain-dialog"
 import { DnsRecord } from "~/components/settings/dns-record"
 import { orpc } from "~/lib/api"
 import { getDomainsQuery } from "~/lib/domain-queries"
@@ -187,22 +194,45 @@ function RedirectsCard() {
 function DomainPage() {
   const { domain, workspace } = useDomain()
   const status = getDomainStatus(domain)
+  const canManage = hasRole(workspace.role, "admin")
+  const [isDeleting, setIsDeleting] = useState(false)
 
   return (
     <>
-      <header className="flex flex-col items-start gap-2">
-        <InlineAction render={<Link to="/settings/domains" />} className="text-ink-muted text-xs">
-          <ArrowLeftIcon className="size-3.5" />
-          Domains
-        </InlineAction>
+      {/* Composed by hand, since the settings layout holds the page's one <h1>. */}
+      <SectionHeader size="page" wrap={false}>
+        <SectionHeaderBody>
+          <SectionHeaderBack>
+            <BackLink render={<Link to="/settings/domains" />}>Domains</BackLink>
+          </SectionHeaderBack>
 
-        <div className="flex max-w-full items-center gap-2">
-          <Heading size="h5" as="h2" className="truncate">
-            {domain.hostname}
-          </Heading>
-          <Badge tone={status.tone}>{status.label}</Badge>
-        </div>
-      </header>
+          <SectionHeaderTitle as="h2" className="flex min-w-0 items-center gap-2">
+            <span className="truncate">{domain.hostname}</span>
+            <Badge tone={status.tone}>{status.label}</Badge>
+          </SectionHeaderTitle>
+        </SectionHeaderBody>
+
+        <SectionHeaderActions>
+          <ActionsMenu label={`Actions for ${domain.hostname}`} placement="page">
+            <MenuItem
+              render={<Link to="/domains/$domainId/stats" params={{ domainId: domain.id }} />}
+            >
+              <ChartIcon />
+              View stats
+            </MenuItem>
+
+            {canManage && (
+              <>
+                <MenuSeparator />
+                <MenuItem danger onClick={() => setIsDeleting(true)}>
+                  <DeleteIcon />
+                  Delete domain…
+                </MenuItem>
+              </>
+            )}
+          </ActionsMenu>
+        </SectionHeaderActions>
+      </SectionHeader>
 
       {domain.isDnsLost && (
         <Callout tone="danger">
@@ -218,18 +248,8 @@ function DomainPage() {
       {/* The key refills the form when another tab or a refetch changes the saved values. */}
       <RedirectsCard key={`${domain.rootUrl}|${domain.notFoundUrl}`} />
 
-      {hasRole(workspace.role, "admin") && (
-        <Card>
-          <CardPanel className="flex flex-wrap items-center justify-between gap-3">
-            <CardHeader
-              size="panel"
-              className="w-auto min-w-0 flex-1 basis-64"
-              title="Delete domain"
-              description="This deletes its links, their clicks and the API keys limited to it."
-            />
-            <DeleteDomainButton domain={domain} />
-          </CardPanel>
-        </Card>
+      {canManage && (
+        <DeleteDomainDialog domain={domain} open={isDeleting} onOpenChange={setIsDeleting} />
       )}
     </>
   )

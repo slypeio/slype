@@ -20,6 +20,9 @@ export type DomainItem = Outputs["domains"]["list"][number]
 /** What a link's rules need to know, so a row and a form read them the same way. */
 type LinkRules = Pick<LinkItem, "status" | "isSharedDomain">
 
+/** Rows on a page of the link list, which the table's footer counts by too. */
+export const LINKS_PER_PAGE = 25
+
 export const LINK_STATUSES = { active: "Active", archived: "Archived", blocked: "Blocked" } as const
 
 const BLOCKED_REASON = "A blocked link cannot change."
@@ -51,11 +54,6 @@ export function parseLinkSearch(search: Record<string, unknown>) {
 /** Whether the URL names a page the list cannot read (`?page=1`, `?page=abc`, a page past the API's last), to drop it. */
 export function hasUnreadablePage(raw: Record<string, unknown>, search: LinkSearch) {
   return "page" in raw && search.page === undefined
-}
-
-/** The URL's page for the list's 1-based page: page 1 leaves it out. */
-export function formatPageParam(page: number | undefined) {
-  return page !== undefined && page > 1 ? page : undefined
 }
 
 /**

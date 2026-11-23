@@ -4,11 +4,11 @@ import { Button } from "@underpin/ui/button"
 import { Card, CardPanel } from "@underpin/ui/card"
 import { EmptyState } from "@underpin/ui/empty-state"
 import { Page } from "@underpin/ui/page"
+import { RangePicker } from "@underpin/ui/range-picker"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { Skeleton } from "@underpin/ui/skeleton"
 import { StatStrip, StatStripItem } from "@underpin/ui/stat-strip"
 import { cn } from "@underpin/ui/variants"
-import { ViewPicker } from "@underpin/ui/view-picker"
 import type { ReactNode } from "react"
 import { AlertIcon, ChartIcon, FileIcon, RefreshIcon } from "~/components/icons"
 import { StatsBreakdowns, StatsBreakdownsSkeleton } from "~/components/stats/stats-breakdowns"
@@ -146,7 +146,8 @@ interface StatsViewProps<Data extends Stats> {
   /** The name of a page with no data to name it from, such as after a failed load. */
   fallbackTitle: string
   description?: (stats?: Data) => ReactNode
-  breadcrumbs?: (stats?: Data) => ReactNode
+  /** The `BackLink` over the title, to the page this one sits under. */
+  back?: ReactNode
   /** What the page reports on, for the message when it does not exist. */
   subject?: string
   showLinks?: boolean
@@ -159,7 +160,7 @@ export function StatsView<Data extends Stats>({
   title,
   fallbackTitle,
   description,
-  breadcrumbs,
+  back,
   subject = "page",
   showLinks = true,
 }: StatsViewProps<Data>) {
@@ -193,29 +194,30 @@ export function StatsView<Data extends Stats>({
 
   return (
     <Page>
-      {breadcrumbs?.(stats)}
-
       {/* A wrapping column sizes its line to the title block, so a long URL would widen the page. */}
       <SectionHeader
+        size="page"
         wrap={false}
+        back={back}
         title={renderTitle()}
         description={description?.(stats)}
-        actions={
-          <ViewPicker
-            aria-label="Date range"
-            value={String(search.days ?? DEFAULT_RANGE_DAYS)}
-            defaultValue={String(DEFAULT_RANGE_DAYS)}
-            options={STATS_RANGES}
-            onChange={days => {
-              void navigate({
-                to: ".",
-                search: days ? { days: Number(days) } : {},
-                replace: true,
-              })
-            }}
-          />
-        }
       />
+
+      {/* The range sits in the toolbar under the header. On a phone it fills the row. */}
+      <div className="flex justify-end">
+        <RangePicker
+          value={search.days ?? DEFAULT_RANGE_DAYS}
+          presets={[STATS_RANGES]}
+          className="max-sm:grow"
+          onChange={days => {
+            void navigate({
+              to: ".",
+              search: days === DEFAULT_RANGE_DAYS ? {} : { days },
+              replace: true,
+            })
+          }}
+        />
+      </div>
 
       {query.isError && !stats && (
         <Card>
