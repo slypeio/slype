@@ -1,9 +1,16 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
-import { createFileRoute, type ErrorComponentProps, Link } from "@tanstack/react-router"
+import {
+  createFileRoute,
+  type ErrorComponentProps,
+  Link,
+  useNavigate,
+} from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
 import { Callout, CalloutText } from "@underpin/ui/callout"
 import { Card, CardFooter, CardHeader, CardPanel } from "@underpin/ui/card"
+import { DangerRow } from "@underpin/ui/danger-row"
+import { DangerZoneCard } from "@underpin/ui/danger-zone-card"
 import { Form } from "@underpin/ui/form"
 import { FormSection } from "@underpin/ui/form-section"
 import { ActionsMenu, MenuItem, MenuSeparator } from "@underpin/ui/menu"
@@ -23,14 +30,14 @@ import { toast } from "sonner"
 import { z } from "zod"
 import { submit, useAppForm } from "~/components/form"
 import { ChartIcon, DeleteIcon } from "~/components/icons"
-import { NotFound } from "~/components/layout/not-found"
-import { RouterError } from "~/components/layout/router-error"
-import { DeleteDomainDialog } from "~/components/settings/delete-domain-dialog"
+import { NotFoundPage, RouterError } from "~/components/layout/router-error"
 import { DnsRecord } from "~/components/settings/dns-record"
 import { orpc } from "~/lib/api"
+import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { type DomainCheck, findCheckMessage, getDomainStatus } from "~/lib/domains"
 import { isRecordMissing } from "~/lib/errors"
+import { formatLinkCount } from "~/lib/links"
 import { useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/domains/$domainId")({
@@ -40,7 +47,7 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/domains/$doma
 
 /** A domain that was deleted, or an ID that could never name one, is a missing page. */
 function DomainError(props: ErrorComponentProps) {
-  return isRecordMissing(props.error) ? <NotFound /> : <RouterError {...props} />
+  return isRecordMissing(props.error) ? <NotFoundPage /> : <RouterError {...props} />
 }
 
 const domainUrlsSchema = z.object({
@@ -191,6 +198,57 @@ function RedirectsCard() {
   )
 }
 
+interface DeleteDomainCardProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+/** Asks for the hostname, because the delete takes the domain's links with it. */
+function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
+  const { domain, workspace } = useDomain()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const remove = useMutation(orpc.domains.delete.mutationOptions())
+  // The server checks the typed hostname again, so it travels with the delete.
+  const [typedHostname, setTypedHostname] = useState("")
+
+  async function deleteDomain() {
+    await remove.mutateAsync({
+      workspaceId: workspace.id,
+      domainId: domain.id,
+      confirmHostname: typedHostname,
+    })
+
+    // The delete also removes the API keys limited to this domain.
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getDomainsQuery(workspace.id).queryKey }),
+      queryClient.invalidateQueries({ queryKey: getApiKeysQuery(workspace.id).queryKey }),
+    ])
+    toast.success("Domain deleted")
+    await navigate({ to: "/settings/domains" })
+  }
+
+  return (
+    <DangerZoneCard>
+      <DangerRow
+        label="Delete domain"
+        description="Deletes the domain with its links and their clicks."
+        trigger="Delete domain…"
+        title={`Delete ${domain.hostname}?`}
+        confirmDescription={`This deletes ${domain.hostname}, its ${formatLinkCount(domain.linkCount)}, all of its clicks and any API keys limited to it.`}
+        action="Delete domain"
+        confirmText={domain.hostname}
+        confirmMatch="loose"
+        open={open}
+        onOpenChange={onOpenChange}
+        onConfirmTextChange={setTypedHostname}
+        onConfirm={deleteDomain}
+        onError={error => toast.error(getErrorMessage(error))}
+      />
+    </DangerZoneCard>
+  )
+}
+
 function DomainPage() {
   const { domain, workspace } = useDomain()
   const status = getDomainStatus(domain)
@@ -248,9 +306,7 @@ function DomainPage() {
       {/* The key refills the form when another tab or a refetch changes the saved values. */}
       <RedirectsCard key={`${domain.rootUrl}|${domain.notFoundUrl}`} />
 
-      {canManage && (
-        <DeleteDomainDialog domain={domain} open={isDeleting} onOpenChange={setIsDeleting} />
-      )}
+      {canManage && <DeleteDomainCard open={isDeleting} onOpenChange={setIsDeleting} />}
     </>
   )
 }

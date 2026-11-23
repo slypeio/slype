@@ -1,10 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import {
-  findCheckMessage,
-  getDomainStatus,
-  getKeyLimitLabel,
-  isHostnameConfirmed,
-} from "~/lib/domains"
+import { findCheckMessage, getDomainStatus, getKeyLimitLabel } from "~/lib/domains"
 
 describe("getDomainStatus", () => {
   it("should show a verified domain as verified", () => {
@@ -37,20 +32,6 @@ describe("findCheckMessage", () => {
   it("should tell a missing record from a failed lookup", () => {
     expect(findCheckMessage("missing")).toContain("can't find")
     expect(findCheckMessage("unknown")).toContain("lookup failed")
-  })
-})
-
-describe("isHostnameConfirmed", () => {
-  it("should accept the hostname in any case and with stray spaces", () => {
-    expect(isHostnameConfirmed(" GO.acme.com ", "go.acme.com")).toBe(true)
-  })
-
-  it("should refuse another hostname", () => {
-    expect(isHostnameConfirmed("go.acme.co", "go.acme.com")).toBe(false)
-  })
-
-  it("should refuse an empty field", () => {
-    expect(isHostnameConfirmed("", "go.acme.com")).toBe(false)
   })
 })
 

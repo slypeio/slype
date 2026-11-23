@@ -32,11 +32,6 @@ export function findCheckMessage(check: DomainCheck) {
     : "The DNS lookup failed, so Wend learned nothing about the record. Try again in a minute."
 }
 
-/** Whether the text typed in the delete dialog names the domain. */
-export function isHostnameConfirmed(typed: string, hostname: string) {
-  return typed.trim().toLowerCase() === hostname.toLowerCase()
-}
-
 interface DomainName {
   id: string
   hostname: string
