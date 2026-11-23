@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { InlineAction } from "@underpin/ui/inline-action"
+import { BackLink } from "@underpin/ui/section-header"
 import { Skeleton } from "@underpin/ui/skeleton"
 import { StatsView } from "~/components/stats/stats-view"
 import { loadChart } from "~/components/stats/time-series-chart"
@@ -52,27 +52,7 @@ function LinkStatsPage() {
           <Skeleton render={<span />} className="inline-block h-3.5 w-64 max-w-full align-middle" />
         )
       }
-      breadcrumbs={stats => (
-        <nav aria-label="Breadcrumb" className="flex gap-2 text-ink-muted text-sm">
-          <InlineAction render={<Link to="/stats" search={search} />}>Stats</InlineAction>
-          {stats && (
-            <>
-              <span aria-hidden>/</span>
-              <InlineAction
-                render={
-                  <Link
-                    to="/domains/$domainId/stats"
-                    params={{ domainId: stats.link.domainId }}
-                    search={search}
-                  />
-                }
-              >
-                {stats.link.hostname}
-              </InlineAction>
-            </>
-          )}
-        </nav>
-      )}
+      back={<BackLink render={<Link to="/links" />}>Links</BackLink>}
     />
   )
 }

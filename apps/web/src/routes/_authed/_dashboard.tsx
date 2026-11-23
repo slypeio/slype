@@ -1,5 +1,8 @@
-import { createFileRoute, Navigate, Outlet, redirect } from "@tanstack/react-router"
-import { RootLayout } from "~/components/layout/root-layout"
+import { createFileRoute, Navigate, Outlet, redirect, useLocation } from "@tanstack/react-router"
+import { RailBottom, RailTop, Shell } from "@underpin/ui/shell"
+import { SidebarNav } from "~/components/layout/sidebar-nav"
+import { UserMenu } from "~/components/layout/user-menu"
+import { WorkspaceMenu } from "~/components/layout/workspace-menu"
 import { useCurrentWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard")({
@@ -13,6 +16,7 @@ export const Route = createFileRoute("/_authed/_dashboard")({
 
 function DashboardLayout() {
   const workspace = useCurrentWorkspace()
+  const { href } = useLocation()
 
   // A refetch finds no workspace when the user was removed from the last one.
   if (!workspace) {
@@ -20,9 +24,23 @@ function DashboardLayout() {
   }
 
   return (
-    <RootLayout>
+    <Shell
+      top={
+        <RailTop aria-label="Current workspace">
+          <WorkspaceMenu />
+        </RailTop>
+      }
+      nav={<SidebarNav />}
+      footer={
+        <RailBottom aria-label="Account">
+          <UserMenu />
+        </RailBottom>
+      }
+      header={<WorkspaceMenu />}
+      navigationKey={href}
+    >
       {/* The key resets a page's local state when the workspace changes under it. */}
       <Outlet key={workspace.id} />
-    </RootLayout>
+    </Shell>
   )
 }

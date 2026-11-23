@@ -4,11 +4,13 @@ import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
 import { CopyButton } from "@underpin/ui/copy-button"
 import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
-import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
+import { changeDataTableState, createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { DisabledReason } from "@underpin/ui/disabled-reason"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
+import { RouterRowLink, useDataTableRoute } from "@underpin/ui/router"
 import { SectionHeader } from "@underpin/ui/section-header"
+import { Skeleton } from "@underpin/ui/skeleton"
 import {
   TableActionsCell,
   TableActionsMenu,
@@ -20,9 +22,10 @@ import {
   TableSparklineCell,
   TableTagsCell,
 } from "@underpin/ui/table"
+import { TableFacetFilter, TableToolbar } from "@underpin/ui/table-toolbar"
 import { cn } from "@underpin/ui/variants"
 import { getErrorMessage } from "@underpin/utils"
-import { createContext, use, useCallback, useMemo, useState } from "react"
+import { createContext, use, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "~/components/confirm-dialog"
 import { Favicon } from "~/components/favicon"
@@ -40,14 +43,13 @@ import {
   SearchIcon,
 } from "~/components/icons"
 import { LinkDialog } from "~/components/links/link-dialog"
-import { LinkToolbar } from "~/components/links/link-toolbar"
-import { RouterRowLink } from "~/components/router-row-link"
+import { LinkSearch } from "~/components/links/link-search"
+import { LINK_TABLE_SEARCH, type LinkTableKeys } from "~/components/links/link-table"
 import { ZonedTime } from "~/components/zoned-time"
 import { orpc } from "~/lib/api"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { findDestinationHostname } from "~/lib/favicons"
 import {
-  LINKS_PER_PAGE,
   linksQuery,
   prefetchLinks,
   tagsQuery,
@@ -56,8 +58,8 @@ import {
 } from "~/lib/link-queries"
 import {
   findLinkStatusNote,
-  formatPageParam,
   getDestinationLabel,
+  getDomainOptions,
   getKnownFilters,
   getLinkLabel,
   getLinkLimits,
@@ -65,7 +67,6 @@ import {
   hasLinkFilters,
   hasUnreadablePage,
   LINK_STATUSES,
-  type LinkFilters,
   type LinkItem,
   parseLinkSearch,
 } from "~/lib/links"
@@ -240,6 +241,11 @@ function LinkDestination({ link }: LinkDestinationProps) {
   )
 }
 
+/** A filter's choices, from the labels by value the rest of the dashboard keeps. */
+function toFacetOptions(labels: Record<string, string>) {
+  return Object.entries(labels).map(([value, label]) => ({ value, label }))
+}
+
 const column = createDataTableColumnHelper<LinkItem>()
 
 const COLUMNS = column.columns([
@@ -340,8 +346,10 @@ interface LinkListProps {
 }
 
 function LinkList({ workspaceId }: LinkListProps) {
-  const { page = 1, search, domainId, tagId, status } = Route.useSearch()
-  const navigate = Route.useNavigate()
+  const linkSearch = Route.useSearch()
+  const { page = 1, search, domainId, tagId, status } = linkSearch
+  // The keys go in by hand, since TypeScript cannot infer renamed keys back from the table.
+  const tableProps = useDataTableRoute<LinkTableKeys>(LINK_TABLE_SEARCH, linkSearch)
   const router = useRouter()
   const invalidate = useInvalidateLinks()
   const refreshStaleRows = useRefreshStaleRows()
@@ -367,11 +375,12 @@ function LinkList({ workspaceId }: LinkListProps) {
   const hasNoDomain = domains.isSuccess && domainRows.length === 0
   const noDomainReason = hasNoDomain ? "Add a domain to this workspace first." : undefined
 
-  // A new filter starts over on page 1, since the page the reader was on holds other links.
-  const handleFiltersChange = useCallback(
-    (next: LinkFilters) => void navigate({ search: next, replace: true }),
-    [navigate],
-  )
+  function clearFilters() {
+    tableProps.onStateChange(
+      changeDataTableState(tableProps.state, { search: undefined, filters: {} }),
+      { replace: false },
+    )
+  }
 
   async function setStatus(link: LinkItem, status: "active" | "archived") {
     await update.mutateAsync({ workspaceId, linkId: link.id, status })
@@ -412,7 +421,7 @@ function LinkList({ workspaceId }: LinkListProps) {
           title="No links match"
           description="Try another search, or clear the filters."
           action={
-            <Button variant="secondary" size="sm" onClick={() => handleFiltersChange({})}>
+            <Button variant="secondary" size="sm" onClick={clearFilters}>
               Clear filters
             </Button>
           }
@@ -454,16 +463,6 @@ function LinkList({ workspaceId }: LinkListProps) {
         }
       />
 
-      {!isEmpty && (
-        <LinkToolbar
-          filters={filters}
-          domains={domainRows}
-          tags={tags.data ?? []}
-          isLoading={domains.isPending || tags.isPending}
-          onChange={handleFiltersChange}
-        />
-      )}
-
       <LinkActionsContext
         value={{
           onEdit: link => setDialog({ link }),
@@ -485,12 +484,56 @@ function LinkList({ workspaceId }: LinkListProps) {
           isRowInactive={link => link.status === "archived"}
           size="identity"
           format={formatCount}
-          state={{ page, perPage: LINKS_PER_PAGE }}
-          onStateChange={(next, { replace }) =>
-            void navigate({
-              search: previous => ({ ...previous, page: formatPageParam(next.page) }),
-              replace,
-            })
+          {...tableProps}
+          toolbar={({ state, setState }) =>
+            !isEmpty && (
+              <TableToolbar
+                search={
+                  <LinkSearch
+                    value={filters.search ?? ""}
+                    onValueChange={next => setState({ search: next || undefined })}
+                  />
+                }
+              >
+                {(domains.isPending || tags.isPending) && (
+                  <>
+                    <Skeleton className="h-control w-28" />
+                    <Skeleton className="h-control w-28" />
+                  </>
+                )}
+
+                {domainRows.length > 1 && (
+                  <TableFacetFilter
+                    label="Domain"
+                    options={toFacetOptions(getDomainOptions(domainRows))}
+                    value={filters.domainId ? [filters.domainId] : []}
+                    onValueChange={value =>
+                      setState({ filters: { ...state.filters, domainId: value } })
+                    }
+                  />
+                )}
+
+                {tags.data && tags.data.length > 0 && (
+                  <TableFacetFilter
+                    label="Tag"
+                    options={tags.data.map(tag => ({ value: tag.id, label: tag.name }))}
+                    value={filters.tagId ? [filters.tagId] : []}
+                    onValueChange={value =>
+                      setState({ filters: { ...state.filters, tagId: value } })
+                    }
+                  />
+                )}
+
+                <TableFacetFilter
+                  label="Status"
+                  options={toFacetOptions(LINK_STATUSES)}
+                  value={filters.status ? [filters.status] : []}
+                  onValueChange={value =>
+                    setState({ filters: { ...state.filters, status: value } })
+                  }
+                />
+              </TableToolbar>
+            )
           }
           pagination={{ type: "pages", total: links.data?.total }}
           loading={links.isPending || links.isPlaceholderData}

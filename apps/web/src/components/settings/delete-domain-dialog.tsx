@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { Button } from "@underpin/ui/button"
 import {
   Dialog,
   DialogBody,
@@ -8,7 +7,6 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
-  DialogTrigger,
 } from "@underpin/ui/dialog"
 import { Form } from "@underpin/ui/form"
 import { toast } from "sonner"
@@ -100,18 +98,16 @@ function DeleteDomainForm({ domain }: DeleteDomainFormProps) {
   )
 }
 
-interface DeleteDomainButtonProps {
+interface DeleteDomainDialogProps {
   domain: DomainToDelete
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }
 
-/** The trigger and its dialog, which asks for the hostname because the delete takes the links. */
-export function DeleteDomainButton({ domain }: DeleteDomainButtonProps) {
+/** Asks for the hostname, because the delete takes the domain's links with it. */
+export function DeleteDomainDialog({ domain, open, onOpenChange }: DeleteDomainDialogProps) {
   return (
-    <Dialog>
-      <DialogTrigger render={<Button variant="secondary" tone="danger" />}>
-        Delete domain
-      </DialogTrigger>
-
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DeleteDomainForm domain={domain} />
       </DialogContent>

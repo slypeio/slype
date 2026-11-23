@@ -1,26 +1,21 @@
-import { Nav } from "@underpin/ui/nav"
+import { Link } from "@tanstack/react-router"
+import { Nav, NavLink } from "@underpin/ui/nav"
 import { ChartIcon, LinkIcon, SettingsIcon, TagIcon } from "~/components/icons"
-import { NavLink } from "~/components/layout/nav-link"
-
-interface SidebarNavProps {
-  /** Runs on every row click, so the phone drawer can close. */
-  onNavigate?: () => void
-}
 
 /** The rows the desktop rail and the phone drawer share. */
-export function SidebarNav({ onNavigate }: SidebarNavProps) {
+export function SidebarNav() {
   return (
     <Nav aria-label="Workspace">
-      <NavLink to="/links" icon={<LinkIcon />} onClick={onNavigate}>
+      <NavLink icon={<LinkIcon />} render={<Link to="/links" />}>
         Links
       </NavLink>
-      <NavLink to="/tags" icon={<TagIcon />} onClick={onNavigate}>
+      <NavLink icon={<TagIcon />} render={<Link to="/tags" />}>
         Tags
       </NavLink>
-      <NavLink to="/stats" icon={<ChartIcon />} onClick={onNavigate}>
+      <NavLink icon={<ChartIcon />} render={<Link to="/stats" />}>
         Stats
       </NavLink>
-      <NavLink to="/settings" icon={<SettingsIcon />} onClick={onNavigate}>
+      <NavLink icon={<SettingsIcon />} render={<Link to="/settings" />}>
         Settings
       </NavLink>
     </Nav>

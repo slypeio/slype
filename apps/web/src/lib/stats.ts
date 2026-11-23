@@ -14,11 +14,12 @@ export const DEFAULT_RANGE_DAYS = 30
 const LONGEST_RANGE_DAYS = 366
 
 // A year back to the same date, both ends included, is the longest range the API accepts.
+// The keys match the same ranges in Highseat's picker.
 export const STATS_RANGES = [
-  { value: "7", label: "7 days" },
-  { value: "30", label: "30 days" },
-  { value: "90", label: "90 days" },
-  { value: "366", label: "1 year" },
+  { value: 7, label: "7 days", shortcut: "W" },
+  { value: 30, label: "30 days", shortcut: "T" },
+  { value: 90, label: "90 days", shortcut: "N" },
+  { value: 366, label: "1 year", shortcut: "L" },
 ]
 
 const REGION_NAMES = new Intl.DisplayNames("en-US", { type: "region" })
@@ -29,7 +30,7 @@ const REGION_NAMES = new Intl.DisplayNames("en-US", { type: "region" })
  */
 export function parseStatsSearch(search: Record<string, unknown>): StatsSearch {
   const days = Number(search.days)
-  const isOffered = STATS_RANGES.some(range => range.value === String(search.days))
+  const isOffered = STATS_RANGES.some(range => String(range.value) === String(search.days))
 
   return { days: isOffered && days !== DEFAULT_RANGE_DAYS ? days : undefined }
 }
