@@ -2,13 +2,17 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
+import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { CopyButton } from "@underpin/ui/copy-button"
 import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
 import { changeDataTableState, createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { DisabledReason } from "@underpin/ui/disabled-reason"
+import { Favicon } from "@underpin/ui/favicon"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
+import { RelativeTime } from "@underpin/ui/relative-time"
 import { RouterRowLink, useDataTableRoute } from "@underpin/ui/router"
+import { SearchInput } from "@underpin/ui/search-input"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { Skeleton } from "@underpin/ui/skeleton"
 import {
@@ -27,8 +31,6 @@ import { cn } from "@underpin/ui/variants"
 import { getErrorMessage } from "@underpin/utils"
 import { createContext, use, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { ConfirmDialog } from "~/components/confirm-dialog"
-import { Favicon } from "~/components/favicon"
 import { HintBadge } from "~/components/hint-badge"
 import {
   ArchiveIcon,
@@ -43,17 +45,17 @@ import {
   SearchIcon,
 } from "~/components/icons"
 import { LinkDialog } from "~/components/links/link-dialog"
-import { LinkSearch } from "~/components/links/link-search"
-import { LINK_TABLE_SEARCH, type LinkTableKeys } from "~/components/links/link-table"
-import { ZonedTime } from "~/components/zoned-time"
+import { LINK_TABLE_SEARCH } from "~/components/links/link-table"
 import { orpc } from "~/lib/api"
+import { DISPLAY_LOCALE, formatShortDate, HOUR_CYCLE } from "~/lib/dates"
 import { getDomainsQuery } from "~/lib/domain-queries"
-import { findDestinationHostname } from "~/lib/favicons"
+import { findDestinationHostname, getFaviconUrl } from "~/lib/favicons"
 import {
   linksQuery,
   prefetchLinks,
   tagsQuery,
   useInvalidateLinks,
+  useConfirmFailure,
   useRefreshStaleRows,
 } from "~/lib/link-queries"
 import {
@@ -61,6 +63,7 @@ import {
   getDestinationLabel,
   getDomainOptions,
   getKnownFilters,
+  getTableFilters,
   getLinkLabel,
   getLinkLimits,
   getShortUrl,
@@ -257,7 +260,7 @@ const COLUMNS = column.columns([
 
       return (
         <TableIdentityCell
-          leading={hostname && <Favicon hostname={hostname} tile />}
+          leading={hostname && <Favicon src={getFaviconUrl(hostname)} name={hostname} size="lg" />}
           title={<DataTableRowLink>{getLinkLabel(link)}</DataTableRowLink>}
           extras={<LinkBadges link={link} />}
           detail={<LinkDestination link={link} />}
@@ -291,7 +294,9 @@ const COLUMNS = column.columns([
     meta: { width: "6.5rem", align: "end", priority: "medium" },
     cell: ({ row }) => (
       <TableDateCell>
-        <ZonedTime date={row.original.createdAt} />
+        <RelativeTime date={row.original.createdAt} locale={DISPLAY_LOCALE} hourCycle={HOUR_CYCLE}>
+          {formatShortDate(row.original.createdAt)}
+        </RelativeTime>
       </TableDateCell>
     ),
   }),
@@ -349,10 +354,11 @@ function LinkList({ workspaceId }: LinkListProps) {
   const linkSearch = Route.useSearch()
   const { page = 1, search, domainId, tagId, status } = linkSearch
   // The keys go in by hand, since TypeScript cannot infer renamed keys back from the table.
-  const tableProps = useDataTableRoute<LinkTableKeys>(LINK_TABLE_SEARCH, linkSearch)
+  const tableProps = useDataTableRoute(LINK_TABLE_SEARCH, linkSearch)
   const router = useRouter()
   const invalidate = useInvalidateLinks()
   const refreshStaleRows = useRefreshStaleRows()
+  const reportFailure = useConfirmFailure()
 
   const domains = useQuery(getDomainsQuery(workspaceId))
   const tags = useQuery(tagsQuery(workspaceId))
@@ -360,6 +366,7 @@ function LinkList({ workspaceId }: LinkListProps) {
     () => getKnownFilters({ search, domainId, tagId, status }, domains.data, tags.data),
     [search, domainId, tagId, status, domains.data, tags.data],
   )
+  const tableFilters = getTableFilters(filters)
   const links = useQuery(linksQuery(workspaceId, filters, page))
   const update = useMutation(orpc.links.update.mutationOptions())
   const remove = useMutation(orpc.links.delete.mutationOptions())
@@ -485,13 +492,18 @@ function LinkList({ workspaceId }: LinkListProps) {
           size="identity"
           format={formatCount}
           {...tableProps}
-          toolbar={({ state, setState }) =>
+          toolbar={({ setState }) =>
             !isEmpty && (
               <TableToolbar
                 search={
-                  <LinkSearch
+                  // Every search runs the list, so it waits for a pause in the typing.
+                  <SearchInput
+                    debounce={200}
                     value={filters.search ?? ""}
-                    onValueChange={next => setState({ search: next || undefined })}
+                    placeholder="Search links"
+                    aria-label="Search links"
+                    maxLength={200}
+                    onValueChange={next => setState({ search: next.trim() || undefined })}
                   />
                 }
               >
@@ -504,33 +516,34 @@ function LinkList({ workspaceId }: LinkListProps) {
 
                 {domainRows.length > 1 && (
                   <TableFacetFilter
+                    multiple={false}
                     label="Domain"
                     options={toFacetOptions(getDomainOptions(domainRows))}
-                    value={filters.domainId ? [filters.domainId] : []}
+                    value={tableFilters.domainId}
                     onValueChange={value =>
-                      setState({ filters: { ...state.filters, domainId: value } })
+                      setState({ filters: { ...tableFilters, domainId: value } })
                     }
                   />
                 )}
 
                 {tags.data && tags.data.length > 0 && (
                   <TableFacetFilter
+                    multiple={false}
                     label="Tag"
                     options={tags.data.map(tag => ({ value: tag.id, label: tag.name }))}
-                    value={filters.tagId ? [filters.tagId] : []}
+                    value={tableFilters.tagId}
                     onValueChange={value =>
-                      setState({ filters: { ...state.filters, tagId: value } })
+                      setState({ filters: { ...tableFilters, tagId: value } })
                     }
                   />
                 )}
 
                 <TableFacetFilter
+                  multiple={false}
                   label="Status"
                   options={toFacetOptions(LINK_STATUSES)}
-                  value={filters.status ? [filters.status] : []}
-                  onValueChange={value =>
-                    setState({ filters: { ...state.filters, status: value } })
-                  }
+                  value={tableFilters.status}
+                  onValueChange={value => setState({ filters: { ...tableFilters, status: value } })}
                 />
               </TableToolbar>
             )
@@ -549,7 +562,7 @@ function LinkList({ workspaceId }: LinkListProps) {
         onClose={() => setDialog(null)}
       />
 
-      <ConfirmDialog
+      <ConfirmItemDialog
         item={archiving}
         title="Archive this link?"
         description={link =>
@@ -559,10 +572,10 @@ function LinkList({ workspaceId }: LinkListProps) {
         tone="neutral"
         onClose={() => setArchiving(null)}
         onConfirm={link => setStatus(link, "archived")}
-        onFailure={refreshStaleRows}
+        onError={error => reportFailure(error, () => setArchiving(null))}
       />
 
-      <ConfirmDialog
+      <ConfirmItemDialog
         item={deleting}
         title="Delete this link?"
         description={link =>
@@ -571,7 +584,7 @@ function LinkList({ workspaceId }: LinkListProps) {
         action="Delete link"
         onClose={() => setDeleting(null)}
         onConfirm={deleteLink}
-        onFailure={refreshStaleRows}
+        onError={error => reportFailure(error, () => setDeleting(null))}
       />
     </Page>
   )

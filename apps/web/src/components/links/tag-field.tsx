@@ -1,18 +1,26 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import {
   Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
   ComboboxContent,
+  ComboboxCreateItem,
   ComboboxEmpty,
-  ComboboxInput,
   ComboboxItem,
   ComboboxList,
-  ComboboxTrigger,
 } from "@underpin/ui/combobox"
+import {
+  type ComboboxCreateOption,
+  findComboboxCreateOption,
+  isComboboxCreateOption,
+  splitComboboxCreateValue,
+  withComboboxCreateLabel,
+} from "@underpin/ui/combobox-create"
 import { Field, useFieldContext } from "@underpin/ui/form"
 import { getErrorMessage } from "@underpin/utils"
 import { useState } from "react"
 import { toast } from "sonner"
-import { PlusIcon } from "~/components/icons"
 import { orpc } from "~/lib/api"
 import { tagsQuery, useInvalidateLinks } from "~/lib/link-queries"
 
@@ -21,14 +29,15 @@ interface TagOption {
   name: string
 }
 
+type TagChoice = TagOption | ComboboxCreateOption
+
 interface TagFieldProps {
   workspaceId: string
 }
 
-// Marks the option that creates a tag from the typed text.
-const NEW_TAG_ID = "new"
+const getTagLabel = withComboboxCreateLabel((tag: TagOption) => tag.name)
 
-/** Picks a link's tags. Typing a name that does not exist offers to create that tag. */
+/** Picks a link's tags as chips. A name that does not exist yet, typed or pasted, creates that tag. */
 export function TagField({ workspaceId }: TagFieldProps) {
   const field = useFieldContext<string[]>()
   const invalidate = useInvalidateLinks()
@@ -36,29 +45,38 @@ export function TagField({ workspaceId }: TagFieldProps) {
   const createTag = useMutation(orpc.tags.create.mutationOptions())
   const [query, setQuery] = useState("")
 
-  const name = query.trim()
-  const canCreate = name.length > 0 && !tags.some(tag => tag.name === name)
-  const options: TagOption[] = canCreate ? [...tags, { id: NEW_TAG_ID, name }] : tags
+  const create = findComboboxCreateOption(
+    query,
+    tags.map(tag => tag.name),
+  )
+  const options: TagChoice[] = create ? [...tags, create] : tags
   const selected = tags.filter(tag => field.state.value.includes(tag.id))
 
-  async function handleChange(next: TagOption[]) {
-    const tagIds = next.filter(tag => tag.id !== NEW_TAG_ID).map(tag => tag.id)
+  async function handleChange(next: TagChoice[]) {
+    const { items, create: names } = splitComboboxCreateValue(next)
+    const tagIds = items.map(tag => tag.id)
+    const createdIds: string[] = []
 
     setQuery("")
+    field.handleChange(tagIds)
 
-    if (next.length === tagIds.length) {
-      field.handleChange(tagIds)
-      return
+    // One at a time, so the tags already created stay picked when a later one fails.
+    for (const name of names) {
+      try {
+        const tag = await createTag.mutateAsync({ workspaceId, name })
+
+        createdIds.push(tag.id)
+      } catch (error) {
+        toast.error(getErrorMessage(error))
+        setQuery(name)
+        break
+      }
     }
 
-    try {
-      const tag = await createTag.mutateAsync({ workspaceId, name })
-
+    if (createdIds.length > 0) {
       await invalidate()
-      field.handleChange([...tagIds, tag.id])
-    } catch (error) {
-      toast.error(getErrorMessage(error))
-      setQuery(name)
+      // Read again after the awaits, so a tag picked or removed meanwhile stays as it is.
+      field.handleChange([...field.state.value, ...createdIds])
     }
   }
 
@@ -67,44 +85,46 @@ export function TagField({ workspaceId }: TagFieldProps) {
       {({ onBlur, ...control }) => (
         <Combobox
           multiple
+          autoHighlight
           items={options}
           value={selected}
           inputValue={query}
-          itemToStringLabel={(tag: TagOption) => tag.name}
-          isItemEqualToValue={(option: TagOption, value: TagOption) => option.id === value.id}
+          itemToStringLabel={getTagLabel}
+          isItemEqualToValue={(option: TagChoice, value: TagChoice) =>
+            isComboboxCreateOption(option) || isComboboxCreateOption(value)
+              ? option === value
+              : option.id === value.id
+          }
           onInputValueChange={setQuery}
           onValueChange={next => void handleChange(next)}
           onOpenChange={open => !open && onBlur()}
         >
-          <ComboboxTrigger {...control}>
-            {selected.length > 0 ? (
-              <span className="truncate">{selected.map(tag => tag.name).join(", ")}</span>
-            ) : (
-              <span className="text-ink-muted">No tags</span>
-            )}
-          </ComboboxTrigger>
+          <ComboboxChips>
+            {selected.map(tag => (
+              <ComboboxChip key={tag.id}>{tag.name}</ComboboxChip>
+            ))}
+
+            <ComboboxChipsInput
+              {...control}
+              creatable
+              maxLength={50}
+              placeholder={selected.length > 0 ? undefined : "Find or create a tag"}
+            />
+          </ComboboxChips>
 
           <ComboboxContent>
-            <div className="border-b p-1">
-              <ComboboxInput
-                placeholder="Find or create a tag"
-                aria-label="Find or create a tag"
-                maxLength={50}
-              />
-            </div>
-
             <ComboboxEmpty>Type a name to create the first tag.</ComboboxEmpty>
 
             <ComboboxList className="max-h-56">
-              {(tag: TagOption) => (
-                <ComboboxItem
-                  key={tag.id}
-                  value={tag}
-                  prefix={tag.id === NEW_TAG_ID ? <PlusIcon /> : undefined}
-                >
-                  {tag.id === NEW_TAG_ID ? `Create “${tag.name}”` : tag.name}
-                </ComboboxItem>
-              )}
+              {(option: TagChoice) =>
+                isComboboxCreateOption(option) ? (
+                  <ComboboxCreateItem key="create" value={option} />
+                ) : (
+                  <ComboboxItem key={option.id} value={option}>
+                    {option.name}
+                  </ComboboxItem>
+                )
+              }
             </ComboboxList>
           </ComboboxContent>
         </Combobox>

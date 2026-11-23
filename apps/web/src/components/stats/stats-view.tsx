@@ -3,19 +3,22 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
 import { Card, CardPanel } from "@underpin/ui/card"
 import { EmptyState } from "@underpin/ui/empty-state"
+import { ErrorState } from "@underpin/ui/error-state"
 import { Page } from "@underpin/ui/page"
+import { PerformanceCard } from "@underpin/ui/performance-card"
 import { RangePicker } from "@underpin/ui/range-picker"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { Skeleton } from "@underpin/ui/skeleton"
-import { StatStrip, StatStripItem } from "@underpin/ui/stat-strip"
+import { Trend } from "@underpin/ui/trend"
 import { cn } from "@underpin/ui/variants"
 import type { ReactNode } from "react"
-import { AlertIcon, ChartIcon, FileIcon, RefreshIcon } from "~/components/icons"
+import { ChartIcon, FileIcon } from "~/components/icons"
 import { StatsBreakdowns, StatsBreakdownsSkeleton } from "~/components/stats/stats-breakdowns"
-import { ChartSkeleton, TimeSeriesChart } from "~/components/stats/time-series-chart"
+import { DISPLAY_LOCALE } from "~/lib/dates"
 import { isRecordMissing } from "~/lib/errors"
 import {
   DEFAULT_RANGE_DAYS,
+  findClicksChange,
   findEmptyChart,
   formatChartDay,
   formatCompactCount,
@@ -33,64 +36,8 @@ import {
 // Two lines on a phone, whichever note it holds, so the longer note never moves the page.
 const NOTE_CLASSES = "px-4 py-3 text-ink-muted text-xs/5 max-sm:min-h-16 md:px-5"
 
-interface StatsSummaryProps {
-  stats: Stats
-}
-
-function StatsSummary({ stats }: StatsSummaryProps) {
-  const emptyChart = findEmptyChart(stats, stats.timeline.length)
-
-  return (
-    <Card>
-      <StatStrip variant="track">
-        <StatStripItem
-          label="Clicks"
-          value={stats.clicks}
-          format={formatCount}
-          hint={`Last ${stats.timeline.length} days, UTC`}
-        />
-        <StatStripItem
-          label="Lifetime clicks"
-          value={stats.lifetimeClicks}
-          format={formatCount}
-          hint={getLifetimeHint(stats)}
-        />
-      </StatStrip>
-
-      <CardPanel>
-        {emptyChart ? (
-          <EmptyState icon={<ChartIcon />} {...emptyChart} />
-        ) : (
-          // The chart reuses `label` as its tooltip row, so the longer name sits on a figure around it.
-          <figure aria-label={getChartLabel(stats)}>
-            <TimeSeriesChart
-              data={getChartPoints(stats.timeline)}
-              label="Clicks"
-              formatTick={formatCompactCount}
-              formatValue={formatCount}
-              formatDate={formatChartDay}
-              formatTooltipDate={formatTooltipDay}
-            />
-          </figure>
-        )}
-      </CardPanel>
-
-      <CardPanel size="none" className={NOTE_CLASSES}>
-        {getChartNote(stats)}
-      </CardPanel>
-    </Card>
-  )
-}
-
-/** A figure's place, sized in `em` so it fills the value's line without stretching it. */
-function FigureSkeleton() {
-  return (
-    <Skeleton
-      render={<span />}
-      className="inline-block h-[1em] w-[3.5em] bg-fill-strong align-middle"
-    />
-  )
-}
+// A figure that failed to load reads as the empty-value glyph, beside the error in the chart's place.
+const MISSING_FIGURE = "\u2014"
 
 function HintSkeleton() {
   return (
@@ -101,40 +48,76 @@ function HintSkeleton() {
   )
 }
 
-interface StatsSkeletonProps {
+interface StatsSummaryProps {
+  query: UseQueryResult<Stats>
   days: number
-  showLinks: boolean
 }
 
-/** The loaded page with its figures blanked: the same strip, chart, note and breakdown cards. */
-function StatsSkeleton({ days, showLinks }: StatsSkeletonProps) {
+/** The clicks figure and its chart beside the lifetime total, in every state of the query. */
+function StatsSummary({ query, days }: StatsSummaryProps) {
+  const stats = query.data
+  const emptyChart = stats && findEmptyChart(stats, stats.timeline.length)
+  const change = stats && findClicksChange(stats)
+  const missing = query.isError ? MISSING_FIGURE : 0
+
   return (
-    <div aria-busy aria-label="Loading stats" className="flex flex-col gap-5">
-      <Card>
-        <StatStrip variant="track">
-          <StatStripItem
-            label="Clicks"
-            value={<FigureSkeleton />}
-            hint={`Last ${days} days, UTC`}
-          />
-          <StatStripItem
-            label="Lifetime clicks"
-            value={<FigureSkeleton />}
-            hint={<HintSkeleton />}
-          />
-        </StatStrip>
-
-        <CardPanel>
-          <ChartSkeleton />
-        </CardPanel>
-
+    <PerformanceCard
+      isLoading={query.isPending}
+      isPlaceholder={query.isPlaceholderData}
+      error={
+        !stats &&
+        query.isError && (
+          <ErrorState title="Stats failed to load" onRetry={() => void query.refetch()} />
+        )
+      }
+      empty={
+        emptyChart && (
+          <EmptyState icon={<ChartIcon />} className="h-64 justify-center" {...emptyChart} />
+        )
+      }
+      series={[
+        {
+          id: "clicks",
+          label: "Clicks",
+          value: stats?.clicks ?? missing,
+          format: formatCount,
+          hint: `Last ${stats?.timeline.length ?? days} days, UTC`,
+          trend: change !== undefined && <Trend change={change} locale={DISPLAY_LOCALE} />,
+          // A range with no clicks draws no chart, so the card shows `empty` in its place.
+          chart:
+            stats && !emptyChart
+              ? {
+                  data: getChartPoints(stats.timeline),
+                  label: "Clicks",
+                  "aria-label": getChartLabel(stats),
+                  formatTick: formatCompactCount,
+                  formatValue: formatCount,
+                  formatDate: formatChartDay,
+                  formatTooltipDate: formatTooltipDay,
+                }
+              : undefined,
+        },
+        {
+          id: "lifetime",
+          label: "Lifetime clicks",
+          value: stats?.lifetimeClicks ?? missing,
+          format: formatCount,
+          hint: stats ? getLifetimeHint(stats) : query.isPending && <HintSkeleton />,
+        },
+      ]}
+    >
+      {stats ? (
         <CardPanel size="none" className={NOTE_CLASSES}>
-          <Skeleton render={<span />} className="inline-block h-3 w-52 align-middle" />
+          {getChartNote(stats)}
         </CardPanel>
-      </Card>
-
-      <StatsBreakdownsSkeleton showLinks={showLinks} />
-    </div>
+      ) : (
+        query.isPending && (
+          <CardPanel size="none" className={NOTE_CLASSES}>
+            <Skeleton render={<span />} className="inline-block h-3 w-52 align-middle" />
+          </CardPanel>
+        )
+      )}
+    </PerformanceCard>
   )
 }
 
@@ -148,6 +131,8 @@ interface StatsViewProps<Data extends Stats> {
   description?: (stats?: Data) => ReactNode
   /** The `BackLink` over the title, to the page this one sits under. */
   back?: ReactNode
+  /** The page's actions menu once its data arrives, at the end of the title's line. */
+  actions?: (stats: Data) => ReactNode
   /** What the page reports on, for the message when it does not exist. */
   subject?: string
   showLinks?: boolean
@@ -161,11 +146,13 @@ export function StatsView<Data extends Stats>({
   fallbackTitle,
   description,
   back,
+  actions,
   subject = "page",
   showLinks = true,
 }: StatsViewProps<Data>) {
   const navigate = useNavigate()
   const stats = query.data
+  const days = search.days ?? DEFAULT_RANGE_DAYS
 
   function renderTitle() {
     if (title && stats) {
@@ -201,12 +188,13 @@ export function StatsView<Data extends Stats>({
         back={back}
         title={renderTitle()}
         description={description?.(stats)}
+        actions={stats && actions?.(stats)}
       />
 
       {/* The range sits in the toolbar under the header. On a phone it fills the row. */}
       <div className="flex justify-end">
         <RangePicker
-          value={search.days ?? DEFAULT_RANGE_DAYS}
+          value={days}
           presets={[STATS_RANGES]}
           className="max-sm:grow"
           onChange={days => {
@@ -219,43 +207,20 @@ export function StatsView<Data extends Stats>({
         />
       </div>
 
-      {query.isError && !stats && (
-        <Card>
-          <EmptyState
-            icon={<AlertIcon />}
-            title="Stats failed to load"
-            description="Try again, or reload the page."
-            action={
-              <Button
-                variant="secondary"
-                prefix={<RefreshIcon />}
-                onClick={() => void query.refetch()}
-              >
-                Try again
-              </Button>
-            }
-          />
-        </Card>
-      )}
+      <StatsSummary query={query} days={days} />
 
-      {query.isPending && (
-        <StatsSkeleton days={search.days ?? DEFAULT_RANGE_DAYS} showLinks={showLinks} />
-      )}
+      {query.isPending && <StatsBreakdownsSkeleton showLinks={showLinks} />}
 
-      {stats && (
+      {stats && stats.clicks > 0 && (
         // The previous range stays on screen while the next one loads, so it reads as out of date.
         <div
           aria-busy={query.isPlaceholderData}
           className={cn(
-            "flex flex-col gap-5 transition-opacity duration-150 ease-out motion-reduce:transition-none",
+            "transition-opacity duration-150 ease-out motion-reduce:transition-none",
             query.isPlaceholderData && "opacity-50",
           )}
         >
-          <StatsSummary stats={stats} />
-
-          {stats.clicks > 0 && (
-            <StatsBreakdowns stats={stats} search={search} showLinks={showLinks} />
-          )}
+          <StatsBreakdowns stats={stats} search={search} showLinks={showLinks} />
         </div>
       )}
     </Page>

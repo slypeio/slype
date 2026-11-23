@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router"
+import { AuthCard, AuthCardSkeleton, AuthPage } from "@underpin/ui/auth-card"
 import { Button } from "@underpin/ui/button"
 import { Callout, CalloutText } from "@underpin/ui/callout"
-import { Skeleton } from "@underpin/ui/skeleton"
 import { TextLink } from "@underpin/ui/text-link"
-import { AuthCard } from "~/components/auth-card"
-import { AuthPage } from "~/components/auth-page"
+import { Logo } from "~/components/logo"
 import { orpc } from "~/lib/api"
 import { sessionQuery, signOut } from "~/lib/auth"
 import { getApiErrorMessage } from "~/lib/errors"
@@ -51,8 +50,8 @@ function InvitePage() {
   )
 
   return (
-    <AuthPage>
-      {invite.isPending && <Skeleton className="h-64 w-full max-w-96 rounded-lg" />}
+    <AuthPage logo={<Logo />}>
+      {invite.isPending && <AuthCardSkeleton />}
 
       {invite.isError && (
         <AuthCard title="This invite can't be used" footer={accountFooter}>

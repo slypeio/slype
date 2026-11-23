@@ -7,11 +7,3 @@ export function getFaviconUrl(hostname: string) {
 export function findDestinationHostname(destination: string) {
   return URL.parse(destination)?.hostname
 }
-
-/** What stands in for an icon: the first letter of the site's name, without a leading `www.`. */
-export function getHostnameLetter(hostname: string) {
-  return hostname
-    .replace(/^www\./, "")
-    .charAt(0)
-    .toUpperCase()
-}

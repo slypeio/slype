@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
+import { loadTimeSeriesChart } from "@underpin/ui/time-series-chart"
 import { StatsView } from "~/components/stats/stats-view"
-import { loadChart } from "~/components/stats/time-series-chart"
 import { parseStatsSearch } from "~/lib/stats"
 import { workspaceStatsQuery } from "~/lib/stats-queries"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authed/_dashboard/stats")({
 
     if (workspace) {
       void queryClient.prefetchQuery(workspaceStatsQuery(workspace.id, deps.days))
-      void loadChart()
+      void loadTimeSeriesChart()
     }
   },
   component: WorkspaceStatsPage,

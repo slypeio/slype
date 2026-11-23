@@ -23,10 +23,7 @@ const UI_IMPORT = /from "@underpin\/ui[/"]/
 const AREA_IMPORT = /^([a-z-]+)\//
 
 /** Exports a component file may hold beside its components, with the reason they stay there. */
-const ALLOWED_EXPORTS: Record<string, string[]> = {
-  // A route preloads the chart through the same dynamic import the lazy component uses.
-  "components/stats/time-series-chart.tsx": ["loadChart"],
-}
+const ALLOWED_EXPORTS: Record<string, string[]> = {}
 
 // A component is a function named in PascalCase, or a constant a factory returns one into (the
 // icon registry). SCREAMING_SNAKE is a constant, not a component.

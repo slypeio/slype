@@ -1,9 +1,11 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { ActionsMenu, MenuItem } from "@underpin/ui/menu"
 import { BackLink } from "@underpin/ui/section-header"
 import { Skeleton } from "@underpin/ui/skeleton"
+import { loadTimeSeriesChart } from "@underpin/ui/time-series-chart"
+import { ChartIcon } from "~/components/icons"
 import { StatsView } from "~/components/stats/stats-view"
-import { loadChart } from "~/components/stats/time-series-chart"
 import { getLinkLabel } from "~/lib/links"
 import { parseStatsSearch } from "~/lib/stats"
 import { linkStatsQuery } from "~/lib/stats-queries"
@@ -18,7 +20,7 @@ export const Route = createFileRoute("/_authed/_dashboard/links_/$linkId")({
 
     if (workspace) {
       void queryClient.prefetchQuery(linkStatsQuery(workspace.id, params.linkId, deps.days))
-      void loadChart()
+      void loadTimeSeriesChart()
     }
   },
   // A fresh mount keeps one record's numbers from standing in while the next record's load.
@@ -53,6 +55,23 @@ function LinkStatsPage() {
         )
       }
       back={<BackLink render={<Link to="/links" />}>Links</BackLink>}
+      // The back link goes to the list, so the domain's stats sit here, over the same range.
+      actions={stats => (
+        <ActionsMenu label={`Actions for ${getLinkLabel(stats.link)}`} placement="page">
+          <MenuItem
+            render={
+              <Link
+                to="/domains/$domainId/stats"
+                params={{ domainId: stats.link.domainId }}
+                search={search}
+              />
+            }
+          >
+            <ChartIcon />
+            View {stats.link.hostname} stats
+          </MenuItem>
+        </ActionsMenu>
+      )}
     />
   )
 }

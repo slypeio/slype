@@ -31,10 +31,10 @@ describe("LINK_TABLE_SEARCH", () => {
     expect(params.query).toBeUndefined()
   })
 
-  it("should keep the newest pick, since the API takes one value per filter", () => {
+  it("should write one value per filter, since the API takes one", () => {
     const params = LINK_TABLE_SEARCH.write({ filters: { domainId: [ID, OTHER_ID] } })
 
-    expect(params.domainId).toBe(OTHER_ID)
+    expect(params.domainId).toBe(ID)
   })
 
   it("should clear a filter the reader removed", () => {

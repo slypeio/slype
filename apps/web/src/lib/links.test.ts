@@ -8,6 +8,7 @@ import {
   getDestinationLabel,
   getDomainOptions,
   getKnownFilters,
+  getTableFilters,
   getKnownTagIds,
   getLinkFormValues,
   getLinkLabel,
@@ -114,6 +115,26 @@ describe("getKnownFilters", () => {
     const filters = { domainId: ID, tagId: OTHER_ID }
 
     expect(getKnownFilters(filters, undefined, undefined)).toEqual(filters)
+  })
+})
+
+describe("getTableFilters", () => {
+  it("should hold each filter as a list of one", () => {
+    expect(getTableFilters({ domainId: ID, status: "active" })).toEqual({
+      domainId: [ID],
+      tagId: [],
+      status: ["active"],
+    })
+  })
+
+  it("should leave out a domain another workspace left in the URL", () => {
+    const filters = getKnownFilters(
+      { domainId: OTHER_ID, tagId: OTHER_ID },
+      [],
+      [{ id: OTHER_ID } as TagItem],
+    )
+
+    expect(getTableFilters(filters)).toEqual({ domainId: [], tagId: [OTHER_ID], status: [] })
   })
 })
 
