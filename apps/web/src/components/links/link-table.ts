@@ -1,5 +1,12 @@
 import { createDataTableSearch } from "@underpin/ui/data-table-search"
-import { LINKS_PER_PAGE, type LinkSearch } from "~/lib/links"
+import {
+  type DomainItem,
+  getKnownFilters,
+  getTableFilters,
+  LINKS_PER_PAGE,
+  type LinkSearch,
+  type TagItem,
+} from "~/lib/links"
 
 const KEYS = { query: "search" } as const
 
@@ -9,13 +16,15 @@ const FILTER_KEYS = ["domainId", "tagId", "status"] as const
 /**
  * The link list's state in the URL. The search keeps its `?search=` name, so links shared before
  * the table took over its state still open the same list. The route reads the params with its own
- * schema, which checks each ID and caps the page at the API's last.
+ * schema, which checks each ID and caps the page at the API's last. A domain or tag this
+ * workspace does not have reads as no filter, so an old `?tagId=` never reads as a filtered list.
  */
-export const LINK_TABLE_SEARCH = createDataTableSearch({
-  keys: KEYS,
-  perPage: LINKS_PER_PAGE,
-  readFilters: (search: LinkSearch) =>
-    Object.fromEntries(FILTER_KEYS.map(key => [key, search[key] ? [search[key]] : []])),
-  // Each facet picks one value, since the API filters by one domain, one tag and one status.
-  writeFilters: filters => Object.fromEntries(FILTER_KEYS.map(key => [key, filters[key]?.[0]])),
-})
+export function getLinkTableSearch(domains: DomainItem[] | undefined, tags: TagItem[] | undefined) {
+  return createDataTableSearch({
+    keys: KEYS,
+    perPage: LINKS_PER_PAGE,
+    readFilters: (search: LinkSearch) => getTableFilters(getKnownFilters(search, domains, tags)),
+    // Each facet picks one value, since the API filters by one domain, one tag and one status.
+    writeFilters: filters => Object.fromEntries(FILTER_KEYS.map(key => [key, filters[key]?.[0]])),
+  })
+}

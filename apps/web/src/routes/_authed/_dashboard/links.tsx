@@ -4,14 +4,14 @@ import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { CopyButton } from "@underpin/ui/copy-button"
-import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
-import { changeDataTableState, createDataTableColumnHelper } from "@underpin/ui/data-table-state"
+import { DataTableRowLink } from "@underpin/ui/data-table"
+import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { DisabledReason } from "@underpin/ui/disabled-reason"
 import { Favicon } from "@underpin/ui/favicon"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
 import { RelativeTime } from "@underpin/ui/relative-time"
-import { RouterRowLink, useDataTableRoute } from "@underpin/ui/router"
+import { RouterPagedDataTable } from "@underpin/ui/router"
 import { SearchInput } from "@underpin/ui/search-input"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { Skeleton } from "@underpin/ui/skeleton"
@@ -21,7 +21,6 @@ import {
   TableCell,
   TableDateCell,
   TableIdentityCell,
-  TableMessage,
   TableNumberCell,
   TableSparklineCell,
   TableTagsCell,
@@ -42,10 +41,9 @@ import {
   LockIcon,
   PlusIcon,
   RestoreIcon,
-  SearchIcon,
 } from "~/components/icons"
 import { LinkDialog } from "~/components/links/link-dialog"
-import { LINK_TABLE_SEARCH } from "~/components/links/link-table"
+import { getLinkTableSearch } from "~/components/links/link-table"
 import { orpc } from "~/lib/api"
 import { DISPLAY_LOCALE, formatShortDate, HOUR_CYCLE } from "~/lib/dates"
 import { getDomainsQuery } from "~/lib/domain-queries"
@@ -353,8 +351,6 @@ interface LinkListProps {
 function LinkList({ workspaceId }: LinkListProps) {
   const linkSearch = Route.useSearch()
   const { page = 1, search, domainId, tagId, status } = linkSearch
-  // The keys go in by hand, since TypeScript cannot infer renamed keys back from the table.
-  const tableProps = useDataTableRoute(LINK_TABLE_SEARCH, linkSearch)
   const router = useRouter()
   const invalidate = useInvalidateLinks()
   const refreshStaleRows = useRefreshStaleRows()
@@ -367,6 +363,10 @@ function LinkList({ workspaceId }: LinkListProps) {
     [search, domainId, tagId, status, domains.data, tags.data],
   )
   const tableFilters = getTableFilters(filters)
+  const table = useMemo(
+    () => getLinkTableSearch(domains.data, tags.data),
+    [domains.data, tags.data],
+  )
   const links = useQuery(linksQuery(workspaceId, filters, page))
   const update = useMutation(orpc.links.update.mutationOptions())
   const remove = useMutation(orpc.links.delete.mutationOptions())
@@ -381,13 +381,6 @@ function LinkList({ workspaceId }: LinkListProps) {
   const isEmpty = links.data?.total === 0 && !isFiltered
   const hasNoDomain = domains.isSuccess && domainRows.length === 0
   const noDomainReason = hasNoDomain ? "Add a domain to this workspace first." : undefined
-
-  function clearFilters() {
-    tableProps.onStateChange(
-      changeDataTableState(tableProps.state, { search: undefined, filters: {} }),
-      { replace: false },
-    )
-  }
 
   async function setStatus(link: LinkItem, status: "active" | "archived") {
     await update.mutateAsync({ workspaceId, linkId: link.id, status })
@@ -406,55 +399,6 @@ function LinkList({ workspaceId }: LinkListProps) {
     await remove.mutateAsync({ workspaceId, linkId: link.id })
     await invalidate()
     toast.success("Link deleted")
-  }
-
-  function renderMessage() {
-    if (links.isError && !links.data) {
-      return (
-        <TableMessage
-          kind="error"
-          title="Links did not load"
-          description={getErrorMessage(links.error)}
-          onRetry={() => void links.refetch()}
-        />
-      )
-    }
-
-    if (isFiltered) {
-      return (
-        <TableMessage
-          kind="filtered"
-          icon={filters.search ? <SearchIcon /> : undefined}
-          title="No links match"
-          description="Try another search, or clear the filters."
-          action={
-            <Button variant="secondary" size="sm" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          }
-        />
-      )
-    }
-
-    return (
-      <TableMessage
-        kind="empty"
-        icon={<LinkIcon />}
-        title="No links yet"
-        description={
-          hasNoDomain
-            ? "Links live on a domain. Add a domain to this workspace first."
-            : "Create a link, then share it to start counting clicks."
-        }
-        action={
-          hasNoDomain && (
-            <Button size="sm" render={<Link to="/settings/domains" />}>
-              Open domain settings
-            </Button>
-          )
-        }
-      />
-    )
   }
 
   return (
@@ -478,20 +422,37 @@ function LinkList({ workspaceId }: LinkListProps) {
           onDelete: setDeleting,
         }}
       >
-        <DataTable
+        <RouterPagedDataTable
           aria-label="Links"
           columns={COLUMNS}
-          data={links.data?.items ?? []}
+          table={table}
+          search={linkSearch}
+          query={links}
           getRowId={link => link.id}
           getRowLabel={getLinkLabel}
           getRowHref={link =>
             router.buildLocation({ to: "/links/$linkId", params: { linkId: link.id } }).href
           }
-          renderRowLink={<RouterRowLink />}
           isRowInactive={link => link.status === "archived"}
           size="identity"
           format={formatCount}
-          {...tableProps}
+          empty={{
+            icon: <LinkIcon />,
+            title: "No links yet",
+            description: hasNoDomain
+              ? "Links live on a domain. Add a domain to this workspace first."
+              : "Create a link, then share it to start counting clicks.",
+            action: hasNoDomain && (
+              <Button size="sm" render={<Link to="/settings/domains" />}>
+                Open domain settings
+              </Button>
+            ),
+          }}
+          filtered={{
+            title: "No links match",
+            description: "Try another search, or clear the filters.",
+          }}
+          error={{ title: "Links did not load", description: getErrorMessage(links.error) }}
           toolbar={({ setState }) =>
             !isEmpty && (
               <TableToolbar
@@ -548,9 +509,6 @@ function LinkList({ workspaceId }: LinkListProps) {
               </TableToolbar>
             )
           }
-          pagination={{ type: "pages", total: links.data?.total }}
-          loading={links.isPending || links.isPlaceholderData}
-          message={renderMessage()}
         />
       </LinkActionsContext>
 
