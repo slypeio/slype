@@ -22,6 +22,7 @@ interface Stats {
   lifetimeClicks: number
   importedClicks: number
   clicks: number
+  previousClicks: number
   from: string
   to: string
   timeline: { date: string; clicks: number }[]
@@ -180,6 +181,22 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const stats = await getStats("workspace", { workspaceId }, cookie)
 
       expect(stats).toMatchObject({ lifetimeClicks: 1510, importedClicks: 1507, clicks: 3 })
+    })
+
+    it("should count the same number of days before the range as the previous clicks", async () => {
+      const { cookie, workspaceId } = await createOwner()
+      const domain = await createDomain(workspaceId)
+      await createClicks(
+        { domainId: domain.id, clickedAt: "2026-10-28T23:59:59.000Z" },
+        { domainId: domain.id, clickedAt: "2026-10-29T00:00:00.000Z" },
+        { domainId: domain.id, clickedAt: "2026-10-31T23:59:59.000Z" },
+        { domainId: domain.id, clickedAt: "2026-10-30T12:00:00.000Z", isBot: true },
+        { domainId: domain.id },
+      )
+
+      const stats = await getStats("workspace", { workspaceId }, cookie)
+
+      expect(stats).toMatchObject({ clicks: 1, previousClicks: 2 })
     })
 
     it("should fill every day of the range, with empty days at zero", async () => {

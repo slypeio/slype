@@ -59,6 +59,13 @@ function getDayRange({ from, to }: Partial<DayRange>): DayRange {
   return range
 }
 
+/** The same number of days just before a range, which its clicks are compared with. */
+function getPreviousRange(range: DayRange): DayRange {
+  const days = countDays(range)
+
+  return { from: shiftDayKey(range.from, -days), to: shiftDayKey(range.from, -1) }
+}
+
 /**
  * Selects the human clicks in a scope. Every branch starts from `linkId` or `domainId`, so it can
  * use a `Click` index. Clicks hold no workspace, and one `OR` across both columns would scan the
@@ -105,9 +112,10 @@ function selectClicks(scope: ClickScope, range?: DayRange) {
   }
 }
 
-async function countClicks(db: PrismaClient, scope: ClickScope) {
+/** Counts the clicks in a scope, within `range` when given and over its whole life otherwise. */
+async function countClicks(db: PrismaClient, scope: ClickScope, range?: DayRange) {
   const [row] = await db.$queryRaw<{ clicks: bigint }[]>`
-    SELECT count(*) AS clicks FROM (${selectClicks(scope)}) AS scoped
+    SELECT count(*) AS clicks FROM (${selectClicks(scope, range)}) AS scoped
   `
 
   return Number(row?.clicks ?? 0)
@@ -164,7 +172,8 @@ async function getTopLinks(db: PrismaClient, scope: ClickScope, range: DayRange)
 
 /**
  * Builds the stats of one scope. `importedClicks` has no dates, so it counts toward
- * `lifetimeClicks` and never toward the range. Bots appear in neither.
+ * `lifetimeClicks` and never toward the range. Bots appear in neither. `previousClicks` counts
+ * the same number of days before the range, for the change against it.
  */
 async function getStats(
   db: PrismaClient,
@@ -174,9 +183,10 @@ async function getStats(
 ) {
   const range = getDayRange(input)
 
-  const [recordedClicks, timeline, links, countries, devices, browsers, referrers] =
+  const [recordedClicks, previousClicks, timeline, links, countries, devices, browsers, referrers] =
     await Promise.all([
       countClicks(db, scope),
+      countClicks(db, scope, getPreviousRange(range)),
       getTimeline(db, scope, range),
       getTopLinks(db, scope, range),
       getBreakdown(db, scope, range, Prisma.sql`"country"::text`),
@@ -189,6 +199,7 @@ async function getStats(
     lifetimeClicks: recordedClicks + importedClicks,
     importedClicks,
     clicks: sumBy(timeline, day => day.clicks),
+    previousClicks,
     from: range.from,
     to: range.to,
     timeline,
