@@ -12,6 +12,7 @@ import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
 import { RelativeTime } from "@underpin/ui/relative-time"
 import { RouterRowLink, useDataTableRoute } from "@underpin/ui/router"
+import { SearchInput } from "@underpin/ui/search-input"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { Skeleton } from "@underpin/ui/skeleton"
 import {
@@ -44,8 +45,7 @@ import {
   SearchIcon,
 } from "~/components/icons"
 import { LinkDialog } from "~/components/links/link-dialog"
-import { LinkSearch } from "~/components/links/link-search"
-import { LINK_TABLE_SEARCH, type LinkTableKeys } from "~/components/links/link-table"
+import { LINK_TABLE_SEARCH } from "~/components/links/link-table"
 import { orpc } from "~/lib/api"
 import { DISPLAY_LOCALE, formatShortDate, HOUR_CYCLE } from "~/lib/dates"
 import { getDomainsQuery } from "~/lib/domain-queries"
@@ -354,7 +354,7 @@ function LinkList({ workspaceId }: LinkListProps) {
   const linkSearch = Route.useSearch()
   const { page = 1, search, domainId, tagId, status } = linkSearch
   // The keys go in by hand, since TypeScript cannot infer renamed keys back from the table.
-  const tableProps = useDataTableRoute<LinkTableKeys>(LINK_TABLE_SEARCH, linkSearch)
+  const tableProps = useDataTableRoute(LINK_TABLE_SEARCH, linkSearch)
   const router = useRouter()
   const invalidate = useInvalidateLinks()
   const refreshStaleRows = useRefreshStaleRows()
@@ -496,9 +496,14 @@ function LinkList({ workspaceId }: LinkListProps) {
             !isEmpty && (
               <TableToolbar
                 search={
-                  <LinkSearch
+                  // Every search runs the list, so it waits for a pause in the typing.
+                  <SearchInput
+                    debounce={200}
                     value={filters.search ?? ""}
-                    onValueChange={next => setState({ search: next || undefined })}
+                    placeholder="Search links"
+                    aria-label="Search links"
+                    maxLength={200}
+                    onValueChange={next => setState({ search: next.trim() || undefined })}
                   />
                 }
               >
@@ -511,6 +516,7 @@ function LinkList({ workspaceId }: LinkListProps) {
 
                 {domainRows.length > 1 && (
                   <TableFacetFilter
+                    multiple={false}
                     label="Domain"
                     options={toFacetOptions(getDomainOptions(domainRows))}
                     value={tableFilters.domainId}
@@ -522,6 +528,7 @@ function LinkList({ workspaceId }: LinkListProps) {
 
                 {tags.data && tags.data.length > 0 && (
                   <TableFacetFilter
+                    multiple={false}
                     label="Tag"
                     options={tags.data.map(tag => ({ value: tag.id, label: tag.name }))}
                     value={tableFilters.tagId}
@@ -532,6 +539,7 @@ function LinkList({ workspaceId }: LinkListProps) {
                 )}
 
                 <TableFacetFilter
+                  multiple={false}
                   label="Status"
                   options={toFacetOptions(LINK_STATUSES)}
                   value={tableFilters.status}
