@@ -1,4 +1,6 @@
 import { keepPreviousData, type QueryClient, useQueryClient } from "@tanstack/react-query"
+import { getErrorMessage } from "@underpin/utils"
+import { toast } from "sonner"
 import { orpc } from "~/lib/api"
 import { isForbidden, isRecordMissing } from "~/lib/errors"
 import { LINKS_PER_PAGE, type LinkFilters, type LinkPage } from "~/lib/links"
@@ -67,5 +69,18 @@ export function useRefreshStaleRows() {
     }
 
     return isStale
+  }
+}
+
+/**
+ * Reports a confirmation that failed in a toast. A row that changed or left also closes the
+ * dialog, because its question no longer holds.
+ */
+export function useConfirmFailure() {
+  const refreshStaleRows = useRefreshStaleRows()
+
+  return (error: unknown, close: () => void) => {
+    toast.error(getErrorMessage(error))
+    void refreshStaleRows(error).then(isStale => isStale && close())
   }
 }

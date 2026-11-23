@@ -5,6 +5,7 @@ import { Button } from "@underpin/ui/button"
 import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { MenuItem } from "@underpin/ui/menu"
+import { RelativeTime } from "@underpin/ui/relative-time"
 import { RouterRowLink } from "@underpin/ui/router"
 import { SectionHeader } from "@underpin/ui/section-header"
 import {
@@ -21,7 +22,7 @@ import { hasRole } from "@wend/core/members"
 import { useState } from "react"
 import { ChartIcon, GlobeIcon, PlusIcon } from "~/components/icons"
 import { NewDomainDialog } from "~/components/settings/new-domain-dialog"
-import { ZonedTime } from "~/components/zoned-time"
+import { DISPLAY_LOCALE, formatShortDate, HOUR_CYCLE } from "~/lib/dates"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { getDomainStatus } from "~/lib/domains"
 import type { DomainItem } from "~/lib/links"
@@ -65,7 +66,9 @@ const COLUMNS = column.columns([
     meta: { width: "6.5rem", align: "end", priority: "medium" },
     cell: ({ row }) => (
       <TableDateCell>
-        <ZonedTime date={row.original.createdAt} />
+        <RelativeTime date={row.original.createdAt} locale={DISPLAY_LOCALE} hourCycle={HOUR_CYCLE}>
+          {formatShortDate(row.original.createdAt)}
+        </RelativeTime>
       </TableDateCell>
     ),
   }),

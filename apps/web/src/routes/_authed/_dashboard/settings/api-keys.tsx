@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
+import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { EmptyState } from "@underpin/ui/empty-state"
+import { RelativeTime } from "@underpin/ui/relative-time"
 import { SectionHeader } from "@underpin/ui/section-header"
 import {
   Table,
@@ -18,13 +20,12 @@ import { getErrorMessage } from "@underpin/utils"
 import { hasRole } from "@wend/core/members"
 import { useState } from "react"
 import { toast } from "sonner"
-import { ConfirmDialog } from "~/components/confirm-dialog"
 import { HintBadge } from "~/components/hint-badge"
 import { KeyIcon, PlusIcon } from "~/components/icons"
 import { NewApiKeyDialog } from "~/components/settings/new-api-key-dialog"
-import { ZonedTime } from "~/components/zoned-time"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
+import { DISPLAY_LOCALE, formatShortDate, HOUR_CYCLE } from "~/lib/dates"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { getKeyLimitLabel } from "~/lib/domains"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
@@ -127,7 +128,13 @@ function ApiKeysList() {
                   detail={
                     <>
                       {getKeyLimitLabel(apiKey.domainId, domains.data)} ·{" "}
-                      <ZonedTime date={apiKey.createdAt} />
+                      <RelativeTime
+                        date={apiKey.createdAt}
+                        locale={DISPLAY_LOCALE}
+                        hourCycle={HOUR_CYCLE}
+                      >
+                        {formatShortDate(apiKey.createdAt)}
+                      </RelativeTime>
                       {apiKey.createdBy && ` · ${apiKey.createdBy.name}`}
                     </>
                   }
@@ -160,7 +167,7 @@ function ApiKeysList() {
 
       <NewApiKeyDialog open={isDialogOpen} onOpenChange={setIsDialogOpen} />
 
-      <ConfirmDialog
+      <ConfirmItemDialog
         item={keyToRevoke}
         title="Revoke API key"
         description={({ name }) =>
@@ -169,6 +176,7 @@ function ApiKeysList() {
         action="Revoke API key"
         onClose={() => setKeyToRevoke(null)}
         onConfirm={handleRevoke}
+        onError={error => toast.error(getErrorMessage(error))}
       />
     </>
   )

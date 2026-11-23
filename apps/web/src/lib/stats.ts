@@ -157,6 +157,17 @@ export function getReferrerName(referrer: string | null) {
   return referrer ?? "Direct"
 }
 
+/**
+ * The range's clicks against the same number of days before it, as a fraction: 0.25 is a quarter
+ * more. Nothing when the days before had no clicks, since no change from zero is a true figure.
+ */
+export function findClicksChange({
+  clicks,
+  previousClicks,
+}: Pick<Stats, "clicks" | "previousClicks">) {
+  return previousClicks > 0 ? (clicks - previousClicks) / previousClicks : undefined
+}
+
 /** The line under the lifetime total. The lifetime total counts imports, so it names them. */
 export function getLifetimeHint({ importedClicks }: Pick<Stats, "importedClicks">) {
   return importedClicks > 0 ? `${formatCount(importedClicks)} imported` : "All time"
