@@ -157,12 +157,42 @@ async function checkHealthEndpoint() {
   assert.deepEqual(await response.json(), { status: "ok" })
 }
 
-/** The image has no dashboard build, and a request for one must leave the server running. */
-async function checkDashboardRequest() {
-  const response = await request(DASHBOARD_HOSTNAME, "/")
+/** Loads the sign-in page the way a browser does: the page, then the script it names. */
+async function checkSignInPage() {
+  const page = await request(DASHBOARD_HOSTNAME, "/sign-in")
+  const html = await page.text()
 
-  assert.equal(response.status, 404)
-  await checkHealthEndpoint()
+  assert.equal(page.status, 200)
+  assert.match(page.headers.get("content-type") ?? "", /^text\/html/)
+  assert.match(html, /<div id="root"><\/div>/)
+
+  const script = html.match(/<script type="module"[^>]* src="(\/assets\/[^"]+\.js)"/)?.[1]
+
+  assert.ok(script, "The page names no script")
+
+  const asset = await request(DASHBOARD_HOSTNAME, script)
+
+  assert.equal(asset.status, 200)
+  assert.match(asset.headers.get("content-type") ?? "", /^text\/javascript/)
+  assert.match(asset.headers.get("cache-control") ?? "", /immutable/)
+  assert.match(await asset.text(), /sign-in/)
+}
+
+/** A deep link opens the app, while `/api` and the short domain keep their own answers. */
+async function checkDashboardRoutes() {
+  const deepLink = await request(DASHBOARD_HOSTNAME, `/links/${crypto.randomUUID()}`)
+
+  assert.equal(deepLink.status, 200)
+  assert.match(await deepLink.text(), /<div id="root"><\/div>/)
+
+  const missingApi = await request(DASHBOARD_HOSTNAME, "/api/missing")
+
+  assert.equal(missingApi.status, 404)
+  assert.doesNotMatch(await missingApi.text(), /<div id="root">/)
+
+  const shortDomain = await request(SHORT_HOSTNAME, "/sign-in")
+
+  assert.doesNotMatch(await shortDomain.text(), /<div id="root">/)
 }
 
 async function signUp() {
@@ -374,7 +404,8 @@ async function runChecks() {
   await checkCountryDatabase()
   await checkMigrateCommands()
   await checkHealthEndpoint()
-  await checkDashboardRequest()
+  await checkSignInPage()
+  await checkDashboardRoutes()
 
   log("signing up, creating a link and following its redirect")
   const cookie = await signUp()

@@ -19,8 +19,10 @@
 	}
 }
 
-# The dashboard gets a normal certificate at startup.
+# The dashboard gets a normal certificate at startup. The app sends its files uncompressed, so
+# Caddy compresses them.
 {$SLYPE_DASHBOARD_HOST} {
+	encode zstd gzip
 	reverse_proxy {$SLYPE_UPSTREAM:127.0.0.1:6771}
 }
 

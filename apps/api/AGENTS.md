@@ -1,6 +1,6 @@
 # apps/api: agent guidelines
 
-The Bun server. It serves the API, auth and redirects, and it is the only thing in the Docker image. Read the root [`AGENTS.md`](../../AGENTS.md) first.
+The Bun server. It serves the API, auth and redirects, and in the Docker image also the built dashboard. Read the root [`AGENTS.md`](../../AGENTS.md) first.
 
 ## File layout
 
@@ -13,6 +13,7 @@ src/test-app.ts     Builds the app with fakes for tests
 src/orpc/           The router (`index.ts`), the procedures and their middleware, and `routers/`
 src/lib/            Helpers: auth, API keys, invites, hostnames, client IPs, host routing, shutdown
 src/services/       Units with state or outside I/O: redirect wiring, country lookup, favicons,
+                    the dashboard's static files,
                     domains (DNS, Caddy, verification, the TLS check) and the Dub importer
 src/jobs/           Background work: the domain checker
 scripts/            `seed`, `geo:update`, `import:dub` and the Docker image test
@@ -25,7 +26,7 @@ A file goes in `services/` when it holds state, such as a cache, or reaches some
 
 ## Environment
 
-The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The scripts read the root `.env` through `--env-file=../../.env`.
+The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it every path outside `/api` answers 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The scripts read the root `.env` through `--env-file=../../.env`.
 
 ## Hosts and the redirect cache
 
@@ -33,7 +34,7 @@ The app serves the hostname in `BETTER_AUTH_URL` and loopback hosts. Every other
 
 ## Docker image
 
-`Dockerfile` builds the self-hosted image from the repository root: `docker build --file apps/api/Dockerfile .`. [`docs/self-hosting.md`](../../docs/self-hosting.md) is the operator guide. `bun run test:docker` builds the image and runs it with only `DATABASE_URL` and the app's own secrets, against an empty database. It signs up, creates a link, follows the redirect and stops the container during live traffic. CI runs it in the `docker` job. Run it before you open a pull request that touches the image, the entrypoint or shutdown.
+`Dockerfile` builds the self-hosted image from the repository root: `docker build --file apps/api/Dockerfile .`. Its `dashboard` stage runs `vite build`, and the server serves the result from `DASHBOARD_PATH` through `src/services/dashboard.ts`. Only the dashboard host reaches those files, so the redirect path never touches them. A path with no file of its own gets `index.html`, except under `/api` and for a missing file with an extension, which answer 404. A new file the dashboard build reads must be copied in its stage and allowed in the root `.dockerignore`. CI publishes the image to `ghcr.io/slypeio/slype` on every push to `main`, tagged `latest` and with the commit SHA, after the `check` and `docker` jobs pass. [`docs/self-hosting.md`](../../docs/self-hosting.md) is the operator guide. `bun run test:docker` builds the image and runs it with only `DATABASE_URL` and the app's own secrets, against an empty database. It loads the sign-in page and its script, opens a deep link, signs up, creates a link, follows the redirect and stops the container during live traffic. CI runs it in the `docker` job. Run it before you open a pull request that touches the image, the entrypoint or shutdown.
 
 The image bundles the server into one file and keeps only the Prisma CLI in `node_modules`, so a package the server needs at runtime must be bundleable. `docker-entrypoint.sh` applies migrations and then `exec`s Bun, so Bun is PID 1 and receives `SIGTERM` directly. Never wrap the server in `bun run` or a shell that stays alive. A new workspace package needs its `package.json` copied in the `Dockerfile` and allowed in the root `.dockerignore`, or `bun install --frozen-lockfile` fails there.
 
