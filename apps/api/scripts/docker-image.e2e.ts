@@ -207,7 +207,9 @@ async function checkAnalyticsOff() {
     .nothrow()
 
   assert.equal(siteIds.exitCode, 1, `A Highseat site id is in ${siteIds.stdout.toString()}`)
-  assert.deepEqual(await callRpc("", "config/get", null), { highseatSite: null })
+  const instance = await callRpc<{ highseatSite: unknown }>("", "instance/get", null)
+
+  assert.equal(instance.highseatSite, null)
 }
 
 async function signUp() {
