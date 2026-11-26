@@ -5,8 +5,8 @@ import {
   hasRole,
   MEMBER_ROLES,
   type MemberRole,
-} from "@wend/core/members"
-import type { Prisma } from "@wend/database/client"
+} from "@slype/core/members"
+import type { Prisma } from "@slype/database/client"
 import { z } from "zod"
 import {
   createInviteToken,

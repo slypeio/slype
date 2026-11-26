@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util"
+import { db } from "@slype/database"
 import { sumBy } from "@underpin/utils"
-import { db } from "@wend/database"
 import { env } from "../src/env"
 import {
   createDubClient,
@@ -47,7 +47,7 @@ function printReport(report: ImportReport) {
   const { create, updateClicks, unchanged } = report.links
 
   console.log(`  Links: ${create} to create, ${updateClicks} to update, ${unchanged} unchanged`)
-  console.log(`  Tags: ${report.tags.create} to create, ${report.tags.existing} in Wend`)
+  console.log(`  Tags: ${report.tags.create} to create, ${report.tags.existing} in Slype`)
   printProblems("Collisions", report.collisions)
   printProblems("Invalid", report.invalid)
 
@@ -60,7 +60,7 @@ function printReport(report: ImportReport) {
   }
 
   for (const [feature, shortLinks] of Object.entries(report.unsupported)) {
-    console.log(`  Uses ${feature}, which Wend lacks: ${shortLinks.join(", ")}`)
+    console.log(`  Uses ${feature}, which Slype lacks: ${shortLinks.join(", ")}`)
   }
 }
 
@@ -89,7 +89,7 @@ async function findWorkspaceId() {
   const workspace = await db.workspace.findUnique({ where: { slug: values.workspace } })
 
   if (!workspace) {
-    throw new Error(`No Wend workspace has the slug ${values.workspace}.`)
+    throw new Error(`No Slype workspace has the slug ${values.workspace}.`)
   }
 
   return workspace.id
@@ -129,9 +129,9 @@ console.log(`  Slugs reused across domains: ${getSlugsReusedAcrossDomains(snapsh
 console.log(
   `  Domains with no root URL from Dub: ${reports.flatMap(report => report.domainsWithoutRootUrl).join(", ") || "none"}`,
 )
-console.log("\nDry run: nothing was written to Dub or to Wend.")
+console.log("\nDry run: nothing was written to Dub or to Slype.")
 console.log(
-  "A rerun brings back any imported link you renamed or deleted in Wend, under its old slug.",
+  "A rerun brings back any imported link you renamed or deleted in Slype, under its old slug.",
 )
 
 await db.$disconnect()

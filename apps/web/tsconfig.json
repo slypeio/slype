@@ -1,5 +1,5 @@
 {
-  "extends": "@wend/tsconfig/base.json",
+  "extends": "@slype/tsconfig/base.json",
   "compilerOptions": {
     "types": ["bun", "vite/client"],
     "jsx": "react-jsx",

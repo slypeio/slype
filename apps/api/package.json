@@ -17,21 +17,21 @@
   "dependencies": {
     "@orpc/openapi": "^1.16.2",
     "@orpc/server": "^1.16.2",
+    "@slype/core": "workspace:*",
+    "@slype/database": "workspace:*",
+    "@slype/redirect": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
     "@underpin/analytics": "^0.4.0",
     "@underpin/favicon": "^0.1.0",
     "@underpin/utils": "^3.5.0",
-    "@wend/core": "workspace:*",
-    "@wend/database": "workspace:*",
-    "@wend/redirect": "workspace:*",
     "better-auth": "^1.7.18",
     "hono": "^4.13.13",
     "maxmind": "^5.0.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@slype/tsconfig": "workspace:*",
     "@types/bun": "^1.4.4",
-    "@wend/tsconfig": "workspace:*",
     "typescript": "^7.0.2"
   }
 }

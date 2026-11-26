@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server"
+import { Prisma, type PrismaClient } from "@slype/database/client"
 import { DAY_MS, dayKey, shiftDayKey, sumBy } from "@underpin/utils"
-import { Prisma, type PrismaClient } from "@wend/database/client"
 import { z } from "zod"
 import { authedProcedure, requireRole, workspaceInput } from "../procedures"
 

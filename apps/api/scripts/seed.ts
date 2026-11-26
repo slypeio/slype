@@ -1,5 +1,5 @@
+import { db } from "@slype/database"
 import { chunk, DAY_MS, getRandomElement } from "@underpin/utils"
-import { db } from "@wend/database"
 import { hashPassword } from "better-auth/crypto"
 import { IS_PRODUCTION } from "../src/env"
 import { generateApiKey, hashApiKey } from "../src/lib/api-keys"
@@ -16,7 +16,7 @@ const CLICK_BATCH_SIZE = 5000
 const DEMO_WORKSPACE_ID = "019a0000-0000-7000-8000-000000000001"
 const ACME_WORKSPACE_ID = "019a0000-0000-7000-8000-000000000002"
 
-const SHARED_HOSTNAME = "wend.localhost"
+const SHARED_HOSTNAME = "slype.localhost"
 
 // A `.localhost` name has no TXT record, so the background check would return it to `pending`
 // within two hours. A check date in the future keeps it out of the check.

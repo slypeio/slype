@@ -22,8 +22,8 @@ describe("parseHostname", () => {
     expect(parseHostname("bücher.example")).toBe("xn--bcher-kva.example")
   })
 
-  it("should accept a name of 237 characters", () => {
-    const hostname = `${"a.".repeat(117)}com`
+  it("should accept a name of 236 characters", () => {
+    const hostname = `${"a.".repeat(116)}comm`
 
     expect(parseHostname(hostname)).toBe(hostname)
   })
@@ -44,7 +44,7 @@ describe("parseHostname", () => {
     ["a leading hyphen in a label", "-go.acme.com"],
     ["an empty label", "go..acme.com"],
     ["a label over 63 characters", `${"a".repeat(64)}.acme.com`],
-    ["a name over 237 characters", `${"a.".repeat(118)}com`],
+    ["a name over 236 characters", `${"a.".repeat(116)}commm`],
   ])("should refuse %s", (_name, value) => {
     expect(parseHostname(value)).toBeUndefined()
   })

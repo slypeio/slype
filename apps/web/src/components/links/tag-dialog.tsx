@@ -1,3 +1,4 @@
+import { tagNameSchema } from "@slype/core/links"
 import { useMutation } from "@tanstack/react-query"
 import {
   Dialog,
@@ -9,7 +10,6 @@ import {
   useDialogValue,
 } from "@underpin/ui/dialog"
 import { Form } from "@underpin/ui/form"
-import { tagNameSchema } from "@wend/core/links"
 import { toast } from "sonner"
 import { z } from "zod"
 import { setFieldError, submit, useAppForm } from "~/components/form"

@@ -70,7 +70,7 @@ function NewDomainForm({ onCreated }: NewDomainFormProps) {
       <DialogBody>
         <DialogHeader
           title="New domain"
-          description="Add the hostname first. Wend then shows the DNS record that proves it is yours."
+          description="Add the hostname first. Slype then shows the DNS record that proves it is yours."
         />
 
         <form.AppField name="hostname" listeners={{ onChange: () => setTakeoverRecord(undefined) }}>

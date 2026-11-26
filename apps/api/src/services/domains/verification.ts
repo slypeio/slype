@@ -1,5 +1,5 @@
-import type { Prisma } from "@wend/database/client"
-import type { DomainSetup } from "@wend/redirect"
+import type { Prisma } from "@slype/database/client"
+import type { DomainSetup } from "@slype/redirect"
 import type { DnsResolver } from "./dns"
 
 /** What domain code needs from the running server, so tests can replace DNS. */

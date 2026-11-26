@@ -1,5 +1,5 @@
 {
-  "name": "@wend/core",
+  "name": "@slype/core",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,8 +13,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@slype/tsconfig": "workspace:*",
     "@types/bun": "^1.4.4",
-    "@wend/tsconfig": "workspace:*",
     "typescript": "^7.0.2"
   }
 }

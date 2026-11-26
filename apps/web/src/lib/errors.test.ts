@@ -63,7 +63,7 @@ describe("getApiErrorMessage", () => {
 })
 
 describe("findTakeoverRecord", () => {
-  const record = { type: "TXT", name: "_wend-challenge.go.acme.com", value: "wend-verify=abc" }
+  const record = { type: "TXT", name: "_slype-challenge.go.acme.com", value: "slype-verify=abc" }
 
   it("should read the record from a takeover conflict", () => {
     const error = new ORPCError("CONFLICT", { data: { record } })

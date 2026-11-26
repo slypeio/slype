@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@wend/database/client"
+import type { PrismaClient } from "@slype/database/client"
 import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
 

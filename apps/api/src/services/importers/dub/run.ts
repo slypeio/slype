@@ -1,10 +1,10 @@
-import type { Prisma, PrismaClient } from "@wend/database/client"
-import type { PostgresLinkLookup } from "@wend/redirect/postgres"
+import type { Prisma, PrismaClient } from "@slype/database/client"
+import type { PostgresLinkLookup } from "@slype/redirect/postgres"
 import { parseHostname } from "../../../lib/hostname"
 import { getUpsertOutboxData } from "../../../orpc/routers/links"
 import type { DomainServices } from "../../domains/verification"
 import type { DubSnapshot } from "./client"
-import { type ImportPlan, planImport, type WendState } from "./plan"
+import { type ImportPlan, planImport, type SlypeState } from "./plan"
 
 // A full import is a few bulk writes, and this leaves room for a slow disk.
 const TRANSACTION_TIMEOUT_MS = 120_000
@@ -29,7 +29,7 @@ async function loadState(
   db: Prisma.TransactionClient,
   workspaceId: string | null,
   snapshot: DubSnapshot,
-): Promise<WendState> {
+): Promise<SlypeState> {
   const hostnames = snapshot.domains.flatMap(domain => parseHostname(domain.slug) ?? [])
   const domains = await db.domain.findMany({
     where: { hostname: { in: hostnames } },

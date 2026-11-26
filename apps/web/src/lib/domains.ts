@@ -28,8 +28,8 @@ export function findCheckMessage(check: DomainCheck) {
   }
 
   return check === "missing"
-    ? "Wend can't find this TXT record yet. New records can take a few minutes to appear."
-    : "The DNS lookup failed, so Wend learned nothing about the record. Try again in a minute."
+    ? "Slype can't find this TXT record yet. New records can take a few minutes to appear."
+    : "The DNS lookup failed, so Slype learned nothing about the record. Try again in a minute."
 }
 
 interface DomainName {

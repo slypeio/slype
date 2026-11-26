@@ -28,11 +28,11 @@ const API_TYPES_ONLY = {
   message: "Import only types from the API: the dashboard reaches it through oRPC",
 }
 
-// `@wend/core` sits below every other package and ships to the browser, so it imports no
+// `@slype/core` sits below every other package and ships to the browser, so it imports no
 // workspace package and no server API.
 const CORE_IMPORTS = {
-  group: ["@wend/*", "node:*", "bun", "../**"],
-  message: "@wend/core holds shared rules and schemas only, with no server or workspace imports",
+  group: ["@slype/*", "node:*", "bun", "../**"],
+  message: "@slype/core holds shared rules and schemas only, with no server or workspace imports",
 }
 
 export default defineConfig({

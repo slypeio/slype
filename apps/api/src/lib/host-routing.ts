@@ -1,4 +1,4 @@
-import { findRequestHostname } from "@wend/redirect"
+import { findRequestHostname } from "@slype/redirect"
 import { TLS_CHECK_PATH } from "../services/domains/tls-check"
 import { createFetch, type Fetchable } from "./client-ip"
 

@@ -1,14 +1,18 @@
-# Wend design
+# Slype design
 
 Status: approved on 2026-11-06.
 
 ## Product
 
-Wend is an open source link shortener with self-hosting as the first-class option, and a paid cloud version. It connects many custom domains to one workspace and has a modern dashboard built with `@underpin/ui`.
+Slype is an open source link shortener with self-hosting as the first-class option, and a paid cloud version. It connects many custom domains to one workspace and has a modern dashboard built with `@underpin/ui`.
 
 The pitch is one Docker container plus Postgres. Dub's self-hosting guide depends on Vercel, Upstash, Tinybird and hosted MySQL, and it does not support Docker. `Shlink` has the features but a weak interface.
 
 The first user is Piotr: 3 Dub workspaces, 5 domains, 344 links and 182,880 lifetime clicks. Those links use redirects, tags and click counts only. Dub owns `git.new`, so its 2 links (142 clicks) stay behind and 342 links on 4 domains move. Dub's count of 342 includes the 4 `_root` rows that hold root clicks and leaves out 2 archived links, so the import saves 340 links: 338 active and 2 archived.
+
+## Name and domains
+
+The project was called Wend until 2026-11-26, and this file keeps its old name so existing links still work. The site lives at `slype.io`. `slype.link` is the shared short-link domain that `apps/edge` serves in the cloud version. The code lives at `github.com/slypeio/slype`, and the workspace packages use the `@slype` npm scope.
 
 ## Licensing and distribution
 
@@ -103,9 +107,9 @@ Only a visit to an active link or a root URL records a click. A `GET` counts and
 ### Domain verification
 
 1. A workspace adds a hostname, and it starts as `pending`.
-2. The owner publishes a TXT record at `_wend-challenge.<hostname>`. Its value is derived from the workspace ID and hostname, so each workspace has its own. It uses no secret, so rotating a secret unverifies nothing.
+2. The owner publishes a TXT record at `_slype-challenge.<hostname>`. Its value is derived from the workspace ID and hostname, so each workspace has its own. It uses no secret, so rotating a secret unverifies nothing.
 3. The domain becomes `verified` when the owner asks for a check, or at the next background check.
-4. Caddy calls `/.well-known/wend/tls-check` before it issues a certificate. The endpoint answers 200 only for a verified domain, and it reads the database rather than the lookup cache. It needs no credentials, because it reveals only what a TLS handshake reveals. It answers on every host, because Caddy in another container calls the app by a service name.
+4. Caddy calls `/.well-known/slype/tls-check` before it issues a certificate. The endpoint answers 200 only for a verified domain, and it reads the database rather than the lookup cache. It needs no credentials, because it reveals only what a TLS handshake reveals. It answers on every host, because Caddy in another container calls the app by a service name.
 5. The TXT record stays in place. A background check looks at each domain hourly. Two checks in a row that find no record return the domain to `pending`. A DNS failure such as a timeout counts as neither result.
 
 `Domain.hostname` is globally unique, so a workspace could block the real owner by adding a hostname first. A workspace that publishes its own record for a hostname that another workspace holds as `pending` takes the hostname over, as long as that row was never verified. The old row is deleted with its links, its clicks and the API keys limited to it. They are deleted rather than moved, because those links would otherwise start serving on the new owner's domain.
@@ -199,7 +203,7 @@ Customers bring their own domains. One shared short domain exists for paid plans
 ## Open items
 
 - Copy root URL targets from the Dub dashboard, because the API returns each `_root` link with an empty URL. Root click totals do come from the API
-- Dub keeps archived links redirecting and Wend does not, so decide what to do with the 2 archived links before moving their domains
-- Dub forwards a visit's query string to the destination and Wend does not. Dub's analytics API is closed to these keys, so the data cannot show whether any link relies on it
+- Dub keeps archived links redirecting and Slype does not, so decide what to do with the 2 archived links before moving their domains
+- Dub forwards a visit's query string to the destination and Slype does not. Dub's analytics API is closed to these keys, so the data cannot show whether any link relies on it
 - Check whether any apps create links through the Dub API
 - Export Dub click history if it should be kept

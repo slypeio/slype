@@ -46,7 +46,7 @@ export async function createTestDatabase() {
     throw new Error("DATABASE_URL is not set")
   }
 
-  const name = `wend_test_${crypto.randomUUID().replaceAll("-", "")}`
+  const name = `slype_test_${crypto.randomUUID().replaceAll("-", "")}`
   const url = new URL(env.DATABASE_URL)
   url.pathname = `/${name}`
   const databaseUrl = url.toString()

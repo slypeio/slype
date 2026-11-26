@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
-import type { MembershipRole } from "@wend/database/client"
-import { skipWithoutPostgres } from "@wend/database/test-database"
+import type { MembershipRole } from "@slype/database/client"
+import { skipWithoutPostgres } from "@slype/database/test-database"
 import { createInviteToken } from "../../lib/invites"
 import { createTestApp, TEST_AUTH_SECRET } from "../../test-app"
 import { lockMembership } from "../procedures"

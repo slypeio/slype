@@ -23,9 +23,9 @@ if (!DATABASE_URL) {
 }
 
 const runId = crypto.randomUUID().replaceAll("-", "").slice(0, 12)
-const image = `wend-image-test:${runId}`
-const container = `wend-image-test-${runId}`
-const databaseName = `wend_image_test_${runId}`
+const image = `slype-image-test:${runId}`
+const container = `slype-image-test-${runId}`
+const databaseName = `slype_image_test_${runId}`
 
 const server = new SQL(DATABASE_URL)
 const databaseUrl = new URL(DATABASE_URL)

@@ -14,7 +14,7 @@ describe("getVerificationRecord", () => {
   it("should name a TXT record under the hostname", () => {
     expect(getVerificationRecord(WORKSPACE_ID, "go.acme.com")).toMatchObject({
       type: "TXT",
-      name: "_wend-challenge.go.acme.com",
+      name: "_slype-challenge.go.acme.com",
     })
   })
 

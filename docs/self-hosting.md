@@ -1,33 +1,33 @@
-# Self-hosting Wend
+# Self-hosting Slype
 
-Wend runs as one Docker container plus Postgres. No Cloudflare, Stripe or Google account is needed. The image holds the API and the redirect server. It does not hold the dashboard yet, because the dashboard's UI library is not published. Until then the dashboard host answers 404 for every page, and the API and redirects work normally.
+Slype runs as one Docker container plus Postgres. No Cloudflare, Stripe or Google account is needed. The image holds the API and the redirect server. It does not hold the dashboard yet, because the dashboard's UI library is not published. Until then the dashboard host answers 404 for every page, and the API and redirects work normally.
 
 ## Build the image
 
 No registry hosts the image yet, so build it from the root of this repo:
 
 ```sh
-docker build --file apps/api/Dockerfile -t wend .
+docker build --file apps/api/Dockerfile -t slype .
 ```
 
 ## Run it
 
-Wend needs a reverse proxy for TLS. The container serves plain HTTP, and the sample below publishes it on loopback only. [`deploy/Caddyfile`](../deploy/Caddyfile) is a sample Caddy setup, with TLS for custom domains.
+Slype needs a reverse proxy for TLS. The container serves plain HTTP, and the sample below publishes it on loopback only. [`deploy/Caddyfile`](../deploy/Caddyfile) is a sample Caddy setup, with TLS for custom domains.
 
 Save this as `compose.yaml`. Replace the Postgres password in both places, the secret and the hostname:
 
 ```yaml
 services:
   app:
-    image: wend
+    image: slype
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://wend:change-me@postgres:5432/wend
+      DATABASE_URL: postgresql://slype:change-me@postgres:5432/slype
       BETTER_AUTH_SECRET: generate-with-openssl-rand-base64-32
-      BETTER_AUTH_URL: https://wend.example.com
+      BETTER_AUTH_URL: https://slype.example.com
       # TRUSTED_PROXIES: 172.18.0.0/16
     # Room for a migration to finish. See "Migrations and upgrades".
     stop_grace_period: 5m
@@ -38,13 +38,13 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: wend
+      POSTGRES_USER: slype
       POSTGRES_PASSWORD: change-me
-      POSTGRES_DB: wend
+      POSTGRES_DB: slype
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U wend"]
+      test: ["CMD-SHELL", "pg_isready -U slype"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -56,7 +56,7 @@ volumes:
 `docker compose up -d` starts both. The container reports healthy once `/api/health` answers. To check the app the way your proxy reaches it, send the hostname from `BETTER_AUTH_URL`:
 
 ```sh
-curl -H 'Host: wend.example.com' http://127.0.0.1:6771/api/health
+curl -H 'Host: slype.example.com' http://127.0.0.1:6771/api/health
 ```
 
 This prints `{"status":"ok"}`. The app answers only that hostname and loopback hosts. Any other hostname goes to the redirect handler, so a request to the server's own name finds no link.
@@ -98,7 +98,7 @@ To migrate separately, set `RUN_MIGRATIONS=false` and run `bun run db:deploy` fr
 A container that keeps restarting cannot take `docker exec`, so run the command in a new container from the same image. The logs name the failed migration. Fix the cause first, and check whether the migration changed anything. Postgres undoes a migration that ran in one transaction. Undo any change that remains by hand, then mark the migration as rolled back:
 
 ```sh
-docker run --rm -e DATABASE_URL=... --entrypoint sh wend -c 'cd packages/database && bun run prisma migrate resolve --rolled-back <name>'
+docker run --rm -e DATABASE_URL=... --entrypoint sh slype -c 'cd packages/database && bun run prisma migrate resolve --rolled-back <name>'
 ```
 
 The next boot applies it again. If the migration did complete, use `--applied` in place of `--rolled-back`, and the next boot skips it.

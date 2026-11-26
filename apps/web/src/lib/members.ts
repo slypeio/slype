@@ -1,4 +1,4 @@
-import type { MemberRole } from "@wend/core/members"
+import type { MemberRole } from "@slype/core/members"
 
 export const ROLE_LABELS: Record<MemberRole, string> = {
   owner: "Owner",

@@ -1,3 +1,4 @@
+import { hasRole } from "@slype/core/members"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
@@ -18,7 +19,6 @@ import {
   TableNumberCell,
 } from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
-import { hasRole } from "@wend/core/members"
 import { useState } from "react"
 import { ChartIcon, GlobeIcon, PlusIcon } from "~/components/icons"
 import { NewDomainDialog } from "~/components/settings/new-domain-dialog"

@@ -1,9 +1,9 @@
+import { hasRole } from "@slype/core/members"
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router"
 import { Heading } from "@underpin/ui/heading"
 import { Page } from "@underpin/ui/page"
 import { Skeleton } from "@underpin/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@underpin/ui/tabs"
-import { hasRole } from "@wend/core/members"
 import { Suspense } from "react"
 import { useActiveWorkspace } from "~/lib/workspaces"
 
