@@ -34,7 +34,7 @@ describe.skipIf(skipWithoutPostgres)("sign-up on an open instance", () => {
   it("should tell the dashboard that no invite is needed", async () => {
     const { body } = await testApp.call("instance/get")
 
-    expect(body).toEqual({ inviteRequired: false })
+    expect(body).toEqual({ inviteRequired: false, highseatSite: null })
   })
 })
 
@@ -82,8 +82,8 @@ describe.skipIf(skipWithoutPostgres)("sign-up on an invite-only instance", () =>
       const { body } = await testApp.call("instance/get")
 
       expect(owner.cookie).toContain("better-auth.session_token=")
-      expect(emptyInstance).toEqual({ inviteRequired: false })
-      expect(body).toEqual({ inviteRequired: true })
+      expect(emptyInstance).toEqual({ inviteRequired: false, highseatSite: null })
+      expect(body).toEqual({ inviteRequired: true, highseatSite: null })
     })
 
     it("should accept a sign-up with a valid invite", async () => {

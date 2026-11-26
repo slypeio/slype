@@ -30,7 +30,7 @@ The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `
 
 ## Analytics
 
-`src/services/analytics/` sends product analytics to Highseat. `events.ts` lists every custom event and its properties, and `client.ts` holds the server client, which `context.analytics` exposes. Tracking is off unless `HIGHSEAT_SITE` and `HIGHSEAT_SECRET` are both set under `NODE_ENV=production`, so self-hosters send nothing by default. With tracking off the client logs each event at debug, and `config/get` gives the dashboard a null site, so it loads no tracker. A bad secret turns tracking off with a warning, never a boot error.
+`src/services/analytics/` sends product analytics to Highseat. `events.ts` lists every custom event and its properties, and `client.ts` holds the server client, which `context.analytics` exposes. Tracking is off unless `HIGHSEAT_SITE` and `HIGHSEAT_SECRET` are both set under `NODE_ENV=production`, so self-hosters send nothing by default. With tracking off the client logs each event at debug, and `instance/get` gives the dashboard a null `highseatSite`, so it loads no tracker. A bad secret turns tracking off with a warning, never a boot error.
 
 - Call `context.analytics.track` once, after the action has succeeded, in one statement at the end of the handler. It never throws and never waits.
 - An event's properties hold ids, counts and enums only. Never an email, a name, a hostname, a slug or a destination. A new event goes in `events.ts` and in the samples in `client.test.ts`.
