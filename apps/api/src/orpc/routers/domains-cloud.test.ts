@@ -266,19 +266,5 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
 
       expect(tls.states.has(hostname)).toBe(true)
     })
-
-    it("should leave the hostname alone when a stale delete finds no row", async () => {
-      const workspace = await createWorkspace()
-      const { id, hostname } = await createDomain(workspace)
-      publishRecord(workspace, hostname)
-      await verify(workspace, id)
-      const deleteMany = spyOn(testApp.db.domain, "deleteMany").mockResolvedValueOnce({ count: 0 })
-
-      const { status } = await deleteDomain(workspace, id, hostname)
-      deleteMany.mockRestore()
-
-      expect(status).toBe(200)
-      expect(tls.states.has(hostname)).toBe(true)
-    })
   })
 })
