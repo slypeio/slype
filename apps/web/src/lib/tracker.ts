@@ -42,9 +42,9 @@ export function scrubEvent(event: BeforeSendEvent): BeforeSendEvent | null {
     return null
   }
 
-  const referrer = event.referrer ? scrubUrl(event.referrer) : null
+  const referrer = event.referrer ? (scrubUrl(event.referrer) ?? "") : ""
 
-  return { ...event, url, ...(referrer ? { referrer } : { referrer: undefined }) }
+  return { ...event, url, referrer: referrer || undefined }
 }
 
 /** Adds the Highseat tracker's script tag, and only when the server names a site. */
