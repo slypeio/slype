@@ -11,10 +11,10 @@ import { parseHostname } from "../../lib/hostname"
 import { checkVerificationRecord, getVerificationRecord } from "../../services/domains/dns"
 import {
   addToSetup,
+  deleteDomainRow,
   type DomainServices,
   markVerified,
   refreshSetupState,
-  removeFromSetup,
 } from "../../services/domains/verification"
 import { authedProcedure, isUniqueConflict, requireRole, workspaceInput } from "../procedures"
 
@@ -211,8 +211,10 @@ const create = authedProcedure
     })
 
     domains.invalidateDomain(hostname)
-    await addToSetup(db, domains, domain)
-    await refreshSetupStateOrLog(db, domains, domain)
+    // A refused add is already on the row, so asking again at once would only count a second refusal.
+    if (await addToSetup(db, domains, domain)) {
+      await refreshSetupStateOrLog(db, domains, domain)
+    }
 
     return toDomainResponse(await getWorkspaceDomain(context, domain.id), workspace.id, domains)
   })
@@ -242,8 +244,9 @@ const verify = authedProcedure
       return { ...toDomainResponse(domain, context.workspace.id, context.domains), check }
     }
 
-    await markVerified(context.db, context.domains, domain)
-    await refreshSetupStateOrLog(context.db, context.domains, domain)
+    if (await markVerified(context.db, context.domains, domain)) {
+      await refreshSetupStateOrLog(context.db, context.domains, domain)
+    }
 
     const verified = await getWorkspaceDomain(context, input.domainId)
 
@@ -283,18 +286,11 @@ const remove = authedProcedure
       throw new ORPCError("BAD_REQUEST", { message: "Type the domain's hostname to delete it." })
     }
 
-    const { count } = await context.db.domain.deleteMany({
-      where: { id: input.domainId, workspaceId: context.workspace.id },
+    await deleteDomainRow(context.db, context.domains, {
+      id: input.domainId,
+      workspaceId: context.workspace.id,
+      hostname,
     })
-
-    // A stale request whose row another delete already took must not touch the hostname, which a
-    // new owner may hold by now.
-    if (count === 0) {
-      return
-    }
-
-    context.domains.invalidateDomain(hostname)
-    await removeFromSetup(context.db, context.domains, hostname)
   })
 
 export const domainsRouter = {

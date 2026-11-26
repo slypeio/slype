@@ -1,26 +1,38 @@
 import type { Prisma } from "@slype/database/client"
-import type { DomainServices } from "../services/domains/verification"
+import { type DomainServices, removeFromSetup } from "../services/domains/verification"
 
 interface SetupReconcilerOptions {
   db: Prisma.TransactionClient
   domains: DomainServices
+  maxLeftovers?: number
 }
 
+// A run that finds more leftovers than this is more likely reading the wrong database than
+// cleaning up after failed removals, which are rare.
+const MAX_LEFTOVERS = 10
+
 /**
- * Deletes every hostname the TLS server holds that no verified or shared domain claims, so a removal
- * that failed costs nothing for long. The server's list is read before the database: a domain is
- * marked verified before its hostname is added, so a hostname in the list always has its row by
- * then. A setup with no list of its own, such as Caddy, has nothing to reconcile. Returns how many
- * hostnames it deleted.
+ * Deletes the hostnames the TLS server holds that no verified or shared domain claims, so a removal
+ * that failed costs nothing for long. A setup with no list of its own, such as Caddy, has nothing to
+ * reconcile.
+ *
+ * It fails safe in three ways. An empty or wrong database would make every hostname a leftover, so a
+ * run that finds more than `maxLeftovers`, or more than half of the list, deletes nothing and warns.
+ * A hostname is deleted only when it was a leftover in the previous run too. Each delete goes
+ * through `removeFromSetup`, which reads the database again just before it, because a domain can be
+ * verified between the listing and the delete. A domain verified in the instant after that read
+ * loses its hostname, and the background check adds it again. Returns how many hostnames it deleted.
  */
-export function createSetupReconciler({ db, domains }: SetupReconcilerOptions) {
-  return async function reconcileSetup() {
-    const hostnames = await domains.setup.findHostnames()
+export function createSetupReconciler({
+  db,
+  domains,
+  maxLeftovers = MAX_LEFTOVERS,
+}: SetupReconcilerOptions) {
+  // Hostnames that were leftovers in the last run that looked sane. A restart forgets them, which
+  // only delays a delete by one run.
+  let previousLeftovers = new Set<string>()
 
-    if (!hostnames?.length) {
-      return 0
-    }
-
+  async function getLeftovers(hostnames: string[]) {
     // `hostname` is citext, so `in` matches in any case.
     const claimed = await db.domain.findMany({
       where: {
@@ -30,15 +42,41 @@ export function createSetupReconciler({ db, domains }: SetupReconcilerOptions) {
       select: { hostname: true },
     })
     const claimedHostnames = new Set(claimed.map(({ hostname }) => hostname.toLowerCase()))
-    const orphans = hostnames.filter(hostname => !claimedHostnames.has(hostname.toLowerCase()))
+
+    return hostnames
+      .map(hostname => hostname.toLowerCase())
+      .filter(hostname => !claimedHostnames.has(hostname))
+  }
+
+  return async function reconcileSetup() {
+    const hostnames = await domains.setup.findHostnames()
+
+    if (!hostnames?.length) {
+      return 0
+    }
+
+    const leftovers = await getLeftovers(hostnames)
+
+    if (
+      leftovers.length > maxLeftovers ||
+      (leftovers.length > 1 && leftovers.length * 2 > hostnames.length)
+    ) {
+      console.warn(
+        `Skipped the hostname cleanup: ${leftovers.length} of ${hostnames.length} hostnames have no verified domain, which looks like the wrong database`,
+      )
+
+      return 0
+    }
+
+    const confirmed = leftovers.filter(hostname => previousLeftovers.has(hostname))
     let deleted = 0
 
-    for (const hostname of orphans) {
-      try {
-        await domains.setup.removeDomain(hostname)
+    previousLeftovers = new Set(leftovers)
+
+    for (const hostname of confirmed) {
+      if (await removeFromSetup(db, domains, hostname)) {
         deleted += 1
-      } catch (error) {
-        console.error(`Could not delete the leftover hostname ${hostname}`, error)
+        previousLeftovers.delete(hostname)
       }
     }
 

@@ -2,11 +2,15 @@ import type { DomainSetup, DomainSetupState } from "@slype/redirect"
 
 /**
  * A TLS server held in memory that reports a state for each hostname, the way Cloudflare for SaaS
- * does. A hostname it was given starts pending. Set `failure` to make every call throw.
+ * does. A hostname it was given starts pending. Set `failure` to make every call throw, or
+ * `addFailure` to refuse only new hostnames, the way Cloudflare refuses a prohibited one.
  */
 export function createFakeDomainSetup() {
   const states = new Map<string, DomainSetupState>()
-  const state = { failure: undefined as string | undefined }
+  const state = {
+    failure: undefined as string | undefined,
+    addFailure: undefined as string | undefined,
+  }
 
   function failIfBroken() {
     if (state.failure) {
@@ -17,6 +21,11 @@ export function createFakeDomainSetup() {
   const setup: DomainSetup = {
     async addDomain(hostname) {
       failIfBroken()
+
+      if (state.addFailure) {
+        throw new Error(state.addFailure)
+      }
+
       states.set(hostname, {
         status: "pending",
         detail: "Hostname pending, certificate initializing.",

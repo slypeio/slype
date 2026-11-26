@@ -52,7 +52,7 @@ The zone needs this setup once, from its [getting started guide](https://develop
 4. Add the Worker route `*/*` for the `apps/edge` Worker, so custom hostname traffic reaches it. A more specific route on the zone takes precedence over `*/*` for the hostnames it matches.
 5. Create an API token with the zone's **SSL and Certificates: Edit** permission, limited to this zone, for `CLOUDFLARE_SAAS_API_TOKEN`. The zone's ID goes in `CLOUDFLARE_SAAS_ZONE_ID`.
 
-Slype treats the zone's custom hostnames as its own. An hourly job deletes any custom hostname that no verified domain claims, which cleans up after a removal Cloudflare refused, so keep other custom hostnames off this zone.
+Slype treats the zone's custom hostnames as its own. An hourly job deletes any custom hostname that no verified domain claims, which cleans up after a removal Cloudflare refused, so keep other custom hostnames off this zone. The job deletes a hostname only after two runs in a row found it unclaimed. A run that finds more than 10 such hostnames, or more than half of the zone, deletes nothing and logs a warning, so a server pointed at an empty or wrong database cannot wipe the zone.
 
 Cloudflare validates each hostname and its certificate over HTTP once the CNAME is live. The Worker must pass `/.well-known/acme-challenge/*` and `/.well-known/pki-validation/*` through unchanged, or certificates never issue.
 

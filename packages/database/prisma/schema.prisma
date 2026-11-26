@@ -145,6 +145,7 @@ model Domain {
   failedChecks       Int                      @default(0) // Consecutive checks that found the record missing.
   setupStatus        DomainVerificationStatus? // What the TLS server reports, such as Cloudflare. Null when it reports nothing, as with Caddy.
   setupDetail        String? // The TLS server's reason the hostname is still pending.
+  setupFailures      Int                      @default(0) // Consecutive attempts the TLS server refused to add the hostname.
   rootUrl            String?
   notFoundUrl        String?
   shared             Boolean                  @default(false)

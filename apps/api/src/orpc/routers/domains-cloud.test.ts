@@ -4,7 +4,11 @@ import { createDomainChecker } from "../../jobs/domain-checker"
 import { createSetupReconciler } from "../../jobs/setup-reconciler"
 import { getVerificationRecord } from "../../services/domains/dns"
 import { createFakeDomainSetup } from "../../services/domains/test-domain-setup"
-import { removeFromSetup, SETUP_RETRY_DETAIL } from "../../services/domains/verification"
+import {
+  deleteDomainRow,
+  getSetupFailureDetail,
+  removeFromSetup,
+} from "../../services/domains/verification"
 import { createTestApp } from "../../test-app"
 
 interface Workspace {
@@ -65,10 +69,14 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
     return createDomainChecker({ db, domains })()
   }
 
-  function reconcile() {
+  /** Runs the cleanup twice, because it deletes only what two runs in a row found. */
+  async function reconcileTwice() {
     const { db, domains } = testApp
+    const reconcile = createSetupReconciler({ db, domains })
 
-    return createSetupReconciler({ db, domains })()
+    await reconcile()
+
+    return reconcile()
   }
 
   function verify(workspace: Workspace, domainId: string) {
@@ -88,6 +96,7 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
     testApp.dns.records.clear()
     tls.states.clear()
     tls.state.failure = undefined
+    tls.state.addFailure = undefined
   })
 
   afterAll(async () => {
@@ -184,7 +193,10 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
       expect(body).toMatchObject({
         verificationStatus: "verified",
         check: "found",
-        routing: { status: "pending", detail: SETUP_RETRY_DETAIL },
+        routing: {
+          status: "pending",
+          detail: getSetupFailureDetail(1, "Cloudflare answered 429."),
+        },
       })
       expect(tls.states.has(hostname)).toBe(true)
       expect(after).toMatchObject({
@@ -207,7 +219,7 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
       expect(status).toBe(200)
       expect(body).toMatchObject({
         verificationStatus: "verified",
-        routing: { status: "pending", detail: SETUP_RETRY_DETAIL },
+        routing: { status: "pending", detail: getSetupFailureDetail(1, "Cloudflare timed out.") },
       })
     })
 
@@ -223,7 +235,7 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
       const { status } = await deleteDomain(workspace, id, hostname)
       const isLeftOver = tls.states.has(hostname)
       tls.state.failure = undefined
-      const deleted = await reconcile()
+      const deleted = await reconcileTwice()
       error.mockRestore()
       warn.mockRestore()
 
@@ -255,6 +267,59 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
   })
 
   describe("edge cases", () => {
+    it("should count refusals and stop promising a retry after a few", async () => {
+      const error = spyOn(console, "error").mockImplementation(() => {})
+      const workspace = await createWorkspace()
+      const { id, hostname } = await createDomain(workspace)
+      publishRecord(workspace, hostname)
+      tls.state.addFailure = "Cloudflare answered 1414: Hostname is prohibited"
+
+      await verify(workspace, id)
+      await checkDomains()
+      await checkDomains()
+      const { body: refused } = await testApp.call(
+        "domains/get",
+        { workspaceId: workspace.id, domainId: id },
+        workspace.cookie,
+      )
+      tls.state.addFailure = undefined
+      await checkDomains()
+      const row = await testApp.db.domain.findUniqueOrThrow({ where: { id } })
+      error.mockRestore()
+
+      expect(refused).toMatchObject({
+        routing: {
+          status: "pending",
+          detail:
+            "Setup failed 3 times in a row: Cloudflare answered 1414: Hostname is prohibited. Check the CNAME record, then check the status again.",
+        },
+      })
+      expect(row).toMatchObject({ setupFailures: 0, setupStatus: "pending" })
+      expect(row.setupDetail).toBe("Hostname pending, certificate initializing.")
+    })
+
+    it("should leave the hostname alone when a delete finds its row already gone", async () => {
+      const workspace = await createWorkspace()
+      const { id, hostname } = await createDomain(workspace)
+      publishRecord(workspace, hostname)
+      await verify(workspace, id)
+      // Another request deleted the row first, and the hostname was handed out again since.
+      await testApp.db.domain.delete({ where: { id } })
+      const removeDomain = spyOn(tls.setup, "removeDomain")
+
+      const isDeleted = await deleteDomainRow(testApp.db, testApp.domains, {
+        id,
+        workspaceId: workspace.id,
+        hostname,
+      })
+      const calls = removeDomain.mock.calls.length
+      removeDomain.mockRestore()
+
+      expect(isDeleted).toBe(false)
+      expect(calls).toBe(0)
+      expect(tls.states.has(hostname)).toBe(true)
+    })
+
     it("should keep a hostname another workspace verified before the removal ran", async () => {
       const other = await createWorkspace()
       const { id, hostname } = await createDomain(other)

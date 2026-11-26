@@ -76,13 +76,18 @@ export function createDomainChecker({
     }
 
     if (check === "found") {
-      if (verificationStatus === "pending") {
-        await markVerified(db, domains, domain)
-      } else {
+      if (verificationStatus === "verified") {
         await recordResult(domain, 0)
+
+        return refreshSetupState(db, domains, domain)
       }
 
-      return refreshSetupState(db, domains, domain)
+      // A refused add is already on the row, so asking again in the same run would count it twice.
+      if (await markVerified(db, domains, domain)) {
+        await refreshSetupState(db, domains, domain)
+      }
+
+      return
     }
 
     if (verificationStatus === "pending") {
