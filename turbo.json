@@ -11,6 +11,7 @@
     "COUNTRY_DATABASE_PATH",
     "DASHBOARD_PATH",
     "DATABASE_URL",
+    "SIGN_UP",
     "TRUSTED_PROXIES"
   ],
   "tasks": {

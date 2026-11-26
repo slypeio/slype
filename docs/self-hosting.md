@@ -80,6 +80,7 @@ This prints `{"status":"ok"}`. The same hostname serves the dashboard: open `BET
 | `BETTER_AUTH_URL`    | Yes      | The address of the dashboard and API. Every other hostname goes to the redirect handler.     |
 | `DASHBOARD_PATH`     | No       | The built dashboard's folder. The image sets it to its own copy.                             |
 | `TRUSTED_PROXIES`    | Behind a proxy | Comma-separated IPs or CIDR ranges of your reverse proxies. See the next section.      |
+| `SIGN_UP`            | No       | `open` (the default) lets anyone create an account. `invite` needs an invite link, except for the first user. |
 | `RUN_MIGRATIONS`     | No       | Set it to `false` to skip migrations on boot.                                                |
 | `COUNTRY_DATABASE_PATH` | No | The country database file. The image sets it to its own copy. |
 | `API_PORT`           | No       | The port inside the container. The default is 6771.                                          |
