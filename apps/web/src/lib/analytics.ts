@@ -7,10 +7,10 @@ import { loadTracker } from "~/lib/tracker"
 
 /**
  * The server decides whether the dashboard is tracked, because every install runs the same image.
- * The answer cannot change while the page is open.
+ * Its site id cannot change while the page is open, so this observer never refetches.
  */
-const configQuery = queryOptions({
-  ...orpc.config.get.queryOptions(),
+const instanceQuery = queryOptions({
+  ...orpc.instance.get.queryOptions(),
   staleTime: Number.POSITIVE_INFINITY,
 })
 
@@ -20,7 +20,7 @@ const configQuery = queryOptions({
  * and nothing is sent. Signing out reloads the page, and the empty session then clears the user id.
  */
 export function useAnalytics() {
-  const site = useQuery(configQuery).data?.highseatSite
+  const site = useQuery(instanceQuery).data?.highseatSite
   const { data: session, isPending } = useQuery({ ...sessionQuery, enabled: !!site })
   const userId = session?.user.id
 
@@ -40,7 +40,7 @@ export function useAnalytics() {
  * see a 404 status itself.
  */
 export function useTrackNotFound() {
-  const site = useQuery(configQuery).data?.highseatSite
+  const site = useQuery(instanceQuery).data?.highseatSite
 
   useEffect(() => {
     if (site) {

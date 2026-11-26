@@ -56,9 +56,9 @@ describe("unknown routes", () => {
   })
 })
 
-describe("POST /api/rpc/config/get", () => {
-  async function readConfig(highseatSite: string | null) {
-    const configApp = createApp({
+describe("POST /api/rpc/instance/get", () => {
+  async function readInstance(highseatSite: string | null) {
+    const instanceApp = createApp({
       db,
       auth,
       linkLookup: createPostgresLinkLookup(db),
@@ -72,7 +72,7 @@ describe("POST /api/rpc/config/get", () => {
       analytics: createTestAnalytics(highseatSite).analytics,
       favicons: createFaviconService(),
     })
-    const response = await configApp.request("/api/rpc/config/get", {
+    const response = await instanceApp.request("/api/rpc/instance/get", {
       method: "POST",
       headers: { "content-type": "application/json", "x-csrf-token": "orpc" },
       body: JSON.stringify({ json: null, meta: [] }),
@@ -82,12 +82,15 @@ describe("POST /api/rpc/config/get", () => {
   }
 
   it("names no Highseat site while tracking is off, so the dashboard loads no tracker", async () => {
-    expect(await readConfig(null)).toEqual({ status: 200, body: { json: { highseatSite: null } } })
+    const { status, body } = await readInstance(null)
+
+    expect(status).toBe(200)
+    expect(body.json).toMatchObject({ highseatSite: null })
   })
 
   it("names the site to a signed-out visitor while tracking is on", async () => {
-    const { body } = await readConfig("site_slype_test")
+    const { body } = await readInstance("site_slype_test")
 
-    expect(body.json).toEqual({ highseatSite: "site_slype_test" })
+    expect(body.json).toMatchObject({ highseatSite: "site_slype_test" })
   })
 })
