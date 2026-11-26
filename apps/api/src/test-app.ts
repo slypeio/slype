@@ -4,6 +4,7 @@ import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
 import { createFetch } from "./lib/client-ip"
+import type { SignUpMode } from "./lib/sign-up"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import type { DomainServices } from "./services/domains/verification"
 import { createFaviconService } from "./services/favicons"
@@ -15,6 +16,7 @@ const PASSWORD = "correct-horse-battery"
 export const TEST_AUTH_SECRET = "test-secret-that-is-long-enough-to-pass"
 
 interface TestAppOptions {
+  signUpMode?: SignUpMode
   trustedProxies?: string[]
   rateLimitEnabled?: boolean
 }
@@ -27,6 +29,7 @@ interface SignInFromOptions {
 
 interface SignUpOptions {
   password?: string
+  inviteToken?: string
   headers?: Record<string, string>
 }
 
@@ -67,6 +70,7 @@ function getCookie(response: Response) {
 
 /** The real app on its own database, driven over HTTP the way a browser drives it. */
 export async function createTestApp({
+  signUpMode,
   trustedProxies = [],
   rateLimitEnabled,
 }: TestAppOptions = {}) {
@@ -76,6 +80,7 @@ export async function createTestApp({
     db: database.db,
     secret: TEST_AUTH_SECRET,
     baseURL: BASE_URL,
+    signUpMode,
     trustedProxies,
     rateLimitEnabled,
   })
@@ -100,6 +105,7 @@ export async function createTestApp({
     linkLookup,
     domains,
     dubFetch: dub.fetch,
+    signUpMode,
     favicons,
   })
   const handleRedirect = createRedirectHandler({ linkLookup, clickStorage: { record() {} } })
@@ -113,10 +119,13 @@ export async function createTestApp({
     })
   }
 
-  async function signUp(email: string, { password = PASSWORD, headers }: SignUpOptions = {}) {
+  async function signUp(
+    email: string,
+    { password = PASSWORD, inviteToken, headers }: SignUpOptions = {},
+  ) {
     const response = await postAuth(
       "/sign-up/email",
-      { name: "Test User", email, password },
+      { name: "Test User", email, password, inviteToken },
       headers,
     )
 

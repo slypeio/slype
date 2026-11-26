@@ -1,12 +1,14 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
 import { AuthCard } from "@underpin/ui/auth-card"
+import { Callout, CalloutText } from "@underpin/ui/callout"
 import { Form } from "@underpin/ui/form"
 import { TextLink } from "@underpin/ui/text-link"
 import { submit, useAppForm } from "~/components/form"
+import { orpc } from "~/lib/api"
 import { authClient } from "~/lib/auth"
 import { authSearchSchema, signUpSchema } from "~/lib/auth-schemas"
-import { getSafeRedirect } from "~/lib/safe-redirect"
+import { findInviteToken, getSafeRedirect } from "~/lib/safe-redirect"
 
 export const Route = createFileRoute("/_public/sign-up")({
   validateSearch: authSearchSchema,
@@ -17,13 +19,18 @@ function SignUpPage() {
   const { redirect } = Route.useSearch()
   const queryClient = useQueryClient()
   const router = useRouter()
+  const instance = useQuery(orpc.instance.get.queryOptions())
+  // An invite page sends a signed-out visitor here through sign-in, with itself as the redirect.
+  const inviteToken = findInviteToken(redirect)
 
   const form = useAppForm({
     defaultValues: { name: "", email: "", password: "" },
     validators: { onDynamic: signUpSchema },
     onSubmit: ({ value, formApi }) => {
       return submit(formApi, async () => {
-        const { error } = await authClient.signUp.email(signUpSchema.parse(value))
+        // `better-auth` passes unknown fields through, and the server's sign-up hook reads this one.
+        const body = { ...signUpSchema.parse(value), inviteToken }
+        const { error } = await authClient.signUp.email(body)
 
         if (error) {
           throw new Error(error.message ?? "Couldn't create your account.")
@@ -35,16 +42,28 @@ function SignUpPage() {
     },
   })
 
+  const footer = (
+    <>
+      Already have an account?{" "}
+      <TextLink render={<Link to="/sign-in" search={{ redirect }} />}>Sign in</TextLink>
+    </>
+  )
+
+  // The server refuses the sign-up anyway. This only saves filling in a form that would fail.
+  if (instance.data?.inviteRequired && !inviteToken) {
+    return (
+      <AuthCard title="Sign-up is by invite only" footer={footer}>
+        <Callout>
+          <CalloutText>
+            Ask a workspace admin for an invite link, then open it to create your account.
+          </CalloutText>
+        </Callout>
+      </AuthCard>
+    )
+  }
+
   return (
-    <AuthCard
-      title="Create your account"
-      footer={
-        <>
-          Already have an account?{" "}
-          <TextLink render={<Link to="/sign-in" search={{ redirect }} />}>Sign in</TextLink>
-        </>
-      }
-    >
+    <AuthCard title="Create your account" footer={footer}>
       <Form form={form} className="flex flex-col gap-4">
         <form.FormError />
 

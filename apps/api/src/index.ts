@@ -16,6 +16,7 @@ const auth = createAuth({
   db,
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
+  signUpMode: env.SIGN_UP,
   trustedProxies: env.TRUSTED_PROXIES,
 })
 const dashboardHostname = new URL(env.BETTER_AUTH_URL).hostname
@@ -27,7 +28,16 @@ const domains: DomainServices = {
 }
 const favicons = createFaviconService()
 const dashboard = env.DASHBOARD_PATH ? createDashboardFiles(env.DASHBOARD_PATH) : undefined
-const app = createApp({ db, auth, linkLookup, domains, dubFetch: fetch, favicons, dashboard })
+const app = createApp({
+  db,
+  auth,
+  linkLookup,
+  domains,
+  dubFetch: fetch,
+  signUpMode: env.SIGN_UP,
+  favicons,
+  dashboard,
+})
 const server = Bun.serve({
   port: env.API_PORT,
   fetch: createServerFetch({

@@ -12,6 +12,7 @@ import type { PostgresLinkLookup } from "@slype/redirect/postgres"
 import { z } from "zod"
 import { hashApiKey } from "../lib/api-keys"
 import { type Auth, findSession } from "../lib/auth"
+import type { SignUpMode } from "../lib/sign-up"
 import type { DomainServices } from "../services/domains/verification"
 import type { DubFetch } from "../services/importers/dub/client"
 
@@ -21,6 +22,7 @@ export interface Context {
   linkLookup: PostgresLinkLookup
   domains: DomainServices
   dubFetch: DubFetch
+  signUpMode?: SignUpMode // Defaults to `open`.
   keepRequestOpen(): void // Lifts the idle limit, for a slow call from an authorized caller.
   headers: Headers
   apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
@@ -57,7 +59,7 @@ export interface Access {
   domainLimit: string | null // Null allows every domain in the workspace.
 }
 
-const publicProcedure = os.$context<Context>()
+export const publicProcedure = os.$context<Context>()
 
 /** A procedure that answers 401 unless the caller has a valid session. */
 export const authedProcedure = publicProcedure.use(async ({ context, next }) => {

@@ -1,6 +1,7 @@
 import { apiKeysRouter } from "./routers/api-keys"
 import { domainsRouter } from "./routers/domains"
 import { importsRouter } from "./routers/imports"
+import { instanceRouter } from "./routers/instance"
 import { linksRouter } from "./routers/links"
 import { membersRouter } from "./routers/members"
 import { statsRouter } from "./routers/stats"
@@ -11,6 +12,7 @@ export const appRouter = {
   apiKeys: apiKeysRouter,
   domains: domainsRouter,
   imports: importsRouter,
+  instance: instanceRouter,
   links: linksRouter,
   members: membersRouter,
   stats: statsRouter,
