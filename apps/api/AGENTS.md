@@ -11,7 +11,7 @@ src/env.ts          The server's settings
 src/country-env.ts  The one setting `geo:update` reads
 src/test-app.ts     Builds the app with fakes for tests
 src/orpc/           The router (`index.ts`), the procedures and their middleware, and `routers/`
-src/lib/            Helpers: auth, API keys, invites, hostnames, client IPs, host routing, shutdown
+src/lib/            Helpers: auth, sign-up rules, API keys, invites, hostnames, client IPs, host routing, shutdown
 src/services/       Units with state or outside I/O: redirect wiring, country lookup, favicons,
                     the dashboard's static files,
                     domains (DNS, Caddy, verification, the TLS check) and the Dub importer
@@ -46,7 +46,7 @@ The image bundles the server into one file and keeps only the Prisma CLI in `nod
 
 `better-auth` serves `/api/auth/*` and oRPC serves `/api/rpc/*`. `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` are the app's own settings, and the server refuses to boot without them. An older `.env` needs `BETTER_AUTH_SECRET` copied from `.env.example`.
 
-`SIGN_UP=invite` makes sign-up invite-only. The rule lives in `src/lib/sign-up.ts` and runs in the `better-auth` hook on user creation, so it covers every sign-up route. It lets the first user through, and each invite creates one account. The dashboard reads `instance.get` to hide the sign-up link.
+`SIGN_UP=invite` makes sign-up invite-only. The rule lives in `src/lib/sign-up.ts` and runs in the `better-auth` hooks on user creation, so it covers every sign-up route. It lets the first user through, and each invite creates one account. The invite is marked used only after the user insert, because `better-auth` runs sign-up without a transaction, so a failed sign-up keeps its invite. The dashboard reads `instance.get` to hide the sign-up link.
 
 `better-auth` rate limits by `x-forwarded-for`, so `createFetch` in `src/lib/client-ip.ts` sets that header from the TCP peer. Behind a reverse proxy, set the optional `TRUSTED_PROXIES` to the proxy's address, or every client shares one limit and every click gets an empty country. The limiter runs only under `NODE_ENV=production`.
 
