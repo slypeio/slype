@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./orpc": "./src/orpc/index.ts"
+    "./orpc": "./src/orpc/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "dev": "bun --watch --env-file=../../.env src/index.ts",
@@ -12,7 +13,8 @@
     "geo:update": "bun --env-file=../../.env scripts/update-country-database.ts",
     "import:dub": "bun --env-file=../../.env scripts/import-dub.ts",
     "seed": "bun --env-file=../../.env scripts/seed.ts",
-    "test:docker": "bun --env-file=../../.env scripts/docker-image.e2e.ts"
+    "test:docker": "bun --env-file=../../.env scripts/docker-image.e2e.ts",
+    "kv:backfill": "bun --env-file=../../.env scripts/kv-backfill.ts"
   },
   "dependencies": {
     "@orpc/openapi": "^1.16.2",

@@ -8,6 +8,7 @@ import {
   slugSchema,
 } from "@slype/core/links"
 import { type LinkModel, LinkStatus, type Prisma } from "@slype/database/client"
+import { toKvLink } from "@slype/redirect/edge"
 import { dayKey, shiftDayKey } from "@underpin/utils"
 import { z } from "zod"
 import {
@@ -36,7 +37,10 @@ const linkInclude = {
 
 type LinkWithRelations = Prisma.LinkGetPayload<{ include: typeof linkInclude }>
 
-interface OutboxLink extends Pick<LinkModel, "id" | "destination" | "status" | "slug"> {
+interface OutboxLink extends Pick<
+  LinkModel,
+  "id" | "domainId" | "destination" | "status" | "slug"
+> {
   domain: { hostname: string }
 }
 
@@ -217,13 +221,11 @@ async function requireWorkspaceTags(
 
 /** The row that queues a link for KV. Keys are lowercase, as hostnames and slugs ignore case. */
 export function getUpsertOutboxData(link: OutboxLink) {
-  const { id, destination, status } = link
-
   return {
     action: "upsert",
     hostname: link.domain.hostname.toLowerCase(),
     slug: link.slug.toLowerCase(),
-    payload: { id, destination, status },
+    payload: { ...toKvLink(link) },
   } satisfies Prisma.OutboxCreateManyInput
 }
 

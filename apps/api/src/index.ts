@@ -2,9 +2,11 @@ import { db } from "@slype/database"
 import { createApp } from "./app"
 import { env } from "./env"
 import { createDomainChecker, startDomainChecks } from "./jobs/domain-checker"
+import { createKvSync, startKvSync } from "./jobs/kv-sync"
 import { createAuth } from "./lib/auth"
 import { createServerFetch } from "./lib/host-routing"
 import { createShutdown } from "./lib/shutdown"
+import { cloudflareKv } from "./services/cloudflare/config"
 import { createDashboardFiles } from "./services/dashboard"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import { createDnsResolver } from "./services/domains/dns"
@@ -27,7 +29,16 @@ const domains: DomainServices = {
 }
 const favicons = createFaviconService()
 const dashboard = env.DASHBOARD_PATH ? createDashboardFiles(env.DASHBOARD_PATH) : undefined
-const app = createApp({ db, auth, linkLookup, domains, dubFetch: fetch, favicons, dashboard })
+const app = createApp({
+  db,
+  auth,
+  linkLookup,
+  domains,
+  dubFetch: fetch,
+  favicons,
+  edgeSecret: env.EDGE_API_SECRET,
+  dashboard,
+})
 const server = Bun.serve({
   port: env.API_PORT,
   fetch: createServerFetch({
@@ -42,9 +53,12 @@ console.log(`API listening on ${server.url}`)
 
 startDomainChecks(createDomainChecker({ db, domains }))
 
+const kvSync = cloudflareKv && startKvSync(createKvSync({ db, kv: cloudflareKv }))
+
 const shutDown = createShutdown({ server, backgroundTasks, clickStorage })
 
 async function exitAfterShutdown() {
+  kvSync?.stop()
   await shutDown()
   process.exit(0)
 }
