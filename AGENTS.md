@@ -43,13 +43,14 @@ packages/tsconfig   Shared TypeScript config
 scripts             Repo scripts, such as the `lint:components` check
 ```
 
-`apps/edge` arrives with its issue, and the other workspaces exist. The dashboard talks to the API only through oRPC. It imports types from `api/orpc` and schemas from `@slype/core`, and never server code. Oxlint enforces both.
+The dashboard talks to the API only through oRPC. It imports types from `api/orpc` and schemas from `@slype/core`, and never server code. Oxlint enforces both.
 
 ## Agent docs by area
 
 Read the file for the area you work in.
 
 - [`apps/api/AGENTS.md`](apps/api/AGENTS.md): file layout, auth and workspaces, the REST API, clicks and stats, custom domains, favicons, the Dub importer and the Docker image
+- [`apps/edge/AGENTS.md`](apps/edge/AGENTS.md): the cloud Worker, its config and its Miniflare tests
 - [`apps/web/AGENTS.md`](apps/web/AGENTS.md): file layout, component rules, formatting, routes and queries, and the type check without the UI link
 - [`packages/core/AGENTS.md`](packages/core/AGENTS.md): what may live in the shared package
 - [`packages/database/AGENTS.md`](packages/database/AGENTS.md): migrations, `citext` and test databases

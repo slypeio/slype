@@ -84,6 +84,11 @@ export default defineConfig({
       rules: { "node/no-process-env": "off" },
     },
     {
+      // Cloudflare runs the Worker's default export.
+      files: ["apps/edge/src/index.ts"],
+      rules: { "import/no-default-export": "off" },
+    },
+    {
       // Only the dashboard has the `~/*` alias, so the packages use relative imports.
       files: ["packages/**"],
       rules: { "no-restricted-imports": "off" },
@@ -94,7 +99,8 @@ export default defineConfig({
     },
     {
       // The API uses relative imports too, so the dashboard can type check the router it imports.
-      files: ["apps/api/**"],
+      // The Worker has no alias either.
+      files: ["apps/api/**", "apps/edge/**"],
       rules: { "no-restricted-imports": ["error", { paths: [UTILS_FORMATTERS] }] },
     },
   ],
