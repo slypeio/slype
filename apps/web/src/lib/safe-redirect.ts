@@ -28,3 +28,8 @@ export function getSafeRedirect(redirect: string | undefined) {
 export function getSignInUrl(path: string) {
   return path === HOME ? "/sign-in" : `/sign-in?redirect=${encodeURIComponent(path)}`
 }
+
+/** The invite token in a `redirect` to an invite page, so sign-up can send it to the server. */
+export function findInviteToken(redirect: string | undefined) {
+  return getSafeRedirect(redirect).match(/^\/invite\/([\w.-]+)$/)?.[1]
+}

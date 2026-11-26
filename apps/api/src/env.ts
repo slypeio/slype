@@ -1,6 +1,7 @@
 import { createEnv } from "@t3-oss/env-core"
 import { z } from "zod"
 import { countryEnv } from "./country-env"
+import { SIGN_UP_MODES } from "./lib/sign-up"
 
 // A comma-separated list. Unset or empty means no entries.
 const list = z
@@ -39,6 +40,8 @@ export const env = createEnv({
     TRUSTED_PROXIES: list,
     // The built dashboard's folder. The image sets it. In development Vite serves the dashboard.
     DASHBOARD_PATH: z.string().optional(),
+    // Who may create an account. `invite` needs an invite link, except for the instance's first user.
+    SIGN_UP: z.enum(SIGN_UP_MODES).default("open"),
     // Dub API keys, one per Dub workspace, for `bun run import:dub`.
     DUB_API_KEYS: list,
   },

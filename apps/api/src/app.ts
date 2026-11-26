@@ -40,6 +40,7 @@ export function createApp({
   linkLookup,
   domains,
   dubFetch,
+  signUpMode,
   favicons,
   dashboard,
 }: AppServices) {
@@ -64,6 +65,7 @@ export function createApp({
       linkLookup,
       domains,
       dubFetch,
+      signUpMode,
       keepRequestOpen: () => server?.timeout?.(request, 0),
       headers,
     } satisfies Context

@@ -1,16 +1,27 @@
 import type { PrismaClient } from "@slype/database/client"
 import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
+import { APIError } from "better-auth/api"
+import { InviteError } from "./invites"
+import { assertSignUpAllowed, SignUpError, type SignUpMode } from "./sign-up"
 
 interface AuthOptions {
   db: PrismaClient
   secret: string
   baseURL: string
+  signUpMode?: SignUpMode // Defaults to `open`.
   trustedProxies?: string[]
   rateLimitEnabled?: boolean // Defaults to on only under `NODE_ENV=production`.
 }
 
-export function createAuth({ db, secret, baseURL, trustedProxies, rateLimitEnabled }: AuthOptions) {
+export function createAuth({
+  db,
+  secret,
+  baseURL,
+  signUpMode = "open",
+  trustedProxies,
+  rateLimitEnabled,
+}: AuthOptions) {
   return betterAuth({
     baseURL,
     secret,
@@ -31,6 +42,27 @@ export function createAuth({ db, secret, baseURL, trustedProxies, rateLimitEnabl
       ipAddress: { trustedProxies },
     },
     databaseHooks: {
+      user: {
+        create: {
+          // Runs for every new account, so no sign-up route can skip the invite rule.
+          before: async (_user, context) => {
+            try {
+              await assertSignUpAllowed({
+                db,
+                mode: signUpMode,
+                secret,
+                inviteToken: context?.body?.inviteToken,
+              })
+            } catch (error) {
+              if (error instanceof SignUpError || error instanceof InviteError) {
+                throw new APIError("FORBIDDEN", { message: error.message })
+              }
+
+              throw error
+            }
+          },
+        },
+      },
       session: {
         create: {
           // `better-auth` records the client IP on every session, and raw IPs are never stored.
