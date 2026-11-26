@@ -148,6 +148,10 @@ An invite never matches on email. Sign-up verifies no address, so anyone could r
 
 The dashboard shows each destination's and referrer's icon. The server fetches the site's own `/favicon.ico` and serves it to signed-in users from `/api/favicon`, so a destination's hostname never reaches a third party. Every hop is checked against private addresses and pinned to the checked address. A site with no icon shows its first letter.
 
+### Product analytics
+
+Slype Cloud tracks dashboard use with Highseat: page views from the tracker, and typed events from the API for signups and the main actions. Self-hosted installs send nothing unless they set their own `HIGHSEAT_SITE` and `HIGHSEAT_SECRET`. The dashboard reads the site id from the API at runtime, because every install runs the same image. Events carry ids and counts, never personal data, and the redirect path never tracks.
+
 ## Failure handling
 
 | Failure | Behavior |

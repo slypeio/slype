@@ -8,6 +8,7 @@ import {
 } from "@slype/database/client"
 import { z } from "zod"
 import { parseHostname } from "../../lib/hostname"
+import type { Analytics } from "../../services/analytics/client"
 import { checkVerificationRecord, getVerificationRecord } from "../../services/domains/dns"
 import {
   addToSetup,
@@ -35,6 +36,28 @@ const hostnameSchema = z.string().transform((value, context) => {
 })
 
 export const urlSchema = domainUrlSchema.nullable().optional()
+
+interface DomainActor {
+  analytics: Analytics
+  user: { id: string }
+  workspace: { id: string }
+}
+
+function trackDomainAdded({ analytics, user, workspace }: DomainActor, domainId: string) {
+  analytics.track({
+    event: "domain_added",
+    userId: user.id,
+    properties: { workspaceId: workspace.id, domainId },
+  })
+}
+
+function trackDomainVerified({ analytics, user, workspace }: DomainActor, domainId: string) {
+  analytics.track({
+    event: "domain_verified",
+    userId: user.id,
+    properties: { workspaceId: workspace.id, domainId, by: "user" },
+  })
+}
 
 const domainInput = workspaceInput.extend({ domainId: z.uuid() })
 
@@ -164,6 +187,7 @@ const create = authedProcedure
         const domain = await db.domain.create({ data })
 
         domains.invalidateDomain(hostname)
+        trackDomainAdded(context, domain.id)
 
         return toDomainResponse(domain, workspace.id, domains)
       } catch (error) {
@@ -216,6 +240,10 @@ const create = authedProcedure
       await refreshSetupStateOrLog(db, domains, domain)
     }
 
+    // Proof of ownership took over an unproven claim, so the domain is verified as it is added.
+    trackDomainAdded(context, domain.id)
+    trackDomainVerified(context, domain.id)
+
     return toDomainResponse(await getWorkspaceDomain(context, domain.id), workspace.id, domains)
   })
 
@@ -244,7 +272,14 @@ const verify = authedProcedure
       return { ...toDomainResponse(domain, context.workspace.id, context.domains), check }
     }
 
-    if (await markVerified(context.db, context.domains, domain)) {
+    const result = await markVerified(context.db, context.domains, domain)
+
+    if (result.verified) {
+      trackDomainVerified(context, domain.id)
+    }
+
+    // A refused add is already on the row, so asking again at once would only count a second refusal.
+    if (result.addedToSetup) {
       await refreshSetupStateOrLog(context.db, context.domains, domain)
     }
 

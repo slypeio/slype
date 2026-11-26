@@ -85,8 +85,16 @@ This prints `{"status":"ok"}`. The same hostname serves the dashboard: open `BET
 | `COUNTRY_DATABASE_PATH` | No | The country database file. The image sets it to its own copy. |
 | `API_PORT`           | No       | The port inside the container. The default is 6771.                                          |
 | `CLOUDFLARE_SAAS_*`  | No       | Cloud instance only. Leave them unset to keep Caddy. See [custom domains](custom-domains.md). |
+| `HIGHSEAT_SITE`      | No       | A Highseat site id, for analytics of the dashboard. Off unless it and `HIGHSEAT_SECRET` are set. |
+| `HIGHSEAT_SECRET`    | No       | The site secret for `HIGHSEAT_SITE`, from the site's Installation settings in Highseat.      |
 
 The image sets `NODE_ENV=production`. Keep that value, because sign-in rate limiting runs only under it.
+
+## Analytics
+
+Slype sends nothing to anyone by default. Slype Cloud uses [Highseat](https://highseat.com) to count dashboard page views and actions such as signups and new links. A self-hosted install does the same only when you set both `HIGHSEAT_SITE` and `HIGHSEAT_SECRET` to a Highseat site of your own.
+
+With both set, the dashboard loads Highseat's tracker, which it reads from the server at runtime, so the image holds no site id. The server sends its events with the site secret. Events carry a user id and workspace, domain and link ids, never an email, a name, a hostname or a destination. Short-link visitors are never tracked, and a redirect does no analytics work.
 
 ## Behind a reverse proxy
 

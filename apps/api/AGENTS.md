@@ -14,7 +14,7 @@ src/test-app.ts     Builds the app with fakes for tests
 src/orpc/           The router (`index.ts`), the procedures and their middleware, and `routers/`
 src/lib/            Helpers: auth, sign-up rules, API keys, invites, hostnames, client IPs, host routing, shutdown
 src/services/       Units with state or outside I/O: redirect wiring, country lookup, favicons,
-                    the dashboard's static files,
+                    the dashboard's static files, Highseat analytics,
                     domains (DNS, Caddy, verification, the TLS check), the Dub importer
                     and `cloudflare/`, the KV client
 src/jobs/           Background work: the domain checker and the KV sync
@@ -38,6 +38,17 @@ The cloud version serves short links from a Cloudflare Worker in `apps/edge`, wh
 - `CLOUDFLARE_KV_ACCOUNT_ID`, `CLOUDFLARE_KV_API_TOKEN` and `CLOUDFLARE_KV_NAMESPACE_ID` turn on the KV sync in `src/jobs/kv-sync.ts`, and make `src/services/cloudflare/kv-domain-sync.ts` queue every domain change for it. `src/jobs/outbox-purge.ts` deletes old `Outbox` rows on every install. All three or none: a partial set logs a warning and leaves KV alone. `src/services/cloudflare/kv.ts` is the only code that calls Cloudflare's KV API, and its errors never quote the token. When Cloudflare refuses some keys, only their `Outbox` rows count a failed attempt.
 
 The sync copies `Outbox` rows to KV every 2 seconds, and parks a row after 5 failures so later rows keep flowing. A reconcile at boot, every hour and whenever a row is parked makes KV match Postgres, writing only keys whose value hash in KV metadata changed. Every install deletes `Outbox` rows older than a week, so a self-hosted install, which never processes them, stays small. `/api/edge/clicks` keeps each valid click in a batch and answers 400 only to a body that is not a batch, because the Worker drops a batch on a 400 or 413 and retries every other answer. A link write adds its row in the link's transaction, so a new link write must do the same, as `getUpsertOutboxData` in `src/orpc/routers/links.ts` does. A domain write needs nothing extra: with the sync on, `invalidateDomain` also adds a domain row, which the sync resolves from the current `Domain`. A change that deletes links without deleting their domain, such as deleting a workspace with links on a shared domain, adds a `delete` row for each link.
+
+## Analytics
+
+`src/services/analytics/` sends product analytics to Highseat. `events.ts` lists every custom event and its properties, and `client.ts` holds the server client, which `context.analytics` exposes. Tracking is off unless `HIGHSEAT_SITE` and `HIGHSEAT_SECRET` are both set under `NODE_ENV=production`, so self-hosters send nothing by default. With tracking off, Highseat's dry run logs each event at debug, and `instance/get` gives the dashboard a null `highseatSite`, so it loads no tracker. A bad secret turns tracking off with a warning, never a boot error: `createTracker()` from `highseat` 0.12 reports it to `onError` instead of throwing.
+
+- Call `context.analytics.track` once, after the action has succeeded, in one statement at the end of the handler. It never throws and never waits.
+- An event's properties hold ids, counts and enums only. Never an email, a name, a hostname, a slug or a destination. A new event goes in `events.ts` and in the samples in `client.test.ts`.
+- Pass `userId` for a user's own action. An event without one goes to the workspace owner, as the background domain check does.
+- The server sends no IP or user agent. The dashboard's `identify` links the user's page views to these events.
+- The redirect path never tracks. Short-link visitors stay out of Highseat.
+- Route tests use `createTestAnalytics` from `test-analytics.ts`, which `createTestApp` exposes as `tracked` and which records events before the owner lookup. `client.test.ts` passes `createTestTracker()` from `highseat/testing` as the client's `tracker`, so no test fakes `fetch` or reads Highseat's request format.
 
 ## Hosts and the redirect cache
 

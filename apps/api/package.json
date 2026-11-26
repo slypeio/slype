@@ -26,6 +26,7 @@
     "@underpin/favicon": "^0.1.0",
     "@underpin/utils": "^3.5.0",
     "better-auth": "^1.7.18",
+    "highseat": "^0.12.0",
     "hono": "^4.13.13",
     "maxmind": "^5.0.7",
     "zod": "^4.6.7"

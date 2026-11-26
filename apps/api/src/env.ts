@@ -59,6 +59,10 @@ export const env = createEnv({
     CLOUDFLARE_KV_ACCOUNT_ID: z.string().optional(),
     CLOUDFLARE_KV_API_TOKEN: z.string().optional(),
     CLOUDFLARE_KV_NAMESPACE_ID: z.string().optional(),
+    // The Highseat site id and its site secret, for product analytics in the dashboard. Tracking is
+    // off unless both are set and `NODE_ENV` is `production`.
+    HIGHSEAT_SITE: z.string().optional(),
+    HIGHSEAT_SECRET: z.string().optional(),
   },
   runtimeEnv: process.env,
   // Compose passes an unset variable as an empty string, which counts as unset.
