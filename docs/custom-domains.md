@@ -1,6 +1,6 @@
 # Custom domains
 
-A custom domain needs two DNS records and a TLS server. Slype works with Caddy, which gets a certificate for each verified domain on its first request. Cloudflare is not involved.
+A custom domain needs two DNS records and a TLS server. Slype works with Caddy, which gets a certificate for each verified domain on its first request. Cloudflare is not involved. The cloud instance uses Cloudflare for SaaS instead, as the last section describes.
 
 ## Set up Caddy
 
@@ -39,3 +39,19 @@ A domain that was verified once cannot be taken over, even after it loses its DN
 ## Delete a domain
 
 Deleting a domain deletes its links, its clicks and the API keys limited to it. The API needs the hostname as a confirmation, and `domains.get` returns the link count so a dashboard can show what will go.
+
+## The cloud instance: Cloudflare for SaaS
+
+Self-hosted installs skip this section. With `CLOUDFLARE_SAAS_API_TOKEN`, `CLOUDFLARE_SAAS_ZONE_ID` and `CLOUDFLARE_SAAS_CNAME_TARGET` set, Slype adds each verified domain to a Cloudflare zone as a custom hostname, and removes it when the domain returns to `pending` or is deleted. The dashboard then shows a CNAME record to the target in place of the A or AAAA advice, with the status Cloudflare reports. A domain shows `Active` once Cloudflare reports both the hostname and its certificate as active. Without all three variables, Slype uses Caddy.
+
+The zone needs this setup once, from its [getting started guide](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/start/getting-started/) and [Workers as your fallback origin](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/start/advanced-settings/worker-as-origin/):
+
+1. Enable Cloudflare for SaaS on the zone.
+2. Create a proxied record with no origin, such as `fallback.slype.link AAAA 100::`, and set it as the fallback origin for custom hostnames.
+3. Create the CNAME target as a proxied CNAME to the fallback origin, such as `cname.slype.link CNAME fallback.slype.link`. This name goes in `CLOUDFLARE_SAAS_CNAME_TARGET`.
+4. Add the Worker route `*/*` for the `apps/edge` Worker, so custom hostname traffic reaches it. A more specific route on the zone takes precedence over `*/*` for the hostnames it matches.
+5. Create an API token with the zone's **SSL and Certificates: Edit** permission, limited to this zone, for `CLOUDFLARE_SAAS_API_TOKEN`. The zone's ID goes in `CLOUDFLARE_SAAS_ZONE_ID`.
+
+Cloudflare validates each hostname and its certificate over HTTP once the CNAME is live. The Worker must pass `/.well-known/acme-challenge/*` and `/.well-known/pki-validation/*` through unchanged, or certificates never issue.
+
+A hostname whose zone is in the same Cloudflare account as the SaaS zone does not route through the SaaS zone, because Cloudflare applies two zones in a row (O2O) only across [different accounts](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/saas-customers/how-it-works/#prerequisites). Give that zone its own Worker route to the `apps/edge` Worker, such as `go.example.com/*`, and keep its record proxied.
