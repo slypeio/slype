@@ -13,6 +13,7 @@ import { z } from "zod"
 import { hashApiKey } from "../lib/api-keys"
 import { type Auth, findSession } from "../lib/auth"
 import type { SignUpMode } from "../lib/sign-up"
+import type { Analytics } from "../services/analytics/client"
 import type { DomainServices } from "../services/domains/verification"
 import type { DubFetch } from "../services/importers/dub/client"
 
@@ -23,6 +24,7 @@ export interface Context {
   domains: DomainServices
   dubFetch: DubFetch
   signUpMode?: SignUpMode // Defaults to `open`.
+  analytics: Analytics
   keepRequestOpen(): void // Lifts the idle limit, for a slow call from an authorized caller.
   headers: Headers
   apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
@@ -105,6 +107,16 @@ async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promis
   }
 
   return { kind: "session", ...session }
+}
+
+/**
+ * Who an analytics event belongs to. A key's event goes to the member who created it, or to the
+ * workspace owner for an older key that names no creator.
+ */
+export function getCallerIdentity(caller: Caller) {
+  return caller.kind === "apiKey"
+    ? { userId: caller.apiKey.createdById, source: "api" as const }
+    : { userId: caller.user.id, source: "dashboard" as const }
 }
 
 /** A procedure that answers 401 unless the caller has a valid session or API key. */

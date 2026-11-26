@@ -13,7 +13,7 @@ src/test-app.ts     Builds the app with fakes for tests
 src/orpc/           The router (`index.ts`), the procedures and their middleware, and `routers/`
 src/lib/            Helpers: auth, sign-up rules, API keys, invites, hostnames, client IPs, host routing, shutdown
 src/services/       Units with state or outside I/O: redirect wiring, country lookup, favicons,
-                    the dashboard's static files,
+                    the dashboard's static files, Highseat analytics,
                     domains (DNS, Caddy, verification, the TLS check) and the Dub importer
 src/jobs/           Background work: the domain checker
 scripts/            `seed`, `geo:update`, `import:dub` and the Docker image test
@@ -27,6 +27,17 @@ A file goes in `services/` when it holds state, such as a cache, or reaches some
 ## Environment
 
 The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it every path outside `/api` answers 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The scripts read the root `.env` through `--env-file=../../.env`.
+
+## Analytics
+
+`src/services/analytics/` sends product analytics to Highseat. `events.ts` lists every custom event and its properties, and `client.ts` holds the server client, which `context.analytics` exposes. Tracking is off unless `HIGHSEAT_SITE` and `HIGHSEAT_SECRET` are both set under `NODE_ENV=production`, so self-hosters send nothing by default. With tracking off the client logs each event at debug, and `config/get` gives the dashboard a null site, so it loads no tracker. A bad secret turns tracking off with a warning, never a boot error.
+
+- Call `context.analytics.track` once, after the action has succeeded, in one statement at the end of the handler. It never throws and never waits.
+- An event's properties hold ids, counts and enums only. Never an email, a name, a hostname, a slug or a destination. A new event goes in `events.ts` and in the samples in `client.test.ts`.
+- Pass `userId` for a user's own action. An event without one goes to the workspace owner, as the background domain check does.
+- The server sends no IP or user agent. The dashboard's `identify` links the user's page views to these events.
+- The redirect path never tracks. Short-link visitors stay out of Highseat.
+- Tests use `createTestAnalytics` from `test-analytics.ts`, which `createTestApp` exposes as `tracked`.
 
 ## Hosts and the redirect cache
 

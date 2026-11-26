@@ -3,6 +3,7 @@ import { createClient } from "@slype/database/client"
 import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
+import { createTestAnalytics } from "./services/analytics/test-analytics"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import { createDnsResolver } from "./services/domains/dns"
 import { createFaviconService } from "./services/favicons"
@@ -25,6 +26,7 @@ const app = createApp({
     dashboardHostname: "localhost",
   },
   dubFetch: async () => new Response(null, { status: 500 }),
+  analytics: createTestAnalytics().analytics,
   favicons: createFaviconService(),
 })
 
@@ -51,5 +53,41 @@ describe("unknown routes", () => {
     })
 
     expect(response.status).toBe(404)
+  })
+})
+
+describe("POST /api/rpc/config/get", () => {
+  async function readConfig(highseatSite: string | null) {
+    const configApp = createApp({
+      db,
+      auth,
+      linkLookup: createPostgresLinkLookup(db),
+      domains: {
+        resolver: createDnsResolver(),
+        setup: caddyDomainSetup,
+        invalidateDomain() {},
+        dashboardHostname: "localhost",
+      },
+      dubFetch: async () => new Response(null, { status: 500 }),
+      analytics: createTestAnalytics(highseatSite).analytics,
+      favicons: createFaviconService(),
+    })
+    const response = await configApp.request("/api/rpc/config/get", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-csrf-token": "orpc" },
+      body: JSON.stringify({ json: null, meta: [] }),
+    })
+
+    return { status: response.status, body: (await response.json()) as { json: unknown } }
+  }
+
+  it("names no Highseat site while tracking is off, so the dashboard loads no tracker", async () => {
+    expect(await readConfig(null)).toEqual({ status: 200, body: { json: { highseatSite: null } } })
+  })
+
+  it("names the site to a signed-out visitor while tracking is on", async () => {
+    const { body } = await readConfig("site_slype_test")
+
+    expect(body.json).toEqual({ highseatSite: "site_slype_test" })
   })
 })

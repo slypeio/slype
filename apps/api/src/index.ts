@@ -7,6 +7,7 @@ import { createSetupReconciler } from "./jobs/setup-reconciler"
 import { createAuth } from "./lib/auth"
 import { createServerFetch } from "./lib/host-routing"
 import { createShutdown } from "./lib/shutdown"
+import { createAnalytics, findHighseatCredentials } from "./services/analytics/client"
 import { createDashboardFiles } from "./services/dashboard"
 import { createDnsResolver } from "./services/domains/dns"
 import { createDomainSetup } from "./services/domains/domain-setup"
@@ -14,14 +15,28 @@ import type { DomainServices } from "./services/domains/verification"
 import { createFaviconService } from "./services/favicons"
 import { backgroundTasks, clickStorage, handleRedirect, linkLookup } from "./services/redirect"
 
+const dashboardHostname = new URL(env.BETTER_AUTH_URL).hostname
+const analytics = createAnalytics({
+  credentials: findHighseatCredentials(env),
+  hostname: dashboardHostname,
+  findWorkspaceOwnerId: async workspaceId => {
+    const owner = await db.membership.findFirst({
+      where: { workspaceId, role: "owner" },
+      orderBy: { createdAt: "asc" },
+      select: { userId: true },
+    })
+
+    return owner?.userId
+  },
+})
 const auth = createAuth({
   db,
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   signUpMode: env.SIGN_UP,
   trustedProxies: env.TRUSTED_PROXIES,
+  analytics,
 })
-const dashboardHostname = new URL(env.BETTER_AUTH_URL).hostname
 const domains: DomainServices = {
   resolver: createDnsResolver(),
   setup: createDomainSetup({
@@ -41,6 +56,7 @@ const app = createApp({
   domains,
   dubFetch: fetch,
   signUpMode: env.SIGN_UP,
+  analytics,
   favicons,
   dashboard,
 })
@@ -56,10 +72,10 @@ const server = Bun.serve({
 
 console.log(`API listening on ${server.url}`)
 
-startDomainChecks(createDomainChecker({ db, domains }))
+startDomainChecks(createDomainChecker({ db, domains, analytics }))
 startDomainChecks(createSetupReconciler({ db, domains }), HOUR_MS)
 
-const shutDown = createShutdown({ server, backgroundTasks, clickStorage })
+const shutDown = createShutdown({ server, backgroundTasks, clickStorage, analytics })
 
 async function exitAfterShutdown() {
   await shutDown()
