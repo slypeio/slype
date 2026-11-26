@@ -33,9 +33,10 @@ interface AnalyticsOptions {
   credentials: Credentials | null
   // Highseat files a server event only under a hostname of the site.
   hostname: string
-  findWorkspaceOwnerId(workspaceId: string): Promise<string | null | undefined>
-  fetch?: typeof fetch
+  findWorkspaceOwnerId: (workspaceId: string) => Promise<string | null | undefined>
   logger?: Logger
+  // A tracker to use in place of Highseat's, such as `createTestTracker()` from `highseat/testing`.
+  tracker?: Tracker
 }
 
 /**
@@ -48,44 +49,38 @@ export function findHighseatCredentials(settings: CredentialSettings): Credentia
   return NODE_ENV === "production" && site && secret ? { site, secret } : null
 }
 
-/** A value that is not a site secret throws, and a bad setting must never stop the boot. */
-function findTracker(options: AnalyticsOptions, logger: Logger): Tracker | null {
-  if (!options.credentials) {
-    return null
-  }
-
-  try {
-    return createTracker({
-      ...options.credentials,
-      hostname: options.hostname,
-      fetch: options.fetch,
-      onError: ({ type, message, status }) => {
-        logger.warn("Highseat did not store events", { type, message, status })
-      },
-    })
-  } catch (error) {
-    logger.warn("Highseat tracking is off, because its settings are not valid", error)
-    return null
-  }
-}
-
 /**
- * The server's Highseat client. Without credentials it logs each event at debug and sends nothing.
+ * The server's Highseat client. Without credentials it logs each event at debug and sends nothing,
+ * and a setting that cannot be right turns it off with a warning instead of stopping the boot.
  * Tracking never fails or slows down the action that caused it, so each event is sent in the
  * background, and a failure only reaches the log.
  */
 export function createAnalytics(options: AnalyticsOptions): Analytics {
-  const logger = options.logger ?? console
-  const tracker = findTracker(options, logger)
+  const { credentials, hostname, findWorkspaceOwnerId, logger = console } = options
+  let isValid = true
+
+  const tracker =
+    options.tracker ??
+    createTracker({
+      ...credentials,
+      enabled: credentials !== null,
+      // Off, the tracker never reads `HIGHSEAT_SITE`, so only these credentials can turn it on.
+      dryRun:
+        credentials === null && (event => logger.debug("Highseat event (tracking off)", event)),
+      hostname,
+      onError: ({ type, message, status }) => {
+        // Reported once, while the tracker is created, which then sends nothing.
+        if (type === "invalid") {
+          isValid = false
+        }
+
+        logger.warn("Highseat did not store events", { type, message, status })
+      },
+    })
 
   async function send({ event, properties, userId }: TrackOptions) {
-    if (!tracker) {
-      logger.debug("track (analytics off)", { event, ...properties })
-      return
-    }
-
     const workspaceId = "workspaceId" in properties ? properties.workspaceId : undefined
-    const owner = userId ?? (workspaceId ? await options.findWorkspaceOwnerId(workspaceId) : null)
+    const owner = userId ?? (workspaceId ? await findWorkspaceOwnerId(workspaceId) : null)
 
     if (!owner) {
       logger.warn("An analytics event has no user", { event })
@@ -96,7 +91,7 @@ export function createAnalytics(options: AnalyticsOptions): Analytics {
   }
 
   return {
-    site: tracker ? (options.credentials?.site ?? null) : null,
+    site: credentials && isValid ? credentials.site : null,
 
     track(trackOptions) {
       send(trackOptions).catch(error => {
@@ -104,8 +99,6 @@ export function createAnalytics(options: AnalyticsOptions): Analytics {
       })
     },
 
-    async close(timeout) {
-      await tracker?.close({ timeout })
-    },
+    close: timeout => tracker.close({ timeout }),
   }
 }
