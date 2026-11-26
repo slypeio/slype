@@ -1,13 +1,15 @@
 import { db } from "@slype/database"
+import { HOUR_MS } from "@underpin/utils"
 import { createApp } from "./app"
 import { env } from "./env"
 import { createDomainChecker, startDomainChecks } from "./jobs/domain-checker"
+import { createSetupReconciler } from "./jobs/setup-reconciler"
 import { createAuth } from "./lib/auth"
 import { createServerFetch } from "./lib/host-routing"
 import { createShutdown } from "./lib/shutdown"
 import { createDashboardFiles } from "./services/dashboard"
-import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import { createDnsResolver } from "./services/domains/dns"
+import { createDomainSetup } from "./services/domains/domain-setup"
 import type { DomainServices } from "./services/domains/verification"
 import { createFaviconService } from "./services/favicons"
 import { backgroundTasks, clickStorage, handleRedirect, linkLookup } from "./services/redirect"
@@ -22,7 +24,11 @@ const auth = createAuth({
 const dashboardHostname = new URL(env.BETTER_AUTH_URL).hostname
 const domains: DomainServices = {
   resolver: createDnsResolver(),
-  setup: caddyDomainSetup,
+  setup: createDomainSetup({
+    apiToken: env.CLOUDFLARE_SAAS_API_TOKEN,
+    zoneId: env.CLOUDFLARE_SAAS_ZONE_ID,
+    cnameTarget: env.CLOUDFLARE_SAAS_CNAME_TARGET,
+  }),
   invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
   dashboardHostname,
 }
@@ -51,6 +57,7 @@ const server = Bun.serve({
 console.log(`API listening on ${server.url}`)
 
 startDomainChecks(createDomainChecker({ db, domains }))
+startDomainChecks(createSetupReconciler({ db, domains }), HOUR_MS)
 
 const shutDown = createShutdown({ server, backgroundTasks, clickStorage })
 

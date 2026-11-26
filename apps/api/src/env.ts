@@ -44,6 +44,10 @@ export const env = createEnv({
     SIGN_UP: z.enum(SIGN_UP_MODES).default("open"),
     // Dub API keys, one per Dub workspace, for `bun run import:dub`.
     DUB_API_KEYS: list,
+    // Cloudflare for SaaS, for the cloud instance. Without all three, custom domains use Caddy.
+    CLOUDFLARE_SAAS_API_TOKEN: z.string().optional(),
+    CLOUDFLARE_SAAS_ZONE_ID: z.string().optional(),
+    CLOUDFLARE_SAAS_CNAME_TARGET: z.string().optional(),
   },
   runtimeEnv: process.env,
   // Compose passes an unset variable as an empty string, which counts as unset.

@@ -84,6 +84,7 @@ This prints `{"status":"ok"}`. The same hostname serves the dashboard: open `BET
 | `RUN_MIGRATIONS`     | No       | Set it to `false` to skip migrations on boot.                                                |
 | `COUNTRY_DATABASE_PATH` | No | The country database file. The image sets it to its own copy. |
 | `API_PORT`           | No       | The port inside the container. The default is 6771.                                          |
+| `CLOUDFLARE_SAAS_*`  | No       | Cloud instance only. Leave them unset to keep Caddy. See [custom domains](custom-domains.md). |
 
 The image sets `NODE_ENV=production`. Keep that value, because sign-in rate limiting runs only under it.
 

@@ -1,5 +1,5 @@
 import { createTestDatabase } from "@slype/database/test-database"
-import { createRedirectHandler } from "@slype/redirect"
+import { createRedirectHandler, type DomainSetup } from "@slype/redirect"
 import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
@@ -19,6 +19,8 @@ interface TestAppOptions {
   signUpMode?: SignUpMode
   trustedProxies?: string[]
   rateLimitEnabled?: boolean
+  // Caddy unless a test needs a TLS server that reports state, as Cloudflare does.
+  domainSetup?: DomainSetup
 }
 
 interface SignInFromOptions {
@@ -73,6 +75,7 @@ export async function createTestApp({
   signUpMode,
   trustedProxies = [],
   rateLimitEnabled,
+  domainSetup = caddyDomainSetup,
 }: TestAppOptions = {}) {
   const database = await createTestDatabase()
   let sequence = 0
@@ -88,7 +91,7 @@ export async function createTestApp({
   const linkLookup = createPostgresLinkLookup(database.db)
   const domains: DomainServices = {
     resolver: dns,
-    setup: caddyDomainSetup,
+    setup: domainSetup,
     invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
     dashboardHostname: "app.slype.example",
   }

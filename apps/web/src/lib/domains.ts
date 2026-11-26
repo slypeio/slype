@@ -7,7 +7,7 @@ interface DomainState {
 
 interface DomainStatus {
   label: string
-  tone: "success" | "warning" | "danger"
+  tone: "neutral" | "success" | "warning" | "danger"
 }
 
 /** What a domain's badge says. A lost record outranks plain pending, because links have stopped. */
@@ -19,6 +19,20 @@ export function getDomainStatus({ verificationStatus, isDnsLost }: DomainState):
   return isDnsLost
     ? { label: "DNS record lost", tone: "danger" }
     : { label: "Pending", tone: "warning" }
+}
+
+/**
+ * What a routing badge says, from the TLS server's report. A pending domain has no report yet,
+ * because the hostname reaches the TLS server only once it is verified.
+ */
+export function getRoutingStatus(status: "pending" | "verified" | null): DomainStatus {
+  if (status === "verified") {
+    return { label: "Active", tone: "success" }
+  }
+
+  return status === "pending"
+    ? { label: "Pending", tone: "warning" }
+    : { label: "Not started", tone: "neutral" }
 }
 
 /** What to say after a manual check that did not verify the domain. */

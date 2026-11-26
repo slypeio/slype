@@ -48,10 +48,36 @@ export interface CountryLookup {
   findCountry(request: Request): string | null
 }
 
+/** A DNS record the owner of a hostname publishes. */
+export interface DnsRecord {
+  type: string
+  name: string
+  value: string
+}
+
+/**
+ * What the server that terminates TLS reports for a hostname. `verified` means it serves the
+ * hostname with a certificate. `missing` means it has no entry for the hostname at all.
+ */
+export interface DomainSetupState {
+  status: DomainVerificationStatus | "missing"
+  // The provider's own words for a pending hostname, such as a validation error.
+  detail: string | null
+}
+
 /** Connects a hostname to the server that terminates its TLS. */
 export interface DomainSetup {
   addDomain(hostname: string): Promise<void>
   removeDomain(hostname: string): Promise<void>
+  /** The record that points the hostname at the server, or null when the server has no fixed name. */
+  findRoutingRecord(hostname: string): DnsRecord | null
+  /** Asks the server about the hostname. Null means the setup has nothing to report. */
+  findState(hostname: string): Promise<DomainSetupState | null>
+  /**
+   * Every hostname the server holds, so a removal that failed can be retried. Null when the server
+   * keeps no list of its own, as with Caddy.
+   */
+  findHostnames(): Promise<string[] | null>
 }
 
 /** Keeps the runtime alive for a task that outlives the response, like `waitUntil` on a Worker. */
