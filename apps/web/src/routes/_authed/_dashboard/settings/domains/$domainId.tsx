@@ -35,7 +35,12 @@ import { DnsRecord } from "~/components/settings/dns-record"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { getDomainsQuery } from "~/lib/domain-queries"
-import { type DomainCheck, findCheckMessage, getDomainStatus } from "~/lib/domains"
+import {
+  type DomainCheck,
+  findCheckMessage,
+  getDomainStatus,
+  getRoutingStatus,
+} from "~/lib/domains"
 import { isRecordMissing } from "~/lib/errors"
 import { formatLinkCount } from "~/lib/links"
 import { useActiveWorkspace } from "~/lib/workspaces"
@@ -118,16 +123,73 @@ function VerificationCard() {
           </Callout>
         )}
 
-        <p className="text-copy text-ink-muted">
-          {isVerified ? "Point" : "Once it is verified, point"} {domain.hostname} at your server
-          with an A, AAAA or CNAME record.
-        </p>
+        {!domain.routing && (
+          <p className="text-copy text-ink-muted">
+            {isVerified ? "Point" : "Once it is verified, point"} {domain.hostname} at your server
+            with an A, AAAA or CNAME record.
+          </p>
+        )}
       </CardPanel>
 
       {canManage && !isVerified && (
         <CardFooter>
           <Button isPending={verify.isPending} onClick={handleVerify}>
             Check DNS
+          </Button>
+        </CardFooter>
+      )}
+    </Card>
+  )
+}
+
+/** The record that sends the domain's traffic to Slype, on an instance with a fixed target. */
+function RoutingCard() {
+  const { domain, refresh, workspace } = useDomain()
+  const verify = useMutation(orpc.domains.verify.mutationOptions())
+  const canManage = hasRole(workspace.role, "admin")
+
+  if (!domain.routing) {
+    return null
+  }
+
+  const { record, status, detail } = domain.routing
+  const isVerified = domain.verificationStatus === "verified"
+  const badge = getRoutingStatus(status)
+
+  function handleCheck() {
+    verify.mutate(
+      { workspaceId: workspace.id, domainId: domain.id },
+      { onSuccess: refresh, onError: error => toast.error(getErrorMessage(error)) },
+    )
+  }
+
+  return (
+    <Card>
+      <CardPanel className="flex flex-col gap-4">
+        <CardHeader
+          size="panel"
+          title="Point the domain at Slype"
+          actions={<Badge tone={badge.tone}>{badge.label}</Badge>}
+          description={
+            isVerified
+              ? "Add this CNAME record at your DNS provider. Links start working once the certificate is ready."
+              : "Once the domain is verified, add this CNAME record at your DNS provider."
+          }
+        />
+
+        <DnsRecord record={record} />
+
+        {detail && status !== "verified" && (
+          <Callout tone="warning" live="polite">
+            <CalloutText>{detail}</CalloutText>
+          </Callout>
+        )}
+      </CardPanel>
+
+      {canManage && isVerified && status !== "verified" && (
+        <CardFooter>
+          <Button isPending={verify.isPending} onClick={handleCheck}>
+            Check status
           </Button>
         </CardFooter>
       )}
@@ -300,6 +362,8 @@ function DomainPage() {
       )}
 
       <VerificationCard />
+
+      <RoutingCard />
 
       {/* The key refills the form when another tab or a refetch changes the saved values. */}
       <RedirectsCard key={`${domain.rootUrl}|${domain.notFoundUrl}`} />

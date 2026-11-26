@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test"
-import { findCheckMessage, getDomainStatus, getKeyLimitLabel } from "~/lib/domains"
+import {
+  findCheckMessage,
+  getDomainStatus,
+  getKeyLimitLabel,
+  getRoutingStatus,
+} from "~/lib/domains"
 
 describe("getDomainStatus", () => {
   it("should show a verified domain as verified", () => {
@@ -21,6 +26,20 @@ describe("getDomainStatus", () => {
       label: "DNS record lost",
       tone: "danger",
     })
+  })
+})
+
+describe("getRoutingStatus", () => {
+  it("should show a hostname the TLS server serves as active", () => {
+    expect(getRoutingStatus("verified")).toEqual({ label: "Active", tone: "success" })
+  })
+
+  it("should show a hostname the TLS server is still validating as pending", () => {
+    expect(getRoutingStatus("pending")).toEqual({ label: "Pending", tone: "warning" })
+  })
+
+  it("should show an unverified domain as not started", () => {
+    expect(getRoutingStatus(null)).toEqual({ label: "Not started", tone: "neutral" })
   })
 })
 

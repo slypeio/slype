@@ -130,6 +130,8 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
         rootUrl: "https://acme.com",
         notFoundUrl: "https://acme.com/404",
         record: getVerificationRecord(workspace.id, hostname),
+        // A self-hosted owner points the hostname at their own server, so there is no fixed record.
+        routing: null,
       })
     })
 

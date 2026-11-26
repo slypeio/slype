@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
 import { DNS_CANARY_NAME, getVerificationRecord } from "../services/domains/dns"
+import { createFakeDomainSetup } from "../services/domains/test-domain-setup"
+import { refreshSetupState } from "../services/domains/verification"
 import { createTestApp } from "../test-app"
 import { createDomainChecker } from "./domain-checker"
 
@@ -333,6 +335,130 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
       error.mockRestore()
 
       expect(checked).toBe(1)
+    })
+  })
+  describe("the TLS server's state", () => {
+    let tls: ReturnType<typeof createFakeDomainSetup>
+
+    /** Checks every domain against the fake TLS server, however recently it was checked. */
+    async function checkWithTls() {
+      const { db, domains } = testApp
+
+      await db.domain.updateMany({ data: { lastCheckedAt: null } })
+
+      return createDomainChecker({ db, domains: { ...domains, setup: tls.setup } })()
+    }
+
+    beforeEach(() => {
+      tls = createFakeDomainSetup()
+    })
+
+    it("should store a verified state for a domain the TLS server serves", async () => {
+      const domain = await createDomain("verified")
+      publishRecord(domain.hostname)
+      tls.states.set(domain.hostname, { status: "verified", detail: null })
+
+      await checkWithTls()
+
+      expect(await reload(domain.id)).toMatchObject({ setupStatus: "verified", setupDetail: null })
+    })
+
+    it("should store the TLS server's reason a domain is still pending", async () => {
+      const domain = await createDomain("verified")
+      publishRecord(domain.hostname)
+      const detail = "custom hostname does not CNAME to this zone."
+      tls.states.set(domain.hostname, { status: "pending", detail })
+
+      await checkWithTls()
+
+      expect(await reload(domain.id)).toMatchObject({ setupStatus: "pending", setupDetail: detail })
+    })
+
+    it("should give a newly verified domain to the TLS server and store its state", async () => {
+      const domain = await createDomain("pending")
+      publishRecord(domain.hostname)
+
+      await checkWithTls()
+
+      expect(tls.states.get(domain.hostname)?.status).toBe("pending")
+      expect(await reload(domain.id)).toMatchObject({
+        verificationStatus: "verified",
+        setupStatus: "pending",
+        setupDetail: "Hostname pending, certificate initializing.",
+      })
+    })
+
+    it("should add a verified domain again when the TLS server has lost it", async () => {
+      const domain = await createDomain("verified")
+      publishRecord(domain.hostname)
+
+      await checkWithTls()
+
+      expect(tls.states.has(domain.hostname)).toBe(true)
+      expect(await reload(domain.id)).toMatchObject({ setupStatus: "pending" })
+    })
+
+    it("should clear the state of a domain that returns to pending", async () => {
+      const warn = spyOn(console, "warn").mockImplementation(() => {})
+      const domain = await createDomain("verified")
+      publishRecord(domain.hostname)
+      tls.states.set(domain.hostname, { status: "verified", detail: null })
+      await checkWithTls()
+      testApp.dns.records.clear()
+      testApp.dns.records.set(DNS_CANARY_NAME, ["v=spf1 -all"])
+
+      await checkWithTls()
+      await checkWithTls()
+      warn.mockRestore()
+
+      expect(tls.states.has(domain.hostname)).toBe(false)
+      expect(await reload(domain.id)).toMatchObject({
+        verificationStatus: "pending",
+        setupStatus: null,
+        setupDetail: null,
+      })
+    })
+
+    it("should keep a domain verified and its old state when the TLS server fails", async () => {
+      const error = spyOn(console, "error").mockImplementation(() => {})
+      const domain = await createDomain("verified")
+      publishRecord(domain.hostname)
+      await testApp.db.domain.update({
+        where: { id: domain.id },
+        data: { setupStatus: "verified" },
+      })
+      tls.state.failure = "Cloudflare answered 500"
+
+      await checkWithTls()
+      const logged = error.mock.calls.length
+      error.mockRestore()
+
+      expect(logged).toBe(1)
+      expect(await reload(domain.id)).toMatchObject({
+        verificationStatus: "verified",
+        setupStatus: "verified",
+      })
+    })
+
+    it("should not add a hostname for a domain that went pending after it was loaded", async () => {
+      const domain = await createDomain("verified")
+      await testApp.db.domain.update({
+        where: { id: domain.id },
+        data: { verificationStatus: "pending" },
+      })
+
+      await refreshSetupState(testApp.db, { ...testApp.domains, setup: tls.setup }, domain)
+
+      expect(tls.states.has(domain.hostname)).toBe(false)
+    })
+
+    it("should store nothing for a setup that reports nothing, like Caddy", async () => {
+      const domain = await createDomain("verified")
+      publishRecord(domain.hostname)
+
+      await checkDomains()
+
+      expect(await reload(domain.id)).toMatchObject({ setupStatus: null, setupDetail: null })
     })
   })
 })
