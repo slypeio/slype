@@ -1,4 +1,5 @@
-import { describe, expect, it, mock } from "bun:test"
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test"
+import { createTestTracker } from "highseat/testing"
 import { createAnalytics, findHighseatCredentials } from "./client"
 import type { EventName, EventProperties } from "./events"
 
@@ -30,139 +31,92 @@ function createLogger() {
   }
 }
 
-function createClient(overrides: Partial<Parameters<typeof createAnalytics>[0]> = {}) {
+type AnalyticsOptions = Parameters<typeof createAnalytics>[0]
+
+/** A client on the in-memory tracker, so no test reaches Highseat. */
+function createClient(overrides: Partial<AnalyticsOptions> = {}) {
   const logger = createLogger()
-  const fetch = mock(async (_url: string, _init: RequestInit) =>
-    Response.json({ ok: true, accepted: 1, rejected: 0, rejections: [], dropped: [] }),
-  )
+  const tracker = createTestTracker()
   const findWorkspaceOwnerId = mock(async (_workspaceId: string) => "user_owner")
 
   const analytics = createAnalytics({
     credentials,
     hostname: "app.slype.example",
     findWorkspaceOwnerId,
-    fetch: fetch as unknown as typeof globalThis.fetch,
+    logger,
+    tracker,
+    ...overrides,
+  })
+
+  return { analytics, tracker, findWorkspaceOwnerId, logger }
+}
+
+/** A client on Highseat's real tracker, which sends with the global `fetch`. */
+function createRealClient(overrides: Partial<AnalyticsOptions> = {}) {
+  const logger = createLogger()
+  const analytics = createAnalytics({
+    credentials,
+    hostname: "app.slype.example",
+    findWorkspaceOwnerId: async () => "user_owner",
     logger,
     ...overrides,
   })
 
-  return { analytics, fetch, findWorkspaceOwnerId, logger }
+  return { analytics, logger }
 }
 
-/** Lets the owner lookup finish, then sends what is queued. */
-async function flush(analytics: ReturnType<typeof createClient>["analytics"]) {
-  await Bun.sleep(0)
-  await analytics.close(1000)
-}
-
-function readEvents(fetch: ReturnType<typeof createClient>["fetch"]) {
-  const body = fetch.mock.calls[0]?.[1].body
-
-  return JSON.parse(typeof body === "string" ? body : "[]") as Record<string, unknown>[]
+/** Lets the owner lookup finish. */
+function settle() {
+  return Bun.sleep(0)
 }
 
 describe("createAnalytics", () => {
-  it("sends an event to Highseat with the site secret", async () => {
-    const { analytics, fetch } = createClient()
+  afterEach(() => {
+    mock.restore()
+  })
+
+  it("hands an event to the tracker under the user's id, with no visitor", async () => {
+    const { analytics, tracker } = createClient()
 
     analytics.track({
       event: "link_created",
       userId: "user_1",
       properties: { workspaceId: "ws_1", source: "dashboard", count: 1 },
     })
-    await flush(analytics)
+    await settle()
 
-    const [url, init] = fetch.mock.calls[0] ?? []
-
-    expect(url).toBe("https://cdn.highseat.com/api/event")
-    expect(init?.headers).toMatchObject({
-      "x-site-id": "site_slype_test",
-      "x-hs-secret": "hs_secret_test",
-    })
-    expect(readEvents(fetch)).toEqual([
-      expect.objectContaining({
-        event_name: "link_created",
-        hostname: "app.slype.example",
-        user_id: "user_1",
-        properties: { workspaceId: "ws_1", source: "dashboard", count: "1" },
-      }),
+    // No `ip` or `userAgent` in the options, so a request's address never leaves the server.
+    expect(tracker.events).toEqual([
+      {
+        name: "link_created",
+        properties: { workspaceId: "ws_1", source: "dashboard", count: 1 },
+        options: { userId: "user_1" },
+      },
     ])
   })
 
-  it("sends no visitor, so a request's IP never leaves the server", async () => {
-    const { analytics, fetch } = createClient()
-
-    analytics.track({ event: "signup", userId: "user_1", properties: { invite: false } })
-    await flush(analytics)
-
-    const [event] = readEvents(fetch)
-
-    expect(event).not.toHaveProperty("ip")
-    expect(event).not.toHaveProperty("user_agent")
-  })
-
-  it("names the site for the dashboard only while tracking is on", () => {
-    expect(createClient().analytics.site).toBe("site_slype_test")
-    expect(createClient({ credentials: null }).analytics.site).toBeNull()
-  })
-
   it("files an event with no user against the workspace owner", async () => {
-    const { analytics, fetch, findWorkspaceOwnerId } = createClient()
+    const { analytics, tracker, findWorkspaceOwnerId } = createClient()
 
     analytics.track({ event: "domain_verified", properties: SAMPLES.domain_verified })
-    await flush(analytics)
+    await settle()
 
     expect(findWorkspaceOwnerId).toHaveBeenCalledWith("ws_1")
-    expect(readEvents(fetch)[0]).toMatchObject({ user_id: "user_owner" })
+    expect(tracker.getEvents("domain_verified")[0]?.options).toEqual({ userId: "user_owner" })
   })
 
   it("drops an event no user can be found for", async () => {
-    const { analytics, fetch, logger } = createClient({ findWorkspaceOwnerId: async () => null })
+    const { analytics, tracker, logger } = createClient({
+      findWorkspaceOwnerId: async () => null,
+    })
 
     analytics.track({ event: "domain_verified", properties: SAMPLES.domain_verified })
-    await flush(analytics)
+    await settle()
 
-    expect(fetch).not.toHaveBeenCalled()
+    expect(tracker.events).toEqual([])
     expect(logger.warn).toHaveBeenCalledWith("An analytics event has no user", {
       event: "domain_verified",
     })
-  })
-
-  it("logs instead of sending without credentials", async () => {
-    const { analytics, fetch, logger } = createClient({ credentials: null })
-
-    analytics.track({ event: "signup", userId: "user_1", properties: { invite: true } })
-    await flush(analytics)
-
-    expect(fetch).not.toHaveBeenCalled()
-    expect(logger.debug).toHaveBeenCalledWith("track (analytics off)", {
-      event: "signup",
-      invite: true,
-    })
-  })
-
-  it("turns tracking off for a secret that is not a site secret, instead of throwing", () => {
-    const { analytics, logger } = createClient({
-      credentials: { site: "site_slype_test", secret: "not-a-secret" },
-    })
-
-    expect(analytics.site).toBeNull()
-    expect(logger.warn).toHaveBeenCalled()
-  })
-
-  it("logs an event Highseat refused, and never throws", async () => {
-    const { analytics, logger } = createClient({
-      fetch: (async () =>
-        Response.json({ error: "Unknown site." }, { status: 401 })) as unknown as typeof fetch,
-    })
-
-    analytics.track({ event: "signup", userId: "user_1", properties: { invite: false } })
-    await flush(analytics)
-
-    expect(logger.warn).toHaveBeenCalledWith(
-      "Highseat did not store events",
-      expect.objectContaining({ type: "failed", status: 401 }),
-    )
   })
 
   it("logs a failed owner lookup, and never throws", async () => {
@@ -173,11 +127,49 @@ describe("createAnalytics", () => {
     })
 
     analytics.track({ event: "domain_verified", properties: SAMPLES.domain_verified })
-    await flush(analytics)
+    await settle()
 
     expect(logger.error).toHaveBeenCalledWith(
       "An analytics event failed",
       expect.objectContaining({ event: "domain_verified" }),
+    )
+  })
+
+  it("names the site for the dashboard only while tracking is on", () => {
+    expect(createRealClient().analytics.site).toBe("site_slype_test")
+    expect(createRealClient({ credentials: null }).analytics.site).toBeNull()
+  })
+
+  it("logs instead of sending without credentials, and makes no request", async () => {
+    const fetchSpy = spyOn(globalThis, "fetch")
+    const { analytics, logger } = createRealClient({ credentials: null })
+
+    analytics.track({ event: "signup", userId: "user_1", properties: { invite: true } })
+    await settle()
+    await analytics.close(1000)
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(logger.debug).toHaveBeenCalledWith(
+      "Highseat event (tracking off)",
+      expect.objectContaining({ name: "signup", userId: "user_1", properties: { invite: "true" } }),
+    )
+  })
+
+  it("turns tracking off for a secret that is not a site secret, instead of throwing", async () => {
+    const fetchSpy = spyOn(globalThis, "fetch")
+    const { analytics, logger } = createRealClient({
+      credentials: { site: "site_slype_test", secret: "not-a-secret" },
+    })
+
+    analytics.track({ event: "signup", userId: "user_1", properties: { invite: false } })
+    await settle()
+    await analytics.close(1000)
+
+    expect(analytics.site).toBeNull()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Highseat did not store events",
+      expect.objectContaining({ type: "invalid" }),
     )
   })
 })
