@@ -20,7 +20,7 @@ wrangler.jsonc      The Worker's config: route, KV namespace, queue and consumer
 - The Worker reads the country from `request.cf` and never reads `CF-Connecting-IP` or any other address header. A click message has no IP field.
 - Clicks go on the queue through the handler's `waitUntil`, after the response.
 - A found answer the Worker fills into KV expires after 5 minutes. Values the app writes never expire, because the app's sync deletes them. A "not found" answer stays in the isolate's memory for 10 seconds and never reaches KV, so random slugs cannot turn into KV writes.
-- The queue consumer retries a failed message with a growing delay (`getRetryDelay` in `src/clicks.ts`) and drops a batch the app answered with a 4xx. It also consumes `slype-clicks-dead`, so clicks that outlasted the main queue's retries replay on their own.
+- The queue consumer retries a failed message with a growing delay (`getRetryDelay` in `src/clicks.ts`) and drops a batch only when the app answers 400 or 413. A 401, 404, 408 or 429 retries, so rotating the secret loses no clicks. It also consumes `slype-clicks-dead`, so clicks that outlasted the main queue's retries replay on their own.
 - `compatibility_date` in `wrangler.jsonc` and in `src/test-worker.ts` stay equal. Miniflare refuses a date newer than its `workerd` release.
 
 ## Tests

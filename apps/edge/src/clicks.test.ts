@@ -74,16 +74,33 @@ describe("forwardClicks", () => {
     expect(messages[0]?.retry).toHaveBeenCalledTimes(1)
   })
 
-  it("should drop a batch the app refused, because a retry would fail the same way", async () => {
-    const consoleError = spyOn(console, "error").mockImplementation(() => {})
+  it.each([400, 413])("should drop a batch the app refused with %i", async status => {
+    const consoleWarn = spyOn(console, "warn").mockImplementation(() => {})
     const { batch, ackAll, messages } = createBatch()
 
-    await forwardClicks(batch, failWith(new AppResponseError(400, "/clicks")))
-    consoleError.mockRestore()
+    await forwardClicks(batch, failWith(new AppResponseError(status, "/clicks")))
 
     expect(ackAll).toHaveBeenCalledTimes(1)
     expect(messages[0]?.retry).not.toHaveBeenCalled()
+    expect(consoleWarn).toHaveBeenCalledWith(
+      `The app refused 1 clicks with ${status}, dropped them`,
+    )
+    consoleWarn.mockRestore()
   })
+
+  it.each([401, 403, 404, 408, 429, 500, 503])(
+    "should retry a batch the app answered with %i",
+    async status => {
+      const consoleError = spyOn(console, "error").mockImplementation(() => {})
+      const { batch, ackAll, messages } = createBatch()
+
+      await forwardClicks(batch, failWith(new AppResponseError(status, "/clicks")))
+      consoleError.mockRestore()
+
+      expect(ackAll).not.toHaveBeenCalled()
+      expect(messages[0]?.retry).toHaveBeenCalledWith({ delaySeconds: 60 })
+    },
+  )
 })
 
 describe("getRetryDelay", () => {
