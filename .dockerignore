@@ -4,6 +4,7 @@
 !apps/api/package.json
 !apps/api/scripts
 !apps/api/src
+!apps/edge/package.json
 !apps/web/index.html
 !apps/web/package.json
 !apps/web/src
