@@ -1,5 +1,6 @@
 import type { DomainModel as Domain, Prisma } from "@slype/database/client"
 import { chunk, HOUR_MS, MINUTE_MS } from "@underpin/utils"
+import type { Analytics } from "../services/analytics/client"
 import { checkVerificationRecord, isResolverHealthy } from "../services/domains/dns"
 import {
   type DomainServices,
@@ -11,6 +12,7 @@ import {
 interface DomainCheckerOptions {
   db: Prisma.TransactionClient
   domains: DomainServices
+  analytics?: Pick<Analytics, "track">
   batchSize?: number
   concurrency?: number
   recheckAfterMs?: number
@@ -31,6 +33,7 @@ const FAILED_CHECKS_BEFORE_PENDING = 2
 export function createDomainChecker({
   db,
   domains,
+  analytics,
   batchSize = 100,
   concurrency = 10,
   recheckAfterMs = HOUR_MS,
@@ -82,8 +85,17 @@ export function createDomainChecker({
         return refreshSetupState(db, domains, domain)
       }
 
+      const { verified, addedToSetup } = await markVerified(db, domains, domain)
+
+      if (verified) {
+        analytics?.track({
+          event: "domain_verified",
+          properties: { workspaceId, domainId: domain.id, by: "check" },
+        })
+      }
+
       // A refused add is already on the row, so asking again in the same run would count it twice.
-      if (await markVerified(db, domains, domain)) {
+      if (addedToSetup) {
         await refreshSetupState(db, domains, domain)
       }
 

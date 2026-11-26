@@ -6,9 +6,12 @@ import { EmptyState } from "@underpin/ui/empty-state"
 import { NotFound } from "@underpin/ui/not-found"
 import { useEffect } from "react"
 import { AlertIcon, FileIcon, LinkIcon, RefreshIcon } from "~/components/icons"
+import { useTrackNotFound } from "~/lib/analytics"
 
 /** The page for a URL no route matches, or for a record that no longer exists. */
 export function NotFoundPage() {
+  useTrackNotFound()
+
   return (
     <div className="mx-auto w-full max-w-lg p-5">
       <NotFound

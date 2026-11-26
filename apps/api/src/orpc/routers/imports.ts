@@ -1,7 +1,9 @@
 import { ORPCError } from "@orpc/server"
 import { newWorkspaceSchema } from "@slype/core/workspace"
 import { z } from "zod"
+import type { Analytics } from "../../services/analytics/client"
 import { createDubClient, DubApiError, dubApiKeySchema } from "../../services/importers/dub/client"
+import type { ImportReport } from "../../services/importers/dub/plan"
 import { applyDubImport, previewDubImport } from "../../services/importers/dub/run"
 import {
   authedProcedure,
@@ -13,6 +15,31 @@ import {
 import { createOwnedWorkspace } from "./workspaces"
 
 const REFUSED_STATUSES = new Set([401, 403])
+
+/** One `import_completed`, and one `link_created` for all the links the import saved. */
+function trackImport(
+  analytics: Analytics,
+  userId: string,
+  workspaceId: string,
+  report: ImportReport,
+) {
+  const links = report.links.create
+  const domains = report.domains.filter(domain => domain.action === "create").length
+
+  analytics.track({
+    event: "import_completed",
+    userId,
+    properties: { workspaceId, links, domains },
+  })
+
+  if (links > 0) {
+    analytics.track({
+      event: "link_created",
+      userId,
+      properties: { workspaceId, source: "import", count: links },
+    })
+  }
+}
 
 /** Reads a Dub workspace. The key stays in this request: it is never stored or logged. */
 async function getDubSnapshot({ dubFetch }: Context, apiKey: string) {
@@ -52,7 +79,7 @@ const createWorkspace = authedProcedure
       include: { workspace: true },
     })
 
-    return membership?.workspace ?? createOwnedWorkspace(context, parsed.data)
+    return membership?.workspace ?? createOwnedWorkspace(context, parsed.data, "import")
   })
 
 // A dry run is the default, so a saving import has to be asked for.
@@ -62,7 +89,7 @@ const dub = authedProcedure
   .handler(async ({ context, input }) => {
     context.keepRequestOpen()
 
-    const { db, domains, linkLookup, workspace } = context
+    const { db, domains, linkLookup, workspace, analytics, user } = context
     const snapshot = await getDubSnapshot(context, input.apiKey)
     const options = {
       db,
@@ -72,11 +99,19 @@ const dub = authedProcedure
     }
 
     if (input.dryRun) {
-      return previewDubImport(options)
+      const preview = await previewDubImport(options)
+      analytics.track({
+        event: "import_started",
+        userId: user.id,
+        properties: { workspaceId: workspace.id },
+      })
+      return preview
     }
 
     try {
-      return await applyDubImport({ ...options, linkLookup, domains })
+      const report = await applyDubImport({ ...options, linkLookup, domains })
+      trackImport(analytics, user.id, workspace.id, report)
+      return report
     } catch (error) {
       if (isUniqueConflict(error)) {
         throw new ORPCError("CONFLICT", {

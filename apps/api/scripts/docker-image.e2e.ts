@@ -16,6 +16,8 @@ const BROWSER_USER_AGENT =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36"
 const COUNTRY_DATABASE_PATH = "/app/data/country.mmdb"
 const HEALTHY_TIMEOUT_MS = 90_000
+// A Highseat site id, such as `site_abc123`. The tracker code holds only the bare prefix.
+const SITE_ID_PATTERN = "site_[A-Za-z0-9]"
 const STOP_TIMEOUT_MS = 10_000 // The default wait of `docker stop` before it sends SIGKILL.
 
 if (!DATABASE_URL) {
@@ -103,7 +105,7 @@ async function startContainer() {
 async function checkContainerSetup() {
   const environment = await inspect("{{json .Config.Env}}")
 
-  assert.doesNotMatch(environment, /CLOUDFLARE|STRIPE|GOOGLE/)
+  assert.doesNotMatch(environment, /CLOUDFLARE|STRIPE|GOOGLE|HIGHSEAT/)
   assert.notEqual((await execute(["id", "-u"])).trim(), "0", "The container runs as root")
   assert.equal((await execute(["printenv", "NODE_ENV"])).trim(), "production")
   assert.equal((await execute(["cat", "/proc/1/comm"])).trim(), "bun", "Bun is not PID 1")
@@ -193,6 +195,19 @@ async function checkDashboardRoutes() {
   const shortDomain = await request(SHORT_HOSTNAME, "/sign-in")
 
   assert.doesNotMatch(await shortDomain.text(), /<div id="root">/)
+}
+
+/**
+ * Slype Cloud and every self-hoster run this image, so it must name no Highseat site of its own. The
+ * dashboard asks the server instead, and an install with no site set loads no tracker.
+ */
+async function checkAnalyticsOff() {
+  const siteIds = await $`docker exec ${container} grep -rlE ${SITE_ID_PATTERN} /app/dashboard`
+    .quiet()
+    .nothrow()
+
+  assert.equal(siteIds.exitCode, 1, `A Highseat site id is in ${siteIds.stdout.toString()}`)
+  assert.deepEqual(await callRpc("", "config/get", null), { highseatSite: null })
 }
 
 async function signUp() {
@@ -406,6 +421,7 @@ async function runChecks() {
   await checkHealthEndpoint()
   await checkSignInPage()
   await checkDashboardRoutes()
+  await checkAnalyticsOff()
 
   log("signing up, creating a link and following its redirect")
   const cookie = await signUp()

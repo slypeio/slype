@@ -2,6 +2,7 @@ import type { PrismaClient } from "@slype/database/client"
 import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
 import { APIError } from "better-auth/api"
+import type { Analytics } from "../services/analytics/client"
 import { InviteError } from "./invites"
 import { assertSignUpAllowed, recordInviteSignUp, SignUpError, type SignUpMode } from "./sign-up"
 
@@ -12,6 +13,7 @@ interface AuthOptions {
   signUpMode?: SignUpMode // Defaults to `open`.
   trustedProxies?: string[]
   rateLimitEnabled?: boolean // Defaults to on only under `NODE_ENV=production`.
+  analytics?: Pick<Analytics, "track">
 }
 
 /** The invite token a sign-up sent, read from the untyped request body. */
@@ -41,6 +43,7 @@ export function createAuth({
   signUpMode = "open",
   trustedProxies,
   rateLimitEnabled,
+  analytics,
 }: AuthOptions) {
   const signUpRule = { db, mode: signUpMode, secret }
 
@@ -73,13 +76,15 @@ export function createAuth({
             )
           },
           after: async (user, context) => {
+            const inviteToken = findInviteToken(context)
+
             await translateSignUpErrors(() =>
-              recordInviteSignUp({
-                ...signUpRule,
-                inviteToken: findInviteToken(context),
-                userId: user.id,
-              }),
+              recordInviteSignUp({ ...signUpRule, inviteToken, userId: user.id }),
             )
+
+            // Only after the invite check, which deletes an account that lost its race.
+            const invite = inviteToken !== undefined
+            analytics?.track({ event: "signup", userId: user.id, properties: { invite } })
           },
         },
       },
