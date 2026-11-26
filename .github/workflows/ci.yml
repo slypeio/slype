@@ -86,3 +86,30 @@ jobs:
       - run: bun run test:docker
         env:
           DATABASE_URL: postgresql://slype:slype@127.0.0.1:5432/slype
+
+  # Builds the image from the same commit and pushes it to GitHub's container registry, only after
+  # both jobs above pass on main. The workflow's own token can push, so no secret is needed.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    # Two pushes close together publish in order, so `latest` never moves back to an older commit.
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    env:
+      IMAGE: ghcr.io/slypeio/slype
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: >-
+          docker build --file apps/api/Dockerfile
+          --label "org.opencontainers.image.revision=$GITHUB_SHA"
+          --tag "$IMAGE:$GITHUB_SHA" --tag "$IMAGE:latest" .
+      - run: docker push --all-tags "$IMAGE"

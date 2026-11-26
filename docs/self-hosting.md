@@ -1,13 +1,21 @@
 # Self-hosting Slype
 
-Slype runs as one Docker container plus Postgres. No Cloudflare, Stripe or Google account is needed. The image holds the API and the redirect server. It does not hold the dashboard yet, because the dashboard's UI library is not published. Until then the dashboard host answers 404 for every page, and the API and redirects work normally.
+Slype runs as one Docker container plus Postgres. No Cloudflare, Stripe or Google account is needed. The image holds the dashboard, the API and the redirect server.
 
-## Build the image
+## Get the image
 
-No registry hosts the image yet, so build it from the root of this repo:
+CI publishes the image to GitHub's container registry on every push to `main`:
 
 ```sh
-docker build --file apps/api/Dockerfile -t slype .
+docker pull ghcr.io/slypeio/slype:latest
+```
+
+Each build is also tagged with its full commit SHA, such as `ghcr.io/slypeio/slype:<sha>`. Pin a SHA tag to choose when you upgrade. The image is built for `linux/amd64`.
+
+To build it yourself instead, run this from the root of the repo:
+
+```sh
+docker build --file apps/api/Dockerfile -t ghcr.io/slypeio/slype:latest .
 ```
 
 ## Run it
@@ -19,7 +27,7 @@ Save this as `compose.yaml`. Replace the Postgres password in both places, the s
 ```yaml
 services:
   app:
-    image: slype
+    image: ghcr.io/slypeio/slype:latest
     restart: unless-stopped
     depends_on:
       postgres:
@@ -59,7 +67,7 @@ volumes:
 curl -H 'Host: slype.example.com' http://127.0.0.1:6771/api/health
 ```
 
-This prints `{"status":"ok"}`. The app answers only that hostname and loopback hosts. Any other hostname goes to the redirect handler, so a request to the server's own name finds no link.
+This prints `{"status":"ok"}`. The same hostname serves the dashboard: open `BETTER_AUTH_URL` in a browser to reach the sign-in page, and sign up to create the first account. The app answers only that hostname and loopback hosts. Any other hostname goes to the redirect handler, so a request to the server's own name finds no link.
 
 ## Settings
 
@@ -68,6 +76,7 @@ This prints `{"status":"ok"}`. The app answers only that hostname and loopback h
 | `DATABASE_URL`       | Yes      | The Postgres connection. Use a direct connection, because migrations need an advisory lock.  |
 | `BETTER_AUTH_SECRET` | Yes      | Signs session cookies. Generate one with `openssl rand -base64 32`.                          |
 | `BETTER_AUTH_URL`    | Yes      | The address of the dashboard and API. Every other hostname goes to the redirect handler.     |
+| `DASHBOARD_PATH`     | No       | The built dashboard's folder. The image sets it to its own copy.                             |
 | `TRUSTED_PROXIES`    | Behind a proxy | Comma-separated IPs or CIDR ranges of your reverse proxies. See the next section.      |
 | `RUN_MIGRATIONS`     | No       | Set it to `false` to skip migrations on boot.                                                |
 | `COUNTRY_DATABASE_PATH` | No | The country database file. The image sets it to its own copy. |
@@ -83,7 +92,7 @@ Use the address the proxy connects from, as the container sees it. With a proxy 
 
 ## Migrations and upgrades
 
-The container applies pending migrations on every boot, before the server starts. To upgrade, rebuild the image and restart the container.
+The container applies pending migrations on every boot, before the server starts. To upgrade, pull the new image and recreate the container: `docker compose pull && docker compose up -d`.
 
 - A failed migration stops the boot and the container exits with an error. It never serves traffic on a half-migrated database. Every later boot then exits with `P3009` until you resolve it, as the next section shows.
 - Prisma takes a Postgres advisory lock, so two containers booting together cannot both migrate. One that waits longer than 10 seconds for the lock exits, and its restart policy starts it again.
@@ -98,7 +107,7 @@ To migrate separately, set `RUN_MIGRATIONS=false` and run `bun run db:deploy` fr
 A container that keeps restarting cannot take `docker exec`, so run the command in a new container from the same image. The logs name the failed migration. Fix the cause first, and check whether the migration changed anything. Postgres undoes a migration that ran in one transaction. Undo any change that remains by hand, then mark the migration as rolled back:
 
 ```sh
-docker run --rm -e DATABASE_URL=... --entrypoint sh slype -c 'cd packages/database && bun run prisma migrate resolve --rolled-back <name>'
+docker run --rm -e DATABASE_URL=... --entrypoint sh ghcr.io/slypeio/slype:latest -c 'cd packages/database && bun run prisma migrate resolve --rolled-back <name>'
 ```
 
 The next boot applies it again. If the migration did complete, use `--applied` in place of `--rolled-back`, and the next boot skips it.
@@ -113,7 +122,7 @@ Replace `migrate resolve ...` with `migrate status` to list what the database ha
 
 ## Country data
 
-The build downloads DB-IP's IP to Country Lite database to `/app/data/country.mmdb`. If the download fails, the build prints `Skipped the country database`, continues, and clicks have an empty country. Docker caches that result, so rebuild with `docker build --no-cache` to try again. DB-IP publishes a new file each month, so rebuild with `docker build --no-cache` to refresh it, or mount your own file and point `COUNTRY_DATABASE_PATH` at it.
+The build downloads DB-IP's IP to Country Lite database to `/app/data/country.mmdb`. If the download fails, the build prints `Skipped the country database`, continues, and clicks have an empty country. Docker caches that result, so rebuild with `docker build --no-cache` to try again. The published image downloads a fresh file on every build. DB-IP publishes a new file each month, so pull a newer image or rebuild with `docker build --no-cache` to refresh it, or mount your own file and point `COUNTRY_DATABASE_PATH` at it.
 
 [IP Geolocation by DB-IP](https://db-ip.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The file is unchanged apart from decompression. Keep this credit if you redistribute the image.
 
