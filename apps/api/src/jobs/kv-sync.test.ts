@@ -1,13 +1,18 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test"
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
 import type { KvStore } from "../services/cloudflare/kv"
 import { createTestApp } from "../test-app"
-import { createKvSync, reconcileKv } from "./kv-sync"
+import { createKvSync, purgeOutbox, reconcileKv } from "./kv-sync"
 
 /** KV held in memory. `failure` makes every write fail, as an outage at Cloudflare does. */
 function createMemoryKv() {
   const values = new Map<string, string>()
-  const state = { failure: undefined as string | undefined }
+  const hashes = new Map<string, string>()
+  const state = {
+    failure: undefined as string | undefined,
+    refusedKey: undefined as string | undefined,
+    writes: 0,
+  }
 
   function checkFailure() {
     if (state.failure) {
@@ -19,8 +24,18 @@ function createMemoryKv() {
     async putMany(entries) {
       checkFailure()
 
-      for (const { key, value } of entries) {
+      if (entries.some(({ key }) => key === state.refusedKey)) {
+        throw new Error("Cloudflare KV refused 1 keys")
+      }
+
+      for (const { key, value, metadata } of entries) {
+        state.writes += 1
         values.set(key, value)
+        hashes.delete(key)
+
+        if (metadata) {
+          hashes.set(key, metadata.hash)
+        }
       }
     },
     async deleteMany(keys) {
@@ -28,10 +43,13 @@ function createMemoryKv() {
 
       for (const key of keys) {
         values.delete(key)
+        hashes.delete(key)
       }
     },
     async listKeys(prefix) {
-      return [...values.keys()].filter(key => key.startsWith(prefix))
+      return [...values.keys()]
+        .filter(key => key.startsWith(prefix))
+        .map(name => ({ name, hash: hashes.get(name) }))
     },
   }
 
@@ -50,11 +68,15 @@ describe.skipIf(skipWithoutPostgres)("KV sync", () => {
   let testApp: Awaited<ReturnType<typeof createTestApp>>
   let kv: ReturnType<typeof createMemoryKv>
   let syncOutbox: () => Promise<number>
+  let hasParkedRows: () => Promise<boolean>
 
   beforeAll(async () => {
     testApp = await createTestApp({ kvDomainSync: true })
     kv = createMemoryKv()
-    syncOutbox = createKvSync({ db: testApp.db, kv: kv.store }).syncOutbox
+    const kvSync = createKvSync({ db: testApp.db, kv: kv.store })
+
+    syncOutbox = kvSync.syncOutbox
+    hasParkedRows = kvSync.hasParkedRows
   }, 60_000)
 
   afterAll(async () => {
@@ -255,7 +277,87 @@ describe.skipIf(skipWithoutPostgres)("KV sync", () => {
     })
   })
 
+  describe("parked rows", () => {
+    it("should park a row that keeps failing, sync later rows, and clear it at reconcile", async () => {
+      const consoleError = spyOn(console, "error").mockImplementation(() => {})
+      const setup = await createSetup()
+      const { hostname } = setup.domain
+
+      await sync()
+      await createLink(setup, "refused")
+      kv.state.refusedKey = `${hostname}/refused`
+
+      for (const _ of [1, 2, 3, 4, 5]) {
+        await syncOutbox().catch(() => {})
+      }
+
+      await createLink(setup, "later")
+      await sync()
+
+      const parked = await testApp.db.outbox.findFirstOrThrow({
+        where: { hostname, slug: "refused" },
+      })
+
+      kv.state.refusedKey = undefined
+      expect(await hasParkedRows()).toBe(true)
+      await reconcileKv({ db: testApp.db, kv: kv.store })
+      consoleError.mockRestore()
+
+      expect(parked).toMatchObject({ attempts: 5, processedAt: null })
+      expect(kv.has(`${hostname}/later`)).toBe(true)
+      expect(kv.has(`${hostname}/refused`)).toBe(true)
+      expect(await hasParkedRows()).toBe(false)
+    })
+  })
+
+  describe("purge", () => {
+    async function createOutboxRow(createdAt: Date, processedAt: Date | null) {
+      const hostname = `${crypto.randomUUID()}.purge.example.com`
+
+      await testApp.db.outbox.create({
+        data: { action: "delete", hostname, slug: "a", createdAt, processedAt },
+      })
+
+      return hostname
+    }
+
+    const longAgo = new Date(Date.now() - 8 * 24 * 60 * 60_000)
+
+    it("should delete every row older than a week when the sync is off", async () => {
+      const old = await createOutboxRow(longAgo, null)
+      const recent = await createOutboxRow(new Date(), null)
+
+      await purgeOutbox(testApp.db, { isSyncOn: false })
+
+      expect(await testApp.db.outbox.count({ where: { hostname: old } })).toBe(0)
+      expect(await testApp.db.outbox.count({ where: { hostname: recent } })).toBe(1)
+    })
+
+    it("should keep an unprocessed row when the sync is on", async () => {
+      const pending = await createOutboxRow(longAgo, null)
+      const done = await createOutboxRow(longAgo, longAgo)
+
+      await purgeOutbox(testApp.db, { isSyncOn: true })
+
+      expect(await testApp.db.outbox.count({ where: { hostname: pending } })).toBe(1)
+      expect(await testApp.db.outbox.count({ where: { hostname: done } })).toBe(0)
+    })
+  })
+
   describe("reconcile", () => {
+    it("should write nothing when KV already matches", async () => {
+      const setup = await createSetup()
+
+      await createLink(setup, "unchanged")
+      await reconcileKv({ db: testApp.db, kv: kv.store })
+
+      const writesBefore = kv.state.writes
+      const result = await reconcileKv({ db: testApp.db, kv: kv.store })
+
+      expect(result.written).toBe(0)
+      expect(kv.state.writes).toBe(writesBefore)
+    })
+
     it("should write every domain and link, and delete every other key", async () => {
       const setup = await createSetup()
       const reconciled = createMemoryKv()

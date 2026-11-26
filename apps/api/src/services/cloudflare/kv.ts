@@ -7,13 +7,20 @@ const BULK_LIMIT = 10_000
 export interface KvEntry {
   key: string
   value: string
+  metadata?: { hash: string }
+}
+
+/** A stored key, with the hash of its value when the app wrote it. */
+export interface KvKey {
+  name: string
+  hash?: string
 }
 
 /** What the KV sync needs from Cloudflare KV. Tests pass an in-memory one. */
 export interface KvStore {
   putMany(entries: KvEntry[]): Promise<void>
   deleteMany(keys: string[]): Promise<void>
-  listKeys(prefix: string): Promise<string[]>
+  listKeys(prefix: string): Promise<KvKey[]>
 }
 
 interface KvClientOptions {
@@ -99,14 +106,22 @@ export function createKvClient({
     },
 
     async listKeys(prefix) {
-      const keys: string[] = []
+      const keys: KvKey[] = []
       let cursor: string | undefined
 
       do {
         const query = new URLSearchParams({ prefix, limit: "1000", ...(cursor && { cursor }) })
-        const page = await request<{ name: string }[]>("GET", `/keys?${query}`)
+        const page = await request<{ name: string; metadata?: { hash?: unknown } }[]>(
+          "GET",
+          `/keys?${query}`,
+        )
 
-        keys.push(...page.result.map(({ name }) => name))
+        keys.push(
+          ...page.result.map(({ name, metadata }) => ({
+            name,
+            ...(typeof metadata?.hash === "string" && { hash: metadata.hash }),
+          })),
+        )
         cursor = page.result_info?.cursor
       } while (cursor)
 

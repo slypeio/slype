@@ -25,12 +25,20 @@
     "consumers": [
       {
         "queue": "slype-clicks",
-        // About 1,000 clicks a day, so a batch waits up to 30 seconds to fill.
+        // About 1,000 clicks a day, so a batch waits up to 30 seconds to fill. `src/clicks.ts` sets
+        // each retry's delay, growing to 6 hours, so 20 retries cover about 3 days.
         "max_batch_size": 100,
         "max_batch_timeout": 30,
-        "max_retries": 10,
-        "retry_delay": 60,
+        "max_retries": 20,
         "dead_letter_queue": "slype-clicks-dead",
+      },
+      {
+        // Clicks that outlasted those retries. The same code sends them to the app, and 100 more
+        // retries at up to 6 hours apart reach past the queue's 14-day retention.
+        "queue": "slype-clicks-dead",
+        "max_batch_size": 100,
+        "max_batch_timeout": 60,
+        "max_retries": 100,
       },
     ],
   },

@@ -5,6 +5,16 @@ import type { ClickMessage, KvLink } from "@slype/redirect/edge"
 const LOOKUP_TIMEOUT_MS = 5000
 const SAVE_TIMEOUT_MS = 30_000
 
+/** The app answered, but not with success. The status says whether a retry can help. */
+export class AppResponseError extends Error {
+  constructor(
+    readonly status: number,
+    path: string,
+  ) {
+    super(`The app answered ${status} to ${path}`)
+  }
+}
+
 interface AppClientOptions {
   appUrl: string
   secret: string
@@ -26,7 +36,7 @@ export function createAppClient({ appUrl, secret, fetch: send = fetch }: AppClie
     })
 
     if (!response.ok) {
-      throw new Error(`The app answered ${response.status} to ${path.split("?")[0] ?? path}`)
+      throw new AppResponseError(response.status, path.split("?")[0] ?? path)
     }
 
     return response

@@ -25,22 +25,32 @@ const linkQuery = z.object({
     .refine(slug => !slug.includes("\0")),
 })
 
+/** A text field that is cut to its limit, and counts as empty when it is not text. */
+function clampedText(maxLength: number) {
+  return z
+    .unknown()
+    .transform(value =>
+      typeof value === "string" && value !== "" ? value.slice(0, maxLength) : null,
+    )
+}
+
+// A click needs what ties it to a domain and a time. The details are cut or emptied rather than
+// refused, so one odd click costs its details and never the batch.
 const clickSchema = z.object({
   id: z.uuid(),
   linkId: z.uuid().nullable(),
   domainId: z.uuid(),
   clickedAt: z.iso.datetime().transform(value => new Date(value)),
   country: z
-    .string()
-    .regex(/^[A-Z]{2}$/)
-    .nullable(),
-  device: z.string().max(64).nullable(),
-  browser: z.string().max(64).nullable(),
-  referrer: z.string().max(2048).nullable(),
-  isBot: z.boolean(),
+    .unknown()
+    .transform(value => (typeof value === "string" && /^[A-Z]{2}$/.test(value) ? value : null)),
+  device: clampedText(64),
+  browser: clampedText(64),
+  referrer: clampedText(2048),
+  isBot: z.unknown().transform(value => value === true),
 })
 
-const clicksBody = z.object({ clicks: z.array(clickSchema).max(MAX_CLICKS) })
+const clicksBody = z.object({ clicks: z.array(z.unknown()).max(MAX_CLICKS) })
 
 function hash(value: string) {
   return createHash("sha256").update(value).digest()
@@ -91,7 +101,8 @@ export function createEdgeRoutes({ db, secret }: EdgeRoutesOptions) {
     return context.json({ link: link && toKvLink(link) })
   })
 
-  // A 503 makes the Worker retry the whole batch. Clicks it already stored are skipped by ID.
+  // A 503 makes the Worker retry the whole batch. Clicks it already stored are skipped by ID. A 400
+  // makes it drop the batch, so it answers only a body that is not a batch at all.
   app.post("/clicks", async context => {
     const body = clicksBody.safeParse(await context.req.json().catch(() => null))
 
@@ -99,7 +110,18 @@ export function createEdgeRoutes({ db, secret }: EdgeRoutesOptions) {
       return context.body(null, 400)
     }
 
-    const unsaved = await saveClicks(db, body.data.clicks)
+    const clicks = body.data.clicks.flatMap(click => {
+      const parsed = clickSchema.safeParse(click)
+      return parsed.success ? [parsed.data] : []
+    })
+    const dropped = body.data.clicks.length - clicks.length
+
+    // The click itself stays out of the log, because nothing guarantees what an invalid one holds.
+    if (dropped > 0) {
+      console.warn(`Dropped ${dropped} clicks from the Worker that had no valid ID, domain or time`)
+    }
+
+    const unsaved = await saveClicks(db, clicks)
 
     return context.body(null, unsaved.length > 0 ? 503 : 204)
   })

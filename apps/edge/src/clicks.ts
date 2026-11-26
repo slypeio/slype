@@ -1,10 +1,13 @@
 import type { MessageBatch, Queue } from "@cloudflare/workers-types"
 import type { ClickStorage, CountryLookup } from "@slype/redirect"
 import type { ClickMessage } from "@slype/redirect/edge"
-import type { AppClient } from "./app-client"
+import { type AppClient, AppResponseError } from "./app-client"
 
-// The app may be restarting, so a failed batch waits before its next try.
-const RETRY_DELAY_SECONDS = 60
+// A failed message waits 1 minute, then twice as long after each try, up to 6 hours. With the
+// 20 retries in `wrangler.jsonc`, a click survives about 3 days of the app being down. After that
+// it moves to the dead-letter queue, which this Worker also consumes, with up to 100 retries.
+const FIRST_RETRY_SECONDS = 60
+const MAX_RETRY_SECONDS = 6 * 60 * 60
 
 // Codes Cloudflare uses for a request it could not place in a country.
 const NO_COUNTRY = new Set(["XX", "T1"])
@@ -40,9 +43,17 @@ export const cloudflareCountryLookup: CountryLookup = {
   },
 }
 
+/** Returns how long a message waits before its next try, from how many tries it has had. */
+export function getRetryDelay(attempts: number) {
+  const delay = FIRST_RETRY_SECONDS * 2 ** Math.max(attempts - 1, 0)
+
+  return Math.min(delay, MAX_RETRY_SECONDS)
+}
+
 /**
  * Sends a batch of clicks to the app. The app skips a click it already stored, so a batch that
- * failed halfway can be sent again whole.
+ * failed halfway can be sent again whole. A 4xx answer means the app refused the request itself,
+ * so a retry would fail the same way, and the batch is dropped.
  */
 export async function forwardClicks(
   batch: MessageBatch<ClickMessage>,
@@ -52,7 +63,16 @@ export async function forwardClicks(
     await app.saveClicks(batch.messages.map(message => message.body))
     batch.ackAll()
   } catch (error) {
+    if (error instanceof AppResponseError && error.status >= 400 && error.status < 500) {
+      console.error(`The app refused ${batch.messages.length} clicks, dropping them`, error)
+      batch.ackAll()
+      return
+    }
+
     console.error(`Could not send ${batch.messages.length} clicks to the app, will retry`, error)
-    batch.retryAll({ delaySeconds: RETRY_DELAY_SECONDS })
+
+    for (const message of batch.messages) {
+      message.retry({ delaySeconds: getRetryDelay(message.attempts) })
+    }
   }
 }

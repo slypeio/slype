@@ -6,11 +6,17 @@ The cloud version serves short links from `apps/edge`, a Cloudflare Worker. The 
 
 1. A visitor opens `https://go.acme.com/launch`. The hostname's CNAME points at the `slype.link` zone, so Cloudflare runs the Worker.
 2. The Worker reads the domain and the link from KV and answers with the shared handler from `@slype/redirect`: 302 for an active link, 410 for a blocked one, 404 for an unknown one, and the domain's root or 404 URL where it has one.
-3. On a KV miss the Worker asks the app at `APP_URL/api/edge/*`, answers, then writes the answer to KV for 5 minutes. A miss is cached too.
+3. On a KV miss the Worker asks the app at `APP_URL/api/edge/*`, answers, then writes a found answer to KV for 5 minutes. A "not found" answer stays in the isolate's memory for 10 seconds and never reaches KV, so a scan of random slugs costs no KV writes.
 4. After the response, the Worker puts the click on the `slype-clicks` queue. The country comes from Cloudflare's request data. The Worker never reads the visitor's IP address.
-5. The queue's consumer, the same Worker, posts each batch to `APP_URL/api/edge/clicks`, and the app stores it in Postgres through the same code as self-hosted clicks. A failed batch retries after 60 seconds, up to 10 times, then goes to `slype-clicks-dead`. Each click carries an ID, so a batch delivered twice is stored once.
+5. The queue's consumer, the same Worker, posts each batch to `APP_URL/api/edge/clicks`, and the app stores it in Postgres through the same code as self-hosted clicks. Each click carries an ID, so a batch delivered twice is stored once. The app keeps every valid click in a batch: it empties a bad country, cuts a long field, and drops only a click with no valid ID, domain or time.
 
-The app keeps KV current. Every link write already adds a row to `Outbox` in its transaction, and every domain change adds one after it. A job in the app copies those rows to KV every 2 seconds through Cloudflare's API. At boot and every hour, it rewrites all of KV from Postgres and deletes every other key, so a lost or failed row cannot leave a stale value for long. Without the Cloudflare variables, the job does not run and the app behaves as a self-hosted one.
+When the app cannot be reached or answers 5xx, each message retries after 1 minute, then twice as long after each try, up to 6 hours. The 20 retries cover about 3 days. A message that outlasts them moves to `slype-clicks-dead`, which the same Worker consumes with the same code and up to 100 more retries, so it replays on its own once the app is back. The dead-letter queue keeps a message up to 14 days, so a click is lost only after an outage that long. A 4xx answer means the app refused the request itself, so the consumer drops the batch and logs it rather than retrying.
+
+The app keeps KV current. Every link write already adds a row to `Outbox` in its transaction, and every domain change adds one after it. A job in the app copies those rows to KV every 2 seconds through Cloudflare's API. A row that fails 5 times is parked, so later rows keep flowing.
+
+At boot, every hour, and as soon as a row is parked, the job reconciles KV with Postgres. Each key's KV metadata holds a hash of its value, so the reconcile lists the keys, writes only those whose value changed, deletes every key Postgres does not have, and marks the parked rows done. A lost, failed or parked row therefore cannot leave a stale value for more than an hour.
+
+Without the Cloudflare variables the job does not run and the app behaves as a self-hosted one. Every install deletes `Outbox` rows older than a week, so a self-hosted install, which never processes them, keeps at most a week of rows.
 
 When the app is down, the Worker keeps serving every link in KV, and clicks wait in the queue. A link missing from KV answers 503 until the app returns.
 
@@ -22,7 +28,7 @@ When the app is down, the Worker keeps serving every link in KV, and clicks wait
 | `go.acme.com/launch` | The link: ID, domain ID, destination and status |
 | `go.acme.com/#<sha256>` | A link whose key would pass KV's 512-byte limit |
 
-Hostnames and slugs are lowercase. A key filled after a miss holds `null`. The Worker ignores a link whose domain ID differs from the domain's, so a key left from a deleted domain can never serve on a new owner's domain with the same hostname. `@slype/redirect/edge` defines the format for both sides.
+Hostnames and slugs are lowercase. A key the app writes carries `{ "hash": "<16 hex digits>" }` as metadata, and a key the Worker filled has none, so the next reconcile writes it once with a hash. The Worker ignores a link whose domain ID differs from the domain's, so a key left from a deleted domain can never serve on a new owner's domain with the same hostname. `@slype/redirect/edge` defines the format for both sides.
 
 ## Resources to create
 
@@ -30,18 +36,20 @@ The first deploy needs these once. Run the `wrangler` commands from `apps/edge`,
 
 1. Put `slype.link` on Cloudflare and subscribe the account to Workers Paid. Queues need it.
 2. Create the KV namespace with `bunx wrangler kv namespace create slype-links`, and put the ID it prints in `wrangler.jsonc` under `kv_namespaces`.
-3. Create both queues: `bunx wrangler queues create slype-clicks` and `bunx wrangler queues create slype-clicks-dead`.
+3. Create both queues: `bunx wrangler queues create slype-clicks` and `bunx wrangler queues create slype-clicks-dead --message-retention-period-secs 1209600`. The second keeps a message 14 days, the longest Queues allows.
 4. Generate the shared secret with `openssl rand -base64 32`. Set it on the Worker with `bunx wrangler secret put EDGE_API_SECRET`, and as `EDGE_API_SECRET` on the app.
 5. Create an API token with the account's **Workers KV Storage: Edit** permission. Set the app's `CLOUDFLARE_KV_ACCOUNT_ID`, `CLOUDFLARE_KV_API_TOKEN` and `CLOUDFLARE_KV_NAMESPACE_ID`.
 6. Set up Cloudflare for SaaS on the zone, as [`custom-domains.md`](custom-domains.md) describes, so custom hostnames reach the Worker.
-7. Deploy with `bun run --cwd apps/edge deploy`. `wrangler.jsonc` adds the `*/*` route on `slype.link`.
+7. Deploy with `bun run --cwd apps/edge deploy`. `wrangler.jsonc` adds the `*/*` route on `slype.link` and the consumers of both queues.
 8. With the app's variables set, restart the app. Its first sync rewrites all of KV. To fill KV before that, run `bun run --cwd apps/api kv:backfill` with the same variables.
 
 `APP_URL` in `wrangler.jsonc` is `https://app.slype.io`. It must not be a hostname in the `slype.link` zone, or the Worker's route would catch its own requests to the app.
 
 ## Routing custom hostnames
 
-The route `*/*` on `slype.link` catches every request that enters the zone, including custom hostnames that Cloudflare for SaaS sends to the zone's fallback origin. A customer's `go.acme.com` CNAME to the zone's CNAME target is therefore enough, with no route per hostname. The Worker passes `/.well-known/acme-challenge/*` and `/.well-known/pki-validation/*` on to Cloudflare unchanged, so hostname and certificate validation still work.
+The route `*/*` on `slype.link` catches every request that enters the zone, including custom hostnames that Cloudflare for SaaS sends to the zone's fallback origin ([Workers as your fallback origin](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/start/advanced-settings/worker-as-origin/)). A customer's `go.acme.com` CNAME to the zone's CNAME target is therefore enough, with no route per hostname.
+
+For HTTP validation, Cloudflare serves the certificate authority's token "at our edge", because the hostname's CNAME resolves to Cloudflare ([HTTP validation](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/security/certificate-management/issue-and-validate/validate-certificates/http/)). The docs do not say whether that happens before a Worker route runs. So the Worker passes `/.well-known/acme-challenge/*` and `/.well-known/pki-validation/*` on with `fetch(request)` rather than answering 404, and a request a Worker sends to its own hostname goes past the Worker to the zone's origin side, where Cloudflare can answer it. No test can show this without a real zone: the first custom hostname's certificate turning active in SLY-15 confirms it.
 
 A hostname in a zone on the same Cloudflare account does not route through the SaaS zone. Give that zone its own route to the Worker, such as `go.example.com/*`, and keep its record proxied.
 
@@ -60,7 +68,19 @@ The three `CLOUDFLARE_KV_*` variables work together. With only some of them set,
 
 ## Costs and limits
 
-Expected traffic is about 530 redirects a day, up to 1,000. Each redirect reads KV once or twice and sends one queue message. A batch waits up to 30 seconds and holds up to 100 clicks, so the app sees a few requests a minute at most. All of that fits well inside the Workers Paid allowance. KV takes about 60 seconds to show a write in every location, so an edit or a block reaches every visitor within about a minute.
+Expected traffic is about 530 redirects a day, up to 1,000, so about 30,000 a month at most. The figures below come from Cloudflare's [KV pricing](https://developers.cloudflare.com/kv/platform/pricing/), [Queues pricing](https://developers.cloudflare.com/queues/platform/pricing/) and [Queues limits](https://developers.cloudflare.com/queues/platform/limits/) pages, read on 2026-11-26.
+
+| Item | Use per month | Workers Paid includes | Price beyond |
+|---|---|---|---|
+| KV reads | Up to 60,000: one or two per redirect | 10 million | $0.50 per million |
+| KV writes | One per link or domain change, plus one per key the Worker fills after a hit | 1 million | $5.00 per million |
+| KV list requests | About 720: one per reconcile per 1,000 keys | 1 million | $5.00 per million |
+| KV deletes | One per deleted link or domain | 1 million | $5.00 per million |
+| Queue operations | About 90,000: a click is 1 write, 1 read and 1 delete | 1 million | $0.40 per million |
+
+Each retry of a queue message costs one more read. A reconcile of unchanged data writes nothing, so its cost is the list requests. KV takes about 60 seconds to show a write in every location, so an edit or a block reaches every visitor within about a minute.
+
+Queues allows 100 retries and a 24-hour delay per message, and keeps a message up to 14 days. A batch holds at most 100 messages.
 
 ## Tests
 

@@ -183,15 +183,14 @@ describe("edge Worker", () => {
       ])
     })
 
-    it("should answer 404 for an unknown hostname and cache the miss", async () => {
+    it("should keep a miss in memory and write nothing to KV", async () => {
       const first = await worker.visit("https://unknown.example.com/launch")
-      const cached = await waitForKey(getDomainKey("unknown.example.com"))
       const second = await worker.visit("https://unknown.example.com/launch")
 
       expect(first.status).toBe(404)
       expect(second.status).toBe(404)
-      expect(cached).toBe("null")
       expect(getLookups()).toMatchObject([{ path: "/api/edge/domain" }])
+      expect((await worker.kv.list()).keys).toEqual([])
     })
 
     it("should ask the app again for a key left by an older domain", async () => {

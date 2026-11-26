@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test"
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
 import type { ClickMessage } from "@slype/redirect/edge"
 import { createTestApp } from "./test-app"
@@ -176,14 +176,42 @@ describe.skipIf(skipWithoutPostgres)("edge routes", () => {
       expect(await testApp.db.click.count({ where: { domainId: domain.id } })).toBe(1)
     })
 
-    it("should answer 400 to a click with a country that is not a code", async () => {
+    it("should drop a click with no valid ID and store the rest of the batch", async () => {
+      const consoleWarn = spyOn(console, "warn").mockImplementation(() => {})
+      const { domain, link } = await createLinkSetup()
+      const broken = { ...createClick(domain.id, link.id), id: "not-a-uuid" }
+
+      const response = await postClicks([broken, createClick(domain.id, link.id)])
+      consoleWarn.mockRestore()
+
+      expect(response.status).toBe(204)
+      expect(await testApp.db.click.count({ where: { domainId: domain.id } })).toBe(1)
+    })
+
+    it("should empty a bad country and cut a long referrer, and keep the click", async () => {
       const { domain } = await createLinkSetup()
-      const click = { ...createClick(domain.id, null), country: "Poland" }
+      const click = {
+        ...createClick(domain.id, null),
+        country: "Poland",
+        referrer: `https://news.example.org/${"a".repeat(3000)}`,
+      }
 
       const response = await postClicks([click])
+      const stored = await testApp.db.click.findFirstOrThrow({ where: { domainId: domain.id } })
+
+      expect(response.status).toBe(204)
+      expect(stored.country).toBeNull()
+      expect(stored.referrer).toHaveLength(2048)
+    })
+
+    it("should answer 400 to a body that is not a batch", async () => {
+      const response = await request("/clicks", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ clicks: "none" }),
+      })
 
       expect(response.status).toBe(400)
-      expect(await testApp.db.click.count({ where: { domainId: domain.id } })).toBe(0)
     })
   })
 })

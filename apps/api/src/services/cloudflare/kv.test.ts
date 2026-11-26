@@ -70,13 +70,20 @@ describe("createKvClient", () => {
 
     it("should follow the cursor through every page of keys", async () => {
       const fake = createFakeFetch([
-        { success: true, result: [{ name: "go.acme.com/a" }], result_info: { cursor: "next" } },
+        {
+          success: true,
+          result: [{ name: "go.acme.com/a", metadata: { hash: "0123456789abcdef" } }],
+          result_info: { cursor: "next" },
+        },
         { success: true, result: [{ name: "go.acme.com/b" }], result_info: { cursor: "" } },
       ])
 
       const keys = await createClient(fake.fetch).listKeys("go.acme.com/")
 
-      expect(keys).toEqual(["go.acme.com/a", "go.acme.com/b"])
+      expect(keys).toEqual([
+        { name: "go.acme.com/a", hash: "0123456789abcdef" },
+        { name: "go.acme.com/b" },
+      ])
       expect(new URL(fake.sent[1]?.url ?? "").searchParams.get("cursor")).toBe("next")
     })
   })
