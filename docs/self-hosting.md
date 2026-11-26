@@ -10,7 +10,9 @@ CI publishes the image to GitHub's container registry on every push to `main`:
 docker pull ghcr.io/slypeio/slype:latest
 ```
 
-Each build is also tagged with its full commit SHA, such as `ghcr.io/slypeio/slype:<sha>`. Pin a SHA tag to choose when you upgrade. The image is built for `linux/amd64`.
+While the repository is private, so is the image. Sign in first with `docker login ghcr.io`, using a GitHub token that has the `read:packages` scope.
+
+Builds are also tagged with their full commit SHA, such as `ghcr.io/slypeio/slype:<sha>`. When several pushes land close together, CI may publish only the newest one. Pin a SHA tag to choose when you upgrade. The image is built for `linux/amd64`.
 
 To build it yourself instead, run this from the root of the repo:
 
@@ -122,7 +124,7 @@ Replace `migrate resolve ...` with `migrate status` to list what the database ha
 
 ## Country data
 
-The build downloads DB-IP's IP to Country Lite database to `/app/data/country.mmdb`. If the download fails, the build prints `Skipped the country database`, continues, and clicks have an empty country. Docker caches that result, so rebuild with `docker build --no-cache` to try again. The published image downloads a fresh file on every build. DB-IP publishes a new file each month, so pull a newer image or rebuild with `docker build --no-cache` to refresh it, or mount your own file and point `COUNTRY_DATABASE_PATH` at it.
+The build downloads DB-IP's IP to Country Lite database to `/app/data/country.mmdb`. If the download fails, the build prints `Skipped the country database`, continues, and clicks have an empty country. Docker caches that result, so rebuild with `docker build --no-cache` to try again. Each published build downloads a fresh file, unless the download fails, in which case that image has no country data. DB-IP publishes a new file each month, so pull a newer image or rebuild with `docker build --no-cache` to refresh it, or mount your own file and point `COUNTRY_DATABASE_PATH` at it.
 
 [IP Geolocation by DB-IP](https://db-ip.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The file is unchanged apart from decompression. Keep this credit if you redistribute the image.
 

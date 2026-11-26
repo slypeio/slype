@@ -97,7 +97,8 @@ jobs:
     permissions:
       contents: read
       packages: write
-    # Two pushes close together publish in order, so `latest` never moves back to an older commit.
+    # One publish runs at a time. Runs can still finish out of push order, so `latest` moves only
+    # while this commit is still the head of `main`.
     concurrency:
       group: publish
       cancel-in-progress: false
@@ -112,4 +113,12 @@ jobs:
           docker build --file apps/api/Dockerfile
           --label "org.opencontainers.image.revision=$GITHUB_SHA"
           --tag "$IMAGE:$GITHUB_SHA" --tag "$IMAGE:latest" .
-      - run: docker push --all-tags "$IMAGE"
+      - run: docker push "$IMAGE:$GITHUB_SHA"
+      - name: Move latest only if this commit is still the head of main
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            docker push "$IMAGE:latest"
+          else
+            echo "main moved to $head, so latest stays on the newer build"
+          fi
