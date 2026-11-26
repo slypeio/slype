@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
-import { createTestDatabase, skipWithoutPostgres } from "@wend/database/test-database"
+import { createTestDatabase, skipWithoutPostgres } from "@slype/database/test-database"
 import { runRedirectContract } from "../contract"
 import { createRedirectHandler } from "../handler"
 import type { ClickEvent } from "../types"

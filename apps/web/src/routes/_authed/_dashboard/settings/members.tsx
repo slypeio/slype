@@ -1,4 +1,5 @@
 import type { InferRouterOutputs } from "@orpc/server"
+import { canManageMember, getGrantableRoles, hasRole, type MemberRole } from "@slype/core/members"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
@@ -18,7 +19,6 @@ import {
   TableSkeletonRow,
 } from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
-import { canManageMember, getGrantableRoles, hasRole, type MemberRole } from "@wend/core/members"
 import type { AppRouter } from "api/orpc"
 import { useState } from "react"
 import { toast } from "sonner"

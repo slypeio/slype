@@ -1,3 +1,4 @@
+import { getGrantableRoles, MEMBER_ROLES, type MemberRole } from "@slype/core/members"
 import { useMutation } from "@tanstack/react-query"
 import { Button } from "@underpin/ui/button"
 import { Callout, CalloutText } from "@underpin/ui/callout"
@@ -11,7 +12,6 @@ import {
   DialogHeader,
 } from "@underpin/ui/dialog"
 import { Form } from "@underpin/ui/form"
-import { getGrantableRoles, MEMBER_ROLES, type MemberRole } from "@wend/core/members"
 import { useState } from "react"
 import { z } from "zod"
 import { submit, useAppForm } from "~/components/form"
@@ -51,7 +51,7 @@ function InviteFlow() {
         <DialogBody>
           <DialogHeader
             title="Share this link"
-            description="Wend sends no email. Copy the link and send it to the person yourself."
+            description="Slype sends no email. Copy the link and send it to the person yourself."
           />
 
           <CopyInput aria-label="Invite link" value={invite.url} className="font-mono" />
@@ -77,7 +77,7 @@ function InviteFlow() {
       <DialogBody>
         <DialogHeader
           title="Invite a member"
-          description="Choose a role, and Wend makes a link to send to the person."
+          description="Choose a role, and Slype makes a link to send to the person."
         />
 
         <form.AppField name="role">

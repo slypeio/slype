@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server"
-import { newWorkspaceSchema, workspaceNameSchema } from "@wend/core/workspace"
-import type { PrismaClient } from "@wend/database/client"
+import { newWorkspaceSchema, workspaceNameSchema } from "@slype/core/workspace"
+import type { PrismaClient } from "@slype/database/client"
 import type { z } from "zod"
 import { authedProcedure, isUniqueConflict, requireRole, workspaceInput } from "../procedures"
 

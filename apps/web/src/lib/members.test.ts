@@ -3,8 +3,8 @@ import { getInviteUrl, getRemovalNote, getRoleWithArticle } from "~/lib/members"
 
 describe("getInviteUrl", () => {
   it("should build a link on the dashboard's origin", () => {
-    expect(getInviteUrl("https://app.wend.example", "abc.def")).toBe(
-      "https://app.wend.example/invite/abc.def",
+    expect(getInviteUrl("https://app.slype.example", "abc.def")).toBe(
+      "https://app.slype.example/invite/abc.def",
     )
   })
 })

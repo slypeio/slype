@@ -1,6 +1,6 @@
-# Wend: agent guidelines
+# Slype: agent guidelines
 
-Wend is an open source link shortener with self-hosting as the first-class option and a paid cloud version. Self-hosting is one Docker container plus Postgres. The approved design is in [`docs/plans/2026-11-06-wend-design.md`](docs/plans/2026-11-06-wend-design.md). Read it before you change scope, the data model or the redirect path. The build order is in [`docs/plans/2026-11-06-wend-mvp-plan.md`](docs/plans/2026-11-06-wend-mvp-plan.md).
+Slype is an open source link shortener with self-hosting as the first-class option and a paid cloud version. Self-hosting is one Docker container plus Postgres. The approved design is in [`docs/plans/2026-11-06-wend-design.md`](docs/plans/2026-11-06-wend-design.md). Read it before you change scope, the data model or the redirect path. The build order is in [`docs/plans/2026-11-06-wend-mvp-plan.md`](docs/plans/2026-11-06-wend-mvp-plan.md).
 
 The repo is private for now and will become public under AGPLv3. Write every file as if it were public already.
 
@@ -17,10 +17,10 @@ The repo is private for now and will become public under AGPLv3. Write every fil
 
 ## Workflow
 
-- **Backlog**: Linear team: `WND`. The repo has no GitHub issues, so never create one. Load the global `linear-issues` skill before you file, edit or plan an issue.
+- **Backlog**: Linear team: `SLY`. The repo has no GitHub issues, so never create one. Load the global `linear-issues` skill before you file, edit or plan an issue.
 - **Area labels**: `area:api`, `area:web` and `area:infra`. A type label (`feature`, `bug`, `tech-debt` or `design`) goes on every issue.
 - **Branches**: use the issue's `gitBranchName` from Linear.
-- **Pull requests**: open each one as a draft with `gh pr create --draft`. Put `Fixes WND-N` in the body, as a bare ID.
+- **Pull requests**: open each one as a draft with `gh pr create --draft`. Put `Fixes SLY-N` in the body, as a bare ID.
 - **Commits**: follow the global `commits` skill.
 - **Writing**: follow the global `writing-style` skill. No em dashes anywhere, including comments and commit messages.
 - **Direction changes**: update the design doc in the same change.
@@ -43,7 +43,7 @@ packages/tsconfig   Shared TypeScript config
 scripts             Repo scripts, such as the `lint:components` check
 ```
 
-`apps/edge` arrives with its issue, and the other workspaces exist. The dashboard talks to the API only through oRPC. It imports types from `api/orpc` and schemas from `@wend/core`, and never server code. Oxlint enforces both.
+`apps/edge` arrives with its issue, and the other workspaces exist. The dashboard talks to the API only through oRPC. It imports types from `api/orpc` and schemas from `@slype/core`, and never server code. Oxlint enforces both.
 
 ## Agent docs by area
 
@@ -61,7 +61,7 @@ Read the file for the area you work in.
 
 Start dev servers with `devport run`, not `bun run dev`, and print this checkout's URLs with `devport`. Each worktree gets its own ports. Check whether the URL already answers before you start a server, and stop only what you started. The root `dev` script runs each app's `dev` task through Turbo: `apps/api` runs Hono on `API_PORT` and `apps/web` runs Vite on `APP_PORT`, which proxies `/api` to the API. Both read the root `.env`.
 
-Docker Compose must pin `name: wend`, so every worktree shares one Postgres. `bun run docker:down` and `docker:restart` therefore stop it for every worktree, so prefer `docker:up`, `docker:ps` and `docker:logs`. Never bind mount a path from the repo directory: deleting that worktree breaks the container.
+Docker Compose must pin `name: slype`, so every worktree shares one Postgres. `bun run docker:down` and `docker:restart` therefore stop it for every worktree, so prefer `docker:up`, `docker:ps` and `docker:logs`. Never bind mount a path from the repo directory: deleting that worktree breaks the container.
 
 `docker compose up -d` starts Postgres on `127.0.0.1:6770`. Copy `.env.example` to `.env` to point the apps at it.
 

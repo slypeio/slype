@@ -1,4 +1,4 @@
-import type { Prisma } from "@wend/database/client"
+import type { Prisma } from "@slype/database/client"
 import type { ClickEvent, ClickStorage } from "../types"
 
 interface PostgresClickStorageOptions {

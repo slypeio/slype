@@ -1,3 +1,4 @@
+import { API_KEY_SCOPES, type ApiKeyScope } from "@slype/core/api-keys"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { Callout, CalloutText } from "@underpin/ui/callout"
 import { Checkbox } from "@underpin/ui/checkbox"
@@ -11,7 +12,6 @@ import {
   DialogHeader,
 } from "@underpin/ui/dialog"
 import { fieldError, Form } from "@underpin/ui/form"
-import { API_KEY_SCOPES, type ApiKeyScope } from "@wend/core/api-keys"
 import { useId, useState } from "react"
 import { z } from "zod"
 import { submit, useAppForm } from "~/components/form"
@@ -85,7 +85,7 @@ function NewApiKeyFlow({ revealedKey, onCreated }: NewApiKeyFlowProps) {
       >
         <Callout tone="warning">
           <CalloutText>
-            Copy this key now. Wend stores only a hash of it, so nobody can show it to you again.
+            Copy this key now. Slype stores only a hash of it, so nobody can show it to you again.
           </CalloutText>
         </Callout>
       </CopySecret>

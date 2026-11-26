@@ -4,7 +4,7 @@ import {
   LINK_LIST_MAX_PAGE,
   LINK_NOTES_MAX_LENGTH,
   slugSchema,
-} from "@wend/core/links"
+} from "@slype/core/links"
 import type { AppRouter } from "api/orpc"
 import { z } from "zod"
 import { formatCount } from "~/lib/stats"

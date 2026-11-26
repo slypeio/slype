@@ -1,3 +1,4 @@
+import { hasRole } from "@slype/core/members"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
@@ -17,7 +18,6 @@ import {
   TableSkeletonRow,
 } from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
-import { hasRole } from "@wend/core/members"
 import { useState } from "react"
 import { toast } from "sonner"
 import { HintBadge } from "~/components/hint-badge"

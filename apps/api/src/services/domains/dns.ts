@@ -9,7 +9,7 @@ export interface DnsResolver {
 /** What a lookup proved. `unknown` means DNS failed, which says nothing about the record. */
 export type RecordCheck = "found" | "missing" | "unknown"
 
-const RECORD_PREFIX = "_wend-challenge"
+const RECORD_PREFIX = "_slype-challenge"
 
 // A name IANA reserves and keeps online, whose TXT records exist on every working resolver.
 export const DNS_CANARY_NAME = "example.com"
@@ -36,7 +36,7 @@ export function getVerificationRecord(workspaceId: string, hostname: string) {
   return {
     type: "TXT",
     name: `${RECORD_PREFIX}.${hostname.toLowerCase()}`,
-    value: `wend-verify=${digest.digest("hex").slice(0, 32)}`,
+    value: `slype-verify=${digest.digest("hex").slice(0, 32)}`,
   }
 }
 

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
-import { skipWithoutPostgres } from "@wend/database/test-database"
+import { skipWithoutPostgres } from "@slype/database/test-database"
 import { createTestApp } from "../../test-app"
 
 interface TagBody {

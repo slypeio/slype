@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test"
-import { findDomainByHostname, type Prisma, type PrismaClient } from "@wend/database/client"
-import { skipWithoutPostgres } from "@wend/database/test-database"
+import { findDomainByHostname, type Prisma, type PrismaClient } from "@slype/database/client"
+import { skipWithoutPostgres } from "@slype/database/test-database"
 import type { ImportReport } from "../../services/importers/dub/plan"
 import { previewDubImport } from "../../services/importers/dub/run"
 import { createDubLink } from "../../services/importers/dub/test-dub"
@@ -48,7 +48,7 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
         }),
         createDubLink({ domain: hostname, key: "Pricing", clicks: 5 }),
         createDubLink({ domain: hostname, key: "retired", archived: true, clicks: 146 }),
-        createDubLink({ domain: "git.new", key: "wend", clicks: 142 }),
+        createDubLink({ domain: "git.new", key: "slype", clicks: 142 }),
       ],
     })
 
@@ -456,7 +456,7 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
       expect(link.importedClicks).toBe(100)
     })
 
-    it("should bring back a link renamed or deleted in Wend, as the docs warn", async () => {
+    it("should bring back a link renamed or deleted in Slype, as the docs warn", async () => {
       const owner = await testApp.createOwner()
       const hostname = seedDub()
 
@@ -583,7 +583,7 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
       expect(lifted).toEqual([0])
     })
 
-    it("should leave a colliding Wend link as it is", async () => {
+    it("should leave a colliding Slype link as it is", async () => {
       const owner = await testApp.createOwner()
       const hostname = seedDub()
 
@@ -593,7 +593,7 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
 
       await testApp.db.link.updateMany({
         where: { domainId: domain.id, slug: "pricing" },
-        data: { destination: "https://acme.com/edited-in-wend" },
+        data: { destination: "https://acme.com/edited-in-slype" },
       })
 
       const { body } = await runImport(owner, { dryRun: false })
@@ -601,7 +601,7 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
         where: { domainId: domain.id, slug: "pricing" },
       })
 
-      expect(link.destination).toBe("https://acme.com/edited-in-wend")
+      expect(link.destination).toBe("https://acme.com/edited-in-slype")
       expect(body.collisions.map(collision => collision.shortLink)).toContain(`${hostname}/pricing`)
     })
 

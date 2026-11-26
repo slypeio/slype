@@ -39,7 +39,7 @@ RUN mkdir data \
 # files removed here are the largest ones the migrate commands never load. The CI image test runs
 # `migrate deploy`, `status` and `resolve`, so a Prisma upgrade that needs one of them fails there.
 FROM manifests AS migrations
-RUN bun install --frozen-lockfile --production --filter @wend/database \
+RUN bun install --frozen-lockfile --production --filter @slype/database \
   && rm -rf node_modules/.bun/@electric-sql+pglite@* \
     node_modules/.bun/@prisma+adapter-pg@* \
     node_modules/.bun/@prisma+client@* \

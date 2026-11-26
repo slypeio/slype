@@ -7,7 +7,7 @@ import { UAParser } from "ua-parser-js"
 const MAX_USER_AGENT_LENGTH = 512
 
 /**
- * Reads the click fields a user agent holds, with `ua-parser-js` 2.x, which Wend may use because
+ * Reads the click fields a user agent holds, with `ua-parser-js` 2.x, which Slype may use because
  * it is AGPL itself. `Mobile Safari` and `Safari` count as one browser. A user agent that names no
  * device counts as desktop, and only an empty one has no device.
  */

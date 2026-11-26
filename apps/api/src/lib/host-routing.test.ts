@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { connect } from "node:net"
-import { createTestDatabase, skipWithoutPostgres } from "@wend/database/test-database"
-import { createRedirectHandler, findRequestHostname } from "@wend/redirect"
+import { createTestDatabase, skipWithoutPostgres } from "@slype/database/test-database"
+import { createRedirectHandler, findRequestHostname } from "@slype/redirect"
 import {
   createPostgresClickStorage,
   createPostgresLinkLookup,
   type PostgresClickStorage,
-} from "@wend/redirect/postgres"
+} from "@slype/redirect/postgres"
 import { createHostRouter } from "./host-routing"
 import { createBackgroundTasks, createShutdown } from "./shutdown"
 
@@ -14,7 +14,7 @@ type TestDatabase = Awaited<ReturnType<typeof createTestDatabase>>
 
 describe("createHostRouter", () => {
   const routeByHost = createHostRouter({
-    dashboardHostname: "app.wend.example",
+    dashboardHostname: "app.slype.example",
     getHostname: findRequestHostname,
     handleApp: () => new Response("app"),
     handleRedirect: () => new Response("redirect"),
@@ -27,11 +27,11 @@ describe("createHostRouter", () => {
   }
 
   it("should send the dashboard host to the app", async () => {
-    expect(await getTarget("https://app.wend.example/api/health")).toBe("app")
+    expect(await getTarget("https://app.slype.example/api/health")).toBe("app")
   })
 
   it("should send the dashboard host to the app on any port", async () => {
-    expect(await getTarget("http://app.wend.example:6773/")).toBe("app")
+    expect(await getTarget("http://app.slype.example:6773/")).toBe("app")
   })
 
   it("should send a loopback host to the app", async () => {
@@ -45,13 +45,15 @@ describe("createHostRouter", () => {
   })
 
   it("should send the TLS check to the app on any host", async () => {
-    const target = await getTarget("http://wend:6771/.well-known/wend/tls-check?domain=go.acme.com")
+    const target = await getTarget(
+      "http://slype:6771/.well-known/slype/tls-check?domain=go.acme.com",
+    )
 
     expect(target).toBe("app")
   })
 
   it("should treat a subdomain of the dashboard host as another host", async () => {
-    expect(await getTarget("https://go.app.wend.example/launch")).toBe("redirect")
+    expect(await getTarget("https://go.app.slype.example/launch")).toBe("redirect")
   })
 })
 
@@ -105,7 +107,7 @@ describe.skipIf(skipWithoutPostgres)("the server", () => {
     server = Bun.serve({
       port: 0,
       fetch: createHostRouter({
-        dashboardHostname: "app.wend.example",
+        dashboardHostname: "app.slype.example",
         getHostname: findRequestHostname,
         handleApp: () => Response.json({ status: "ok" }),
         handleRedirect: request => handleRedirect(request),
@@ -127,7 +129,7 @@ describe.skipIf(skipWithoutPostgres)("the server", () => {
   })
 
   it("should serve the API on the dashboard host", async () => {
-    const response = await get("/api/health", "app.wend.example")
+    const response = await get("/api/health", "app.slype.example")
 
     expect(await response.json()).toEqual({ status: "ok" })
   })

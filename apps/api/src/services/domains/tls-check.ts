@@ -1,8 +1,8 @@
-import { findDomainByHostname, type Prisma } from "@wend/database/client"
+import { findDomainByHostname, type Prisma } from "@slype/database/client"
 import { parseHostname } from "../../lib/hostname"
 
 // Under `.well-known`, because this path answers on every host and must not collide with a slug.
-export const TLS_CHECK_PATH = "/.well-known/wend/tls-check"
+export const TLS_CHECK_PATH = "/.well-known/slype/tls-check"
 
 /**
  * Answers Caddy's `ask` request. Caddy issues a certificate only on a 2xx, so every other answer,

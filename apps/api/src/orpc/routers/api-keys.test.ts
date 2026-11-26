@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
-import { skipWithoutPostgres } from "@wend/database/test-database"
+import { skipWithoutPostgres } from "@slype/database/test-database"
 import { hashApiKey } from "../../lib/api-keys"
 import { createTestApp } from "../../test-app"
 
@@ -36,7 +36,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       const stored = await testApp.db.apiKey.findUniqueOrThrow({ where: { id: body.id } })
 
       expect(status).toBe(200)
-      expect(body.key).toStartWith("wend_")
+      expect(body.key).toStartWith("slype_")
       expect(stored.hashedKey).toBe(hashApiKey(body.key))
       expect(JSON.stringify(stored)).not.toContain(body.key)
     })

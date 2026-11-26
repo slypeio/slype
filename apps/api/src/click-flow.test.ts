@@ -9,9 +9,9 @@ import {
   type Mock,
   spyOn,
 } from "bun:test"
-import { skipWithoutPostgres } from "@wend/database/test-database"
-import { createRedirectHandler } from "@wend/redirect"
-import { createPostgresClickStorage, createPostgresLinkLookup } from "@wend/redirect/postgres"
+import { skipWithoutPostgres } from "@slype/database/test-database"
+import { createRedirectHandler } from "@slype/redirect"
+import { createPostgresClickStorage, createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createServerFetch } from "./lib/host-routing"
 import { createBackgroundTasks } from "./lib/shutdown"
 import { createCountryLookup } from "./services/country-lookup"

@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server"
-import { API_KEY_SCOPES } from "@wend/core/api-keys"
-import { createTextSchema } from "@wend/core/links"
+import { API_KEY_SCOPES } from "@slype/core/api-keys"
+import { createTextSchema } from "@slype/core/links"
 import { z } from "zod"
 import { generateApiKey, hashApiKey } from "../../lib/api-keys"
 import { authedProcedure, lockMembership, requireRole, workspaceInput } from "../procedures"

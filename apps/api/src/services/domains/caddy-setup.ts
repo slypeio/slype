@@ -1,4 +1,4 @@
-import type { DomainSetup } from "@wend/redirect"
+import type { DomainSetup } from "@slype/redirect"
 
 /**
  * Domain setup for a self-hosted install. Caddy asks the TLS check before it issues a certificate,
