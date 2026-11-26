@@ -60,7 +60,7 @@ Three interfaces cover the differences between self-hosting and cloud:
 
 Self-hosting is the default. A fresh install needs only `DATABASE_URL` and the app's own secrets. Self-hosters need no Cloudflare account. `apps/edge` stays public so advanced self-hosters can deploy it.
 
-The first deploy, on `ex44`, is the cloud version. The app and dashboard run at `app.slype.io` on `ex44`, and the `apps/edge` Worker on Cloudflare serves every short-link hostname, including the shared `slype.link`. Self-hosting is tested on a separate server.
+The first deploy, on `ex44`, is the cloud version. The app and dashboard run at `app.slype.io` on `ex44`, and the `apps/edge` Worker on Cloudflare serves every short-link hostname, including the shared `slype.link`. Self-hosting is tested on a separate server. [`docs/cloud-edge.md`](../cloud-edge.md) covers the Worker, its KV keys and its deploy.
 
 The image applies pending migrations on every boot, before the server starts, so an upgrade is a new image and a restart. A failed migration stops the boot. `RUN_MIGRATIONS=false` turns this off for installs that migrate separately.
 
@@ -201,7 +201,7 @@ Customers bring their own domains. One shared short domain exists for paid plans
 
 ## Testing
 
-- One contract test suite runs against both the Postgres and KV adapters.
+- One contract test suite runs against both the Postgres and KV adapters. The KV run uses the real Worker in `workerd` through Miniflare, with the app on Postgres behind it.
 - CI starts the Docker image with no Cloudflare env vars, loads the sign-in page, creates a link and follows its redirect.
 - Importer tests use Dub fixtures, including slug collisions.
 - A load test covers the redirect path before launch.

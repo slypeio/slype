@@ -23,7 +23,7 @@ Waves 1 and 2 stay small on purpose. Parallel threads collide until the schema a
 ## Technical choices
 
 - **Dev processes**: `apps/api` runs Hono on `API_PORT` (6771) and `apps/web` runs Vite on `APP_PORT` (6773). Vite proxies `/api`. The root `dev` script runs both through Turbo.
-- **First deploy**: the cloud version. `ex44` runs the app and dashboard at `app.slype.io`, and the `apps/edge` Worker on Cloudflare serves every short-link hostname, including `slype.link`. SLY-15 creates the Cloudflare resources. Self-hosting is tested on a separate server.
+- **First deploy**: the cloud version. `ex44` runs the app and dashboard at `app.slype.io`, and the `apps/edge` Worker on Cloudflare serves every short-link hostname, including `slype.link`. SLY-15 creates the Cloudflare resources that [`docs/cloud-edge.md`](../cloud-edge.md) lists. Self-hosting is tested on a separate server.
 - **Production**: one Bun server serves the built dashboard, the API and redirects. The dashboard host goes to the app, and every other host goes to the redirect handler.
 - **Packages**: `packages/redirect`, `packages/database` and `packages/core` are the shared packages. Add others only when a second consumer exists.
 - **Highseat**: copy patterns, and check each one against the self-hosting rules in `AGENTS.md`.
