@@ -1,5 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
-import { MEMBER_ROLES, type MemberRole } from "@slype/core/members"
+import { getGrantableRoles, MEMBER_ROLES, type MemberRole } from "@slype/core/members"
+import type { Prisma } from "@slype/database/client"
 import { DAY_MS } from "@underpin/utils"
 import { z } from "zod"
 
@@ -68,4 +69,52 @@ export function parseInviteToken(secret: string, token: string): Invite | undefi
 /** The `Verification` row that marks an invite as used. */
 export function getSpentInviteIdentifier(inviteId: string) {
   return `workspace-invite:${inviteId}`
+}
+
+/** Why an invite link cannot be used. Its message is safe to show to whoever holds the link. */
+export class InviteError extends Error {}
+
+/**
+ * An invite ends when someone uses it. It is suspended while its inviter cannot grant its role, and
+ * works again if they regain that right, because nothing records the suspension.
+ */
+export async function assertInviteUsable(
+  db: Prisma.TransactionClient,
+  invite: Omit<Invite, "expiresAt">,
+) {
+  const { workspaceId, invitedById, role } = invite
+  const inviter = await db.membership.findUnique({
+    where: { workspaceId_userId: { workspaceId, userId: invitedById } },
+  })
+
+  if (!inviter || !getGrantableRoles(inviter.role).includes(role)) {
+    throw new InviteError(
+      "This invite link is suspended, because its sender can't grant this role right now.",
+    )
+  }
+
+  const spent = await db.verification.findFirst({
+    where: { identifier: getSpentInviteIdentifier(invite.id) },
+  })
+
+  if (spent) {
+    throw new InviteError("This invite link was already used. Ask for a new one.")
+  }
+}
+
+/** Loads the invite in a token, and refuses one that can no longer be used. */
+export async function getUsableInvite(db: Prisma.TransactionClient, secret: string, token: string) {
+  const invite = parseInviteToken(secret, token)
+
+  if (!invite) {
+    throw new InviteError("This invite link is not valid. Ask for a new one.")
+  }
+
+  if (invite.expiresAt < Date.now()) {
+    throw new InviteError("This invite link has expired. Ask for a new one.")
+  }
+
+  await assertInviteUsable(db, invite)
+
+  return invite
 }
