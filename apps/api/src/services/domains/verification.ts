@@ -46,10 +46,23 @@ export async function addToSetup(
 }
 
 /**
- * Takes a hostname off the TLS server after its row went pending or was deleted. A refusal is
- * logged, and the setup reconciler deletes the leftover hostname on its next run.
+ * Takes a hostname off the TLS server after its row went pending or was deleted. Another workspace
+ * may have taken the hostname over and verified it in the meantime, and its hostname must stay. A
+ * refusal is logged, and the setup reconciler deletes the leftover hostname on its next run.
  */
-export async function removeFromSetup(services: DomainServices, hostname: string) {
+export async function removeFromSetup(
+  db: Prisma.TransactionClient,
+  services: DomainServices,
+  hostname: string,
+) {
+  const claims = await db.domain.count({
+    where: { hostname, OR: [{ verificationStatus: "verified" }, { shared: true }] },
+  })
+
+  if (claims > 0) {
+    return
+  }
+
   try {
     await services.setup.removeDomain(hostname)
   } catch (error) {
@@ -105,7 +118,7 @@ export async function markPending(
 
   if (count > 0) {
     services.invalidateDomain(hostname)
-    await removeFromSetup(services, hostname)
+    await removeFromSetup(db, services, hostname)
   }
 }
 

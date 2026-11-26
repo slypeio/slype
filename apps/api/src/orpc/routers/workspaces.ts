@@ -104,7 +104,7 @@ const remove = authedProcedure
       domains.invalidateDomain(hostname)
     }
 
-    await Promise.all(hostnames.map(({ hostname }) => removeFromSetup(domains, hostname)))
+    await Promise.all(hostnames.map(({ hostname }) => removeFromSetup(db, domains, hostname)))
   })
 
 export const workspacesRouter = {

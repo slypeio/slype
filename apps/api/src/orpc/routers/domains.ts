@@ -294,7 +294,7 @@ const remove = authedProcedure
     }
 
     context.domains.invalidateDomain(hostname)
-    await removeFromSetup(context.domains, hostname)
+    await removeFromSetup(context.db, context.domains, hostname)
   })
 
 export const domainsRouter = {

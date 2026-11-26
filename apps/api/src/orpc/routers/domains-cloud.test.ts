@@ -4,7 +4,7 @@ import { createDomainChecker } from "../../jobs/domain-checker"
 import { createSetupReconciler } from "../../jobs/setup-reconciler"
 import { getVerificationRecord } from "../../services/domains/dns"
 import { createFakeDomainSetup } from "../../services/domains/test-domain-setup"
-import { SETUP_RETRY_DETAIL } from "../../services/domains/verification"
+import { removeFromSetup, SETUP_RETRY_DETAIL } from "../../services/domains/verification"
 import { createTestApp } from "../../test-app"
 
 interface Workspace {
@@ -255,6 +255,18 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
   })
 
   describe("edge cases", () => {
+    it("should keep a hostname another workspace verified before the removal ran", async () => {
+      const other = await createWorkspace()
+      const { id, hostname } = await createDomain(other)
+      publishRecord(other, hostname)
+      await verify(other, id)
+
+      // A removal for a row that is gone, which arrives after the new owner's hostname was added.
+      await removeFromSetup(testApp.db, testApp.domains, hostname)
+
+      expect(tls.states.has(hostname)).toBe(true)
+    })
+
     it("should leave the hostname alone when a stale delete finds no row", async () => {
       const workspace = await createWorkspace()
       const { id, hostname } = await createDomain(workspace)
