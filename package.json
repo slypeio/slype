@@ -1,5 +1,5 @@
 {
-  "name": "@slype/monorepo",
+  "name": "slype-monorepo",
   "private": true,
   "license": "AGPL-3.0-only",
   "workspaces": [
