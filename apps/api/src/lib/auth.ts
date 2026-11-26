@@ -3,7 +3,7 @@ import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
 import { APIError } from "better-auth/api"
 import { InviteError } from "./invites"
-import { assertSignUpAllowed, SignUpError, type SignUpMode } from "./sign-up"
+import { assertSignUpAllowed, recordInviteSignUp, SignUpError, type SignUpMode } from "./sign-up"
 
 interface AuthOptions {
   db: PrismaClient
@@ -14,6 +14,26 @@ interface AuthOptions {
   rateLimitEnabled?: boolean // Defaults to on only under `NODE_ENV=production`.
 }
 
+/** The invite token a sign-up sent, read from the untyped request body. */
+function findInviteToken(context: { body?: { inviteToken?: unknown } } | null) {
+  const token = context?.body?.inviteToken
+
+  return typeof token === "string" && token ? token : undefined
+}
+
+/** Turns a refused sign-up into a 403 whose message the sign-up page shows. */
+async function translateSignUpErrors(check: () => Promise<void>) {
+  try {
+    await check()
+  } catch (error) {
+    if (error instanceof SignUpError || error instanceof InviteError) {
+      throw new APIError("FORBIDDEN", { message: error.message })
+    }
+
+    throw error
+  }
+}
+
 export function createAuth({
   db,
   secret,
@@ -22,6 +42,8 @@ export function createAuth({
   trustedProxies,
   rateLimitEnabled,
 }: AuthOptions) {
+  const signUpRule = { db, mode: signUpMode, secret }
+
   return betterAuth({
     baseURL,
     secret,
@@ -46,20 +68,18 @@ export function createAuth({
         create: {
           // Runs for every new account, so no sign-up route can skip the invite rule.
           before: async (_user, context) => {
-            try {
-              await assertSignUpAllowed({
-                db,
-                mode: signUpMode,
-                secret,
-                inviteToken: context?.body?.inviteToken,
-              })
-            } catch (error) {
-              if (error instanceof SignUpError || error instanceof InviteError) {
-                throw new APIError("FORBIDDEN", { message: error.message })
-              }
-
-              throw error
-            }
+            await translateSignUpErrors(() =>
+              assertSignUpAllowed({ ...signUpRule, inviteToken: findInviteToken(context) }),
+            )
+          },
+          after: async (user, context) => {
+            await translateSignUpErrors(() =>
+              recordInviteSignUp({
+                ...signUpRule,
+                inviteToken: findInviteToken(context),
+                userId: user.id,
+              }),
+            )
           },
         },
       },
