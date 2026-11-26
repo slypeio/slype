@@ -213,7 +213,7 @@ describe.skipIf(skipWithoutPostgres)("analytics events", () => {
   })
 
   describe("imports", () => {
-    it("sends import_started on a preview, and import_completed with link_created on a save", async () => {
+    it("sends import_previewed on each preview, and import_started once per save", async () => {
       const owner = await createOwner()
       const hostname = getHostname()
 
@@ -230,11 +230,14 @@ describe.skipIf(skipWithoutPostgres)("analytics events", () => {
       const input = { workspaceId: owner.workspaceId, apiKey: DUB_API_KEY }
 
       await testApp.call("imports/dub", input, owner.cookie)
+      await testApp.call("imports/dub", input, owner.cookie)
       await testApp.call("imports/dub", { ...input, dryRun: false }, owner.cookie)
 
       const { workspaceId, userId } = owner
 
       expect(testApp.tracked.events).toEqual([
+        { event: "import_previewed", userId, properties: { workspaceId } },
+        { event: "import_previewed", userId, properties: { workspaceId } },
         { event: "import_started", userId, properties: { workspaceId } },
         { event: "import_completed", userId, properties: { workspaceId, links: 2, domains: 1 } },
         { event: "link_created", userId, properties: { workspaceId, source: "import", count: 2 } },

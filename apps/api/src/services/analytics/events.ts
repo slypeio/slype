@@ -18,7 +18,9 @@ export interface EventProperties {
   // An import sends one event for all its links, with their number in `count`.
   link_created: { workspaceId: string; source: LinkSource; count: number }
   api_key_created: { workspaceId: string; domainLimited: boolean }
-  // A preview of a Dub import. Nothing is saved until `import_completed`.
+  // A dry run, which saves nothing. A user can preview many times before one real import.
+  import_previewed: { workspaceId: string }
+  // A real import, sent once as the save begins. `import_completed` follows when it succeeds.
   import_started: { workspaceId: string }
   import_completed: { workspaceId: string; links: number; domains: number }
 }
