@@ -3,21 +3,15 @@ import type { LinkLookup, RedirectDomain, WaitUntil } from "@slype/redirect"
 import { getDomainKey, getLinkKey, type KvLink } from "@slype/redirect/edge"
 import type { AppClient } from "./app-client"
 
-// How long an answer from the app stays in KV. The app writes its own changes to KV without an
-// expiry, so this only bounds how long a lookup that raced a change can serve the old answer.
-const FILL_TTL_SECONDS = 300
+// How long an answer from the app stays in KV, at KV's minimum. The app writes its own changes
+// without an expiry, so this only bounds how long a lookup that raced a block or a delete can
+// still serve the old answer.
+const FILL_TTL_SECONDS = 60
 
 // A miss stays in the isolate's memory, never in KV, so a scan of random slugs costs no KV writes.
 // It is short, because a new link reaches KV within seconds and this would hide it.
 const MISS_TTL_MS = 10_000
 const MAX_MISSES = 1000
-
-interface KvLinkLookupOptions {
-  kv: KVNamespace
-  app: Pick<AppClient, "findDomain" | "findLink">
-  waitUntil: WaitUntil
-  misses: MissCache
-}
 
 /** Keys the app answered "not found" for, held in memory for a few seconds. */
 export function createMissCache() {
@@ -51,6 +45,17 @@ export function createMissCache() {
 
 type MissCache = ReturnType<typeof createMissCache>
 
+interface KvLinkLookupOptions {
+  kv: KVNamespace
+  app: Pick<AppClient, "findDomain" | "findLink">
+  waitUntil: WaitUntil
+  misses: MissCache
+}
+
+function toRedirectLink({ id, destination, status }: KvLink) {
+  return { id, destination, status }
+}
+
 /**
  * Looks up domains and links in KV, and asks the app on a miss. A found answer goes back into KV
  * after the response, so the next visit skips the app. A "not found" answer stays in memory only.
@@ -61,13 +66,13 @@ export function createKvLinkLookup({
   waitUntil,
   misses,
 }: KvLinkLookupOptions): LinkLookup {
-  async function read<T>(key: string) {
+  async function readKv<T>(key: string) {
     const value = await kv.get(key)
 
     return value === null ? null : (JSON.parse(value) as T)
   }
 
-  function fill(key: string, value: object | null) {
+  function cacheAnswer(key: string, value: RedirectDomain | KvLink | null) {
     if (value === null) {
       misses.add(key)
       return
@@ -85,7 +90,7 @@ export function createKvLinkLookup({
   return {
     async findDomain(hostname) {
       const key = getDomainKey(hostname)
-      const cached = await read<RedirectDomain>(key)
+      const cached = await readKv<RedirectDomain>(key)
 
       if (cached || misses.has(key)) {
         return cached
@@ -93,14 +98,14 @@ export function createKvLinkLookup({
 
       const domain = await app.findDomain(hostname)
 
-      fill(key, domain)
+      cacheAnswer(key, domain)
 
       return domain
     },
 
     async findLink(domain, slug) {
       const key = await getLinkKey(domain.hostname, slug)
-      const cached = await read<KvLink>(key)
+      const cached = await readKv<KvLink>(key)
 
       // A link left from an older domain with this hostname belongs to someone else.
       if (cached?.domainId === domain.id) {
@@ -116,16 +121,12 @@ export function createKvLinkLookup({
       // Only the link's own key is cached. The sync never updates a key for another case of the
       // slug, so a cached copy there would outlive a block or a delete.
       if (!link) {
-        fill(key, null)
+        cacheAnswer(key, null)
       } else if (storedSlug !== null && (await getLinkKey(domain.hostname, storedSlug)) === key) {
-        fill(key, link)
+        cacheAnswer(key, link)
       }
 
       return link && toRedirectLink(link)
     },
   }
-}
-
-function toRedirectLink({ id, destination, status }: KvLink) {
-  return { id, destination, status }
 }

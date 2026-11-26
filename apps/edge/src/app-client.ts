@@ -21,41 +21,46 @@ interface AppClientOptions {
   fetch?: typeof fetch
 }
 
+interface AppRequestInit extends RequestInit {
+  timeoutMs: number
+}
+
 /** Reaches the app's `/api/edge` routes, which only a caller with the shared secret may use. */
 export function createAppClient({ appUrl, secret, fetch: send = fetch }: AppClientOptions) {
-  async function request(path: string, init: RequestInit & { timeoutMs: number }) {
-    const { timeoutMs, ...rest } = init
-    const headers = new Headers(rest.headers)
+  async function request(path: string, { timeoutMs, ...init }: AppRequestInit, query?: string) {
+    const headers = new Headers(init.headers)
+    const url = new URL(`/api/edge${path}`, appUrl)
 
     headers.set("authorization", `Bearer ${secret}`)
+    url.search = query ?? ""
 
-    const response = await send(new URL(`/api/edge${path}`, appUrl), {
-      ...rest,
-      headers,
-      signal: AbortSignal.timeout(timeoutMs),
-    })
+    const response = await send(url, { ...init, headers, signal: AbortSignal.timeout(timeoutMs) })
 
     if (!response.ok) {
-      throw new AppResponseError(response.status, path.split("?")[0] ?? path)
+      throw new AppResponseError(response.status, path)
     }
 
     return response
   }
 
+  /** Asks a lookup route, which a visitor waits on. */
+  async function lookup<T>(path: string, params: Record<string, string>) {
+    const query = new URLSearchParams(params).toString()
+    const response = await request(path, { timeoutMs: LOOKUP_TIMEOUT_MS }, query)
+
+    return (await response.json()) as T
+  }
+
   return {
     async findDomain(hostname: string) {
-      const query = new URLSearchParams({ hostname })
-      const response = await request(`/domain?${query}`, { timeoutMs: LOOKUP_TIMEOUT_MS })
-      const { domain } = (await response.json()) as { domain: RedirectDomain | null }
+      const { domain } = await lookup<{ domain: RedirectDomain | null }>("/domain", { hostname })
 
       return domain
     },
 
     async findLink(domainId: string, slug: string) {
-      const query = new URLSearchParams({ domainId, slug })
-      const response = await request(`/link?${query}`, { timeoutMs: LOOKUP_TIMEOUT_MS })
       // `slug` is the link's stored slug, which can differ from the visit's in a non-ASCII case.
-      return (await response.json()) as { link: KvLink | null; slug: string | null }
+      return lookup<{ link: KvLink | null; slug: string | null }>("/link", { domainId, slug })
     },
 
     async saveClicks(clicks: ClickMessage[]) {
