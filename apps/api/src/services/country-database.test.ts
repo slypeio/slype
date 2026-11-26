@@ -18,7 +18,7 @@ describe("downloadCountryDatabase", () => {
   let path: string
 
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), "wend-country-"))
+    directory = await mkdtemp(join(tmpdir(), "slype-country-"))
     path = join(directory, "nested", "country.mmdb")
   })
 

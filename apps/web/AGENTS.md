@@ -12,11 +12,11 @@ src/components/     Components, one folder per screen area
 src/lib/            Everything that is not a component: queries, schemas, formatters, the oRPC client
 ```
 
-The dashboard talks to the API only through oRPC. `src/lib/api.ts` builds the client from the `AppRouter` type in `api/orpc`. Import only types from the API, and shared schemas and role rules from `@wend/core`. Oxlint fails on a value import from `api/orpc`, because it would pull server code into the browser bundle.
+The dashboard talks to the API only through oRPC. `src/lib/api.ts` builds the client from the `AppRouter` type in `api/orpc`. Import only types from the API, and shared schemas and role rules from `@slype/core`. Oxlint fails on a value import from `api/orpc`, because it would pull server code into the browser bundle.
 
 ## The UI package
 
-The components come from `@underpin/ui`, installed from npm. Its source lives in Highseat's `packages/ui`, so a fix to a component goes there and reaches Wend in a new release. `apps/web/tsconfig.json` covers all of `src` and `vite.config.ts`, and `check-types` runs it everywhere, CI included.
+The components come from `@underpin/ui`, installed from npm. Its source lives in Highseat's `packages/ui`, so a fix to a component goes there and reaches Slype in a new release. `apps/web/tsconfig.json` covers all of `src` and `vite.config.ts`, and `check-types` runs it everywhere, CI included.
 
 ## Code rules
 

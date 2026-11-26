@@ -1,6 +1,6 @@
+import type { CountryLookup } from "@slype/redirect"
 import { type GeoDatabase, openGeoDatabase } from "@underpin/analytics/geo"
 import { resolveClientIp } from "@underpin/utils/http"
-import type { CountryLookup } from "@wend/redirect"
 import { findSocketAddress } from "../lib/client-ip"
 
 interface CountryLookupOptions {

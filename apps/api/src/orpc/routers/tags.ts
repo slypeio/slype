@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server"
-import { tagNameSchema } from "@wend/core/links"
+import { tagNameSchema } from "@slype/core/links"
 import { z } from "zod"
 import { accessProcedure, isUniqueConflict, requireAccess, workspaceInput } from "../procedures"
 

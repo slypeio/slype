@@ -1,14 +1,14 @@
 import { randomInt } from "node:crypto"
 import { ORPCError } from "@orpc/server"
-import { dayKey, shiftDayKey } from "@underpin/utils"
 import {
   createTextSchema,
   destinationSchema,
   LINK_LIST_MAX_PAGE,
   LINK_NOTES_MAX_LENGTH,
   slugSchema,
-} from "@wend/core/links"
-import { type LinkModel, LinkStatus, type Prisma } from "@wend/database/client"
+} from "@slype/core/links"
+import { type LinkModel, LinkStatus, type Prisma } from "@slype/database/client"
+import { dayKey, shiftDayKey } from "@underpin/utils"
 import { z } from "zod"
 import {
   type Access,

@@ -1,11 +1,11 @@
 import { ORPCError } from "@orpc/server"
-import { domainUrlSchema } from "@wend/core/domain"
+import { domainUrlSchema } from "@slype/core/domain"
 import {
   type DomainModel as Domain,
   findDomainByHostname,
   Prisma,
   type PrismaClient,
-} from "@wend/database/client"
+} from "@slype/database/client"
 import { z } from "zod"
 import { parseHostname } from "../../lib/hostname"
 import { checkVerificationRecord, getVerificationRecord } from "../../services/domains/dns"

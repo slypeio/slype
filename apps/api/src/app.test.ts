@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
-import { createClient } from "@wend/database/client"
-import { createPostgresLinkLookup } from "@wend/redirect/postgres"
+import { createClient } from "@slype/database/client"
+import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"

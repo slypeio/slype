@@ -1,3 +1,5 @@
+import { optionalDomainUrlSchema } from "@slype/core/domain"
+import { hasRole } from "@slype/core/members"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import {
   createFileRoute,
@@ -23,8 +25,6 @@ import {
   SectionHeaderTitle,
 } from "@underpin/ui/section-header"
 import { getErrorMessage } from "@underpin/utils"
-import { optionalDomainUrlSchema } from "@wend/core/domain"
-import { hasRole } from "@wend/core/members"
 import { useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -106,7 +106,7 @@ function VerificationCard() {
           description={
             isVerified
               ? "Leave this record in place. If two hourly checks can't find it, the domain's links stop."
-              : "Publish this TXT record at your DNS provider, then check it. Wend also checks every hour."
+              : "Publish this TXT record at your DNS provider, then check it. Slype also checks every hour."
           }
         />
 
@@ -293,8 +293,8 @@ function DomainPage() {
       {domain.isDnsLost && (
         <Callout tone="danger">
           <CalloutText>
-            Wend can no longer find this domain's TXT record, so its links have stopped. Publish the
-            record again and the domain returns with its links intact.
+            Slype can no longer find this domain's TXT record, so its links have stopped. Publish
+            the record again and the domain returns with its links intact.
           </CalloutText>
         </Callout>
       )}

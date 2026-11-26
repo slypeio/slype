@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test"
-import { skipWithoutPostgres } from "@wend/database/test-database"
+import { skipWithoutPostgres } from "@slype/database/test-database"
 import { DNS_CANARY_NAME, getVerificationRecord } from "../services/domains/dns"
 import { createTestApp } from "../test-app"
 import { createDomainChecker } from "./domain-checker"
@@ -241,7 +241,7 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
 
     it("should skip a shared domain", async () => {
       const domain = await testApp.db.domain.create({
-        data: { hostname: "wend.link", shared: true, verificationStatus: "verified" },
+        data: { hostname: "slype.link", shared: true, verificationStatus: "verified" },
       })
 
       await checkDomains()
@@ -271,8 +271,8 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
       resolveTxt.mockRestore()
 
       expect(names).toEqual([
-        `_wend-challenge.${older.hostname}`,
-        `_wend-challenge.${newer.hostname}`,
+        `_slype-challenge.${older.hostname}`,
+        `_slype-challenge.${newer.hostname}`,
       ])
     })
 

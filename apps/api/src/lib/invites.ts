@@ -1,12 +1,12 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
+import { MEMBER_ROLES, type MemberRole } from "@slype/core/members"
 import { DAY_MS } from "@underpin/utils"
-import { MEMBER_ROLES, type MemberRole } from "@wend/core/members"
 import { z } from "zod"
 
 const INVITE_LIFETIME_MS = 7 * DAY_MS
 
 // Keeps these signatures apart from anything else signed with the same secret.
-const SIGNATURE_CONTEXT = "wend-workspace-invite"
+const SIGNATURE_CONTEXT = "slype-workspace-invite"
 
 const inviteSchema = z.object({
   id: z.uuid(),

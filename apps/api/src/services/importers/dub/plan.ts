@@ -1,5 +1,5 @@
+import { destinationSchema, slugSchema, tagNameSchema } from "@slype/core/links"
 import { sumBy } from "@underpin/utils"
-import { destinationSchema, slugSchema, tagNameSchema } from "@wend/core/links"
 import { z } from "zod"
 import { parseHostname } from "../../../lib/hostname"
 import { urlSchema } from "../../../orpc/routers/domains"
@@ -24,7 +24,7 @@ const linkSchema = z.object({
   createdAt: z.iso.datetime({ offset: true }),
 })
 
-/** Dub features that Wend does not have, so a link that uses one behaves differently here. */
+/** Dub features that Slype does not have, so a link that uses one behaves differently here. */
 const UNSUPPORTED_FEATURES = {
   geoTargeting: link => Object.keys(link.geo ?? {}).length > 0,
   deviceTargeting: link => [link.ios, link.android].some(Boolean),
@@ -37,8 +37,8 @@ const UNSUPPORTED_FEATURES = {
 
 type UnsupportedFeature = keyof typeof UNSUPPORTED_FEATURES
 
-/** The rows in Wend that an import has to respect. */
-export interface WendState {
+/** The rows in Slype that an import has to respect. */
+export interface SlypeState {
   domains: {
     id: string
     workspaceId: string | null
@@ -61,7 +61,7 @@ export interface WendState {
 
 interface PlanOptions {
   snapshot: DubSnapshot
-  state: WendState
+  state: SlypeState
   workspaceId: string | null // Null previews a workspace that does not exist yet.
   dashboardHostname?: string
 }
@@ -157,7 +157,7 @@ function formatIssues(error: z.ZodError) {
 /** Finds why a domain cannot be imported into this workspace, if anything stops it. */
 function findDomainBlock(
   hostname: string,
-  existing: WendState["domains"][number] | undefined,
+  existing: SlypeState["domains"][number] | undefined,
   { workspaceId, dashboardHostname }: PlanOptions,
 ) {
   if (hostname === dashboardHostname) {
@@ -165,7 +165,7 @@ function findDomainBlock(
   }
 
   if (existing && (existing.shared || existing.workspaceId !== workspaceId)) {
-    return "Another Wend workspace holds this hostname."
+    return "Another Slype workspace holds this hostname."
   }
 }
 
@@ -182,17 +182,17 @@ function getRepairedDestination(url: string) {
 }
 
 /**
- * Finds why a link imports as archived, if it does. Wend has no passwords or expiry, so a link with
+ * Finds why a link imports as archived, if it does. Slype has no passwords or expiry, so a link with
  * either would become public and permanent. An expiry date still in the future counts too, because
- * Wend could not end the link on that date.
+ * Slype could not end the link on that date.
  */
 function findArchiveReason(link: DubLink) {
   if (link.password) {
-    return "Protected by a password on Dub, which Wend lacks."
+    return "Protected by a password on Dub, which Slype lacks."
   }
 
   if (link.expiresAt) {
-    return "Has an expiry date on Dub, which Wend lacks."
+    return "Has an expiry date on Dub, which Slype lacks."
   }
 
   if (link.disabledAt) {
@@ -213,8 +213,8 @@ function sortByClicks(links: DubLink[]) {
 
 /**
  * Decides what an import does, without touching anything. A rerun finds its own links by domain,
- * slug and destination, and replaces their totals. Nothing records which Dub link a Wend link came
- * from, so a link renamed or deleted in Wend looks new and comes back under its old slug.
+ * slug and destination, and replaces their totals. Nothing records which Dub link a Slype link came
+ * from, so a link renamed or deleted in Slype looks new and comes back under its old slug.
  */
 export function planImport(options: PlanOptions): ImportPlan {
   const { snapshot, state } = options
@@ -334,7 +334,7 @@ export function planImport(options: PlanOptions): ImportPlan {
       return null
     }
 
-    // Values set in Wend win, so a rerun only fills in what is still empty.
+    // Values set in Slype win, so a rerun only fills in what is still empty.
     const rootUrl = existing?.rootUrl ?? parseDomainUrl(root?.url, ROOT_KEY)
     const notFoundUrl =
       existing?.notFoundUrl ?? parseDomainUrl(dubDomain.notFoundUrl, "notFoundUrl")
@@ -399,7 +399,7 @@ export function planImport(options: PlanOptions): ImportPlan {
       const current = existing && existingLinks.get(`${existing.id}/${slugKey}`)
 
       if (current && current.status === "blocked") {
-        collisions.push({ shortLink, clicks, reason: "A blocked Wend link holds this slug." })
+        collisions.push({ shortLink, clicks, reason: "A blocked Slype link holds this slug." })
         continue
       }
 
@@ -407,7 +407,7 @@ export function planImport(options: PlanOptions): ImportPlan {
         collisions.push({
           shortLink,
           clicks,
-          reason: "A Wend link holds this slug with another destination.",
+          reason: "A Slype link holds this slug with another destination.",
         })
         continue
       }

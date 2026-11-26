@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server"
-import { newWorkspaceSchema } from "@wend/core/workspace"
+import { newWorkspaceSchema } from "@slype/core/workspace"
 import { z } from "zod"
 import { createDubClient, DubApiError, dubApiKeySchema } from "../../services/importers/dub/client"
 import { applyDubImport, previewDubImport } from "../../services/importers/dub/run"

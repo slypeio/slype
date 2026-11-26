@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
-import { skipWithoutPostgres } from "@wend/database/test-database"
+import { skipWithoutPostgres } from "@slype/database/test-database"
 import { createTestApp } from "../../test-app"
 
 interface LinkBody {
@@ -420,7 +420,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       const { path } = await createSetup()
 
       const missing = await testApp.rest("GET", `${path}/links`)
-      const wrong = await testApp.rest("GET", `${path}/links`, { key: "wend_wrong" })
+      const wrong = await testApp.rest("GET", `${path}/links`, { key: "slype_wrong" })
 
       expect(missing.status).toBe(401)
       expect(wrong.status).toBe(401)
@@ -442,7 +442,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
         headers: {
           "content-type": "application/json",
           "x-csrf-token": "orpc",
-          authorization: "Bearer wend_wrong",
+          authorization: "Bearer slype_wrong",
           cookie,
         },
         body: JSON.stringify({ json: { workspaceId }, meta: [] }),

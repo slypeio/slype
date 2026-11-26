@@ -1,4 +1,4 @@
-import { db } from "@wend/database"
+import { db } from "@slype/database"
 import { createApp } from "./app"
 import { env } from "./env"
 import { createDomainChecker, startDomainChecks } from "./jobs/domain-checker"

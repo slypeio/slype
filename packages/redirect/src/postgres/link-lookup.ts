@@ -1,4 +1,4 @@
-import { findDomainByHostname, findLinkBySlug, type Prisma } from "@wend/database/client"
+import { findDomainByHostname, findLinkBySlug, type Prisma } from "@slype/database/client"
 import type { LinkLookup, RedirectDomain, RedirectLink } from "../types"
 import { createLookupCache } from "./lookup-cache"
 

@@ -1,5 +1,5 @@
 {
-  "name": "@wend/lint-names",
+  "name": "@slype/lint-names",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,8 +7,8 @@
     "check-types": "tsc --noEmit"
   },
   "devDependencies": {
+    "@slype/tsconfig": "workspace:*",
     "@types/bun": "^1.4.4",
-    "@wend/tsconfig": "workspace:*",
     "lint-names-typescript": "npm:typescript@^5.9.3",
     "typescript": "^7.0.2"
   }

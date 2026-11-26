@@ -1,5 +1,5 @@
 {
-  "name": "wend",
+  "name": "@slype/monorepo",
   "private": true,
   "license": "AGPL-3.0-only",
   "workspaces": [
@@ -13,7 +13,7 @@
     "check-types": "turbo run check-types && tsc --noEmit -p scripts",
     "lint": "oxlint --fix .",
     "lint:colors": "! git grep -nEi '#([0-9a-f]{3}|[0-9a-f]{6})([^0-9a-z]|$)|(^|[^a-z])(oklch|rgba?|hsla?)\\(' -- 'apps/api/src' 'apps/web/src' 'apps/web/index.html' 'packages/core/src' ':!**/*.test.ts' ':!**/*.gen.ts'",
-    "lint:comments": "! git grep -nE '(//|/\\*|^[[:space:]]*\\*|^[[:space:]]*#|--).*(([^[:alnum:]_]|^)WND-[0-9]+|([^[:alnum:]_]|^)issue #[0-9]+|\\(#[0-9]+\\)|ponytail:)' -- '*.ts' '*.tsx' '*.prisma' '*.sql' '*.css' '*.sh' '*.yml' '*Dockerfile' '.env.example' ':!**/*.gen.ts'",
+    "lint:comments": "! git grep -nE '(//|/\\*|^[[:space:]]*\\*|^[[:space:]]*#|--).*(([^[:alnum:]_]|^)(WND|SLY)-[0-9]+|([^[:alnum:]_]|^)issue #[0-9]+|\\(#[0-9]+\\)|ponytail:)' -- '*.ts' '*.tsx' '*.prisma' '*.sql' '*.css' '*.sh' '*.yml' '*Dockerfile' '.env.example' ':!**/*.gen.ts'",
     "lint:components": "bun scripts/check-web-components.ts",
     "lint:hosts": "! git grep -nE -e 'https?://[[:alnum:]]' --and --not -e 'placeholder=|href=|\\.invalid\"' -- 'apps/web/src' 'apps/web/index.html' ':!**/*.test.ts' ':!**/*.gen.ts'",
     "lint:intl": "! git grep -nE 'toLocale(Date|Time)?String\\(|Intl\\.[A-Z][A-Za-z]+\\(' -- 'apps/api/src' 'apps/api/scripts' 'apps/web/src' 'packages/*/src/**' ':!apps/web/src/lib/dates.ts' ':!apps/web/src/lib/stats.ts'",

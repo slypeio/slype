@@ -1,6 +1,6 @@
-import { createTestDatabase } from "@wend/database/test-database"
-import { createRedirectHandler } from "@wend/redirect"
-import { createPostgresLinkLookup } from "@wend/redirect/postgres"
+import { createTestDatabase } from "@slype/database/test-database"
+import { createRedirectHandler } from "@slype/redirect"
+import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
 import { createFetch } from "./lib/client-ip"
@@ -85,7 +85,7 @@ export async function createTestApp({
     resolver: dns,
     setup: caddyDomainSetup,
     invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
-    dashboardHostname: "app.wend.example",
+    dashboardHostname: "app.slype.example",
   }
   const dub = createFakeDub()
   const favicons = createFaviconService({

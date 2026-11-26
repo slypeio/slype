@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test"
-import type { MembershipRole } from "@wend/database/client"
-import { skipWithoutPostgres } from "@wend/database/test-database"
+import type { MembershipRole } from "@slype/database/client"
+import { skipWithoutPostgres } from "@slype/database/test-database"
 import { getVerificationRecord } from "../../services/domains/dns"
 import { createTestApp } from "../../test-app"
 
@@ -90,7 +90,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
   function askTlsCheck(hostname: string, host = "http://localhost") {
     const query = new URLSearchParams({ domain: hostname })
 
-    return testApp.app.request(`${host}/.well-known/wend/tls-check?${query}`)
+    return testApp.app.request(`${host}/.well-known/slype/tls-check?${query}`)
   }
 
   beforeAll(async () => {
@@ -176,7 +176,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
 
       const { status } = await testApp.call(
         "domains/create",
-        { workspaceId: workspace.id, hostname: "APP.wend.example" },
+        { workspaceId: workspace.id, hostname: "APP.slype.example" },
         workspace.cookie,
       )
 
@@ -689,7 +689,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
     })
 
     it("should answer 400 with no domain", async () => {
-      const response = await testApp.app.request("/.well-known/wend/tls-check")
+      const response = await testApp.app.request("/.well-known/slype/tls-check")
 
       expect(response.status).toBe(400)
     })

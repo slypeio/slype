@@ -1,13 +1,13 @@
 import { describe, expect, it } from "bun:test"
 import type { DubLink, DubSnapshot } from "./client"
-import { planImport, type WendState } from "./plan"
+import { planImport, type SlypeState } from "./plan"
 import { createDubLink } from "./test-dub"
 
 const WORKSPACE_ID = "0195f3a0-0000-7000-8000-000000000001"
 const OTHER_WORKSPACE_ID = "0195f3a0-0000-7000-8000-000000000002"
 const DOMAIN_ID = "0195f3a0-0000-7000-8000-00000000000a"
 
-const emptyState: WendState = { domains: [], links: [], tags: [] }
+const emptyState: SlypeState = { domains: [], links: [], tags: [] }
 
 const ownDomain = {
   id: DOMAIN_ID,
@@ -48,7 +48,7 @@ function plan(links: DubLink[], state = emptyState, overrides: Partial<DubSnapsh
 
 describe("planImport", () => {
   describe("happy paths", () => {
-    it("should map a Dub link to a Wend link", () => {
+    it("should map a Dub link to a Slype link", () => {
       const { newLinks } = plan([
         createDubLink({
           domain: "go.acme.com",
@@ -123,7 +123,7 @@ describe("planImport", () => {
   describe("skipped domains", () => {
     it("should skip a domain the workspace does not own and report its totals", () => {
       const { domains, newLinks, report } = plan([
-        createDubLink({ domain: "git.new", key: "wend", clicks: 100 }),
+        createDubLink({ domain: "git.new", key: "slype", clicks: 100 }),
         createDubLink({ domain: "git.new", key: "docs", clicks: 42 }),
       ])
 
@@ -139,7 +139,7 @@ describe("planImport", () => {
       ])
     })
 
-    it("should skip a domain that another Wend workspace holds", () => {
+    it("should skip a domain that another Slype workspace holds", () => {
       const state = { ...emptyState, domains: [{ ...ownDomain, workspaceId: OTHER_WORKSPACE_ID }] }
 
       const { domains, newLinks, report } = plan(
@@ -150,7 +150,7 @@ describe("planImport", () => {
       expect(domains).toEqual([])
       expect(newLinks).toEqual([])
       expect(report.skippedDomains).toMatchObject([
-        { hostname: "go.acme.com", reason: "Another Wend workspace holds this hostname." },
+        { hostname: "go.acme.com", reason: "Another Slype workspace holds this hostname." },
       ])
     })
 
@@ -203,7 +203,7 @@ describe("planImport", () => {
       ])
     })
 
-    it("should report a slug that Wend holds with another destination", () => {
+    it("should report a slug that Slype holds with another destination", () => {
       const state = {
         ...emptyState,
         domains: [ownDomain],
@@ -221,7 +221,7 @@ describe("planImport", () => {
         {
           shortLink: "go.acme.com/Pricing",
           clicks: 90,
-          reason: "A Wend link holds this slug with another destination.",
+          reason: "A Slype link holds this slug with another destination.",
         },
       ])
     })
@@ -239,7 +239,7 @@ describe("planImport", () => {
       )
 
       expect(clickUpdates).toEqual([])
-      expect(report.collisions).toMatchObject([{ reason: "A blocked Wend link holds this slug." }])
+      expect(report.collisions).toMatchObject([{ reason: "A blocked Slype link holds this slug." }])
     })
 
     it("should not update another workspace's link", () => {
@@ -387,7 +387,7 @@ describe("planImport", () => {
       expect(newLinks).toMatchObject([{ status: "archived" }])
     })
 
-    it("should list links that use features Wend lacks", () => {
+    it("should list links that use features Slype lacks", () => {
       const { report } = plan([
         createDubLink({ domain: "go.acme.com", key: "c", geo: { PL: "https://acme.pl" } }),
         createDubLink({ domain: "go.acme.com", key: "d", android: "https://play.acme.com" }),
@@ -409,7 +409,7 @@ describe("planImport", () => {
         {
           shortLink: "go.acme.com/private",
           clicks: 8,
-          reason: "Protected by a password on Dub, which Wend lacks.",
+          reason: "Protected by a password on Dub, which Slype lacks.",
         },
       ])
       expect(report.domains).toMatchObject([{ activeLinks: 0, archivedLinks: 1 }])
@@ -426,7 +426,7 @@ describe("planImport", () => {
 
       expect(newLinks).toMatchObject([{ status: "archived" }])
       expect(report.archived).toMatchObject([
-        { reason: "Has an expiry date on Dub, which Wend lacks." },
+        { reason: "Has an expiry date on Dub, which Slype lacks." },
       ])
     })
 
@@ -497,7 +497,7 @@ describe("planImport", () => {
       expect(report.links.unchanged).toBe(1)
     })
 
-    it("should keep a root URL set in Wend", () => {
+    it("should keep a root URL set in Slype", () => {
       const state = {
         ...emptyState,
         domains: [{ ...ownDomain, rootUrl: "https://acme.com/home" }],

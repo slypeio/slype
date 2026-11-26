@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "wend",
+      "name": "@slype/monorepo",
       "devDependencies": {
         "@commitlint/cli": "^21.2.4",
         "@commitlint/config-conventional": "^21.2.4",
@@ -24,21 +24,21 @@
       "dependencies": {
         "@orpc/openapi": "^1.16.2",
         "@orpc/server": "^1.16.2",
+        "@slype/core": "workspace:*",
+        "@slype/database": "workspace:*",
+        "@slype/redirect": "workspace:*",
         "@t3-oss/env-core": "^0.13.11",
         "@underpin/analytics": "^0.4.0",
         "@underpin/favicon": "^0.1.0",
         "@underpin/utils": "^3.5.0",
-        "@wend/core": "workspace:*",
-        "@wend/database": "workspace:*",
-        "@wend/redirect": "workspace:*",
         "better-auth": "^1.7.18",
         "hono": "^4.13.13",
         "maxmind": "^5.0.7",
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@slype/tsconfig": "workspace:*",
         "@types/bun": "^1.4.4",
-        "@wend/tsconfig": "workspace:*",
         "typescript": "^7.0.2",
       },
     },
@@ -51,6 +51,7 @@
         "@orpc/client": "^1.16.2",
         "@orpc/server": "^1.16.2",
         "@orpc/tanstack-query": "^1.16.2",
+        "@slype/core": "workspace:*",
         "@tanstack/react-form": "^1.33.5",
         "@tanstack/react-query": "^5.104.5",
         "@tanstack/react-router": "^1.170.45",
@@ -58,7 +59,6 @@
         "@underpin/analytics-react": "^0.1.2",
         "@underpin/ui": "^2.10.0",
         "@underpin/utils": "^3.5.0",
-        "@wend/core": "workspace:*",
         "better-auth": "^1.7.18",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -67,13 +67,13 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@slype/tsconfig": "workspace:*",
         "@tailwindcss/vite": "^4.3.3",
         "@tanstack/router-plugin": "^1.168.47",
         "@types/bun": "^1.4.4",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.1.2",
-        "@wend/tsconfig": "workspace:*",
         "api": "workspace:*",
         "tailwindcss": "^4.3.3",
         "typescript": "^7.0.2",
@@ -81,19 +81,19 @@
       },
     },
     "packages/core": {
-      "name": "@wend/core",
+      "name": "@slype/core",
       "version": "0.0.0",
       "dependencies": {
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@slype/tsconfig": "workspace:*",
         "@types/bun": "^1.4.4",
-        "@wend/tsconfig": "workspace:*",
         "typescript": "^7.0.2",
       },
     },
     "packages/database": {
-      "name": "@wend/database",
+      "name": "@slype/database",
       "version": "0.0.0",
       "dependencies": {
         "@prisma/adapter-pg": "^7.10.1",
@@ -104,37 +104,37 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@slype/tsconfig": "workspace:*",
         "@types/bun": "^1.4.4",
-        "@wend/tsconfig": "workspace:*",
         "typescript": "^7.0.2",
       },
     },
     "packages/lint-names": {
-      "name": "@wend/lint-names",
+      "name": "@slype/lint-names",
       "version": "0.0.0",
       "devDependencies": {
+        "@slype/tsconfig": "workspace:*",
         "@types/bun": "^1.4.4",
-        "@wend/tsconfig": "workspace:*",
         "lint-names-typescript": "npm:typescript@^5.9.3",
         "typescript": "^7.0.2",
       },
     },
     "packages/redirect": {
-      "name": "@wend/redirect",
+      "name": "@slype/redirect",
       "version": "0.0.0",
       "dependencies": {
+        "@slype/database": "workspace:*",
         "@underpin/analytics": "^0.4.0",
-        "@wend/database": "workspace:*",
         "ua-parser-js": "^2.0.10",
       },
       "devDependencies": {
+        "@slype/tsconfig": "workspace:*",
         "@types/bun": "^1.4.4",
-        "@wend/tsconfig": "workspace:*",
         "typescript": "^7.0.2",
       },
     },
     "packages/tsconfig": {
-      "name": "@wend/tsconfig",
+      "name": "@slype/tsconfig",
       "version": "0.0.0",
     },
   },
@@ -561,6 +561,16 @@
 
     "@sindresorhus/transliterate": ["@sindresorhus/transliterate@2.3.1", "", {}, "sha512-gVaaGtKYMYAMmI8buULVH3A2TXVJ98QiwGwI7ddrWGuGidGC2uRt4FHs22+8iROJ0QTzju9CuMjlVsrvpqsdhA=="],
 
+    "@slype/core": ["@slype/core@workspace:packages/core"],
+
+    "@slype/database": ["@slype/database@workspace:packages/database"],
+
+    "@slype/lint-names": ["@slype/lint-names@workspace:packages/lint-names"],
+
+    "@slype/redirect": ["@slype/redirect@workspace:packages/redirect"],
+
+    "@slype/tsconfig": ["@slype/tsconfig@workspace:packages/tsconfig"],
+
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
     "@t3-oss/env-core": ["@t3-oss/env-core@0.13.11", "", { "peerDependencies": { "arktype": "^2.1.0", "typescript": ">=5.0.0", "valibot": "^1.0.0-beta.7 || ^1.0.0", "zod": "^3.24.0 || ^4.0.0" }, "optionalPeers": ["arktype", "typescript", "valibot", "zod"] }, "sha512-sM7GYY+KL7H/Hl0BE0inWfk3nRHZOLhmVn7sHGxaZt9FAR6KqREXAE+6TqKfiavfXmpRxO/OZ2QgKRd+oiBYRQ=="],
@@ -760,16 +770,6 @@
     "@visx/vendor": ["@visx/vendor@4.0.0-alpha.0", "", { "dependencies": { "@types/d3-array": "3.0.3", "@types/d3-color": "3.1.0", "@types/d3-delaunay": "6.0.1", "@types/d3-format": "3.0.1", "@types/d3-geo": "3.1.0", "@types/d3-interpolate": "3.0.1", "@types/d3-path": "3.1.1", "@types/d3-scale": "4.0.2", "@types/d3-shape": "3.1.7", "@types/d3-time": "3.0.0", "@types/d3-time-format": "2.1.0", "d3-array": "3.2.1", "d3-color": "3.1.0", "d3-delaunay": "6.0.2", "d3-format": "3.1.0", "d3-geo": "3.1.0", "d3-interpolate": "3.0.1", "d3-path": "3.1.0", "d3-scale": "4.0.2", "d3-shape": "3.2.0", "d3-time": "3.1.0", "d3-time-format": "4.1.0", "internmap": "2.0.3" } }, "sha512-6I+MuqXBcv9jnlcVowHoHKSdk9gXTWkHLKyqBwRWg7LY6A3Ei8SHfubpqGV5rBUSppxMq2RszPJUS6w+H0YgmQ=="],
 
     "@vitejs/plugin-react": ["@vitejs/plugin-react@6.2.1", "", { "dependencies": { "@rolldown/pluginutils": "^1.0.1" }, "peerDependencies": { "@rolldown/plugin-babel": "^0.1.7 || ^0.2.0 || ^0.3.0", "babel-plugin-react-compiler": "^1.0.0", "oxc-transform-react": ">=0.152.0 <0.157.0", "vite": "^8.0.0" }, "optionalPeers": ["@rolldown/plugin-babel", "babel-plugin-react-compiler", "oxc-transform-react"] }, "sha512-9KyWCij3r0+qLG3Q62vBmv0VyevmYibAtxaCIVK9o0k6CXgaajZRIe8tpfchQcdZArJ5b/7OrIz4W3b2uxVRDA=="],
-
-    "@wend/core": ["@wend/core@workspace:packages/core"],
-
-    "@wend/database": ["@wend/database@workspace:packages/database"],
-
-    "@wend/lint-names": ["@wend/lint-names@workspace:packages/lint-names"],
-
-    "@wend/redirect": ["@wend/redirect@workspace:packages/redirect"],
-
-    "@wend/tsconfig": ["@wend/tsconfig@workspace:packages/tsconfig"],
 
     "ajv": ["ajv@8.20.0", "", { "dependencies": { "fast-deep-equal": "^3.1.3", "fast-uri": "^3.0.1", "json-schema-traverse": "^1.0.0", "require-from-string": "^2.0.2" } }, "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="],
 

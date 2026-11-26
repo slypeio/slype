@@ -1,14 +1,14 @@
 import { ORPCError, os } from "@orpc/server"
-import type { ApiKeyScope } from "@wend/core/api-keys"
-import { hasRole } from "@wend/core/members"
+import type { ApiKeyScope } from "@slype/core/api-keys"
+import { hasRole } from "@slype/core/members"
 import {
   type ApiKeyModel,
   type MembershipRole,
   Prisma,
   type PrismaClient,
   type WorkspaceModel,
-} from "@wend/database/client"
-import type { PostgresLinkLookup } from "@wend/redirect/postgres"
+} from "@slype/database/client"
+import type { PostgresLinkLookup } from "@slype/redirect/postgres"
 import { z } from "zod"
 import { hashApiKey } from "../lib/api-keys"
 import { type Auth, findSession } from "../lib/auth"
