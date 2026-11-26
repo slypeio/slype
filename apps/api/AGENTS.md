@@ -5,7 +5,7 @@ The Bun server. It serves the API, auth and redirects, and in the Docker image a
 ## File layout
 
 ```
-src/index.ts        Boots the server: wires the services and starts the domain checks and KV sync
+src/index.ts        Boots the server: wires the services and starts the job runner
 src/app.ts          The Hono app: health, auth, oRPC, the REST API and the favicon route
 src/edge.ts         The `/api/edge/*` routes the cloud Worker calls
 src/env.ts          The server's settings
@@ -18,12 +18,13 @@ src/services/       Units with state or outside I/O: redirect wiring, country lo
                     the dashboard's static files, Highseat analytics,
                     domains (DNS, Caddy, verification, the TLS check), the Dub importer
                     and `cloudflare/`, the KV client
-src/jobs/           Background work: the domain checker and the KV sync
+src/jobs/           Background work: the job list in `registry.ts`, the domain checker, the KV sync,
+                    the `Outbox` purge and the hostname cleanup
 scripts/            `seed`, `geo:update`, `import:dub`, `kv:backfill` and the Docker image test
 Dockerfile          The self-hosted image, built from the repository root
 ```
 
-A file goes in `services/` when it holds state, such as a cache, or reaches something outside the process other than Postgres: DNS, HTTP, a file or Caddy. Every other helper goes in `lib/`. Code that runs on a timer goes in `jobs/`. Imports between files are relative, because the dashboard type checks the router through `api/orpc`, and an alias would resolve against its own folder.
+A file goes in `services/` when it holds state, such as a cache, or reaches something outside the process other than Postgres: DNS, HTTP, a file or Caddy. Every other helper goes in `lib/`. Code that runs on a schedule goes in `jobs/`. Imports between files are relative, because the dashboard type checks the router through `api/orpc`, and an alias would resolve against its own folder.
 
 `package.json` exports `./orpc` and `./testing`. The dashboard imports types from `./orpc` and nothing else. `./testing` exists for `apps/edge`'s tests, which run the Worker against the real app.
 
@@ -38,7 +39,24 @@ The cloud version serves short links from a Cloudflare Worker in `apps/edge`, wh
 - `EDGE_API_SECRET` turns on `/api/edge/*` in `src/edge.ts`: lookups on a KV miss, and click batches from the Worker's queue. Those routes read any workspace's links, so they need the secret, and they answer 404 without it. Clicks go through `saveClicks` from `@slype/redirect/postgres`, the same insert as self-hosted clicks, and a click whose ID is stored already is skipped.
 - `CLOUDFLARE_KV_ACCOUNT_ID`, `CLOUDFLARE_KV_API_TOKEN` and `CLOUDFLARE_KV_NAMESPACE_ID` turn on the KV sync in `src/jobs/kv-sync.ts`, and make `src/services/cloudflare/kv-domain-sync.ts` queue every domain change for it. `src/jobs/outbox-purge.ts` deletes old `Outbox` rows on every install. All three or none: a partial set logs a warning and leaves KV alone. `src/services/cloudflare/kv.ts` is the only code that calls Cloudflare's KV API, and its errors never quote the token. When Cloudflare refuses some keys, only their `Outbox` rows count a failed attempt.
 
-The sync copies `Outbox` rows to KV every 2 seconds, and parks a row after 5 failures so later rows keep flowing. A reconcile at boot, every hour and whenever a row is parked makes KV match Postgres, writing only keys whose value hash in KV metadata changed. Every install deletes `Outbox` rows older than a week, so a self-hosted install, which never processes them, stays small. `/api/edge/clicks` keeps each valid click in a batch and answers 400 only to a body that is not a batch, because the Worker drops a batch on a 400 or 413 and retries every other answer. A link write adds its row in the link's transaction, so a new link write must do the same, as `getUpsertOutboxData` in `src/orpc/routers/links.ts` does. A domain write needs nothing extra: with the sync on, `invalidateDomain` also adds a domain row, which the sync resolves from the current `Domain`. A change that deletes links without deleting their domain, such as deleting a workspace with links on a shared domain, adds a `delete` row for each link.
+The sync copies `Outbox` rows to KV every 2 seconds, and parks a row after 5 failures so later rows keep flowing. A reconcile when an instance starts, every hour and whenever a row is parked makes KV match Postgres, writing only keys whose value hash in KV metadata changed. Every install deletes `Outbox` rows older than a week, so a self-hosted install, which never processes them, stays small. `/api/edge/clicks` keeps each valid click in a batch and answers 400 only to a body that is not a batch, because the Worker drops a batch on a 400 or 413 and retries every other answer. A link write adds its row in the link's transaction, so a new link write must do the same, as `getUpsertOutboxData` in `src/orpc/routers/links.ts` does. A domain write needs nothing extra: with the sync on, `invalidateDomain` also adds a domain row, which the sync resolves from the current `Domain`. A change that deletes links without deleting their domain, such as deleting a workspace with links on a shared domain, adds a `delete` row for each link.
+
+## Background jobs
+
+Every background job runs on pg-boss, in the app's own Postgres, so self-hosting stays one container plus Postgres. `src/lib/job-runner.ts` starts it with the server: pg-boss creates and migrates its `pgboss` schema at start, and the shutdown stops it beside the server, inside the same 5 seconds. `src/jobs/registry.ts` lists every job by queue name, with its cron schedule in UTC. Never add a `setInterval` or a self-scheduling `setTimeout` for background work: add a job there.
+
+| Job                | Schedule          | Also runs at start | On failure                                    |
+| ------------------ | ----------------- | ------------------ | --------------------------------------------- |
+| `domain-checks`    | every 10 minutes  | no                 | waits for the next run                        |
+| `hostname-cleanup` | hourly, at :30    | no                 | waits for the next run                        |
+| `kv-sync`          | every 2 seconds   | yes                | retries from 2 seconds, doubling to 5 minutes |
+| `outbox-purge`     | hourly, at :15    | yes                | waits for the next run                        |
+
+- Each queue is `exclusive`, so at most one run of a job is queued or active across all instances. A run that outlasts its interval makes the next one skip. One instance at a time holds the schedule, so a tick queues one run, whatever the instance count.
+- A job whose feature is off is `undefined` in the registry, and the runner removes its schedule at start. That covers `kv-sync` without the KV variables, and `hostname-cleanup` on Caddy.
+- State a job keeps between runs goes in `JobState` through `src/lib/job-state.ts`, never in memory, because the next run can happen on another instance or after a restart.
+- A running job sends a heartbeat every 5 seconds. A crashed instance's job fails once its heartbeat is 10 seconds old and pg-boss next checks, and a job that a shutdown cuts short fails and runs again elsewhere. Finished jobs, and queued jobs no worker took, are deleted after an hour, so the `pgboss` tables stay small.
+- `src/jobs/registry.test.ts` starts two runners on one database and checks that each job runs once per tick.
 
 ## Analytics
 
@@ -119,7 +137,7 @@ The flow and its reasons are in the design doc, and the setup steps are in [`doc
 - Domain setup is Caddy (`caddy-setup.ts`) unless `CLOUDFLARE_SAAS_API_TOKEN`, `CLOUDFLARE_SAAS_ZONE_ID` and `CLOUDFLARE_SAAS_CNAME_TARGET` are all set, and then it is Cloudflare for SaaS (`cloudflare-setup.ts`). `domain-setup.ts` picks one at boot. A partial set logs a warning and uses Caddy.
 - The Cloudflare setup reaches Cloudflare with plain `fetch` and imports no Cloudflare package. Each verified domain is a custom hostname, found by its hostname, so Slype stores no Cloudflare ID. Every failure becomes a `CloudflareApiError` with no cause, because Bun's error can quote the token.
 - Call `addToSetup` and `removeFromSetup` rather than `setup.addDomain` and `setup.removeDomain`. The row is already committed when they run, so they log a refusal instead of failing the request. A refused add shows on the row as pending, and the background check adds the hostname again.
-- `jobs/setup-reconciler.ts` runs hourly and deletes every hostname the TLS server holds that no verified or shared domain claims, which retries a failed removal. It assumes the Cloudflare zone holds only Slype's hostnames. It fails safe: a run with more than 10 leftovers, or with leftovers in more than half of the list, deletes nothing and warns, a hostname goes only after two runs in a row found it, and each delete goes through `removeFromSetup`, which reads the database again. Caddy keeps no list, so it does nothing there.
+- `jobs/setup-reconciler.ts` runs hourly and deletes every hostname the TLS server holds that no verified or shared domain claims, which retries a failed removal. It assumes the Cloudflare zone holds only Slype's hostnames. It fails safe: a run with more than 10 leftovers, or with leftovers in more than half of the list, deletes nothing and warns, a hostname goes only after two runs in a row found it, and each delete goes through `removeFromSetup`, which reads the database again. Caddy keeps no list, so the job is off there. The previous run's leftovers live in `JobState`, so a restart keeps them.
 - A refused add counts in `Domain.setupFailures`, and `setupDetail` shows the server's reason with the attempt count. After three refusals the message stops promising a retry, though the background check keeps trying. Any successful report resets the count.
 - `refreshSetupState` stores what the TLS server reports in `Domain.setupStatus` and `setupDetail`, and adds a hostname the server lost, after it checks that the row is still verified. The background check calls it for every verified domain, and `domains.verify` calls it on a verified domain. Caddy reports nothing, so both columns stay null on a self-hosted install. The columns never gate redirects.
 - Tests use `createFakeDomainSetup` from `test-domain-setup.ts`, passed to `createTestApp({ domainSetup })`. They never call Cloudflare.

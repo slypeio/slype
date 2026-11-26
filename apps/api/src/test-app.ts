@@ -244,6 +244,7 @@ export async function createTestApp({
     dub,
     tracked,
     handleRedirect,
+    databaseUrl: database.url,
     drop: database.drop,
     serverFetch,
     postAuth,

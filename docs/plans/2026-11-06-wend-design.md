@@ -36,7 +36,7 @@ Later: geo and device targeting, passwords, expiry, conversion tracking and webh
 
 ## Stack
 
-Hono, oRPC, Prisma, `better-auth`, Postgres and React, matching Highseat. Bun is the runtime and package manager.
+Hono, oRPC, Prisma, `better-auth`, Postgres and React, matching Highseat. Bun is the runtime and package manager. Background jobs run on pg-boss in the same Postgres, as in Highseat and Revinel, so every scheduled job runs once across instances and self-hosting needs no other service.
 
 ## Architecture
 
@@ -142,7 +142,7 @@ An invite never matches on email. Sign-up verifies no address, so anyone could r
 
 1. Validate the link. In cloud, scan the destination with Google Web Risk. Self-hosters can add their own key, and scanning is off by default.
 2. Save the link and an `Outbox` row in one transaction.
-3. A job in the app copies the change to KV every 2 seconds and retries on failure. A domain change adds its `Outbox` row after the change, and the job reads the current domain. At boot and every hour, the job reconciles KV with Postgres, writing only changed keys and deleting every other key, so a lost row cannot leave a stale value for long. Every install deletes `Outbox` rows older than a week.
+3. A job in the app copies the change to KV every 2 seconds and retries on failure. A domain change adds its `Outbox` row after the change, and the job reads the current domain. When an instance starts and every hour, the job reconciles KV with Postgres, writing only changed keys and deleting every other key, so a lost row cannot leave a stale value for long. Every install deletes `Outbox` rows older than a week.
 
 ### Site icons
 

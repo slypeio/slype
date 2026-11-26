@@ -1,5 +1,5 @@
 import type { Prisma } from "@slype/database/client"
-import { DAY_MS, HOUR_MS } from "@underpin/utils"
+import { DAY_MS } from "@underpin/utils"
 import { MAX_ATTEMPTS } from "./kv-sync"
 
 // Rows stay a week, so a sync problem can still be traced.
@@ -23,19 +23,4 @@ export async function purgeOutbox(db: Prisma.TransactionClient, { isSyncOn }: Ou
       ? { OR: [{ processedAt: { lt: cutoff } }, parked] }
       : { createdAt: { lt: cutoff } },
   })
-}
-
-/** Runs `purgeOutbox` at boot and every hour. */
-export function startOutboxPurge(db: Prisma.TransactionClient, options: OutboxPurgeOptions) {
-  async function purge() {
-    try {
-      await purgeOutbox(db, options)
-    } catch (error) {
-      console.error("Could not delete old Outbox rows", error)
-    }
-  }
-
-  void purge()
-
-  return setInterval(() => void purge(), HOUR_MS)
 }

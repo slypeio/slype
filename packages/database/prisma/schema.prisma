@@ -293,3 +293,11 @@ model Outbox {
 
   @@index([processedAt, createdAt])
 }
+
+// What a background job remembers between runs, one row per job. Any instance may run the next
+// run, so the state lives here and not in memory.
+model JobState {
+  name      String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+}

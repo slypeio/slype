@@ -310,6 +310,36 @@ async function checkSignInRateLimit() {
   assert.ok(statuses.includes(429), `No sign-in was limited: ${statuses.join(", ")}`)
 }
 
+/**
+ * pg-boss creates its schema at start with no setup. Only the jobs a self-hosted install needs are
+ * scheduled, and the purge that every start queues has run.
+ */
+async function checkJobRunner() {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const [{ exists }] = await database`SELECT to_regclass('pgboss.job') IS NOT NULL AS exists`
+
+    if (exists) {
+      const schedules = await database`SELECT name FROM pgboss.schedule ORDER BY name`
+      const [{ count }] = await database`
+        SELECT count(*)::int AS count FROM pgboss.job
+        WHERE name = 'outbox-purge' AND state = 'completed'
+      `
+
+      if (count > 0) {
+        assert.deepEqual(
+          schedules.map(({ name }: { name: string }) => name),
+          ["domain-checks", "outbox-purge"],
+        )
+        return
+      }
+    }
+
+    await Bun.sleep(250)
+  }
+
+  assert.fail("The job runner never ran the Outbox purge")
+}
+
 async function countClicks() {
   const [{ count }] = await database`SELECT count(*)::int AS count FROM "Click"`
 
@@ -424,6 +454,7 @@ async function runChecks() {
   await checkSignInPage()
   await checkDashboardRoutes()
   await checkAnalyticsOff()
+  await checkJobRunner()
 
   log("signing up, creating a link and following its redirect")
   const cookie = await signUp()

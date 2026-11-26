@@ -1,5 +1,5 @@
 import type { DomainModel as Domain, Prisma } from "@slype/database/client"
-import { chunk, HOUR_MS, MINUTE_MS } from "@underpin/utils"
+import { chunk, HOUR_MS } from "@underpin/utils"
 import type { Analytics } from "../services/analytics/client"
 import { checkVerificationRecord, isResolverHealthy } from "../services/domains/dns"
 import {
@@ -17,8 +17,6 @@ interface DomainCheckerOptions {
   concurrency?: number
   recheckAfterMs?: number
 }
-
-const CHECK_INTERVAL_MS = 10 * MINUTE_MS
 
 // One missing answer can be a DNS provider's bad minute, and a demoted domain stops redirecting.
 const FAILED_CHECKS_BEFORE_PENDING = 2
@@ -162,30 +160,4 @@ export function createDomainChecker({
       checked += due.length
     }
   }
-}
-
-/** Runs a check on a timer. A run that outlasts the interval makes the next tick skip. */
-export function startDomainChecks(
-  checkDueDomains: () => Promise<number>,
-  intervalMs = CHECK_INTERVAL_MS,
-) {
-  let isRunning = false
-
-  async function tick() {
-    if (isRunning) {
-      return
-    }
-
-    isRunning = true
-
-    try {
-      await checkDueDomains()
-    } catch (error) {
-      console.error("Could not run the domain checks", error)
-    } finally {
-      isRunning = false
-    }
-  }
-
-  return setInterval(() => void tick(), intervalMs)
 }
