@@ -11,6 +11,7 @@ src/edge.ts         The `/api/edge/*` routes the cloud Worker calls
 src/env.ts          The server's settings
 src/country-env.ts  The one setting `geo:update` reads
 src/test-app.ts     Builds the app with fakes for tests
+src/testing.ts      What `apps/edge`'s tests import from the app
 src/orpc/           The router (`index.ts`), the procedures and their middleware, and `routers/`
 src/lib/            Helpers: auth, sign-up rules, API keys, invites, hostnames, client IPs, host routing, shutdown
 src/services/       Units with state or outside I/O: redirect wiring, country lookup, favicons,
@@ -24,7 +25,7 @@ Dockerfile          The self-hosted image, built from the repository root
 
 A file goes in `services/` when it holds state, such as a cache, or reaches something outside the process other than Postgres: DNS, HTTP, a file or Caddy. Every other helper goes in `lib/`. Code that runs on a timer goes in `jobs/`. Imports between files are relative, because the dashboard type checks the router through `api/orpc`, and an alias would resolve against its own folder.
 
-`package.json` exports only `./orpc`. The dashboard imports types from it and nothing else.
+`package.json` exports `./orpc` and `./testing`. The dashboard imports types from `./orpc` and nothing else. `./testing` exists for `apps/edge`'s tests, which run the Worker against the real app.
 
 ## Environment
 
@@ -32,7 +33,7 @@ The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `
 
 ## The cloud version
 
-The cloud version serves short links from a Cloudflare Worker in `apps/edge`, which reads links from KV and sends clicks back through a queue. This app keeps KV current and stores the Worker's clicks. Every variable below is optional, and a self-hosted install sets none of them.
+The cloud version serves short links from a Cloudflare Worker in `apps/edge`, which reads links from KV and sends clicks back through a queue. This app keeps KV current and stores the Worker's clicks. [`docs/cloud-edge.md`](../../docs/cloud-edge.md) describes the Worker and its deploy. Every variable below is optional, and a self-hosted install sets none of them.
 
 - `EDGE_API_SECRET` turns on `/api/edge/*` in `src/edge.ts`: lookups on a KV miss, and click batches from the Worker's queue. Those routes read any workspace's links, so they need the secret, and they answer 404 without it. Clicks go through `saveClicks` from `@slype/redirect/postgres`, the same insert as self-hosted clicks, and a click whose ID is stored already is skipped.
 - `CLOUDFLARE_KV_ACCOUNT_ID`, `CLOUDFLARE_KV_API_TOKEN` and `CLOUDFLARE_KV_NAMESPACE_ID` turn on the KV sync in `src/jobs/kv-sync.ts`, and make `src/services/cloudflare/kv-domain-sync.ts` queue every domain change for it. `src/jobs/outbox-purge.ts` deletes old `Outbox` rows on every install. All three or none: a partial set logs a warning and leaves KV alone. `src/services/cloudflare/kv.ts` is the only code that calls Cloudflare's KV API, and its errors never quote the token. When Cloudflare refuses some keys, only their `Outbox` rows count a failed attempt.

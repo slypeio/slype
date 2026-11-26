@@ -13,7 +13,7 @@ export interface KvEntry {
 }
 
 /** A stored key, with the hash of its value when the app wrote it. */
-interface KvKey {
+export interface KvKey {
   name: string
   hash?: string
 }

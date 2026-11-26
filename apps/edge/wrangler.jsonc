@@ -1,0 +1,46 @@
+// The cloud Worker. `docs/cloud-edge.md` lists the resources to create before the first deploy.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "slype-edge",
+  "main": "src/index.ts",
+  // The tests run on Miniflare, which supports dates up to its workerd release.
+  "compatibility_date": "2026-08-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Every hostname in the `slype.link` zone, including the custom hostnames that Cloudflare for
+  // SaaS sends to its fallback origin.
+  "routes": [{ "pattern": "*/*", "zone_name": "slype.link" }],
+  "vars": {
+    "APP_URL": "https://app.slype.io",
+  },
+  "kv_namespaces": [
+    {
+      "binding": "LINKS",
+      // Replace with the ID that `wrangler kv namespace create slype-links` prints.
+      "id": "00000000000000000000000000000000",
+    },
+  ],
+  "queues": {
+    "producers": [{ "binding": "CLICKS", "queue": "slype-clicks" }],
+    "consumers": [
+      {
+        "queue": "slype-clicks",
+        // About 1,000 clicks a day, so a batch waits up to 30 seconds to fill. `src/clicks.ts` sets
+        // each retry's delay, growing to 6 hours, so 20 retries cover about 3 days.
+        "max_batch_size": 100,
+        "max_batch_timeout": 30,
+        "max_retries": 20,
+        "dead_letter_queue": "slype-clicks-dead",
+      },
+      {
+        // Clicks that outlasted those retries. The same code sends them to the app, and 100 more
+        // retries at up to 6 hours apart reach past the queue's 14-day retention.
+        "queue": "slype-clicks-dead",
+        "max_batch_size": 100,
+        "max_batch_timeout": 60,
+        "max_retries": 100,
+      },
+    ],
+  },
+  "observability": { "enabled": true },
+}

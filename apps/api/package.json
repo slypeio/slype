@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./orpc": "./src/orpc/index.ts"
+    "./orpc": "./src/orpc/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "dev": "bun --watch --env-file=../../.env src/index.ts",
