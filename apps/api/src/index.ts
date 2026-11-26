@@ -3,11 +3,14 @@ import { HOUR_MS } from "@underpin/utils"
 import { createApp } from "./app"
 import { env } from "./env"
 import { createDomainChecker, startDomainChecks } from "./jobs/domain-checker"
+import { createKvSync, startKvSync } from "./jobs/kv-sync"
+import { startOutboxPurge } from "./jobs/outbox-purge"
 import { createSetupReconciler } from "./jobs/setup-reconciler"
 import { createAuth } from "./lib/auth"
 import { createServerFetch } from "./lib/host-routing"
 import { createShutdown } from "./lib/shutdown"
 import { createAnalytics, findHighseatCredentials } from "./services/analytics/client"
+import { cloudflareKv } from "./services/cloudflare/config"
 import { createDashboardFiles } from "./services/dashboard"
 import { createDnsResolver } from "./services/domains/dns"
 import { createDomainSetup } from "./services/domains/domain-setup"
@@ -58,6 +61,7 @@ const app = createApp({
   signUpMode: env.SIGN_UP,
   analytics,
   favicons,
+  edgeSecret: env.EDGE_API_SECRET,
   dashboard,
 })
 const server = Bun.serve({
@@ -75,9 +79,14 @@ console.log(`API listening on ${server.url}`)
 startDomainChecks(createDomainChecker({ db, domains, analytics }))
 startDomainChecks(createSetupReconciler({ db, domains }), HOUR_MS)
 
+const kvSync = cloudflareKv && startKvSync(createKvSync({ db, kv: cloudflareKv }))
+
+startOutboxPurge(db, { isSyncOn: cloudflareKv !== undefined })
+
 const shutDown = createShutdown({ server, backgroundTasks, clickStorage, analytics })
 
 async function exitAfterShutdown() {
+  kvSync?.stop()
   await shutDown()
   process.exit(0)
 }

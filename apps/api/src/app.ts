@@ -3,6 +3,7 @@ import { onError, ORPCError } from "@orpc/server"
 import { RPCHandler } from "@orpc/server/fetch"
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
 import { Hono } from "hono"
+import { createEdgeRoutes } from "./edge"
 import { findSession } from "./lib/auth"
 import { appRouter, restRouter } from "./orpc/index"
 import type { Context } from "./orpc/procedures"
@@ -19,6 +20,7 @@ interface AppServices extends Omit<Context, "headers" | "keepRequestOpen"> {
   // The built dashboard. Without it, as in development where Vite serves the dashboard, every
   // path outside `/api` answers 404.
   dashboard?: DashboardFiles
+  edgeSecret?: string // Serves `/api/edge/*` for the cloud Worker. Unset, those routes answer 404.
 }
 
 // An upstream file is untrusted, so nothing in it may run if someone opens this URL directly.
@@ -44,6 +46,7 @@ export function createApp({
   analytics,
   favicons,
   dashboard,
+  edgeSecret,
 }: AppServices) {
   const app = new Hono<{ Bindings: RequestServer }>()
 
@@ -77,6 +80,10 @@ export function createApp({
   app.get("/api/health", context => {
     return context.json({ status: "ok" })
   })
+
+  if (edgeSecret) {
+    app.route("/api/edge", createEdgeRoutes({ db, secret: edgeSecret }))
+  }
 
   app.get(TLS_CHECK_PATH, context => handleTlsCheck(db, context.req.query("domain")))
 

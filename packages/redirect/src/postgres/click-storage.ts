@@ -26,6 +26,98 @@ function isDataError(error: unknown) {
   return code?.startsWith("22") === true || code?.startsWith("23") === true
 }
 
+/** A click with the ID it is stored under. A click from the cloud Worker brings its own. */
+interface IdentifiedClick extends ClickEvent {
+  id: string
+}
+
+/**
+ * A cached link or domain can outlive its row, so the joins skip a click that points at a deleted
+ * one. A plain insert would fail the foreign key and lose the whole batch. A click whose ID is
+ * already stored is skipped, so a batch delivered twice is stored once.
+ */
+function insertClicks(db: Prisma.TransactionClient, clicks: IdentifiedClick[]) {
+  return db.$executeRaw`
+    INSERT INTO "Click"
+      ("id", "linkId", "domainId", "clickedAt", "country", "device", "browser", "referrer", "isBot")
+    SELECT
+      incoming."id",
+      incoming."linkId",
+      incoming."domainId",
+      incoming."clickedAt",
+      incoming."country",
+      incoming."device",
+      incoming."browser",
+      incoming."referrer",
+      incoming."isBot"
+    FROM jsonb_to_recordset(${JSON.stringify(clicks)}::jsonb) AS incoming(
+      "id" text,
+      "linkId" text,
+      "domainId" text,
+      "clickedAt" timestamp,
+      "country" text,
+      "device" text,
+      "browser" text,
+      "referrer" text,
+      "isBot" boolean
+    )
+    JOIN "Domain" ON "Domain"."id" = incoming."domainId"
+    LEFT JOIN "Link" ON "Link"."id" = incoming."linkId"
+    WHERE incoming."linkId" IS NULL OR "Link"."id" IS NOT NULL
+    ON CONFLICT ("id") DO NOTHING
+  `
+}
+
+function isIdentified(click: ClickEvent): click is IdentifiedClick {
+  return typeof (click as Partial<IdentifiedClick>).id === "string"
+}
+
+function identifyClicks(clicks: readonly ClickEvent[]) {
+  return clicks.map(click => (isIdentified(click) ? click : { ...click, id: Bun.randomUUIDv7() }))
+}
+
+/** Inserts clicks one at a time, and returns the ones to try again later. */
+async function insertClicksOneByOne(db: Prisma.TransactionClient, clicks: IdentifiedClick[]) {
+  for (const [index, click] of clicks.entries()) {
+    try {
+      await insertClicks(db, [click])
+    } catch (error) {
+      if (!isDataError(error)) {
+        console.error("Could not save clicks, will retry", error)
+        return clicks.slice(index)
+      }
+
+      console.error("Dropped a click that Postgres rejected", error)
+    }
+  }
+
+  return []
+}
+
+/**
+ * Saves one batch, and returns the clicks to try again later. A data error means one row is at
+ * fault, or a link was deleted during the insert. Inserting one by one keeps the other rows, and
+ * a bad row cannot block a retry forever. Any other error says nothing about the rows.
+ */
+export async function saveClicks(
+  db: Prisma.TransactionClient,
+  batch: readonly ClickEvent[],
+): Promise<IdentifiedClick[]> {
+  const clicks = identifyClicks(batch)
+
+  try {
+    await insertClicks(db, clicks)
+    return []
+  } catch (error) {
+    if (isDataError(error)) {
+      return insertClicksOneByOne(db, clicks)
+    }
+
+    console.error("Could not save clicks, will retry", error)
+    return clicks
+  }
+}
+
 /**
  * Buffers clicks in memory and inserts them in batches. `record` only touches the buffer, so a slow
  * database cannot reach a request. The buffer is bounded, and it drops its oldest clicks when an
@@ -68,80 +160,6 @@ export function createPostgresClickStorage(
     }
   }
 
-  /**
-   * A cached link or domain can outlive its row, so the joins skip a click that points at a deleted
-   * one. A plain insert would fail the foreign key and lose the whole batch.
-   */
-  function insertClicks(clicks: ClickEvent[]) {
-    const rows = clicks.map(click => ({ ...click, id: Bun.randomUUIDv7() }))
-
-    return db.$executeRaw`
-      INSERT INTO "Click"
-        ("id", "linkId", "domainId", "clickedAt", "country", "device", "browser", "referrer", "isBot")
-      SELECT
-        incoming."id",
-        incoming."linkId",
-        incoming."domainId",
-        incoming."clickedAt",
-        incoming."country",
-        incoming."device",
-        incoming."browser",
-        incoming."referrer",
-        incoming."isBot"
-      FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS incoming(
-        "id" text,
-        "linkId" text,
-        "domainId" text,
-        "clickedAt" timestamp,
-        "country" text,
-        "device" text,
-        "browser" text,
-        "referrer" text,
-        "isBot" boolean
-      )
-      JOIN "Domain" ON "Domain"."id" = incoming."domainId"
-      LEFT JOIN "Link" ON "Link"."id" = incoming."linkId"
-      WHERE incoming."linkId" IS NULL OR "Link"."id" IS NOT NULL
-    `
-  }
-
-  /** Inserts clicks one at a time, and returns the ones to try again later. */
-  async function insertClicksOneByOne(clicks: ClickEvent[]) {
-    for (const [index, click] of clicks.entries()) {
-      try {
-        await insertClicks([click])
-      } catch (error) {
-        if (!isDataError(error)) {
-          console.error("Could not save clicks, will retry", error)
-          return clicks.slice(index)
-        }
-
-        console.error("Dropped a click that Postgres rejected", error)
-      }
-    }
-
-    return []
-  }
-
-  /**
-   * Saves one batch, and returns the clicks to try again later. A data error means one row is at
-   * fault, or a link was deleted during the insert. Inserting one by one keeps the other rows, and
-   * a bad row cannot block the buffer forever. Any other error says nothing about the rows.
-   */
-  async function saveBatch(batch: ClickEvent[]) {
-    try {
-      await insertClicks(batch)
-      return []
-    } catch (error) {
-      if (isDataError(error)) {
-        return insertClicksOneByOne(batch)
-      }
-
-      console.error("Could not save clicks, will retry", error)
-      return batch
-    }
-  }
-
   async function drainBuffer() {
     cancelFlush()
 
@@ -149,7 +167,7 @@ export function createPostgresClickStorage(
       const batch = buffer.slice(0, batchSize)
       buffer = buffer.slice(batchSize)
 
-      const unsaved = await saveBatch(batch)
+      const unsaved = await saveClicks(db, batch)
 
       if (unsaved.length > 0) {
         buffer = [...unsaved, ...buffer]
