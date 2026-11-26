@@ -97,10 +97,35 @@ const remove = authedProcedure
       select: { hostname: true },
     })
 
-    await db.workspace.delete({ where: { id: workspace.id } })
+    // The workspace's links on a shared domain go too, and that domain stays, so each one needs its
+    // own row to leave KV. `FOR UPDATE` waits for a link insert in flight and blocks new ones, so the
+    // read below misses no link.
+    const sharedLinks = await db.$transaction(async transaction => {
+      await transaction.$queryRaw`SELECT "id" FROM "Workspace" WHERE "id" = ${workspace.id} FOR UPDATE`
+
+      const links = await transaction.link.findMany({
+        where: { workspaceId: workspace.id, domain: { shared: true } },
+        select: { domainId: true, slug: true, domain: { select: { hostname: true } } },
+      })
+
+      await transaction.outbox.createMany({
+        data: links.map(({ slug, domain }) => ({
+          action: "delete" as const,
+          hostname: domain.hostname.toLowerCase(),
+          slug: slug.toLowerCase(),
+        })),
+      })
+      await transaction.workspace.delete({ where: { id: workspace.id } })
+
+      return links
+    })
 
     for (const { hostname } of hostnames) {
       domains.invalidateDomain(hostname)
+    }
+
+    for (const { domainId, slug } of sharedLinks) {
+      context.linkLookup.invalidateLink(domainId, slug)
     }
 
     await Promise.all(hostnames.map(({ hostname }) => domains.setup.removeDomain(hostname)))
