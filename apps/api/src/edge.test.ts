@@ -115,6 +115,7 @@ describe.skipIf(skipWithoutPostgres)("edge routes", () => {
           destination: "https://acme.com/launch",
           status: "active",
         },
+        slug: "Launch",
       })
     })
 
@@ -125,7 +126,7 @@ describe.skipIf(skipWithoutPostgres)("edge routes", () => {
       const linkResponse = await request(`/link?domainId=${domain.id}&slug=missing`)
 
       expect(await domainResponse.json()).toEqual({ domain: null })
-      expect(await linkResponse.json()).toEqual({ link: null })
+      expect(await linkResponse.json()).toEqual({ link: null, slug: null })
     })
 
     it("should answer 400 to a slug with a NUL byte", async () => {

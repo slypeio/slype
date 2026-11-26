@@ -98,7 +98,9 @@ export function createEdgeRoutes({ db, secret }: EdgeRoutesOptions) {
 
     const link = await findLinkBySlug(db, query.data.domainId, query.data.slug)
 
-    return context.json({ link: link && toKvLink(link) })
+    // The stored slug lets the Worker cache the answer under the link's own key only. A visit that
+    // matched in another non-ASCII case has a key the sync never updates.
+    return context.json({ link: link && toKvLink(link), slug: link?.slug ?? null })
   })
 
   // A 503 makes the Worker retry the whole batch. Clicks it already stored are skipped by ID. A 400
