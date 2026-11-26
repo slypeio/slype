@@ -27,7 +27,7 @@ function isDataError(error: unknown) {
 }
 
 /** A click with the ID it is stored under. A click from the cloud Worker brings its own. */
-export interface IdentifiedClick extends ClickEvent {
+interface IdentifiedClick extends ClickEvent {
   id: string
 }
 

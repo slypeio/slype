@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto"
 import { findDomainByHostname, type OutboxModel, type Prisma } from "@slype/database/client"
 import {
-  foldCase,
   getDomainKey,
   getLinkKey,
   getLinkKeyPrefix,
@@ -9,22 +8,20 @@ import {
   toKvDomain,
   toKvLink,
 } from "@slype/redirect/edge"
-import type { PostgresLinkLookup } from "@slype/redirect/postgres"
-import type { KvEntry, KvStore } from "../services/cloudflare/kv"
+import { HOUR_MS, MINUTE_MS } from "@underpin/utils"
+import { type KvEntry, KvRefusedKeysError, type KvStore } from "../services/cloudflare/kv"
 
 const BATCH_SIZE = 1000
 const INTERVAL_MS = 2000
-const MAX_BACKOFF_MS = 5 * 60_000
-// A row that failed this often waits for the next reconcile, so later rows keep flowing.
-const MAX_ATTEMPTS = 5
-// Rows stay a week, so a sync problem can still be traced.
-const RETENTION_MS = 7 * 24 * 60 * 60_000
-const PURGE_INTERVAL_MS = 60 * 60_000
+const MAX_BACKOFF_MS = 5 * MINUTE_MS
 // A domain row is written outside the domain's transaction, so it can be lost. The reconcile
 // repairs anything a lost, failed or parked row left behind.
-const RECONCILE_INTERVAL_MS = 60 * 60_000
-const RECONCILE_RETRY_MS = 5 * 60_000
+const RECONCILE_INTERVAL_MS = HOUR_MS
+const RECONCILE_RETRY_MS = 5 * MINUTE_MS
 const MAX_ERROR_LENGTH = 1000
+
+/** A row that failed this often waits for the next reconcile, so later rows keep flowing. */
+export const MAX_ATTEMPTS = 5
 
 interface KvSyncOptions {
   db: Prisma.TransactionClient
@@ -48,6 +45,26 @@ function isKvLink(payload: Prisma.JsonValue): payload is Prisma.JsonObject & KvL
 }
 
 /**
+ * Returns the rows whose keys Cloudflare refused, several rows of one link included. It returns
+ * none when the failure was not a refusal, or when a refused key belongs to no row, such as a link
+ * of a deleted domain, so the whole batch counts as failed.
+ */
+function getRefusedRowIds(error: unknown, rowKeys: Map<OutboxModel["id"], string>) {
+  if (!(error instanceof KvRefusedKeysError)) {
+    return []
+  }
+
+  const refused = new Set(error.keys)
+  const owned = new Set(rowKeys.values())
+
+  if ([...refused].some(key => !owned.has(key))) {
+    return []
+  }
+
+  return [...rowKeys].filter(([, key]) => refused.has(key)).map(([id]) => id)
+}
+
+/**
  * Applies the changes in `Outbox` to the Worker's KV namespace, oldest first. A link row carries the
  * value to write. A domain row (no slug) carries nothing, and the current row is read instead,
  * because the routes that change a domain write it outside a transaction.
@@ -55,6 +72,7 @@ function isKvLink(payload: Prisma.JsonValue): payload is Prisma.JsonObject & KvL
 export function createKvSync({ db, kv }: KvSyncOptions) {
   async function collectChanges(rows: OutboxModel[]) {
     const changes: KvChanges = new Map()
+    const rowKeys = new Map<OutboxModel["id"], string>()
     const removedHostnames = new Set<string>()
 
     for (const row of rows) {
@@ -62,6 +80,7 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
         const domain = await findDomainByHostname(db, row.hostname)
         const key = getDomainKey(row.hostname)
 
+        rowKeys.set(row.id, key)
         changes.set(key, domain && JSON.stringify(toKvDomain(domain)))
 
         if (domain) {
@@ -76,6 +95,7 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
       const key = await getLinkKey(row.hostname, row.slug)
       const { payload } = row
 
+      rowKeys.set(row.id, key)
       changes.set(
         key,
         row.action === "upsert" && isKvLink(payload) ? JSON.stringify(toKvLink(payload)) : null,
@@ -91,7 +111,7 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
       }
     }
 
-    return changes
+    return { changes, rowKeys }
   }
 
   async function applyChanges(changes: KvChanges) {
@@ -106,18 +126,44 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
       }
     }
 
-    if (deletions.length > 0) {
-      await kv.deleteMany(deletions)
+    const refused: string[] = []
+
+    // Both calls run even when one refuses keys, so every key that was accepted is really written.
+    for (const write of [() => kv.deleteMany(deletions), () => kv.putMany(entries)]) {
+      try {
+        await write()
+      } catch (error) {
+        if (!(error instanceof KvRefusedKeysError)) {
+          throw error
+        }
+
+        refused.push(...error.keys)
+      }
     }
 
-    if (entries.length > 0) {
-      await kv.putMany(entries)
+    if (refused.length > 0) {
+      throw new KvRefusedKeysError(refused)
     }
   }
 
+  async function markFailed(ids: OutboxModel["id"][], error: unknown) {
+    const message = error instanceof Error ? error.message : String(error)
+
+    await db.outbox.updateMany({
+      where: { id: { in: ids } },
+      data: { attempts: { increment: 1 }, lastError: message.slice(0, MAX_ERROR_LENGTH) },
+    })
+  }
+
+  async function markProcessed(ids: OutboxModel["id"][]) {
+    await db.outbox.updateMany({ where: { id: { in: ids } }, data: { processedAt: new Date() } })
+  }
+
   /**
-   * Syncs one batch, and returns how many rows it took. A failed batch stays for the next run, and
-   * a row that failed `MAX_ATTEMPTS` times is parked until the next reconcile.
+   * Syncs one batch, and returns how many rows it took. When Cloudflare refuses some keys, only
+   * their rows count a failed attempt and the rest are done, so one bad key cannot park its whole
+   * batch. Any other failure counts against every row. A row that failed `MAX_ATTEMPTS` times is
+   * parked until the next reconcile.
    */
   async function syncOutbox() {
     const rows = await db.outbox.findMany({
@@ -126,23 +172,31 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
       take: BATCH_SIZE,
     })
     const ids = rows.map(row => row.id)
+    let rowKeys = new Map<OutboxModel["id"], string>()
 
-    if (rows.length > 0) {
-      try {
-        await applyChanges(await collectChanges(rows))
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+    if (rows.length === 0) {
+      return 0
+    }
 
-        await db.outbox.updateMany({
-          where: { id: { in: ids } },
-          data: { attempts: { increment: 1 }, lastError: message.slice(0, MAX_ERROR_LENGTH) },
-        })
+    try {
+      const collected = await collectChanges(rows)
 
-        throw error
+      rowKeys = collected.rowKeys
+      await applyChanges(collected.changes)
+    } catch (error) {
+      const failedIds = getRefusedRowIds(error, rowKeys)
+
+      if (failedIds.length > 0) {
+        await markFailed(failedIds, error)
+        await markProcessed(ids.filter(id => !failedIds.includes(id)))
+      } else {
+        await markFailed(ids, error)
       }
 
-      await db.outbox.updateMany({ where: { id: { in: ids } }, data: { processedAt: new Date() } })
+      throw error
     }
+
+    await markProcessed(ids)
 
     return rows.length
   }
@@ -232,61 +286,6 @@ export function startKvSync({
   return {
     stop() {
       clearTimeout(timer)
-    },
-  }
-}
-
-/**
- * Deletes old `Outbox` rows, on every install. With the KV sync on, a processed row goes after a
- * week. With it off, nothing processes rows, so every row goes after a week: a later switch to the
- * cloud setup starts with a reconcile, which reads Postgres and needs none of them.
- */
-export async function purgeOutbox(
-  db: Prisma.TransactionClient,
-  { isSyncOn }: { isSyncOn: boolean },
-) {
-  const cutoff = new Date(Date.now() - RETENTION_MS)
-
-  await db.outbox.deleteMany({
-    where: isSyncOn ? { processedAt: { lt: cutoff } } : { createdAt: { lt: cutoff } },
-  })
-}
-
-/** Runs `purgeOutbox` at boot and every hour. */
-export function startOutboxPurge(db: Prisma.TransactionClient, options: { isSyncOn: boolean }) {
-  async function purge() {
-    try {
-      await purgeOutbox(db, options)
-    } catch (error) {
-      console.error("Could not delete old Outbox rows", error)
-    }
-  }
-
-  void purge()
-
-  return setInterval(() => void purge(), PURGE_INTERVAL_MS)
-}
-
-/**
- * Adds a domain row to `Outbox` whenever the redirect cache drops a domain. Every domain change
- * already does that, so no route needs to know about KV. The row is written after the change, so a
- * failed write leaves KV behind until the hourly rewrite.
- */
-export function withKvDomainSync(
-  linkLookup: PostgresLinkLookup,
-  db: Prisma.TransactionClient,
-): PostgresLinkLookup {
-  return {
-    ...linkLookup,
-    invalidateDomain(hostname) {
-      linkLookup.invalidateDomain(hostname)
-
-      // The action is unused on a domain row, which the sync resolves from the current row.
-      void db.outbox
-        .create({ data: { action: "upsert", hostname: foldCase(hostname), slug: null } })
-        .catch((error: unknown) => {
-          console.error(`Could not queue ${hostname} for KV`, error)
-        })
     },
   }
 }

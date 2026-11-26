@@ -1,11 +1,10 @@
 import { createTestDatabase } from "@slype/database/test-database"
 import { createRedirectHandler, type DomainSetup } from "@slype/redirect"
-import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp } from "./app"
-import { withKvDomainSync } from "./jobs/kv-sync"
 import { createAuth } from "./lib/auth"
 import { createFetch } from "./lib/client-ip"
 import type { SignUpMode } from "./lib/sign-up"
+import { createLinkLookup } from "./services/cloudflare/kv-domain-sync"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import type { DomainServices } from "./services/domains/verification"
 import { createFaviconService } from "./services/favicons"
@@ -93,9 +92,7 @@ export async function createTestApp({
     rateLimitEnabled,
   })
   const dns = createFakeDns()
-  const linkLookup = kvDomainSync
-    ? withKvDomainSync(createPostgresLinkLookup(database.db), database.db)
-    : createPostgresLinkLookup(database.db)
+  const linkLookup = createLinkLookup(database.db, { kvDomainSync })
   const domains: DomainServices = {
     resolver: dns,
     setup: domainSetup,

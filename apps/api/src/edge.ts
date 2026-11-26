@@ -10,7 +10,8 @@ interface EdgeRoutesOptions {
   secret: string
 }
 
-// The Worker sends at most one queue batch per request, and a batch holds at most 100 clicks.
+// The Worker sends one queue batch per request, at most 100 clicks. The limit leaves room for a
+// larger batch size later without letting one request flood the database.
 const MAX_CLICKS = 1000
 
 const domainQuery = z.object({ hostname: z.string().min(1).max(253) })

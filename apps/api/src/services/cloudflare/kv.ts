@@ -1,3 +1,5 @@
+import { chunk } from "@underpin/utils"
+
 const API_URL = "https://api.cloudflare.com/client/v4"
 const REQUEST_TIMEOUT_MS = 30_000
 
@@ -41,10 +43,17 @@ interface BulkResult {
   unsuccessful_keys?: string[]
 }
 
-function chunk<T>(items: T[], size: number) {
-  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
-    items.slice(index * size, (index + 1) * size),
-  )
+interface StoredKey {
+  name: string
+  metadata?: { hash?: unknown }
+}
+
+/** Cloudflare accepted the request but refused these keys. Every other key was written. */
+export class KvRefusedKeysError extends Error {
+  constructor(readonly keys: string[]) {
+    super(`Cloudflare KV refused ${keys.length} keys`)
+    this.name = "KvRefusedKeysError"
+  }
 }
 
 /**
@@ -84,25 +93,28 @@ export function createKvClient({
     return payload
   }
 
-  function requireAllKeys({ result }: CloudflareResponse<BulkResult | null>) {
-    const failed = result?.unsuccessful_keys ?? []
+  /** Sends every chunk, then throws once with every key Cloudflare refused. */
+  async function sendBulk(method: string, path: string, items: unknown[]) {
+    const refused: string[] = []
 
-    if (failed.length > 0) {
-      throw new Error(`Cloudflare KV refused ${failed.length} keys`)
+    for (const batch of chunk(items, BULK_LIMIT)) {
+      const { result } = await request<BulkResult | null>(method, path, batch)
+
+      refused.push(...(result?.unsuccessful_keys ?? []))
+    }
+
+    if (refused.length > 0) {
+      throw new KvRefusedKeysError(refused)
     }
   }
 
   return {
     async putMany(entries) {
-      for (const batch of chunk(entries, BULK_LIMIT)) {
-        requireAllKeys(await request<BulkResult | null>("PUT", "/bulk", batch))
-      }
+      await sendBulk("PUT", "/bulk", entries)
     },
 
     async deleteMany(keys) {
-      for (const batch of chunk(keys, BULK_LIMIT)) {
-        requireAllKeys(await request<BulkResult | null>("POST", "/bulk/delete", batch))
-      }
+      await sendBulk("POST", "/bulk/delete", keys)
     },
 
     async listKeys(prefix) {
@@ -111,10 +123,7 @@ export function createKvClient({
 
       do {
         const query = new URLSearchParams({ prefix, limit: "1000", ...(cursor && { cursor }) })
-        const page = await request<{ name: string; metadata?: { hash?: unknown } }[]>(
-          "GET",
-          `/keys?${query}`,
-        )
+        const page = await request<StoredKey[]>("GET", `/keys?${query}`)
 
         keys.push(
           ...page.result.map(({ name, metadata }) => ({
