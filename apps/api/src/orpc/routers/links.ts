@@ -8,7 +8,7 @@ import {
   slugSchema,
 } from "@slype/core/links"
 import { type LinkModel, LinkStatus, type Prisma } from "@slype/database/client"
-import { toKvLink } from "@slype/redirect/edge"
+import { foldCase, toKvLink } from "@slype/redirect/edge"
 import { dayKey, shiftDayKey } from "@underpin/utils"
 import { z } from "zod"
 import {
@@ -223,8 +223,8 @@ async function requireWorkspaceTags(
 export function getUpsertOutboxData(link: OutboxLink) {
   return {
     action: "upsert",
-    hostname: link.domain.hostname.toLowerCase(),
-    slug: link.slug.toLowerCase(),
+    hostname: foldCase(link.domain.hostname),
+    slug: foldCase(link.slug),
     payload: { ...toKvLink(link) },
   } satisfies Prisma.OutboxCreateManyInput
 }
@@ -235,7 +235,7 @@ function queueUpsert(db: Prisma.TransactionClient, link: LinkWithRelations) {
 
 function queueDelete(db: Prisma.TransactionClient, hostname: string, slug: string) {
   return db.outbox.create({
-    data: { action: "delete", hostname: hostname.toLowerCase(), slug: slug.toLowerCase() },
+    data: { action: "delete", hostname: foldCase(hostname), slug: foldCase(slug) },
   })
 }
 
@@ -466,7 +466,8 @@ const update = accessProcedure
           include: linkInclude,
         })
 
-        if (current.slug.toLowerCase() !== link.slug.toLowerCase()) {
+        // KV keys fold only ASCII, so a change in a non-ASCII letter's case moves the key too.
+        if (foldCase(current.slug) !== foldCase(link.slug)) {
           await queueDelete(transaction, current.domain.hostname, current.slug)
         }
 

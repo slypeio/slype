@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { findDomainByHostname, type OutboxModel, type Prisma } from "@slype/database/client"
 import {
+  foldCase,
   getDomainKey,
   getLinkKey,
   getLinkKeyPrefix,
@@ -282,7 +283,7 @@ export function withKvDomainSync(
 
       // The action is unused on a domain row, which the sync resolves from the current row.
       void db.outbox
-        .create({ data: { action: "upsert", hostname: hostname.toLowerCase(), slug: null } })
+        .create({ data: { action: "upsert", hostname: foldCase(hostname), slug: null } })
         .catch((error: unknown) => {
           console.error(`Could not queue ${hostname} for KV`, error)
         })

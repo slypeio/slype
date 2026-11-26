@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server"
 import { newWorkspaceSchema, workspaceNameSchema } from "@slype/core/workspace"
 import type { PrismaClient } from "@slype/database/client"
+import { foldCase } from "@slype/redirect/edge"
 import type { z } from "zod"
 import { removeFromSetup } from "../../services/domains/verification"
 import { authedProcedure, isUniqueConflict, requireRole, workspaceInput } from "../procedures"
@@ -112,8 +113,8 @@ const remove = authedProcedure
       await transaction.outbox.createMany({
         data: links.map(({ slug, domain }) => ({
           action: "delete" as const,
-          hostname: domain.hostname.toLowerCase(),
-          slug: slug.toLowerCase(),
+          hostname: foldCase(domain.hostname),
+          slug: foldCase(slug),
         })),
       })
       await transaction.workspace.delete({ where: { id: workspace.id } })
