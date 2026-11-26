@@ -225,6 +225,7 @@ export function getUpsertOutboxData(link: OutboxLink) {
     action: "upsert",
     hostname: foldCase(link.domain.hostname),
     slug: foldCase(link.slug),
+    // A spread object fits Prisma's JSON input type, which an interface does not.
     payload: { ...toKvLink(link) },
   } satisfies Prisma.OutboxCreateManyInput
 }

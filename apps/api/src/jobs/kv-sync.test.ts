@@ -1,10 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
-import type { KvStore } from "../services/cloudflare/kv"
+import { DAY_MS } from "@underpin/utils"
+import { KvRefusedKeysError, type KvStore } from "../services/cloudflare/kv"
 import { createTestApp } from "../test-app"
-import { createKvSync, purgeOutbox, reconcileKv } from "./kv-sync"
+import { createKvSync, MAX_ATTEMPTS, reconcileKv } from "./kv-sync"
+import { purgeOutbox } from "./outbox-purge"
 
-/** KV held in memory. `failure` makes every write fail, as an outage at Cloudflare does. */
+/**
+ * KV held in memory. `failure` makes every write fail, as an outage at Cloudflare does.
+ * `refusedKey` makes Cloudflare refuse that one key and write the rest, as its bulk API does.
+ */
 function createMemoryKv() {
   const values = new Map<string, string>()
   const hashes = new Map<string, string>()
@@ -24,11 +29,11 @@ function createMemoryKv() {
     async putMany(entries) {
       checkFailure()
 
-      if (entries.some(({ key }) => key === state.refusedKey)) {
-        throw new Error("Cloudflare KV refused 1 keys")
-      }
-
       for (const { key, value, metadata } of entries) {
+        if (key === state.refusedKey) {
+          continue
+        }
+
         state.writes += 1
         values.set(key, value)
         hashes.delete(key)
@@ -36,6 +41,10 @@ function createMemoryKv() {
         if (metadata) {
           hashes.set(key, metadata.hash)
         }
+      }
+
+      if (entries.some(({ key }) => key === state.refusedKey)) {
+        throw new KvRefusedKeysError([state.refusedKey ?? ""])
       }
     },
     async deleteMany(keys) {
@@ -308,20 +317,47 @@ describe.skipIf(skipWithoutPostgres)("KV sync", () => {
       expect(kv.has(`${hostname}/refused`)).toBe(true)
       expect(await hasParkedRows()).toBe(false)
     })
+
+    it("should count a refused key against its own row only", async () => {
+      const consoleError = spyOn(console, "error").mockImplementation(() => {})
+      const setup = await createSetup()
+      const { hostname } = setup.domain
+
+      await sync()
+      await createLink(setup, "rejected")
+      await createLink(setup, "accepted")
+      kv.state.refusedKey = `${hostname}/rejected`
+      await syncOutbox().catch(() => {})
+      kv.state.refusedKey = undefined
+      consoleError.mockRestore()
+
+      const rows = await testApp.db.outbox.findMany({
+        where: { hostname },
+        orderBy: { slug: "asc" },
+      })
+
+      expect(
+        rows.map(({ slug, attempts, processedAt }) => [slug, attempts, processedAt !== null]),
+      ).toEqual([
+        ["accepted", 0, true],
+        ["rejected", 1, false],
+      ])
+      expect(kv.has(`${hostname}/accepted`)).toBe(true)
+    })
   })
 
   describe("purge", () => {
-    async function createOutboxRow(createdAt: Date, processedAt: Date | null) {
+    async function createOutboxRow(createdAt: Date, processedAt: Date | null, attempts = 0) {
       const hostname = `${crypto.randomUUID()}.purge.example.com`
 
       await testApp.db.outbox.create({
-        data: { action: "delete", hostname, slug: "a", createdAt, processedAt },
+        data: { action: "delete", hostname, slug: "a", createdAt, processedAt, attempts },
       })
 
       return hostname
     }
 
-    const longAgo = new Date(Date.now() - 8 * 24 * 60 * 60_000)
+    const longAgo = new Date(Date.now() - 8 * DAY_MS)
 
     it("should delete every row older than a week when the sync is off", async () => {
       const old = await createOutboxRow(longAgo, null)
@@ -341,6 +377,14 @@ describe.skipIf(skipWithoutPostgres)("KV sync", () => {
 
       expect(await testApp.db.outbox.count({ where: { hostname: pending } })).toBe(1)
       expect(await testApp.db.outbox.count({ where: { hostname: done } })).toBe(0)
+    })
+
+    it("should delete a parked row older than a week when the sync is on", async () => {
+      const parked = await createOutboxRow(longAgo, null, MAX_ATTEMPTS)
+
+      await purgeOutbox(testApp.db, { isSyncOn: true })
+
+      expect(await testApp.db.outbox.count({ where: { hostname: parked } })).toBe(0)
     })
   })
 
