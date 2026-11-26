@@ -43,6 +43,7 @@ export function createApp({
   domains,
   dubFetch,
   signUpMode,
+  analytics,
   favicons,
   dashboard,
   edgeSecret,
@@ -69,6 +70,7 @@ export function createApp({
       domains,
       dubFetch,
       signUpMode,
+      analytics,
       keepRequestOpen: () => server?.timeout?.(request, 0),
       headers,
     } satisfies Context

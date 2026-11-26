@@ -68,6 +68,12 @@ const create = authedProcedure
       })
     })
 
+    context.analytics.track({
+      event: "api_key_created",
+      userId: context.user.id,
+      properties: { workspaceId: context.workspace.id, domainLimited: domainId !== undefined },
+    })
+
     // The only time the key leaves the server. The database holds its hash.
     return { ...apiKey, key }
   })

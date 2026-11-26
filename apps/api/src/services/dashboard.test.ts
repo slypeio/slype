@@ -6,6 +6,7 @@ import { createClient } from "@slype/database/client"
 import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp } from "../app"
 import { createAuth } from "../lib/auth"
+import { createTestAnalytics } from "./analytics/test-analytics"
 import { createDashboardFiles } from "./dashboard"
 import { caddyDomainSetup } from "./domains/caddy-setup"
 import { createDnsResolver } from "./domains/dns"
@@ -43,6 +44,7 @@ const app = createApp({
     dashboardHostname: "localhost",
   },
   dubFetch: async () => new Response(null, { status: 500 }),
+  analytics: createTestAnalytics().analytics,
   favicons: createFaviconService(),
   dashboard,
 })

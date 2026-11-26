@@ -3,29 +3,41 @@ import { newWorkspaceSchema, workspaceNameSchema } from "@slype/core/workspace"
 import type { PrismaClient } from "@slype/database/client"
 import { foldCase } from "@slype/redirect/edge"
 import type { z } from "zod"
+import type { Analytics } from "../../services/analytics/client"
+import type { EventProperties } from "../../services/analytics/events"
 import { removeFromSetup } from "../../services/domains/verification"
 import { authedProcedure, isUniqueConflict, requireRole, workspaceInput } from "../procedures"
 
 interface WorkspaceCreator {
   db: PrismaClient
+  analytics: Analytics
   session: { id: string }
   user: { id: string }
 }
 
 /** Creates a workspace with the caller as its owner, and switches their session to it. */
 export async function createOwnedWorkspace(
-  { db, session, user }: WorkspaceCreator,
+  { db, analytics, session, user }: WorkspaceCreator,
   input: z.infer<typeof newWorkspaceSchema>,
+  source: EventProperties["workspace_created"]["source"],
 ) {
   try {
     // One nested write, so a workspace never exists without its owner.
-    return await db.workspace.create({
+    const workspace = await db.workspace.create({
       data: {
         ...input,
         memberships: { create: { userId: user.id, role: "owner" } },
         sessions: { connect: { id: session.id } },
       },
     })
+
+    analytics.track({
+      event: "workspace_created",
+      userId: user.id,
+      properties: { workspaceId: workspace.id, source },
+    })
+
+    return workspace
   } catch (error) {
     if (isUniqueConflict(error)) {
       throw new ORPCError("CONFLICT", { message: "That workspace slug is taken." })
@@ -58,7 +70,7 @@ const list = authedProcedure.handler(async ({ context }) => {
 
 const create = authedProcedure
   .input(newWorkspaceSchema)
-  .handler(({ context, input }) => createOwnedWorkspace(context, input))
+  .handler(({ context, input }) => createOwnedWorkspace(context, input, "dashboard"))
 
 const get = authedProcedure
   .input(workspaceInput)

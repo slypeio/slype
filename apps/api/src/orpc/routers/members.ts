@@ -153,6 +153,12 @@ const createInvite = authedProcedure
       role: input.role,
     })
 
+    context.analytics.track({
+      event: "invite_created",
+      userId: context.user.id,
+      properties: { workspaceId: context.workspace.id, role: input.role },
+    })
+
     return { token, role: input.role }
   })
 
@@ -179,11 +185,11 @@ const getInvite = authedProcedure.input(tokenInput).handler(async ({ context, in
 })
 
 const acceptInvite = authedProcedure.input(tokenInput).handler(async ({ context, input }) => {
-  const { db, session, user } = context
+  const { db, session, user, analytics } = context
   const invite = await getInviteFromToken(context, input.token)
   const { workspaceId, role } = invite
 
-  await db.$transaction(async transaction => {
+  const joined = await db.$transaction(async transaction => {
     await lockWorkspace(transaction, workspaceId)
     await checkInvite(() => assertInviteUsable(transaction, invite))
 
@@ -193,7 +199,7 @@ const acceptInvite = authedProcedure.input(tokenInput).handler(async ({ context,
 
     // Someone who already belongs keeps their role, and the link stays free for its real holder.
     if (membership) {
-      return
+      return false
     }
 
     await transaction.membership.create({ data: { workspaceId, userId: user.id, role } })
@@ -207,12 +213,22 @@ const acceptInvite = authedProcedure.input(tokenInput).handler(async ({ context,
         expiresAt: new Date(invite.expiresAt),
       },
     })
+
+    return true
   })
 
   await db.session.update({
     where: { id: session.id },
     data: { activeWorkspaceId: workspaceId },
   })
+
+  if (joined) {
+    analytics.track({
+      event: "invite_accepted",
+      userId: user.id,
+      properties: { workspaceId, role },
+    })
+  }
 
   return { workspaceId }
 })

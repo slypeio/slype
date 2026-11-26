@@ -4,6 +4,7 @@ import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
 import { createFetch } from "./lib/client-ip"
 import type { SignUpMode } from "./lib/sign-up"
+import { createTestAnalytics } from "./services/analytics/test-analytics"
 import { createLinkLookup } from "./services/cloudflare/kv-domain-sync"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import type { DomainServices } from "./services/domains/verification"
@@ -23,6 +24,7 @@ interface TestAppOptions {
   domainSetup?: DomainSetup
   edgeSecret?: string // Serves `/api/edge/*`, as the cloud version does.
   kvDomainSync?: boolean // Queues domain changes in `Outbox`, as the cloud version does.
+  highseatSite?: string | null
 }
 
 interface SignInFromOptions {
@@ -80,9 +82,11 @@ export async function createTestApp({
   domainSetup = caddyDomainSetup,
   edgeSecret,
   kvDomainSync = false,
+  highseatSite = null,
 }: TestAppOptions = {}) {
   const database = await createTestDatabase()
   let sequence = 0
+  const tracked = createTestAnalytics(highseatSite)
   const auth = createAuth({
     db: database.db,
     secret: TEST_AUTH_SECRET,
@@ -90,6 +94,7 @@ export async function createTestApp({
     signUpMode,
     trustedProxies,
     rateLimitEnabled,
+    analytics: tracked.analytics,
   })
   const dns = createFakeDns()
   const linkLookup = createLinkLookup(database.db, { kvDomainSync })
@@ -113,6 +118,7 @@ export async function createTestApp({
     domains,
     dubFetch: dub.fetch,
     signUpMode,
+    analytics: tracked.analytics,
     favicons,
     edgeSecret,
   })
@@ -236,6 +242,7 @@ export async function createTestApp({
     dns,
     domains,
     dub,
+    tracked,
     handleRedirect,
     drop: database.drop,
     serverFetch,

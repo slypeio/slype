@@ -32,6 +32,7 @@
         "@underpin/favicon": "^0.1.0",
         "@underpin/utils": "^3.5.0",
         "better-auth": "^1.7.18",
+        "highseat": "^0.12.0",
         "hono": "^4.13.13",
         "maxmind": "^5.0.7",
         "zod": "^4.6.7",
@@ -77,6 +78,7 @@
         "@underpin/ui": "^2.10.0",
         "@underpin/utils": "^3.5.0",
         "better-auth": "^1.7.18",
+        "highseat": "^0.12.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "sonner": "^2.0.8",
@@ -1187,6 +1189,8 @@
     "has-tostringtag": ["has-tostringtag@1.0.2", "", { "dependencies": { "has-symbols": "^1.0.3" } }, "sha512-NqADB8VjPFLM2V0VvHUewwwsw0ZWBaIdgo+ieHtK3hasLz4qeCRjYcqfB6AQrBggRKppKF8L52/VqdVsO47Dlw=="],
 
     "hasown": ["hasown@2.0.4", "", { "dependencies": { "function-bind": "^1.1.2" } }, "sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A=="],
+
+    "highseat": ["highseat@0.12.0", "", { "peerDependencies": { "@modelcontextprotocol/server": ">=2", "next": ">=14", "react": ">=18" }, "optionalPeers": ["@modelcontextprotocol/server", "next", "react"] }, "sha512-Dgky7xXyaAGq/+YDVEnLtMWRNxQjsjaylRFyCdAv5Qgk5yQudiGHEaD7DPwm2+m9gWbzo+LdUkEeGWwJDn5omg=="],
 
     "hono": ["hono@4.13.16", "", {}, "sha512-AOLOEhvrV+iH92xXCnFr/5+3KjPKcI3xP63XJtX5spAnkznPdHijlIsUTpi7/9EhWqrTCekw5c5zh1K+YsVw7A=="],
 
