@@ -1,7 +1,12 @@
 import type { DomainModel as Domain, Prisma } from "@slype/database/client"
 import { chunk, HOUR_MS, MINUTE_MS } from "@underpin/utils"
 import { checkVerificationRecord, isResolverHealthy } from "../services/domains/dns"
-import { type DomainServices, markPending, markVerified } from "../services/domains/verification"
+import {
+  type DomainServices,
+  markPending,
+  markVerified,
+  refreshSetupState,
+} from "../services/domains/verification"
 
 interface DomainCheckerOptions {
   db: Prisma.TransactionClient
@@ -18,7 +23,8 @@ const FAILED_CHECKS_BEFORE_PENDING = 2
 
 /**
  * Looks up the DNS record of each domain that is due. A verified domain whose record is gone returns
- * to pending, and a pending domain whose record has appeared becomes verified. Shared domains have
+ * to pending, and a pending domain whose record has appeared becomes verified. A verified domain
+ * also gets the TLS server's latest state, such as Cloudflare's hostname and certificate status. Shared domains have
  * no workspace to prove, so they are skipped. A run lasts until no domain is due, so the recheck
  * time holds at any domain count. Returns how many domains it checked.
  */
@@ -71,10 +77,12 @@ export function createDomainChecker({
 
     if (check === "found") {
       if (verificationStatus === "pending") {
-        return markVerified(db, domains, domain)
+        await markVerified(db, domains, domain)
+      } else {
+        await recordResult(domain, 0)
       }
 
-      return recordResult(domain, 0)
+      return refreshSetupState(db, domains, domain)
     }
 
     if (verificationStatus === "pending") {

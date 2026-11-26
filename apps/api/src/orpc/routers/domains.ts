@@ -9,7 +9,11 @@ import {
 import { z } from "zod"
 import { parseHostname } from "../../lib/hostname"
 import { checkVerificationRecord, getVerificationRecord } from "../../services/domains/dns"
-import { markVerified } from "../../services/domains/verification"
+import {
+  type DomainServices,
+  markVerified,
+  refreshSetupState,
+} from "../../services/domains/verification"
 import { authedProcedure, isUniqueConflict, requireRole, workspaceInput } from "../procedures"
 
 interface DomainScope {
@@ -36,7 +40,37 @@ function isRecordMissing(error: unknown) {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025"
 }
 
-function toDomainResponse(domain: Domain, workspaceId: string) {
+/**
+ * How the hostname reaches the TLS server, for a setup with a fixed target such as Cloudflare. Null
+ * on a self-hosted install, where the owner points the hostname at their own server.
+ */
+function findRouting(domain: Domain, services: DomainServices) {
+  const record = services.setup.findRoutingRecord(domain.hostname)
+
+  if (!record) {
+    return null
+  }
+
+  // A pending domain has no hostname at the TLS server yet, so it has no status to show.
+  const isVerified = domain.verificationStatus === "verified"
+
+  return {
+    record,
+    status: isVerified ? (domain.setupStatus ?? "pending") : null,
+    detail: isVerified ? domain.setupDetail : null,
+  }
+}
+
+/** Refreshes the TLS server's state, which a failed call must never turn into a failed check. */
+async function refreshSetupStateOrLog(db: PrismaClient, services: DomainServices, domain: Domain) {
+  try {
+    await refreshSetupState(db, services, domain)
+  } catch (error) {
+    console.error(`Could not read the TLS server's state for ${domain.hostname}`, error)
+  }
+}
+
+function toDomainResponse(domain: Domain, workspaceId: string, services: DomainServices) {
   return {
     id: domain.id,
     hostname: domain.hostname,
@@ -49,6 +83,7 @@ function toDomainResponse(domain: Domain, workspaceId: string) {
     rootUrl: domain.rootUrl,
     notFoundUrl: domain.notFoundUrl,
     record: getVerificationRecord(workspaceId, domain.hostname),
+    routing: findRouting(domain, services),
   }
 }
 
@@ -77,7 +112,7 @@ const list = authedProcedure
     })
 
     return domains.map(domain => ({
-      ...toDomainResponse(domain, context.workspace.id),
+      ...toDomainResponse(domain, context.workspace.id, context.domains),
       linkCount: domain._count.links,
     }))
   })
@@ -88,7 +123,10 @@ const get = authedProcedure
   .handler(async ({ context, input }) => {
     const domain = await getWorkspaceDomain(context, input.domainId)
 
-    return { ...toDomainResponse(domain, context.workspace.id), linkCount: domain._count.links }
+    return {
+      ...toDomainResponse(domain, context.workspace.id, context.domains),
+      linkCount: domain._count.links,
+    }
   })
 
 const create = authedProcedure
@@ -125,7 +163,7 @@ const create = authedProcedure
 
         domains.invalidateDomain(hostname)
 
-        return toDomainResponse(domain, workspace.id)
+        return toDomainResponse(domain, workspace.id, domains)
       } catch (error) {
         if (isUniqueConflict(error)) {
           throw new ORPCError("CONFLICT", { message: "That domain is in use." })
@@ -172,8 +210,9 @@ const create = authedProcedure
 
     domains.invalidateDomain(hostname)
     await domains.setup.addDomain(hostname)
+    await refreshSetupStateOrLog(db, domains, domain)
 
-    return toDomainResponse(domain, workspace.id)
+    return toDomainResponse(await getWorkspaceDomain(context, domain.id), workspace.id, domains)
   })
 
 const verify = authedProcedure
@@ -182,22 +221,31 @@ const verify = authedProcedure
   .handler(async ({ context, input }) => {
     const domain = await getWorkspaceDomain(context, input.domainId)
 
+    // A verified domain has nothing left to prove, so a check asks the TLS server for news instead.
     if (domain.verificationStatus === "verified") {
-      return { ...toDomainResponse(domain, context.workspace.id), check: "found" as const }
+      await refreshSetupStateOrLog(context.db, context.domains, domain)
+
+      const refreshed = await getWorkspaceDomain(context, input.domainId)
+
+      return {
+        ...toDomainResponse(refreshed, context.workspace.id, context.domains),
+        check: "found" as const,
+      }
     }
 
     const { resolver } = context.domains
     const check = await checkVerificationRecord(resolver, context.workspace.id, domain.hostname)
 
     if (check !== "found") {
-      return { ...toDomainResponse(domain, context.workspace.id), check }
+      return { ...toDomainResponse(domain, context.workspace.id, context.domains), check }
     }
 
     await markVerified(context.db, context.domains, domain)
+    await refreshSetupStateOrLog(context.db, context.domains, domain)
 
     const verified = await getWorkspaceDomain(context, input.domainId)
 
-    return { ...toDomainResponse(verified, context.workspace.id), check }
+    return { ...toDomainResponse(verified, context.workspace.id, context.domains), check }
   })
 
 const update = authedProcedure
@@ -212,7 +260,7 @@ const update = authedProcedure
 
       context.domains.invalidateDomain(domain.hostname)
 
-      return toDomainResponse(domain, context.workspace.id)
+      return toDomainResponse(domain, context.workspace.id, context.domains)
     } catch (error) {
       if (isRecordMissing(error)) {
         throw new ORPCError("NOT_FOUND", { message: "That domain does not exist." })

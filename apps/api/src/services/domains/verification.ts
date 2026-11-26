@@ -59,6 +59,9 @@ export async function markPending(
       verifiedAt: verifiedAt ?? now,
       lastCheckedAt: now,
       failedChecks: 0,
+      // The TLS server drops the hostname below, so its last report no longer holds.
+      setupStatus: null,
+      setupDetail: null,
     },
   })
 
@@ -66,4 +69,36 @@ export async function markPending(
     services.invalidateDomain(hostname)
     await services.setup.removeDomain(hostname)
   }
+}
+
+/**
+ * Asks the TLS server how a verified domain stands and stores the answer for the dashboard. A server
+ * that lost the hostname, or never got it because an earlier call failed, gets it again. A setup
+ * with nothing to report, such as Caddy, leaves the row alone. The status never gates redirects: the
+ * TLS server serves a hostname only once it is ready, whatever the row says.
+ */
+export async function refreshSetupState(
+  db: Prisma.TransactionClient,
+  services: DomainServices,
+  { id, hostname }: DomainRef,
+) {
+  let state = await services.setup.findState(hostname)
+
+  if (!state) {
+    return
+  }
+
+  if (state.status === "missing") {
+    await services.setup.addDomain(hostname)
+    state = await services.setup.findState(hostname)
+  }
+
+  // A hostname just created may not be listed yet, which counts as pending.
+  await db.domain.updateMany({
+    where: { id, verificationStatus: "verified" },
+    data: {
+      setupStatus: state?.status === "verified" ? "verified" : "pending",
+      setupDetail: state?.detail ?? null,
+    },
+  })
 }

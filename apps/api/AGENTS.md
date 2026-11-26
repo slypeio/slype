@@ -93,6 +93,10 @@ Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the rec
 The flow and its reasons are in the design doc, and the setup steps are in [`docs/custom-domains.md`](../../docs/custom-domains.md). Domain code lives in `src/services/domains`, hostname parsing in `src/lib/hostname.ts`, the background check in `src/jobs/domain-checker.ts`, and `src/orpc/routers/domains.ts` holds the procedures.
 
 - Go through `markVerified` and `markPending` to change a domain's status. They clear the redirect cache and call domain setup.
+- Domain setup is Caddy (`caddy-setup.ts`) unless `CLOUDFLARE_SAAS_API_TOKEN`, `CLOUDFLARE_SAAS_ZONE_ID` and `CLOUDFLARE_SAAS_CNAME_TARGET` are all set, and then it is Cloudflare for SaaS (`cloudflare-setup.ts`). `domain-setup.ts` picks one at boot. A partial set logs a warning and uses Caddy.
+- The Cloudflare setup reaches Cloudflare with plain `fetch` and imports no Cloudflare package. Each verified domain is a custom hostname, found by its hostname, so Slype stores no Cloudflare ID. Every failure becomes a `CloudflareApiError` with no cause, because Bun's error can quote the token.
+- `refreshSetupState` stores what the TLS server reports in `Domain.setupStatus` and `setupDetail`, and adds a hostname the server lost. The background check calls it for every verified domain, and `domains.verify` calls it on a verified domain. Caddy reports nothing, so both columns stay null on a self-hosted install. The columns never gate redirects.
+- Tests use `createFakeDomainSetup` from `test-domain-setup.ts`, passed to `createTestApp({ domainSetup })`. They never call Cloudflare.
 - Any other write to a domain must call `context.domains.invalidateDomain(hostname)`.
 - `context.domains.resolver` is the only way to reach DNS, so tests can use the fake one in `src/test-app.ts`.
 - A `verified` domain with no TXT record returns to `pending` at the background check. An importer must create domains as `pending`.
