@@ -6,6 +6,7 @@ import { Hono } from "hono"
 import { findSession } from "./lib/auth"
 import { appRouter, restRouter } from "./orpc/index"
 import type { Context } from "./orpc/procedures"
+import type { DashboardFiles } from "./services/dashboard"
 import { handleTlsCheck, TLS_CHECK_PATH } from "./services/domains/tls-check"
 import { type FaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./services/favicons"
 
@@ -15,6 +16,9 @@ interface RequestServer {
 
 interface AppServices extends Omit<Context, "headers" | "keepRequestOpen"> {
   favicons: FaviconService
+  // The built dashboard. Without it, as in development where Vite serves the dashboard, every
+  // path outside `/api` answers 404.
+  dashboard?: DashboardFiles
 }
 
 // An upstream file is untrusted, so nothing in it may run if someone opens this URL directly.
@@ -30,7 +34,15 @@ function logUnexpectedError(error: unknown) {
   }
 }
 
-export function createApp({ db, auth, linkLookup, domains, dubFetch, favicons }: AppServices) {
+export function createApp({
+  db,
+  auth,
+  linkLookup,
+  domains,
+  dubFetch,
+  favicons,
+  dashboard,
+}: AppServices) {
   const app = new Hono<{ Bindings: RequestServer }>()
 
   const rpcHandler = new RPCHandler(appRouter, {
@@ -120,6 +132,19 @@ export function createApp({ db, auth, linkLookup, domains, dubFetch, favicons }:
 
     return context.json(error.toJSON(), 404)
   })
+
+  if (dashboard) {
+    // Hono answers HEAD from this route too. A path under `/api` never falls back to the page.
+    app.get("*", context => {
+      const { path } = context.req
+
+      if (path === "/api" || path.startsWith("/api/")) {
+        return context.notFound()
+      }
+
+      return dashboard.serve(path)
+    })
+  }
 
   return app
 }

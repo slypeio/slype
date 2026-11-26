@@ -37,6 +37,8 @@ export const env = createEnv({
     }),
     // Proxy IPs or CIDR ranges. Empty means clients reach the app directly.
     TRUSTED_PROXIES: list,
+    // The built dashboard's folder. The image sets it. In development Vite serves the dashboard.
+    DASHBOARD_PATH: z.string().optional(),
     // Dub API keys, one per Dub workspace, for `bun run import:dub`.
     DUB_API_KEYS: list,
   },

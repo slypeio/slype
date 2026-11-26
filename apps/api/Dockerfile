@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
-# The image holds the bundled server and the Prisma CLI that runs migrations on boot. It holds no
-# dashboard yet. Build it from the repository root with `docker build --file apps/api/Dockerfile .`.
-# See docs/self-hosting.md for how to run it.
+# The image holds the bundled server, the built dashboard it serves, and the Prisma CLI that runs
+# migrations on boot. Build it from the repository root with
+# `docker build --file apps/api/Dockerfile .`. See docs/self-hosting.md for how to run it.
 
 ARG BUN_IMAGE=oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a
 
@@ -35,6 +35,16 @@ RUN mkdir data \
   && echo "IP Geolocation by DB-IP (https://db-ip.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)." > data/NOTICE \
   && (bun apps/api/scripts/update-country-database.ts || echo "Skipped the country database: the download failed. Rebuild with --no-cache to try again.")
 
+# The dashboard is static files, so the final image needs none of the packages that build it. The
+# lifecycle scripts stay off, because Vite needs none of them and the Git hook installer fails here.
+FROM manifests AS dashboard
+RUN bun install --frozen-lockfile --filter web --ignore-scripts
+COPY packages/core/src packages/core/src
+COPY packages/tsconfig packages/tsconfig
+COPY apps/web/index.html apps/web/tsconfig.json apps/web/vite.config.ts apps/web/
+COPY apps/web/src apps/web/src
+RUN bun run --cwd apps/web build
+
 # The server is one bundled file, so the final image needs only what the Prisma CLI needs. The
 # files removed here are the largest ones the migrate commands never load. The CI image test runs
 # `migrate deploy`, `status` and `resolve`, so a Prisma upgrade that needs one of them fails there.
@@ -48,12 +58,16 @@ RUN bun install --frozen-lockfile --production --filter @slype/database \
     node_modules/.bun/typescript@*
 
 FROM ${BUN_IMAGE}
+LABEL org.opencontainers.image.source="https://github.com/slypeio/slype" \
+      org.opencontainers.image.description="Slype, an open source link shortener" \
+      org.opencontainers.image.licenses="AGPL-3.0-only"
 # `better-auth` rate limits only under `NODE_ENV=production`. `CHECKPOINT_DISABLE` stops the Prisma
 # CLI from calling Prisma's update check on every boot.
 ENV NODE_ENV=production \
     API_PORT=6771 \
     CHECKPOINT_DISABLE=1 \
-    COUNTRY_DATABASE_PATH=/app/data/country.mmdb
+    COUNTRY_DATABASE_PATH=/app/data/country.mmdb \
+    DASHBOARD_PATH=/app/dashboard
 WORKDIR /app
 COPY --from=migrations /app/package.json ./
 COPY --from=migrations /app/node_modules node_modules
@@ -62,6 +76,7 @@ COPY --from=migrations /app/packages/database/package.json /app/packages/databas
 COPY --from=migrations /app/packages/database/prisma packages/database/prisma
 COPY --from=server /app/dist/server.js ./
 COPY --from=server /app/data data
+COPY --from=dashboard /app/apps/web/dist dashboard
 COPY --chmod=755 apps/api/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 USER bun
 EXPOSE 6771
