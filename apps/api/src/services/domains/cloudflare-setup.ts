@@ -3,6 +3,11 @@ import { z } from "zod"
 
 const API_URL = "https://api.cloudflare.com/client/v4"
 const REQUEST_TIMEOUT_MS = 10_000
+const PAGE_SIZE = 50
+const MAX_PAGES = 1000
+
+// A hostname on its way out is gone for every purpose here: it serves nothing and needs no delete.
+const DELETED_STATUSES = new Set(["pending_deletion", "deleted"])
 
 /** The only way this setup reaches Cloudflare, so tests can answer for it. */
 type CloudflareFetch = (url: string, init: RequestInit) => Promise<Response>
@@ -27,6 +32,7 @@ const envelopeSchema = z.object({
   success: z.boolean(),
   errors: z.array(z.object({ code: z.number(), message: z.string() })).default([]),
   result: z.unknown(),
+  result_info: z.object({ total_pages: z.number().optional() }).nullish(),
 })
 
 const customHostnameSchema = z.object({
@@ -114,20 +120,29 @@ export function createCloudflareDomainSetup({
       )
     }
 
-    return envelope.data.result
+    return envelope.data
   }
 
-  /** Cloudflare's filter can match more than one name, so the exact match is picked here. */
-  async function findCustomHostname(hostname: string) {
-    const query = new URLSearchParams({ hostname })
-    const result = await request(`${hostnamesUrl}?${query}`, { method: "GET" })
+  /** One page of custom hostnames, without those Cloudflare is deleting. */
+  async function listCustomHostnames(query: URLSearchParams) {
+    const { result, result_info } = await request(`${hostnamesUrl}?${query}`, { method: "GET" })
     const parsed = z.array(customHostnameSchema).safeParse(result)
 
     if (!parsed.success) {
       throw new CloudflareApiError("Cloudflare listed custom hostnames in an unknown shape")
     }
 
-    return parsed.data.find(entry => entry.hostname.toLowerCase() === hostname.toLowerCase())
+    return {
+      hostnames: parsed.data.filter(({ status }) => !DELETED_STATUSES.has(status)),
+      totalPages: result_info?.total_pages ?? 1,
+    }
+  }
+
+  /** Cloudflare's filter can match more than one name, so the exact match is picked here. */
+  async function findCustomHostname(hostname: string) {
+    const { hostnames } = await listCustomHostnames(new URLSearchParams({ hostname }))
+
+    return hostnames.find(entry => entry.hostname.toLowerCase() === hostname.toLowerCase())
   }
 
   return {
@@ -159,6 +174,23 @@ export function createCloudflareDomainSetup({
           method: "DELETE",
         })
       }
+    },
+
+    async findHostnames() {
+      const found: string[] = []
+
+      for (let page = 1; page <= MAX_PAGES; page += 1) {
+        const query = new URLSearchParams({ page: String(page), per_page: String(PAGE_SIZE) })
+        const { hostnames, totalPages } = await listCustomHostnames(query)
+
+        found.push(...hostnames.map(({ hostname }) => hostname.toLowerCase()))
+
+        if (page >= totalPages) {
+          return found
+        }
+      }
+
+      throw new CloudflareApiError(`Cloudflare listed more than ${MAX_PAGES} pages of hostnames`)
     },
 
     findRoutingRecord: hostname => ({

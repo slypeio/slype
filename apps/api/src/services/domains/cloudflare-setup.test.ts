@@ -31,8 +31,12 @@ function createFakeCloudflare() {
     status: number,
     result: unknown,
     errors: { code: number; message: string }[] = [],
+    resultInfo?: { page: number; total_pages: number },
   ) {
-    return Response.json({ success: errors.length === 0, errors, messages: [], result }, { status })
+    return Response.json(
+      { success: errors.length === 0, errors, messages: [], result, result_info: resultInfo },
+      { status },
+    )
   }
 
   async function fetch(url: string, init: RequestInit) {
@@ -57,17 +61,25 @@ function createFakeCloudflare() {
 
     if (pathname === HOSTNAMES_PATH && method === "GET") {
       const filter = searchParams.get("hostname") ?? ""
+      const matches = [...hostnames.values()].filter(entry => entry.hostname.includes(filter))
+      const page = Number(searchParams.get("page") ?? 1)
+      const perPage = Number(searchParams.get("per_page") ?? 20)
+      const totalPages = Math.max(1, Math.ceil(matches.length / perPage))
 
-      return reply(
-        200,
-        [...hostnames.values()].filter(entry => entry.hostname.includes(filter)),
-      )
+      return reply(200, matches.slice((page - 1) * perPage, page * perPage), [], {
+        page,
+        total_pages: totalPages,
+      })
     }
 
     if (pathname === HOSTNAMES_PATH && method === "POST") {
       const { hostname } = body as { hostname: string }
 
-      if ([...hostnames.values()].some(entry => entry.hostname === hostname)) {
+      const isTaken = [...hostnames.values()].some(
+        entry => entry.hostname === hostname && entry.status !== "pending_deletion",
+      )
+
+      if (isTaken) {
         return reply(409, null, [{ code: 1406, message: "Duplicate custom hostname found." }])
       }
 
@@ -295,6 +307,53 @@ describe("createCloudflareDomainSetup", () => {
       await setup.removeDomain("go.acme.com")
 
       expect(cloudflare.hostnames.size).toBe(1)
+    })
+
+    it("should treat a hostname Cloudflare is deleting as missing", async () => {
+      addHostname({
+        hostname: "go.acme.com",
+        status: "pending_deletion",
+        ssl: { status: "active" },
+      })
+
+      expect(await setup.findState("go.acme.com")).toEqual({ status: "missing", detail: null })
+    })
+
+    it("should create a hostname again while the old one is being deleted", async () => {
+      addHostname({
+        hostname: "go.acme.com",
+        status: "pending_deletion",
+        ssl: { status: "active" },
+      })
+
+      await setup.addDomain("go.acme.com")
+
+      expect(cloudflare.requests.filter(({ method }) => method === "POST")).toHaveLength(1)
+      expect(await setup.findState("go.acme.com")).toMatchObject({ status: "pending" })
+    })
+
+    it("should list every hostname across pages, without those being deleted", async () => {
+      for (let index = 1; index <= 120; index += 1) {
+        addHostname({
+          hostname: `Go-${index}.acme.com`,
+          status: "active",
+          ssl: { status: "active" },
+        })
+      }
+
+      addHostname({
+        hostname: "old.acme.com",
+        status: "pending_deletion",
+        ssl: { status: "active" },
+      })
+
+      const hostnames = await setup.findHostnames()
+      const pages = cloudflare.requests.filter(({ search }) => search.includes("page="))
+
+      expect(hostnames).toHaveLength(120)
+      expect(hostnames).toContain("go-120.acme.com")
+      expect(hostnames).not.toContain("old.acme.com")
+      expect(pages).toHaveLength(3)
     })
 
     it("should do nothing when it removes a hostname Cloudflare does not have", async () => {
