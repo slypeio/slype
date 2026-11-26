@@ -11,6 +11,7 @@ WORKDIR /app
 # `bun install --frozen-lockfile` needs the manifest of every workspace in the lockfile.
 COPY package.json bun.lock ./
 COPY apps/api/package.json apps/api/
+COPY apps/edge/package.json apps/edge/
 COPY apps/web/package.json apps/web/
 COPY packages/core/package.json packages/core/
 COPY packages/database/package.json packages/database/prisma.config.ts packages/database/
