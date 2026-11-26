@@ -5,8 +5,9 @@ The Bun server. It serves the API, auth and redirects, and in the Docker image a
 ## File layout
 
 ```
-src/index.ts        Boots the server: wires the services and starts the domain checks
+src/index.ts        Boots the server: wires the services and starts the domain checks and KV sync
 src/app.ts          The Hono app: health, auth, oRPC, the REST API and the favicon route
+src/edge.ts         The `/api/edge/*` routes the cloud Worker calls
 src/env.ts          The server's settings
 src/country-env.ts  The one setting `geo:update` reads
 src/test-app.ts     Builds the app with fakes for tests
@@ -14,9 +15,10 @@ src/orpc/           The router (`index.ts`), the procedures and their middleware
 src/lib/            Helpers: auth, sign-up rules, API keys, invites, hostnames, client IPs, host routing, shutdown
 src/services/       Units with state or outside I/O: redirect wiring, country lookup, favicons,
                     the dashboard's static files,
-                    domains (DNS, Caddy, verification, the TLS check) and the Dub importer
-src/jobs/           Background work: the domain checker
-scripts/            `seed`, `geo:update`, `import:dub` and the Docker image test
+                    domains (DNS, Caddy, verification, the TLS check), the Dub importer
+                    and `cloudflare/`, the KV client
+src/jobs/           Background work: the domain checker and the KV sync
+scripts/            `seed`, `geo:update`, `import:dub`, `kv:backfill` and the Docker image test
 Dockerfile          The self-hosted image, built from the repository root
 ```
 
@@ -27,6 +29,15 @@ A file goes in `services/` when it holds state, such as a cache, or reaches some
 ## Environment
 
 The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it every path outside `/api` answers 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The scripts read the root `.env` through `--env-file=../../.env`.
+
+## The cloud version
+
+The cloud version serves short links from a Cloudflare Worker in `apps/edge`, which reads links from KV and sends clicks back through a queue. This app keeps KV current and stores the Worker's clicks. Every variable below is optional, and a self-hosted install sets none of them.
+
+- `EDGE_API_SECRET` turns on `/api/edge/*` in `src/edge.ts`: lookups on a KV miss, and click batches from the Worker's queue. Those routes read any workspace's links, so they need the secret, and they answer 404 without it. Clicks go through `saveClicks` from `@slype/redirect/postgres`, the same insert as self-hosted clicks, and a click whose ID is stored already is skipped.
+- `CLOUDFLARE_KV_ACCOUNT_ID`, `CLOUDFLARE_KV_API_TOKEN` and `CLOUDFLARE_KV_NAMESPACE_ID` turn on the KV sync in `src/jobs/kv-sync.ts`. All three or none: a partial set logs a warning and leaves KV alone. `src/services/cloudflare/kv.ts` is the only code that calls Cloudflare's KV API, and its errors never quote the token.
+
+The sync copies `Outbox` rows to KV every 2 seconds, and parks a row after 5 failures so later rows keep flowing. A reconcile at boot, every hour and whenever a row is parked makes KV match Postgres, writing only keys whose value hash in KV metadata changed. Every install deletes `Outbox` rows older than a week, so a self-hosted install, which never processes them, stays small. `/api/edge/clicks` keeps each valid click in a batch and answers 400 only to a body that is not a batch, because the Worker drops a batch on a 400 or 413 and retries every other answer. A link write adds its row in the link's transaction, so a new link write must do the same, as `getUpsertOutboxData` in `src/orpc/routers/links.ts` does. A domain write needs nothing extra: with the sync on, `invalidateDomain` also adds a domain row, which the sync resolves from the current `Domain`. A change that deletes links without deleting their domain, such as deleting a workspace with links on a shared domain, adds a `delete` row for each link.
 
 ## Hosts and the redirect cache
 

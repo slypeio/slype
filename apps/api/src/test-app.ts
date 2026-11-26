@@ -2,6 +2,7 @@ import { createTestDatabase } from "@slype/database/test-database"
 import { createRedirectHandler, type DomainSetup } from "@slype/redirect"
 import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp } from "./app"
+import { withKvDomainSync } from "./jobs/kv-sync"
 import { createAuth } from "./lib/auth"
 import { createFetch } from "./lib/client-ip"
 import type { SignUpMode } from "./lib/sign-up"
@@ -21,6 +22,8 @@ interface TestAppOptions {
   rateLimitEnabled?: boolean
   // Caddy unless a test needs a TLS server that reports state, as Cloudflare does.
   domainSetup?: DomainSetup
+  edgeSecret?: string // Serves `/api/edge/*`, as the cloud version does.
+  kvDomainSync?: boolean // Queues domain changes in `Outbox`, as the cloud version does.
 }
 
 interface SignInFromOptions {
@@ -76,6 +79,8 @@ export async function createTestApp({
   trustedProxies = [],
   rateLimitEnabled,
   domainSetup = caddyDomainSetup,
+  edgeSecret,
+  kvDomainSync = false,
 }: TestAppOptions = {}) {
   const database = await createTestDatabase()
   let sequence = 0
@@ -88,7 +93,9 @@ export async function createTestApp({
     rateLimitEnabled,
   })
   const dns = createFakeDns()
-  const linkLookup = createPostgresLinkLookup(database.db)
+  const linkLookup = kvDomainSync
+    ? withKvDomainSync(createPostgresLinkLookup(database.db), database.db)
+    : createPostgresLinkLookup(database.db)
   const domains: DomainServices = {
     resolver: dns,
     setup: domainSetup,
@@ -110,6 +117,7 @@ export async function createTestApp({
     dubFetch: dub.fetch,
     signUpMode,
     favicons,
+    edgeSecret,
   })
   const handleRedirect = createRedirectHandler({ linkLookup, clickStorage: { record() {} } })
   const serverFetch = createFetch(app, trustedProxies)

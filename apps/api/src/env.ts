@@ -48,6 +48,17 @@ export const env = createEnv({
     CLOUDFLARE_SAAS_API_TOKEN: z.string().optional(),
     CLOUDFLARE_SAAS_ZONE_ID: z.string().optional(),
     CLOUDFLARE_SAAS_CNAME_TARGET: z.string().optional(),
+    // The cloud version only. The shared secret the Worker in `apps/edge` sends to `/api/edge/*`.
+    // Unset, those routes answer 404.
+    EDGE_API_SECRET: z
+      .string()
+      .min(32, "EDGE_API_SECRET must be at least 32 characters. Use `openssl rand -base64 32`.")
+      .optional(),
+    // The cloud version only. With all three set, the app copies link and domain changes to the
+    // Worker's KV namespace. A token needs the "Workers KV Storage: Edit" permission.
+    CLOUDFLARE_KV_ACCOUNT_ID: z.string().optional(),
+    CLOUDFLARE_KV_API_TOKEN: z.string().optional(),
+    CLOUDFLARE_KV_NAMESPACE_ID: z.string().optional(),
   },
   runtimeEnv: process.env,
   // Compose passes an unset variable as an empty string, which counts as unset.

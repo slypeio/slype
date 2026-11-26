@@ -52,6 +52,11 @@ describe("createHostRouter", () => {
     expect(target).toBe("app")
   })
 
+  it("should send the cloud Worker's routes to the app on the dashboard host only", async () => {
+    expect(await getTarget("https://app.slype.example/api/edge/clicks")).toBe("app")
+    expect(await getTarget("https://go.acme.com/api/edge/clicks")).toBe("redirect")
+  })
+
   it("should treat a subdomain of the dashboard host as another host", async () => {
     expect(await getTarget("https://go.app.slype.example/launch")).toBe("redirect")
   })
