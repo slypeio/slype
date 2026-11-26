@@ -14,7 +14,7 @@ interface CredentialSettings {
 
 type Logger = Pick<Console, "debug" | "warn" | "error">
 
-interface TrackOptions<Name extends EventName> {
+export interface TrackOptions<Name extends EventName = EventName> {
   event: Name
   properties: EventProperties[Name]
   // Defaults to the owner of `properties.workspaceId`, for an event no user caused, such as a
@@ -78,7 +78,7 @@ export function createAnalytics(options: AnalyticsOptions): Analytics {
   const logger = options.logger ?? console
   const tracker = findTracker(options, logger)
 
-  async function send({ event, properties, userId }: TrackOptions<EventName>) {
+  async function send({ event, properties, userId }: TrackOptions) {
     if (!tracker) {
       logger.debug("track (analytics off)", { event, ...properties })
       return
