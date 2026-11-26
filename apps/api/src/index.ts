@@ -2,7 +2,7 @@ import { db } from "@slype/database"
 import { createApp } from "./app"
 import { env } from "./env"
 import { createDomainChecker, startDomainChecks } from "./jobs/domain-checker"
-import { createKvSync, startKvSync } from "./jobs/kv-sync"
+import { createKvSync, startKvSync, startOutboxPurge } from "./jobs/kv-sync"
 import { createAuth } from "./lib/auth"
 import { createServerFetch } from "./lib/host-routing"
 import { createShutdown } from "./lib/shutdown"
@@ -54,6 +54,8 @@ console.log(`API listening on ${server.url}`)
 startDomainChecks(createDomainChecker({ db, domains }))
 
 const kvSync = cloudflareKv && startKvSync(createKvSync({ db, kv: cloudflareKv }))
+
+startOutboxPurge(db, { isSyncOn: cloudflareKv !== undefined })
 
 const shutDown = createShutdown({ server, backgroundTasks, clickStorage })
 

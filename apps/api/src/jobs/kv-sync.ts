@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { findDomainByHostname, type OutboxModel, type Prisma } from "@slype/database/client"
 import {
   getDomainKey,
@@ -13,11 +14,15 @@ import type { KvEntry, KvStore } from "../services/cloudflare/kv"
 const BATCH_SIZE = 1000
 const INTERVAL_MS = 2000
 const MAX_BACKOFF_MS = 5 * 60_000
-// Processed rows stay a week, so a sync problem can still be traced.
+// A row that failed this often waits for the next reconcile, so later rows keep flowing.
+const MAX_ATTEMPTS = 5
+// Rows stay a week, so a sync problem can still be traced.
 const RETENTION_MS = 7 * 24 * 60 * 60_000
-// A domain row is written outside the domain's transaction, so it can be lost. The full rewrite
-// repairs anything a lost or failed row left behind.
+const PURGE_INTERVAL_MS = 60 * 60_000
+// A domain row is written outside the domain's transaction, so it can be lost. The reconcile
+// repairs anything a lost, failed or parked row left behind.
 const RECONCILE_INTERVAL_MS = 60 * 60_000
+const RECONCILE_RETRY_MS = 5 * 60_000
 const MAX_ERROR_LENGTH = 1000
 
 interface KvSyncOptions {
@@ -27,6 +32,15 @@ interface KvSyncOptions {
 
 /** A KV write: a value to put, or null to delete the key. */
 type KvChanges = Map<string, string | null>
+
+/** A short hash of a value, kept in the key's KV metadata so a reconcile can skip unchanged keys. */
+function hashValue(value: string) {
+  return createHash("sha256").update(value).digest("hex").slice(0, 16)
+}
+
+function toEntry(key: string, value: string): KvEntry {
+  return { key, value, metadata: { hash: hashValue(value) } }
+}
 
 function isKvLink(payload: Prisma.JsonValue): payload is Prisma.JsonObject & KvLink {
   return typeof payload === "object" && payload !== null && "destination" in payload
@@ -69,7 +83,7 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
 
     // A deleted domain's links went with it, so their keys go too.
     for (const hostname of removedHostnames) {
-      for (const key of await kv.listKeys(getLinkKeyPrefix(hostname))) {
+      for (const { name: key } of await kv.listKeys(getLinkKeyPrefix(hostname))) {
         if (!changes.get(key)) {
           changes.set(key, null)
         }
@@ -87,7 +101,7 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
       if (value === null) {
         deletions.push(key)
       } else {
-        entries.push({ key, value })
+        entries.push(toEntry(key, value))
       }
     }
 
@@ -100,10 +114,13 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
     }
   }
 
-  /** Syncs one batch, and returns how many rows it took. A failed batch stays for the next run. */
+  /**
+   * Syncs one batch, and returns how many rows it took. A failed batch stays for the next run, and
+   * a row that failed `MAX_ATTEMPTS` times is parked until the next reconcile.
+   */
   async function syncOutbox() {
     const rows = await db.outbox.findMany({
-      where: { processedAt: null },
+      where: { processedAt: null, attempts: { lt: MAX_ATTEMPTS } },
       orderBy: { id: "asc" },
       take: BATCH_SIZE,
     })
@@ -126,39 +143,59 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
       await db.outbox.updateMany({ where: { id: { in: ids } }, data: { processedAt: new Date() } })
     }
 
-    await db.outbox.deleteMany({
-      where: { processedAt: { lt: new Date(Date.now() - RETENTION_MS) } },
-    })
-
     return rows.length
   }
 
-  return { syncOutbox, reconcile: () => reconcileKv({ db, kv }) }
+  /** Says whether any row is parked, so the loop can reconcile without waiting for the hour. */
+  async function hasParkedRows() {
+    const count = await db.outbox.count({
+      where: { processedAt: null, attempts: { gte: MAX_ATTEMPTS } },
+    })
+
+    return count > 0
+  }
+
+  return { syncOutbox, hasParkedRows, reconcile: () => reconcileKv({ db, kv }) }
 }
 
 /**
- * Runs the sync on a timer, and rewrites all of KV at boot and every hour. A full batch runs the
- * next one at once, and a failure doubles the wait up to five minutes, so an outage at Cloudflare
- * does not flood the log.
+ * Runs the sync on a timer. A full batch runs the next one at once, and a failure doubles the wait
+ * up to five minutes, so an outage at Cloudflare does not flood the log. The reconcile runs at
+ * boot, every hour, and as soon as a parked row waits for it. Its own failures never hold up the
+ * sync.
  */
-export function startKvSync({ syncOutbox, reconcile }: ReturnType<typeof createKvSync>) {
+export function startKvSync({
+  syncOutbox,
+  hasParkedRows,
+  reconcile,
+}: ReturnType<typeof createKvSync>) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let failures = 0
-  let reconciledAt = 0
+  let reconcileDueAt = 0
+
+  async function reconcileWhenDue() {
+    if (Date.now() < reconcileDueAt && !(await hasParkedRows())) {
+      return
+    }
+
+    try {
+      await reconcile()
+      reconcileDueAt = Date.now() + RECONCILE_INTERVAL_MS
+    } catch (error) {
+      reconcileDueAt = Date.now() + RECONCILE_RETRY_MS
+      console.error("Could not reconcile KV, will retry in 5 minutes", error)
+    }
+  }
 
   async function tick() {
     let delay = INTERVAL_MS
 
     try {
-      if (Date.now() - reconciledAt >= RECONCILE_INTERVAL_MS) {
-        await reconcile()
-        reconciledAt = Date.now()
-      }
-
       const count = await syncOutbox()
 
       failures = 0
       delay = count === BATCH_SIZE ? 0 : INTERVAL_MS
+      await reconcileWhenDue()
     } catch (error) {
       failures += 1
       delay = Math.min(INTERVAL_MS * 2 ** failures, MAX_BACKOFF_MS)
@@ -175,6 +212,37 @@ export function startKvSync({ syncOutbox, reconcile }: ReturnType<typeof createK
       clearTimeout(timer)
     },
   }
+}
+
+/**
+ * Deletes old `Outbox` rows, on every install. With the KV sync on, a processed row goes after a
+ * week. With it off, nothing processes rows, so every row goes after a week: a later switch to the
+ * cloud setup starts with a reconcile, which reads Postgres and needs none of them.
+ */
+export async function purgeOutbox(
+  db: Prisma.TransactionClient,
+  { isSyncOn }: { isSyncOn: boolean },
+) {
+  const cutoff = new Date(Date.now() - RETENTION_MS)
+
+  await db.outbox.deleteMany({
+    where: isSyncOn ? { processedAt: { lt: cutoff } } : { createdAt: { lt: cutoff } },
+  })
+}
+
+/** Runs `purgeOutbox` at boot and every hour. */
+export function startOutboxPurge(db: Prisma.TransactionClient, options: { isSyncOn: boolean }) {
+  async function purge() {
+    try {
+      await purgeOutbox(db, options)
+    } catch (error) {
+      console.error("Could not delete old Outbox rows", error)
+    }
+  }
+
+  void purge()
+
+  return setInterval(() => void purge(), PURGE_INTERVAL_MS)
 }
 
 /**
@@ -202,39 +270,49 @@ export function withKvDomainSync(
 }
 
 /**
- * Makes KV match Postgres: it writes every domain and link, and deletes every other key. It runs at
- * boot, every hour, and from `bun run kv:backfill` for the first deploy. It leaves `Outbox` alone:
- * a pending row is never newer than what this reads, so applying it afterwards changes nothing that
- * a later row would not change again.
+ * Makes KV match Postgres. It writes every domain and link whose value changed since its last
+ * write, deletes every other key, and marks the parked rows done. A key's metadata holds a hash of
+ * its value, so an unchanged key costs a list entry and no write. It runs at boot, every hour, and
+ * from `bun run kv:backfill` for the first deploy. Pending rows stay: a pending row is never newer
+ * than what this reads, so applying it afterwards changes nothing that a later row would not.
  */
 export async function reconcileKv({ db, kv }: KvSyncOptions) {
+  const startedAt = new Date()
   const domains = await db.domain.findMany()
   const hostnames = new Map(domains.map(domain => [domain.id, domain.hostname]))
   const links = await db.link.findMany()
-  const entries: KvEntry[] = domains.map(domain => ({
-    key: getDomainKey(domain.hostname),
-    value: JSON.stringify(toKvDomain(domain)),
-  }))
+  const entries: KvEntry[] = domains.map(domain =>
+    toEntry(getDomainKey(domain.hostname), JSON.stringify(toKvDomain(domain))),
+  )
 
   for (const link of links) {
     const hostname = hostnames.get(link.domainId) ?? ""
 
-    entries.push({
-      key: await getLinkKey(hostname, link.slug),
-      value: JSON.stringify(toKvLink(link)),
-    })
+    entries.push(toEntry(await getLinkKey(hostname, link.slug), JSON.stringify(toKvLink(link))))
   }
 
+  const stored = new Map((await kv.listKeys("")).map(({ name, hash }) => [name, hash]))
   const keep = new Set(entries.map(({ key }) => key))
-  const stale = (await kv.listKeys("")).filter(key => !keep.has(key))
+  const stale = [...stored.keys()].filter(key => !keep.has(key))
+  const changed = entries.filter(({ key, metadata }) => stored.get(key) !== metadata?.hash)
 
   if (stale.length > 0) {
     await kv.deleteMany(stale)
   }
 
-  if (entries.length > 0) {
-    await kv.putMany(entries)
+  if (changed.length > 0) {
+    await kv.putMany(changed)
   }
 
-  return { domains: domains.length, links: links.length, deleted: stale.length }
+  await db.outbox.updateMany({
+    where: { processedAt: null, attempts: { gte: MAX_ATTEMPTS }, createdAt: { lt: startedAt } },
+    data: { processedAt: new Date() },
+  })
+
+  return {
+    domains: domains.length,
+    links: links.length,
+    written: changed.length,
+    deleted: stale.length,
+  }
 }

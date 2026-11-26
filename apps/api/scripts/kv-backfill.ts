@@ -8,8 +8,10 @@ if (!cloudflareKv) {
   )
 }
 
-const { domains, links, deleted } = await reconcileKv({ db, kv: cloudflareKv })
+const { domains, links, written, deleted } = await reconcileKv({ db, kv: cloudflareKv })
 
-console.log(`Wrote ${domains} domains and ${links} links to KV, and deleted ${deleted} other keys.`)
+console.log(
+  `Checked ${domains} domains and ${links} links: wrote ${written} keys and deleted ${deleted}.`,
+)
 
 await db.$disconnect()

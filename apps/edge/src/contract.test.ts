@@ -4,7 +4,7 @@ import { runRedirectContract } from "@slype/redirect/contract"
 import { createTestApp } from "api/testing"
 import { createAppClient } from "./app-client"
 import { createQueueClickStorage } from "./clicks"
-import { createKvLinkLookup } from "./kv-lookup"
+import { createKvLinkLookup, createMissCache } from "./kv-lookup"
 import { APP_URL, createTestWorker, EDGE_SECRET } from "./test-worker"
 
 /**
@@ -44,7 +44,12 @@ describe.skipIf(skipWithoutPostgres)("cloud adapters", () => {
     const queueStorage = createQueueClickStorage(worker.queue)
 
     return {
-      linkLookup: createKvLinkLookup({ kv: worker.kv, app, waitUntil: task => tasks.push(task) }),
+      linkLookup: createKvLinkLookup({
+        kv: worker.kv,
+        app,
+        waitUntil: task => tasks.push(task),
+        misses: createMissCache(),
+      }),
       clickStorage: {
         async record(click) {
           delivery.sent += 1

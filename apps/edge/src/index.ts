@@ -4,7 +4,10 @@ import type { ClickMessage } from "@slype/redirect/edge"
 import { createAppClient } from "./app-client"
 import { cloudflareCountryLookup, createQueueClickStorage, forwardClicks } from "./clicks"
 import type { Env } from "./env"
-import { createKvLinkLookup } from "./kv-lookup"
+import { createKvLinkLookup, createMissCache } from "./kv-lookup"
+
+// One per isolate, so misses carry over between requests that the same isolate serves.
+const misses = createMissCache()
 
 const CERTIFICATE_PATHS = ["/.well-known/acme-challenge/", "/.well-known/pki-validation/"]
 
@@ -29,7 +32,7 @@ export default {
       context.waitUntil(task)
     }
     const handleRedirect = createRedirectHandler({
-      linkLookup: createKvLinkLookup({ kv: env.LINKS, app: getAppClient(env), waitUntil }),
+      linkLookup: createKvLinkLookup({ kv: env.LINKS, app: getAppClient(env), waitUntil, misses }),
       clickStorage: createQueueClickStorage(env.CLICKS),
       countryLookup: cloudflareCountryLookup,
     })
