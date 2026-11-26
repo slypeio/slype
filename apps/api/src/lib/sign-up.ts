@@ -1,17 +1,13 @@
 import type { PrismaClient } from "@slype/database/client"
-import { getUsableInvite } from "./invites"
+import { getUsableInvite, parseInviteToken } from "./invites"
 
 /** Who may create an account. `invite` needs an invite link, except for the first user. */
 export const SIGN_UP_MODES = ["open", "invite"] as const
 
 export type SignUpMode = (typeof SIGN_UP_MODES)[number]
 
-interface SignUpCheck {
-  db: PrismaClient
-  mode: SignUpMode
-  secret: string
-  inviteToken: unknown
-}
+const USED_INVITE_MESSAGE =
+  "This invite link was already used to create an account. Sign in instead."
 
 /** Why the server refuses a sign-up. The message is safe to show on the sign-up page. */
 export class SignUpError extends Error {}
@@ -26,6 +22,13 @@ export async function isInviteRequired(db: PrismaClient, mode: SignUpMode) {
   return mode === "invite" && (await db.user.count({ take: 1 })) > 0
 }
 
+interface SignUpCheck {
+  db: PrismaClient
+  mode: SignUpMode
+  secret: string
+  inviteToken: string | undefined
+}
+
 /**
  * Refuses a sign-up on an invite-only instance unless it carries a usable invite. Each invite
  * creates one account, so a leaked link cannot fill the instance with accounts. Accepting it stays
@@ -36,29 +39,57 @@ export async function assertSignUpAllowed({ db, mode, secret, inviteToken }: Sig
     return
   }
 
-  if (typeof inviteToken !== "string" || !inviteToken) {
+  if (!inviteToken) {
     throw new SignUpError(
       "Sign-up on this instance is by invite only. Ask a workspace admin for a link.",
     )
   }
 
   const invite = await getUsableInvite(db, secret, inviteToken)
+  const used = await db.verification.findFirst({
+    where: { identifier: getSignUpInviteIdentifier(invite.id) },
+  })
+
+  if (used) {
+    throw new SignUpError(USED_INVITE_MESSAGE)
+  }
+}
+
+interface InviteSignUp extends SignUpCheck {
+  userId: string
+}
+
+/**
+ * Marks the invite as used by the account just created. It runs after the insert, so a sign-up
+ * that fails keeps its invite. Two sign-ups can pass the check with one invite, so the second to
+ * get here loses its new account.
+ */
+export async function recordInviteSignUp({ db, mode, secret, inviteToken, userId }: InviteSignUp) {
+  const invite =
+    mode === "invite" && inviteToken ? parseInviteToken(secret, inviteToken) : undefined
+
+  if (!invite) {
+    return
+  }
+
   const identifier = getSignUpInviteIdentifier(invite.id)
 
-  // The lock makes two sign-ups with one link run one after the other, so only one sees it unused.
-  await db.$transaction(async transaction => {
-    await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${identifier}))`
+  try {
+    // The lock makes two sign-ups with one link run one after the other.
+    await db.$transaction(async transaction => {
+      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${identifier}))`
 
-    const used = await transaction.verification.findFirst({ where: { identifier } })
+      if (await transaction.verification.findFirst({ where: { identifier } })) {
+        throw new SignUpError(USED_INVITE_MESSAGE)
+      }
 
-    if (used) {
-      throw new SignUpError(
-        "This invite link was already used to create an account. Sign in instead.",
-      )
-    }
-
-    await transaction.verification.create({
-      data: { identifier, value: invite.workspaceId, expiresAt: new Date(invite.expiresAt) },
+      await transaction.verification.create({
+        data: { identifier, value: userId, expiresAt: new Date(invite.expiresAt) },
+      })
     })
-  })
+  } catch (error) {
+    // Its sessions and account go with it.
+    await db.user.delete({ where: { id: userId } })
+    throw error
+  }
 }

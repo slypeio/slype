@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
+import { DAY_MS } from "@underpin/utils"
 import { createTestApp, TEST_AUTH_SECRET } from "../test-app"
 import { createInviteToken } from "./invites"
-
-const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000
 
 type TestApp = Awaited<ReturnType<typeof createTestApp>>
 
@@ -41,11 +40,21 @@ describe.skipIf(skipWithoutPostgres)("sign-up on an open instance", () => {
 
 describe.skipIf(skipWithoutPostgres)("sign-up on an invite-only instance", () => {
   let testApp: TestApp
-  let owner: { cookie: string; workspaceId: string; ownerId: string }
+  let owner: { cookie: string; workspaceId: string; ownerId: string; email: string }
+  let emptyInstance: Record<string, unknown>
   let sequence = 0
 
+  // The owner is the instance's first user, so it signs up with no invite.
   beforeAll(async () => {
     testApp = await createTestApp({ signUpMode: "invite" })
+    emptyInstance = (await testApp.call("instance/get")).body
+
+    const { cookie, workspaceId } = await testApp.createOwner()
+    const { user } = await testApp.db.membership.findFirstOrThrow({
+      where: { workspaceId },
+      include: { user: true },
+    })
+    owner = { cookie, workspaceId, ownerId: user.id, email: user.email }
   }, 60_000)
 
   afterAll(async () => {
@@ -69,17 +78,12 @@ describe.skipIf(skipWithoutPostgres)("sign-up on an invite-only instance", () =>
   }
 
   describe("happy paths", () => {
-    // Runs first, while the instance has no users.
     it("should let the first user sign up without an invite", async () => {
-      const before = await testApp.call("instance/get")
-      const { cookie, workspaceId } = await testApp.createOwner()
-      const { userId } = await testApp.db.membership.findFirstOrThrow({ where: { workspaceId } })
-      owner = { cookie, workspaceId, ownerId: userId }
+      const { body } = await testApp.call("instance/get")
 
-      const after = await testApp.call("instance/get")
-
-      expect(before.body).toEqual({ inviteRequired: false })
-      expect(after.body).toEqual({ inviteRequired: true })
+      expect(owner.cookie).toContain("better-auth.session_token=")
+      expect(emptyInstance).toEqual({ inviteRequired: false })
+      expect(body).toEqual({ inviteRequired: true })
     })
 
     it("should accept a sign-up with a valid invite", async () => {
@@ -93,7 +97,7 @@ describe.skipIf(skipWithoutPostgres)("sign-up on an invite-only instance", () =>
     })
 
     it("should still let existing users sign in", async () => {
-      const { response } = await testApp.signIn("owner-1@acme.com")
+      const { response } = await testApp.signIn(owner.email)
 
       expect(response.status).toBe(200)
     })
@@ -128,7 +132,7 @@ describe.skipIf(skipWithoutPostgres)("sign-up on an invite-only instance", () =>
       const inviteToken = createInviteToken(
         TEST_AUTH_SECRET,
         { ...invite, role: "member" },
-        Date.now() - EIGHT_DAYS_MS,
+        Date.now() - 8 * DAY_MS,
       )
 
       const { response } = await testApp.signUp(nextEmail(), { inviteToken })
@@ -183,14 +187,15 @@ describe.skipIf(skipWithoutPostgres)("sign-up on an invite-only instance", () =>
     it("should create one account when two sign-ups share an invite at once", async () => {
       const inviteToken = await createInvite()
 
-      const results = await Promise.all([
-        testApp.signUp(nextEmail(), { inviteToken }),
-        testApp.signUp(nextEmail(), { inviteToken }),
-      ])
+      const emails = [nextEmail(), nextEmail()]
+
+      const results = await Promise.all(emails.map(email => testApp.signUp(email, { inviteToken })))
+      const accounts = await testApp.db.user.count({ where: { email: { in: emails } } })
 
       expect(results.map(({ response }) => response.status).sort((a, b) => a - b)).toEqual([
         200, 403,
       ])
+      expect(accounts).toBe(1)
     })
 
     it("should ignore an invite token that is not a string", async () => {
