@@ -28,7 +28,8 @@ function SignUpPage() {
     validators: { onDynamic: signUpSchema },
     onSubmit: ({ value, formApi }) => {
       return submit(formApi, async () => {
-        // `better-auth` passes unknown fields through, and the server's sign-up hook reads this one.
+        // A variable, not a literal: the client's type lists only its own fields, and the server's
+        // sign-up hook reads `inviteToken`.
         const body = { ...signUpSchema.parse(value), inviteToken }
         const { error } = await authClient.signUp.email(body)
 
