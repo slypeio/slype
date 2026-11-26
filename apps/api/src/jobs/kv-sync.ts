@@ -158,11 +158,46 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
   return { syncOutbox, hasParkedRows, reconcile: () => reconcileKv({ db, kv }) }
 }
 
+interface ReconcileSchedulerOptions {
+  reconcile: () => Promise<unknown>
+  hasParkedRows: () => Promise<boolean>
+  now?: () => number
+}
+
+/**
+ * Decides when the reconcile runs: at the first call, an hour after each success, and early when a
+ * row is parked. After a failure it waits 5 minutes even with parked rows, because during a KV
+ * outage every row parks, and a full reconcile every 2 seconds would only fail again.
+ */
+export function createReconcileScheduler({
+  reconcile,
+  hasParkedRows,
+  now = Date.now,
+}: ReconcileSchedulerOptions) {
+  let dueAt = 0
+  let retryAt = 0
+
+  return async function reconcileWhenDue() {
+    if (now() < retryAt || (now() < dueAt && !(await hasParkedRows()))) {
+      return
+    }
+
+    try {
+      await reconcile()
+      dueAt = now() + RECONCILE_INTERVAL_MS
+      retryAt = 0
+    } catch (error) {
+      retryAt = now() + RECONCILE_RETRY_MS
+      dueAt = retryAt
+      console.error("Could not reconcile KV, will retry in 5 minutes", error)
+    }
+  }
+}
+
 /**
  * Runs the sync on a timer. A full batch runs the next one at once, and a failure doubles the wait
- * up to five minutes, so an outage at Cloudflare does not flood the log. The reconcile runs at
- * boot, every hour, and as soon as a parked row waits for it. Its own failures never hold up the
- * sync.
+ * up to five minutes, so an outage at Cloudflare does not flood the log. The reconcile runs on its own
+ * schedule, and its failures never hold up the sync.
  */
 export function startKvSync({
   syncOutbox,
@@ -171,21 +206,7 @@ export function startKvSync({
 }: ReturnType<typeof createKvSync>) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let failures = 0
-  let reconcileDueAt = 0
-
-  async function reconcileWhenDue() {
-    if (Date.now() < reconcileDueAt && !(await hasParkedRows())) {
-      return
-    }
-
-    try {
-      await reconcile()
-      reconcileDueAt = Date.now() + RECONCILE_INTERVAL_MS
-    } catch (error) {
-      reconcileDueAt = Date.now() + RECONCILE_RETRY_MS
-      console.error("Could not reconcile KV, will retry in 5 minutes", error)
-    }
-  }
+  const reconcileWhenDue = createReconcileScheduler({ reconcile, hasParkedRows })
 
   async function tick() {
     let delay = INTERVAL_MS

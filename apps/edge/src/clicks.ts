@@ -9,6 +9,9 @@ import { type AppClient, AppResponseError } from "./app-client"
 const FIRST_RETRY_SECONDS = 60
 const MAX_RETRY_SECONDS = 6 * 60 * 60
 
+// The answers that say the body itself is wrong. Any other answer can pass on a later try.
+const DROPPED_STATUSES = new Set([400, 413])
+
 // Codes Cloudflare uses for a request it could not place in a country.
 const NO_COUNTRY = new Set(["XX", "T1"])
 
@@ -52,8 +55,9 @@ export function getRetryDelay(attempts: number) {
 
 /**
  * Sends a batch of clicks to the app. The app skips a click it already stored, so a batch that
- * failed halfway can be sent again whole. A 4xx answer means the app refused the request itself,
- * so a retry would fail the same way, and the batch is dropped.
+ * failed halfway can be sent again whole. Only a 400 or 413 drops the batch: the app read it and
+ * refused its body, so a retry would fail the same way. Every other failure retries, including a
+ * 401 or 404 while the secret rotates and a 408 or 429 from a proxy.
  */
 export async function forwardClicks(
   batch: MessageBatch<ClickMessage>,
@@ -63,8 +67,10 @@ export async function forwardClicks(
     await app.saveClicks(batch.messages.map(message => message.body))
     batch.ackAll()
   } catch (error) {
-    if (error instanceof AppResponseError && error.status >= 400 && error.status < 500) {
-      console.error(`The app refused ${batch.messages.length} clicks, dropping them`, error)
+    if (error instanceof AppResponseError && DROPPED_STATUSES.has(error.status)) {
+      console.warn(
+        `The app refused ${batch.messages.length} clicks with ${error.status}, dropped them`,
+      )
       batch.ackAll()
       return
     }
