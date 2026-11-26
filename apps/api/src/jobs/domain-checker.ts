@@ -147,8 +147,11 @@ export function createDomainChecker({
   }
 }
 
-/** Runs the checker on a timer. A run that outlasts the interval makes the next tick skip. */
-export function startDomainChecks(checkDueDomains: () => Promise<number>) {
+/** Runs a check on a timer. A run that outlasts the interval makes the next tick skip. */
+export function startDomainChecks(
+  checkDueDomains: () => Promise<number>,
+  intervalMs = CHECK_INTERVAL_MS,
+) {
   let isRunning = false
 
   async function tick() {
@@ -167,5 +170,5 @@ export function startDomainChecks(checkDueDomains: () => Promise<number>) {
     }
   }
 
-  return setInterval(() => void tick(), CHECK_INTERVAL_MS)
+  return setInterval(() => void tick(), intervalMs)
 }

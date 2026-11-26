@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server"
 import { newWorkspaceSchema, workspaceNameSchema } from "@slype/core/workspace"
 import type { PrismaClient } from "@slype/database/client"
 import type { z } from "zod"
+import { removeFromSetup } from "../../services/domains/verification"
 import { authedProcedure, isUniqueConflict, requireRole, workspaceInput } from "../procedures"
 
 interface WorkspaceCreator {
@@ -103,7 +104,7 @@ const remove = authedProcedure
       domains.invalidateDomain(hostname)
     }
 
-    await Promise.all(hostnames.map(({ hostname }) => domains.setup.removeDomain(hostname)))
+    await Promise.all(hostnames.map(({ hostname }) => removeFromSetup(domains, hostname)))
   })
 
 export const workspacesRouter = {

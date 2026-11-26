@@ -73,6 +73,11 @@ export interface DomainSetup {
   findRoutingRecord(hostname: string): DnsRecord | null
   /** Asks the server about the hostname. Null means the setup has nothing to report. */
   findState(hostname: string): Promise<DomainSetupState | null>
+  /**
+   * Every hostname the server holds, so a removal that failed can be retried. Null when the server
+   * keeps no list of its own, as with Caddy.
+   */
+  findHostnames(): Promise<string[] | null>
 }
 
 /** Keeps the runtime alive for a task that outlives the response, like `waitUntil` on a Worker. */

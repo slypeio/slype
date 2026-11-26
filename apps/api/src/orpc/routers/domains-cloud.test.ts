@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
+import { createDomainChecker } from "../../jobs/domain-checker"
+import { createSetupReconciler } from "../../jobs/setup-reconciler"
 import { getVerificationRecord } from "../../services/domains/dns"
 import { createFakeDomainSetup } from "../../services/domains/test-domain-setup"
+import { SETUP_RETRY_DETAIL } from "../../services/domains/verification"
 import { createTestApp } from "../../test-app"
 
 interface Workspace {
@@ -29,16 +32,43 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
     return { id: String(body.id), cookie }
   }
 
-  async function createDomain(workspace: Workspace) {
-    sequence += 1
-    const hostname = `go-${sequence}.acme.com`
-    const { body } = await testApp.call(
+  async function createDomain(workspace: Workspace, hostname = getHostname()) {
+    const { status, body } = await testApp.call(
       "domains/create",
       { workspaceId: workspace.id, hostname },
       workspace.cookie,
     )
 
-    return { id: String(body.id), hostname, body }
+    return { id: String(body.id), hostname, status, body }
+  }
+
+  function getHostname() {
+    sequence += 1
+
+    return `go-${sequence}.acme.com`
+  }
+
+  function deleteDomain(workspace: Workspace, domainId: string, hostname: string) {
+    return testApp.call(
+      "domains/delete",
+      { workspaceId: workspace.id, domainId, confirmHostname: hostname },
+      workspace.cookie,
+    )
+  }
+
+  /** Runs the background check over every domain, however recently it was checked. */
+  async function checkDomains() {
+    const { db, domains } = testApp
+
+    await db.domain.updateMany({ data: { lastCheckedAt: null } })
+
+    return createDomainChecker({ db, domains })()
+  }
+
+  function reconcile() {
+    const { db, domains } = testApp
+
+    return createSetupReconciler({ db, domains })()
   }
 
   function verify(workspace: Workspace, domainId: string) {
@@ -112,11 +142,7 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
       publishRecord(workspace, hostname)
       await verify(workspace, id)
 
-      await testApp.call(
-        "domains/delete",
-        { workspaceId: workspace.id, domainId: id, confirmHostname: hostname },
-        workspace.cookie,
-      )
+      await deleteDomain(workspace, id, hostname)
 
       expect(tls.states.has(hostname)).toBe(false)
     })
@@ -136,6 +162,111 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
 
       expect(status).toBe(200)
       expect(body).toMatchObject({ verificationStatus: "verified", routing: { status: "pending" } })
+    })
+    it("should verify a domain when the TLS server refuses it, and add it at the next check", async () => {
+      const error = spyOn(console, "error").mockImplementation(() => {})
+      const workspace = await createWorkspace()
+      const { id, hostname } = await createDomain(workspace)
+      publishRecord(workspace, hostname)
+      tls.state.failure = "Cloudflare answered 429"
+
+      const { status, body } = await verify(workspace, id)
+      tls.state.failure = undefined
+      await checkDomains()
+      const { body: after } = await testApp.call(
+        "domains/get",
+        { workspaceId: workspace.id, domainId: id },
+        workspace.cookie,
+      )
+      error.mockRestore()
+
+      expect(status).toBe(200)
+      expect(body).toMatchObject({
+        verificationStatus: "verified",
+        check: "found",
+        routing: { status: "pending", detail: SETUP_RETRY_DETAIL },
+      })
+      expect(tls.states.has(hostname)).toBe(true)
+      expect(after).toMatchObject({
+        routing: { status: "pending", detail: "Hostname pending, certificate initializing." },
+      })
+    })
+
+    it("should take over a claim when the TLS server refuses the hostname", async () => {
+      const error = spyOn(console, "error").mockImplementation(() => {})
+      const squatter = await createWorkspace()
+      const owner = await createWorkspace()
+      const hostname = getHostname()
+      await createDomain(squatter, hostname)
+      publishRecord(owner, hostname)
+      tls.state.failure = "Cloudflare timed out"
+
+      const { status, body } = await createDomain(owner, hostname)
+      error.mockRestore()
+
+      expect(status).toBe(200)
+      expect(body).toMatchObject({
+        verificationStatus: "verified",
+        routing: { status: "pending", detail: SETUP_RETRY_DETAIL },
+      })
+    })
+
+    it("should delete a domain when the TLS server refuses, and reconcile the hostname later", async () => {
+      const error = spyOn(console, "error").mockImplementation(() => {})
+      const warn = spyOn(console, "warn").mockImplementation(() => {})
+      const workspace = await createWorkspace()
+      const { id, hostname } = await createDomain(workspace)
+      publishRecord(workspace, hostname)
+      await verify(workspace, id)
+      tls.state.failure = "Cloudflare answered 503"
+
+      const { status } = await deleteDomain(workspace, id, hostname)
+      const isLeftOver = tls.states.has(hostname)
+      tls.state.failure = undefined
+      const deleted = await reconcile()
+      error.mockRestore()
+      warn.mockRestore()
+
+      expect(status).toBe(200)
+      expect(await testApp.db.domain.count({ where: { id } })).toBe(0)
+      expect(isLeftOver).toBe(true)
+      expect(deleted).toBe(1)
+      expect(tls.states.has(hostname)).toBe(false)
+    })
+
+    it("should delete a workspace when the TLS server refuses its hostnames", async () => {
+      const error = spyOn(console, "error").mockImplementation(() => {})
+      const workspace = await createWorkspace()
+      const { id, hostname } = await createDomain(workspace)
+      publishRecord(workspace, hostname)
+      await verify(workspace, id)
+      tls.state.failure = "Cloudflare answered 503"
+
+      const { status } = await testApp.call(
+        "workspaces/delete",
+        { workspaceId: workspace.id },
+        workspace.cookie,
+      )
+      error.mockRestore()
+
+      expect(status).toBe(200)
+      expect(await testApp.db.domain.count({ where: { id } })).toBe(0)
+    })
+  })
+
+  describe("edge cases", () => {
+    it("should leave the hostname alone when a stale delete finds no row", async () => {
+      const workspace = await createWorkspace()
+      const { id, hostname } = await createDomain(workspace)
+      publishRecord(workspace, hostname)
+      await verify(workspace, id)
+      const deleteMany = spyOn(testApp.db.domain, "deleteMany").mockResolvedValueOnce({ count: 0 })
+
+      const { status } = await deleteDomain(workspace, id, hostname)
+      deleteMany.mockRestore()
+
+      expect(status).toBe(200)
+      expect(tls.states.has(hostname)).toBe(true)
     })
   })
 })

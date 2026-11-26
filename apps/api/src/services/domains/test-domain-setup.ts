@@ -36,6 +36,11 @@ export function createFakeDomainSetup() {
 
       return states.get(hostname) ?? { status: "missing", detail: null }
     },
+    async findHostnames() {
+      failIfBroken()
+
+      return [...states.keys()]
+    },
   }
 
   return { setup, states, state }

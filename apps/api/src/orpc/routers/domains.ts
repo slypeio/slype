@@ -10,9 +10,11 @@ import { z } from "zod"
 import { parseHostname } from "../../lib/hostname"
 import { checkVerificationRecord, getVerificationRecord } from "../../services/domains/dns"
 import {
+  addToSetup,
   type DomainServices,
   markVerified,
   refreshSetupState,
+  removeFromSetup,
 } from "../../services/domains/verification"
 import { authedProcedure, isUniqueConflict, requireRole, workspaceInput } from "../procedures"
 
@@ -209,7 +211,7 @@ const create = authedProcedure
     })
 
     domains.invalidateDomain(hostname)
-    await domains.setup.addDomain(hostname)
+    await addToSetup(db, domains, domain)
     await refreshSetupStateOrLog(db, domains, domain)
 
     return toDomainResponse(await getWorkspaceDomain(context, domain.id), workspace.id, domains)
@@ -281,12 +283,18 @@ const remove = authedProcedure
       throw new ORPCError("BAD_REQUEST", { message: "Type the domain's hostname to delete it." })
     }
 
-    await context.db.domain.deleteMany({
+    const { count } = await context.db.domain.deleteMany({
       where: { id: input.domainId, workspaceId: context.workspace.id },
     })
 
+    // A stale request whose row another delete already took must not touch the hostname, which a
+    // new owner may hold by now.
+    if (count === 0) {
+      return
+    }
+
     context.domains.invalidateDomain(hostname)
-    await context.domains.setup.removeDomain(hostname)
+    await removeFromSetup(context.domains, hostname)
   })
 
 export const domainsRouter = {

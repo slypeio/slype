@@ -19,6 +19,44 @@ interface VerifiedDomainRef extends DomainRef {
   verifiedAt: Date | null
 }
 
+// Shown on the domain screen while the TLS server refuses a domain that is already verified.
+export const SETUP_RETRY_DETAIL =
+  "Slype could not set up this domain yet. It tries again at the next hourly check."
+
+/**
+ * Gives a verified domain to the TLS server. The row is already committed as verified, so a
+ * refusal must not fail the caller's request: it is logged, shown on the row, and the background
+ * check tries again.
+ */
+export async function addToSetup(
+  db: Prisma.TransactionClient,
+  services: DomainServices,
+  { id, hostname }: DomainRef,
+) {
+  try {
+    await services.setup.addDomain(hostname)
+  } catch (error) {
+    console.error(`Could not give ${hostname} to the TLS server`, error)
+
+    await db.domain.updateMany({
+      where: { id, verificationStatus: "verified" },
+      data: { setupStatus: "pending", setupDetail: SETUP_RETRY_DETAIL },
+    })
+  }
+}
+
+/**
+ * Takes a hostname off the TLS server after its row went pending or was deleted. A refusal is
+ * logged, and the setup reconciler deletes the leftover hostname on its next run.
+ */
+export async function removeFromSetup(services: DomainServices, hostname: string) {
+  try {
+    await services.setup.removeDomain(hostname)
+  } catch (error) {
+    console.error(`Could not take ${hostname} off the TLS server`, error)
+  }
+}
+
 /** Marks a pending domain verified. It does nothing when another writer got there first. */
 export async function markVerified(
   db: Prisma.TransactionClient,
@@ -38,7 +76,7 @@ export async function markVerified(
 
   if (count > 0) {
     services.invalidateDomain(hostname)
-    await services.setup.addDomain(hostname)
+    await addToSetup(db, services, { id, hostname })
   }
 }
 
@@ -67,7 +105,7 @@ export async function markPending(
 
   if (count > 0) {
     services.invalidateDomain(hostname)
-    await services.setup.removeDomain(hostname)
+    await removeFromSetup(services, hostname)
   }
 }
 
@@ -89,6 +127,14 @@ export async function refreshSetupState(
   }
 
   if (state.status === "missing") {
+    // The row may have gone pending or been deleted since the caller loaded it, and a hostname added
+    // for it now would be an orphan. The reconciler catches the narrow race this check leaves.
+    const isStillVerified = await db.domain.count({ where: { id, verificationStatus: "verified" } })
+
+    if (!isStillVerified) {
+      return
+    }
+
     await services.setup.addDomain(hostname)
     state = await services.setup.findState(hostname)
   }

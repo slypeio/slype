@@ -52,6 +52,8 @@ The zone needs this setup once, from its [getting started guide](https://develop
 4. Add the Worker route `*/*` for the `apps/edge` Worker, so custom hostname traffic reaches it. A more specific route on the zone takes precedence over `*/*` for the hostnames it matches.
 5. Create an API token with the zone's **SSL and Certificates: Edit** permission, limited to this zone, for `CLOUDFLARE_SAAS_API_TOKEN`. The zone's ID goes in `CLOUDFLARE_SAAS_ZONE_ID`.
 
+Slype treats the zone's custom hostnames as its own. An hourly job deletes any custom hostname that no verified domain claims, which cleans up after a removal Cloudflare refused, so keep other custom hostnames off this zone.
+
 Cloudflare validates each hostname and its certificate over HTTP once the CNAME is live. The Worker must pass `/.well-known/acme-challenge/*` and `/.well-known/pki-validation/*` through unchanged, or certificates never issue.
 
 A hostname whose zone is in the same Cloudflare account as the SaaS zone does not route through the SaaS zone, because Cloudflare applies two zones in a row (O2O) only across [different accounts](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/saas-customers/how-it-works/#prerequisites). Give that zone its own Worker route to the `apps/edge` Worker, such as `go.example.com/*`, and keep its record proxied.

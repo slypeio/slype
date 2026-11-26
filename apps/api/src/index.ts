@@ -1,7 +1,9 @@
 import { db } from "@slype/database"
+import { HOUR_MS } from "@underpin/utils"
 import { createApp } from "./app"
 import { env } from "./env"
 import { createDomainChecker, startDomainChecks } from "./jobs/domain-checker"
+import { createSetupReconciler } from "./jobs/setup-reconciler"
 import { createAuth } from "./lib/auth"
 import { createServerFetch } from "./lib/host-routing"
 import { createShutdown } from "./lib/shutdown"
@@ -55,6 +57,7 @@ const server = Bun.serve({
 console.log(`API listening on ${server.url}`)
 
 startDomainChecks(createDomainChecker({ db, domains }))
+startDomainChecks(createSetupReconciler({ db, domains }), HOUR_MS)
 
 const shutDown = createShutdown({ server, backgroundTasks, clickStorage })
 

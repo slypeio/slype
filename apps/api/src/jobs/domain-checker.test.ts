@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bu
 import { skipWithoutPostgres } from "@slype/database/test-database"
 import { DNS_CANARY_NAME, getVerificationRecord } from "../services/domains/dns"
 import { createFakeDomainSetup } from "../services/domains/test-domain-setup"
+import { refreshSetupState } from "../services/domains/verification"
 import { createTestApp } from "../test-app"
 import { createDomainChecker } from "./domain-checker"
 
@@ -437,6 +438,18 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
         verificationStatus: "verified",
         setupStatus: "verified",
       })
+    })
+
+    it("should not add a hostname for a domain that went pending after it was loaded", async () => {
+      const domain = await createDomain("verified")
+      await testApp.db.domain.update({
+        where: { id: domain.id },
+        data: { verificationStatus: "pending" },
+      })
+
+      await refreshSetupState(testApp.db, { ...testApp.domains, setup: tls.setup }, domain)
+
+      expect(tls.states.has(domain.hostname)).toBe(false)
     })
 
     it("should store nothing for a setup that reports nothing, like Caddy", async () => {
