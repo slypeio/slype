@@ -30,14 +30,14 @@ The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `
 
 ## Analytics
 
-`src/services/analytics/` sends product analytics to Highseat. `events.ts` lists every custom event and its properties, and `client.ts` holds the server client, which `context.analytics` exposes. Tracking is off unless `HIGHSEAT_SITE` and `HIGHSEAT_SECRET` are both set under `NODE_ENV=production`, so self-hosters send nothing by default. With tracking off the client logs each event at debug, and `instance/get` gives the dashboard a null `highseatSite`, so it loads no tracker. A bad secret turns tracking off with a warning, never a boot error.
+`src/services/analytics/` sends product analytics to Highseat. `events.ts` lists every custom event and its properties, and `client.ts` holds the server client, which `context.analytics` exposes. Tracking is off unless `HIGHSEAT_SITE` and `HIGHSEAT_SECRET` are both set under `NODE_ENV=production`, so self-hosters send nothing by default. With tracking off, Highseat's dry run logs each event at debug, and `instance/get` gives the dashboard a null `highseatSite`, so it loads no tracker. A bad secret turns tracking off with a warning, never a boot error: `createTracker()` from `highseat` 0.12 reports it to `onError` instead of throwing.
 
 - Call `context.analytics.track` once, after the action has succeeded, in one statement at the end of the handler. It never throws and never waits.
 - An event's properties hold ids, counts and enums only. Never an email, a name, a hostname, a slug or a destination. A new event goes in `events.ts` and in the samples in `client.test.ts`.
 - Pass `userId` for a user's own action. An event without one goes to the workspace owner, as the background domain check does.
 - The server sends no IP or user agent. The dashboard's `identify` links the user's page views to these events.
 - The redirect path never tracks. Short-link visitors stay out of Highseat.
-- Tests use `createTestAnalytics` from `test-analytics.ts`, which `createTestApp` exposes as `tracked`.
+- Route tests use `createTestAnalytics` from `test-analytics.ts`, which `createTestApp` exposes as `tracked` and which records events before the owner lookup. `client.test.ts` passes `createTestTracker()` from `highseat/testing` as the client's `tracker`, so no test fakes `fetch` or reads Highseat's request format.
 
 ## Hosts and the redirect cache
 
