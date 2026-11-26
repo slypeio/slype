@@ -9,10 +9,11 @@ import {
 import type { Prisma } from "@slype/database/client"
 import { z } from "zod"
 import {
+  assertInviteUsable,
   createInviteToken,
   getSpentInviteIdentifier,
-  type Invite,
-  parseInviteToken,
+  getUsableInvite,
+  InviteError,
 } from "../../lib/invites"
 import {
   authedProcedure,
@@ -24,8 +25,6 @@ import {
 
 const memberInput = workspaceInput.extend({ userId: z.string().min(1).max(100) })
 const tokenInput = z.object({ token: z.string().min(1).max(2048) })
-
-const INVALID_INVITE_MESSAGE = "This invite link is not valid. Ask for a new one."
 
 interface MemberChange {
   workspaceId: string
@@ -95,50 +94,21 @@ async function deleteMember(
   await transaction.apiKey.deleteMany({ where: { workspaceId, createdById: userId } })
 }
 
-/**
- * An invite ends when someone uses it. It is suspended while its inviter cannot grant its role, and
- * works again if they regain that right, because nothing records the suspension.
- */
-async function assertInviteUsable(db: Prisma.TransactionClient, invite: Omit<Invite, "expiresAt">) {
-  const { workspaceId, invitedById, role } = invite
-  const inviter = await db.membership.findUnique({
-    where: { workspaceId_userId: { workspaceId, userId: invitedById } },
-  })
+/** Runs an invite check, and answers 400 with its message when the link cannot be used. */
+async function checkInvite<T>(check: () => Promise<T>) {
+  try {
+    return await check()
+  } catch (error) {
+    if (error instanceof InviteError) {
+      throw new ORPCError("BAD_REQUEST", { message: error.message })
+    }
 
-  if (!inviter || !getGrantableRoles(inviter.role).includes(role)) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: "This invite link is suspended, because its sender can't grant this role right now.",
-    })
-  }
-
-  const spent = await db.verification.findFirst({
-    where: { identifier: getSpentInviteIdentifier(invite.id) },
-  })
-
-  if (spent) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: "This invite link was already used. Ask for a new one.",
-    })
+    throw error
   }
 }
 
-/** Loads the invite in a token, and refuses one that can no longer be used. */
-async function getUsableInvite({ auth, db }: Context, token: string) {
-  const invite = parseInviteToken(auth.options.secret, token)
-
-  if (!invite) {
-    throw new ORPCError("BAD_REQUEST", { message: INVALID_INVITE_MESSAGE })
-  }
-
-  if (invite.expiresAt < Date.now()) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: "This invite link has expired. Ask for a new one.",
-    })
-  }
-
-  await assertInviteUsable(db, invite)
-
-  return invite
+function getInviteFromToken({ auth, db }: Context, token: string) {
+  return checkInvite(() => getUsableInvite(db, auth.options.secret, token))
 }
 
 const list = authedProcedure
@@ -187,7 +157,7 @@ const createInvite = authedProcedure
   })
 
 const getInvite = authedProcedure.input(tokenInput).handler(async ({ context, input }) => {
-  const invite = await getUsableInvite(context, input.token)
+  const invite = await getInviteFromToken(context, input.token)
   const { workspace, user: inviter } = await context.db.membership.findUniqueOrThrow({
     where: {
       workspaceId_userId: { workspaceId: invite.workspaceId, userId: invite.invitedById },
@@ -210,12 +180,12 @@ const getInvite = authedProcedure.input(tokenInput).handler(async ({ context, in
 
 const acceptInvite = authedProcedure.input(tokenInput).handler(async ({ context, input }) => {
   const { db, session, user } = context
-  const invite = await getUsableInvite(context, input.token)
+  const invite = await getInviteFromToken(context, input.token)
   const { workspaceId, role } = invite
 
   await db.$transaction(async transaction => {
     await lockWorkspace(transaction, workspaceId)
-    await assertInviteUsable(transaction, invite)
+    await checkInvite(() => assertInviteUsable(transaction, invite))
 
     const membership = await transaction.membership.findUnique({
       where: { workspaceId_userId: { workspaceId, userId: user.id } },
