@@ -43,12 +43,12 @@ Hono, oRPC, Prisma, `better-auth`, Postgres and React, matching Highseat. Bun is
 ```
 packages/redirect   Shared redirect handler with no Cloudflare imports
 packages/core       Schemas and role rules that the API and the dashboard share
-apps/api            Bun server: the API, auth and redirects. The only thing in the Docker image
+apps/api            Bun server: the API, auth, redirects and the built dashboard. The Docker image
 apps/web            React dashboard, which reaches the API only through oRPC
 apps/edge           Cloudflare Worker, deployed only for cloud
 ```
 
-The layout matches Highseat's, so agents find the same paths in both repos. `apps/api` keeps procedures in `orpc/`, helpers in `lib/`, stateful units and outside I/O in `services/`, and background work in `jobs/`. `apps/web` imports only types from the API and schemas from `packages/core`, so no server code reaches the browser. The image builds from `apps/api/Dockerfile` and runs one Bun server.
+The layout matches Highseat's, so agents find the same paths in both repos. `apps/api` keeps procedures in `orpc/`, helpers in `lib/`, stateful units and outside I/O in `services/`, and background work in `jobs/`. `apps/web` imports only types from the API and schemas from `packages/core`, so no server code reaches the browser. The image builds from `apps/api/Dockerfile` and runs one Bun server, which serves the built dashboard as static files on the dashboard host. CI publishes it to `ghcr.io/slypeio/slype` on every push to `main`.
 
 Three interfaces cover the differences between self-hosting and cloud:
 
@@ -196,7 +196,7 @@ Customers bring their own domains. One shared short domain exists for paid plans
 ## Testing
 
 - One contract test suite runs against both the Postgres and KV adapters.
-- CI starts the Docker image with no Cloudflare env vars, creates a link and follows its redirect.
+- CI starts the Docker image with no Cloudflare env vars, loads the sign-in page, creates a link and follows its redirect.
 - Importer tests use Dub fixtures, including slug collisions.
 - A load test covers the redirect path before launch.
 

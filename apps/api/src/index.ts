@@ -5,6 +5,7 @@ import { createDomainChecker, startDomainChecks } from "./jobs/domain-checker"
 import { createAuth } from "./lib/auth"
 import { createServerFetch } from "./lib/host-routing"
 import { createShutdown } from "./lib/shutdown"
+import { createDashboardFiles } from "./services/dashboard"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import { createDnsResolver } from "./services/domains/dns"
 import type { DomainServices } from "./services/domains/verification"
@@ -25,7 +26,8 @@ const domains: DomainServices = {
   dashboardHostname,
 }
 const favicons = createFaviconService()
-const app = createApp({ db, auth, linkLookup, domains, dubFetch: fetch, favicons })
+const dashboard = env.DASHBOARD_PATH ? createDashboardFiles(env.DASHBOARD_PATH) : undefined
+const app = createApp({ db, auth, linkLookup, domains, dubFetch: fetch, favicons, dashboard })
 const server = Bun.serve({
   port: env.API_PORT,
   fetch: createServerFetch({

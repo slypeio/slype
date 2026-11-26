@@ -32,8 +32,8 @@ Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Pos
 ## Project structure
 
 ```
-apps/api            Bun server: the API, auth and redirects. The only thing in the Docker image
-apps/web            React dashboard, served by Vite in development
+apps/api            Bun server: the API, auth and redirects. The Docker image, which also serves the dashboard
+apps/web            React dashboard, served by Vite in development and by apps/api in the image
 apps/edge           Cloudflare Worker, deployed only for cloud
 packages/core       Schemas and role rules that the API and the dashboard share
 packages/database   Prisma schema, migrations and client
