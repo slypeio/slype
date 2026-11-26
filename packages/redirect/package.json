@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./contract": "./src/contract.ts",
+    "./edge": "./src/edge.ts",
     "./postgres": "./src/postgres/index.ts"
   },
   "scripts": {
