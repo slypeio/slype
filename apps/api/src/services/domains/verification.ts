@@ -143,7 +143,8 @@ export async function deleteDomainRow(
 
 /**
  * Marks a pending domain verified and gives it to the TLS server. It does nothing when another
- * writer got there first. Returns whether the TLS server took a hostname from this call.
+ * writer got there first. Returns whether this call verified the domain, and whether the TLS server
+ * took its hostname.
  */
 export async function markVerified(
   db: Prisma.TransactionClient,
@@ -163,10 +164,10 @@ export async function markVerified(
 
   if (count > 0) {
     services.invalidateDomain(hostname)
-    return addToSetup(db, services, { id, hostname })
+    return { verified: true, addedToSetup: await addToSetup(db, services, { id, hostname }) }
   }
 
-  return false
+  return { verified: false, addedToSetup: false }
 }
 
 /**

@@ -28,6 +28,10 @@ CI checks each of these rules, so a change that breaks one fails there.
 - **Favicons**: load a site's icon from `/api/favicon?hostname=` through `Favicon` from `@underpin/ui/favicon`, with the URL from `getFaviconUrl`. Never point an `<img>` at a destination's own host or at a third party such as Google.
 - **Country data**: any page that shows country data credits DB-IP with a link to `https://db-ip.com`, as its CC BY 4.0 license requires.
 
+## Analytics
+
+`useAnalytics` in `src/lib/analytics.ts` loads the Highseat tracker for page views, but only when `config/get` names a site, so a self-hosted install loads nothing by default. Never read a site id from a Vite variable: every install runs the same image. It calls `identify` with the user id, and the not-found page sends `404`. Every other event comes from the API. `scrubEvent` in `src/lib/tracker.ts` hides invite tokens in each URL, so add any other secret that can reach a URL there.
+
 ## Routes and queries
 
 The dashboard uses TanStack Router and Query.

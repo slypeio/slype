@@ -13,6 +13,7 @@ import { z } from "zod"
 import {
   type Access,
   accessProcedure,
+  getCallerIdentity,
   isForeignKeyConflict,
   isUniqueConflict,
   requireAccess,
@@ -406,6 +407,13 @@ const create = accessProcedure
 
         // A recent visit may have cached this slug as missing.
         context.linkLookup.invalidateLink(link.domainId, link.slug)
+
+        const { userId, source } = getCallerIdentity(context.caller)
+        context.analytics.track({
+          event: "link_created",
+          userId,
+          properties: { workspaceId: context.workspace.id, source, count: 1 },
+        })
 
         return serializeLink(link)
       } catch (error) {

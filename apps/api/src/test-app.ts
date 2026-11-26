@@ -5,6 +5,7 @@ import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
 import { createFetch } from "./lib/client-ip"
 import type { SignUpMode } from "./lib/sign-up"
+import { createTestAnalytics } from "./services/analytics/test-analytics"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import type { DomainServices } from "./services/domains/verification"
 import { createFaviconService } from "./services/favicons"
@@ -21,6 +22,7 @@ interface TestAppOptions {
   rateLimitEnabled?: boolean
   // Caddy unless a test needs a TLS server that reports state, as Cloudflare does.
   domainSetup?: DomainSetup
+  highseatSite?: string | null
 }
 
 interface SignInFromOptions {
@@ -76,9 +78,11 @@ export async function createTestApp({
   trustedProxies = [],
   rateLimitEnabled,
   domainSetup = caddyDomainSetup,
+  highseatSite = null,
 }: TestAppOptions = {}) {
   const database = await createTestDatabase()
   let sequence = 0
+  const tracked = createTestAnalytics(highseatSite)
   const auth = createAuth({
     db: database.db,
     secret: TEST_AUTH_SECRET,
@@ -86,6 +90,7 @@ export async function createTestApp({
     signUpMode,
     trustedProxies,
     rateLimitEnabled,
+    analytics: tracked.analytics,
   })
   const dns = createFakeDns()
   const linkLookup = createPostgresLinkLookup(database.db)
@@ -109,6 +114,7 @@ export async function createTestApp({
     domains,
     dubFetch: dub.fetch,
     signUpMode,
+    analytics: tracked.analytics,
     favicons,
   })
   const handleRedirect = createRedirectHandler({ linkLookup, clickStorage: { record() {} } })
@@ -231,6 +237,7 @@ export async function createTestApp({
     dns,
     domains,
     dub,
+    tracked,
     handleRedirect,
     drop: database.drop,
     serverFetch,

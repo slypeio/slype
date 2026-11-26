@@ -1,5 +1,6 @@
 // `docker stop` sends SIGKILL after 10 seconds, and saving the clicks must finish before that.
 const DEFAULT_GRACE_PERIOD_MS = 5000
+const ANALYTICS_CLOSE_TIMEOUT_MS = 2000
 
 /** Tracks work that outlives a response, so shutdown can wait for it. */
 export function createBackgroundTasks() {
@@ -26,6 +27,7 @@ interface ShutdownOptions {
   server: { stop(closeActiveConnections?: boolean): Promise<void> }
   backgroundTasks: { settle(): Promise<void> }
   clickStorage: { close(): Promise<void> }
+  analytics?: { close(timeout: number): Promise<void> }
   gracePeriodMs?: number
 }
 
@@ -40,12 +42,14 @@ export function createShutdown({
   server,
   backgroundTasks,
   clickStorage,
+  analytics,
   gracePeriodMs = DEFAULT_GRACE_PERIOD_MS,
 }: ShutdownOptions) {
   return async function shutDown() {
     await Promise.race([server.stop(), Bun.sleep(gracePeriodMs)])
     await server.stop(true)
     await backgroundTasks.settle()
-    await clickStorage.close()
+    // Analytics closes beside the clicks with a short deadline of its own, so it never holds them up.
+    await Promise.all([clickStorage.close(), analytics?.close(ANALYTICS_CLOSE_TIMEOUT_MS)])
   }
 }
