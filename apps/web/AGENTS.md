@@ -30,7 +30,7 @@ CI checks each of these rules, so a change that breaks one fails there.
 
 ## Analytics
 
-`useAnalytics` in `src/lib/analytics.ts` loads the Highseat tracker for page views, but only when `config/get` names a site, so a self-hosted install loads nothing by default. Never read a site id from a Vite variable: every install runs the same image. It calls `identify` with the user id, and the not-found page sends `404`. Every other event comes from the API. `scrubEvent` in `src/lib/tracker.ts` hides invite tokens in each URL, so add any other secret that can reach a URL there.
+`useAnalytics` in `src/lib/analytics.ts` loads the Highseat tracker for page views, but only when `config/get` names a site, so a self-hosted install loads nothing by default. Never read a site id from a Vite variable: every install runs the same image. It calls `identify` with the user id, and the not-found page sends `404`. Every other event comes from the API. `scrubEvent` in `src/lib/tracker.ts` keeps only the query params in `KEPT_PARAMS` and hides invite tokens in paths. A new param reaches Highseat only once it is added there, so add only ids, numbers and enums, never free text.
 
 ## Routes and queries
 

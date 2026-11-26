@@ -14,6 +14,7 @@ const SAMPLES: { [Name in EventName]: EventProperties[Name] } = {
   domain_verified: { workspaceId: "ws_1", domainId: "dom_1", by: "check" },
   link_created: { workspaceId: "ws_1", source: "api", count: 1 },
   api_key_created: { workspaceId: "ws_1", domainLimited: false },
+  import_previewed: { workspaceId: "ws_1" },
   import_started: { workspaceId: "ws_1" },
   import_completed: { workspaceId: "ws_1", links: 3, domains: 1 },
 }

@@ -27,28 +27,61 @@ describe("loadTracker", () => {
 })
 
 describe("scrubEvent", () => {
-  it("hides the token in an invite page's URL", () => {
-    const event = scrubEvent({ name: "pageview", url: "https://app.slype.example/invite/abc.def" })
+  const ORIGIN = "https://app.slype.example"
 
-    expect(event.url).toBe("https://app.slype.example/invite/token")
+  function scrubUrl(url: string) {
+    return scrubEvent({ name: "pageview", url })?.url
+  }
+
+  it("hides the token in an invite page's URL", () => {
+    expect(scrubUrl(`${ORIGIN}/invite/abc.def`)).toBe(`${ORIGIN}/invite/token`)
   })
 
-  it("hides the token in the redirect param and the referrer", () => {
+  it("drops the links page's free-text search, and keeps its filters", () => {
+    const id = "0199a1b2-0000-7000-8000-000000000001"
+
+    expect(scrubUrl(`${ORIGIN}/links?search=jane.doe%40acme.com&tagId=${id}&page=2`)).toBe(
+      `${ORIGIN}/links?tagId=${id}&page=2`,
+    )
+    expect(scrubUrl(`${ORIGIN}/links?search=https%3A%2F%2Facme.com%2Fpricing`)).toBe(
+      `${ORIGIN}/links`,
+    )
+  })
+
+  it("drops the redirect param, which can carry a search or an invite token", () => {
+    const searchRedirect = encodeURIComponent("/links?search=jane.doe@acme.com")
+    const inviteRedirect = encodeURIComponent("/invite/abc.def")
+
+    expect(scrubUrl(`${ORIGIN}/sign-in?redirect=${searchRedirect}`)).toBe(`${ORIGIN}/sign-in`)
+    expect(scrubUrl(`${ORIGIN}/sign-up?redirect=${inviteRedirect}`)).toBe(`${ORIGIN}/sign-up`)
+  })
+
+  it("drops any param it does not know, and the hash", () => {
+    expect(scrubUrl(`${ORIGIN}/stats?days=7&email=jane%40acme.com#top`)).toBe(
+      `${ORIGIN}/stats?days=7`,
+    )
+  })
+
+  it("scrubs the referrer the same way", () => {
     const event = scrubEvent({
       name: "pageview",
-      url: "https://app.slype.example/sign-up?redirect=%2Finvite%2Fabc.def",
-      referrer: "https://app.slype.example/invite/abc.def?x=1",
+      url: `${ORIGIN}/links/abc`,
+      referrer: `${ORIGIN}/links?search=jane.doe%40acme.com&status=active`,
     })
 
     expect(event).toEqual({
       name: "pageview",
-      url: "https://app.slype.example/sign-up?redirect=%2Finvite%2Ftoken",
-      referrer: "https://app.slype.example/invite/token?x=1",
+      url: `${ORIGIN}/links/abc`,
+      referrer: `${ORIGIN}/links?status=active`,
     })
   })
 
-  it("leaves other pages alone", () => {
-    const event = { name: "pageview", url: "https://app.slype.example/links?page=2" }
+  it("drops an event whose URL cannot be read", () => {
+    expect(scrubEvent({ name: "pageview", url: "not a url" })).toBeNull()
+  })
+
+  it("leaves a page with only kept params alone", () => {
+    const event = { name: "pageview", url: `${ORIGIN}/links?page=2` }
 
     expect(scrubEvent(event)).toEqual(event)
   })

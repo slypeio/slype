@@ -101,12 +101,18 @@ const dub = authedProcedure
     if (input.dryRun) {
       const preview = await previewDubImport(options)
       analytics.track({
-        event: "import_started",
+        event: "import_previewed",
         userId: user.id,
         properties: { workspaceId: workspace.id },
       })
       return preview
     }
+
+    analytics.track({
+      event: "import_started",
+      userId: user.id,
+      properties: { workspaceId: workspace.id },
+    })
 
     try {
       const report = await applyDubImport({ ...options, linkLookup, domains })
