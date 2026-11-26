@@ -1,11 +1,13 @@
 import { db } from "@slype/database"
 import { createRedirectHandler } from "@slype/redirect"
-import { createPostgresClickStorage, createPostgresLinkLookup } from "@slype/redirect/postgres"
+import { createPostgresClickStorage } from "@slype/redirect/postgres"
 import { env } from "../env"
 import { createBackgroundTasks } from "../lib/shutdown"
+import { cloudflareKv } from "./cloudflare/config"
+import { createLinkLookup } from "./cloudflare/kv-domain-sync"
 import { createCountryLookup } from "./country-lookup"
 
-export const linkLookup = createPostgresLinkLookup(db)
+export const linkLookup = createLinkLookup(db, { kvDomainSync: cloudflareKv !== undefined })
 export const clickStorage = createPostgresClickStorage(db)
 export const backgroundTasks = createBackgroundTasks()
 

@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server"
 import { newWorkspaceSchema, workspaceNameSchema } from "@slype/core/workspace"
 import type { PrismaClient } from "@slype/database/client"
+import { foldCase } from "@slype/redirect/edge"
 import type { z } from "zod"
 import type { Analytics } from "../../services/analytics/client"
 import type { EventProperties } from "../../services/analytics/events"
@@ -110,10 +111,35 @@ const remove = authedProcedure
       select: { hostname: true },
     })
 
-    await db.workspace.delete({ where: { id: workspace.id } })
+    // The workspace's links on a shared domain go too, and that domain stays, so each one needs its
+    // own row to leave KV. `FOR UPDATE` waits for a link insert in flight and blocks new ones, so the
+    // read below misses no link.
+    const sharedLinks = await db.$transaction(async transaction => {
+      await transaction.$queryRaw`SELECT "id" FROM "Workspace" WHERE "id" = ${workspace.id} FOR UPDATE`
+
+      const links = await transaction.link.findMany({
+        where: { workspaceId: workspace.id, domain: { shared: true } },
+        select: { domainId: true, slug: true, domain: { select: { hostname: true } } },
+      })
+
+      await transaction.outbox.createMany({
+        data: links.map(({ slug, domain }) => ({
+          action: "delete" as const,
+          hostname: foldCase(domain.hostname),
+          slug: foldCase(slug),
+        })),
+      })
+      await transaction.workspace.delete({ where: { id: workspace.id } })
+
+      return links
+    })
 
     for (const { hostname } of hostnames) {
       domains.invalidateDomain(hostname)
+    }
+
+    for (const { domainId, slug } of sharedLinks) {
+      context.linkLookup.invalidateLink(domainId, slug)
     }
 
     await Promise.all(hostnames.map(({ hostname }) => removeFromSetup(db, domains, hostname)))

@@ -1,11 +1,11 @@
 import { createTestDatabase } from "@slype/database/test-database"
 import { createRedirectHandler, type DomainSetup } from "@slype/redirect"
-import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
 import { createFetch } from "./lib/client-ip"
 import type { SignUpMode } from "./lib/sign-up"
 import { createTestAnalytics } from "./services/analytics/test-analytics"
+import { createLinkLookup } from "./services/cloudflare/kv-domain-sync"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import type { DomainServices } from "./services/domains/verification"
 import { createFaviconService } from "./services/favicons"
@@ -22,6 +22,8 @@ interface TestAppOptions {
   rateLimitEnabled?: boolean
   // Caddy unless a test needs a TLS server that reports state, as Cloudflare does.
   domainSetup?: DomainSetup
+  edgeSecret?: string // Serves `/api/edge/*`, as the cloud version does.
+  kvDomainSync?: boolean // Queues domain changes in `Outbox`, as the cloud version does.
   highseatSite?: string | null
 }
 
@@ -78,6 +80,8 @@ export async function createTestApp({
   trustedProxies = [],
   rateLimitEnabled,
   domainSetup = caddyDomainSetup,
+  edgeSecret,
+  kvDomainSync = false,
   highseatSite = null,
 }: TestAppOptions = {}) {
   const database = await createTestDatabase()
@@ -93,7 +97,7 @@ export async function createTestApp({
     analytics: tracked.analytics,
   })
   const dns = createFakeDns()
-  const linkLookup = createPostgresLinkLookup(database.db)
+  const linkLookup = createLinkLookup(database.db, { kvDomainSync })
   const domains: DomainServices = {
     resolver: dns,
     setup: domainSetup,
@@ -116,6 +120,7 @@ export async function createTestApp({
     signUpMode,
     analytics: tracked.analytics,
     favicons,
+    edgeSecret,
   })
   const handleRedirect = createRedirectHandler({ linkLookup, clickStorage: { record() {} } })
   const serverFetch = createFetch(app, trustedProxies)
