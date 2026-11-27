@@ -98,6 +98,19 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
       expect(body.name).toBe("Renamed")
     })
 
+    it("should let an admin change a workspace's slug", async () => {
+      const { cookie, workspaceId } = await createMember("admin")
+
+      const { status, body } = await testApp.call(
+        "workspaces/update",
+        { workspaceId, slug: "renamed-slug" },
+        cookie,
+      )
+
+      expect(status).toBe(200)
+      expect(body).toMatchObject({ name: "Acme", slug: "renamed-slug" })
+    })
+
     it("should let the owner delete a workspace", async () => {
       const { cookie } = await createUser()
       const workspace = await createWorkspace(cookie)
@@ -202,6 +215,18 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
       const { status } = await testApp.call("workspaces/create", { name: "Copy", slug }, cookie)
 
       expect(status).toBe(409)
+    })
+
+    it("should answer 409 when an update takes a slug another workspace holds", async () => {
+      const { cookie } = await createUser()
+      const { slug } = await createWorkspace(cookie)
+      const { id: workspaceId } = await createWorkspace(cookie)
+
+      const { status } = await testApp.call("workspaces/update", { workspaceId, slug }, cookie)
+      const workspace = await testApp.db.workspace.findUniqueOrThrow({ where: { id: workspaceId } })
+
+      expect(status).toBe(409)
+      expect(workspace.slug).not.toBe(slug)
     })
 
     it("should answer 400 for a slug with capitals", async () => {

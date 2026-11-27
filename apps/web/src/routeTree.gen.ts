@@ -24,6 +24,7 @@ import { Route as AuthedInviteTokenRouteImport } from "./routes/_authed/invite.$
 import { Route as AuthedDashboardLinksLinkIdRouteImport } from "./routes/_authed/_dashboard/links_.$linkId"
 import { Route as AuthedDashboardSettingsIndexRouteImport } from "./routes/_authed/_dashboard/settings/index"
 import { Route as AuthedDashboardSettingsApiKeysRouteImport } from "./routes/_authed/_dashboard/settings/api-keys"
+import { Route as AuthedDashboardSettingsGeneralRouteImport } from "./routes/_authed/_dashboard/settings/general"
 import { Route as AuthedDashboardSettingsMembersRouteImport } from "./routes/_authed/_dashboard/settings/members"
 import { Route as AuthedDashboardDomainsDomainIdStatsRouteImport } from "./routes/_authed/_dashboard/domains_.$domainId.stats"
 import { Route as AuthedDashboardSettingsDomainsIndexRouteImport } from "./routes/_authed/_dashboard/settings/domains/index"
@@ -104,6 +105,12 @@ const AuthedDashboardSettingsApiKeysRoute =
     path: "/api-keys",
     getParentRoute: () => AuthedDashboardSettingsRoute,
   } as any)
+const AuthedDashboardSettingsGeneralRoute =
+  AuthedDashboardSettingsGeneralRouteImport.update({
+    id: "/general",
+    path: "/general",
+    getParentRoute: () => AuthedDashboardSettingsRoute,
+  } as any)
 const AuthedDashboardSettingsMembersRoute =
   AuthedDashboardSettingsMembersRouteImport.update({
     id: "/members",
@@ -141,6 +148,7 @@ export interface FileRoutesByFullPath {
   "/invite/$token": typeof AuthedInviteTokenRoute
   "/links/$linkId": typeof AuthedDashboardLinksLinkIdRoute
   "/settings/api-keys": typeof AuthedDashboardSettingsApiKeysRoute
+  "/settings/general": typeof AuthedDashboardSettingsGeneralRoute
   "/settings/members": typeof AuthedDashboardSettingsMembersRoute
   "/settings/": typeof AuthedDashboardSettingsIndexRoute
   "/domains/$domainId/stats": typeof AuthedDashboardDomainsDomainIdStatsRoute
@@ -158,6 +166,7 @@ export interface FileRoutesByTo {
   "/invite/$token": typeof AuthedInviteTokenRoute
   "/links/$linkId": typeof AuthedDashboardLinksLinkIdRoute
   "/settings/api-keys": typeof AuthedDashboardSettingsApiKeysRoute
+  "/settings/general": typeof AuthedDashboardSettingsGeneralRoute
   "/settings/members": typeof AuthedDashboardSettingsMembersRoute
   "/settings": typeof AuthedDashboardSettingsIndexRoute
   "/domains/$domainId/stats": typeof AuthedDashboardDomainsDomainIdStatsRoute
@@ -180,6 +189,7 @@ export interface FileRoutesById {
   "/_authed/_dashboard/": typeof AuthedDashboardIndexRoute
   "/_authed/_dashboard/links_/$linkId": typeof AuthedDashboardLinksLinkIdRoute
   "/_authed/_dashboard/settings/api-keys": typeof AuthedDashboardSettingsApiKeysRoute
+  "/_authed/_dashboard/settings/general": typeof AuthedDashboardSettingsGeneralRoute
   "/_authed/_dashboard/settings/members": typeof AuthedDashboardSettingsMembersRoute
   "/_authed/_dashboard/settings/": typeof AuthedDashboardSettingsIndexRoute
   "/_authed/_dashboard/domains_/$domainId/stats": typeof AuthedDashboardDomainsDomainIdStatsRoute
@@ -200,6 +210,7 @@ export interface FileRouteTypes {
     | "/invite/$token"
     | "/links/$linkId"
     | "/settings/api-keys"
+    | "/settings/general"
     | "/settings/members"
     | "/settings/"
     | "/domains/$domainId/stats"
@@ -217,6 +228,7 @@ export interface FileRouteTypes {
     | "/invite/$token"
     | "/links/$linkId"
     | "/settings/api-keys"
+    | "/settings/general"
     | "/settings/members"
     | "/settings"
     | "/domains/$domainId/stats"
@@ -238,6 +250,7 @@ export interface FileRouteTypes {
     | "/_authed/_dashboard/"
     | "/_authed/_dashboard/links_/$linkId"
     | "/_authed/_dashboard/settings/api-keys"
+    | "/_authed/_dashboard/settings/general"
     | "/_authed/_dashboard/settings/members"
     | "/_authed/_dashboard/settings/"
     | "/_authed/_dashboard/domains_/$domainId/stats"
@@ -357,6 +370,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AuthedDashboardSettingsApiKeysRouteImport
       parentRoute: typeof AuthedDashboardSettingsRoute
     }
+    "/_authed/_dashboard/settings/general": {
+      id: "/_authed/_dashboard/settings/general"
+      path: "/general"
+      fullPath: "/settings/general"
+      preLoaderRoute: typeof AuthedDashboardSettingsGeneralRouteImport
+      parentRoute: typeof AuthedDashboardSettingsRoute
+    }
     "/_authed/_dashboard/settings/members": {
       id: "/_authed/_dashboard/settings/members"
       path: "/members"
@@ -390,6 +410,7 @@ declare module "@tanstack/react-router" {
 
 interface AuthedDashboardSettingsRouteChildren {
   AuthedDashboardSettingsApiKeysRoute: typeof AuthedDashboardSettingsApiKeysRoute
+  AuthedDashboardSettingsGeneralRoute: typeof AuthedDashboardSettingsGeneralRoute
   AuthedDashboardSettingsMembersRoute: typeof AuthedDashboardSettingsMembersRoute
   AuthedDashboardSettingsIndexRoute: typeof AuthedDashboardSettingsIndexRoute
   AuthedDashboardSettingsDomainsDomainIdRoute: typeof AuthedDashboardSettingsDomainsDomainIdRoute
@@ -399,6 +420,7 @@ interface AuthedDashboardSettingsRouteChildren {
 const AuthedDashboardSettingsRouteChildren: AuthedDashboardSettingsRouteChildren =
   {
     AuthedDashboardSettingsApiKeysRoute: AuthedDashboardSettingsApiKeysRoute,
+    AuthedDashboardSettingsGeneralRoute: AuthedDashboardSettingsGeneralRoute,
     AuthedDashboardSettingsMembersRoute: AuthedDashboardSettingsMembersRoute,
     AuthedDashboardSettingsIndexRoute: AuthedDashboardSettingsIndexRoute,
     AuthedDashboardSettingsDomainsDomainIdRoute:
