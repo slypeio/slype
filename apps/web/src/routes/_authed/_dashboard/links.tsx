@@ -10,7 +10,6 @@ import { DisabledReason } from "@underpin/ui/disabled-reason"
 import { Favicon } from "@underpin/ui/favicon"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
-import { RelativeTime } from "@underpin/ui/relative-time"
 import { RouterPagedDataTable } from "@underpin/ui/router"
 import { SearchInput } from "@underpin/ui/search-input"
 import { SectionHeader } from "@underpin/ui/section-header"
@@ -44,14 +43,14 @@ import {
 } from "~/components/icons"
 import { LinkDialog } from "~/components/links/link-dialog"
 import { getLinkTableSearch } from "~/components/links/link-table"
+import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
-import { DISPLAY_LOCALE, formatShortDate, HOUR_CYCLE } from "~/lib/dates"
 import { getLinkDomainsQuery } from "~/lib/domain-queries"
 import { findDestinationHostname, getFaviconUrl } from "~/lib/favicons"
 import {
-  linksQuery,
+  getLinksQuery,
   prefetchLinks,
-  tagsQuery,
+  getTagsQuery,
   useInvalidateLinks,
   useConfirmFailure,
   useRefreshStaleRows,
@@ -91,7 +90,7 @@ export const Route = createFileRoute("/_authed/_dashboard/links")({
     if (workspace) {
       prefetchLinks(queryClient, workspace.id, filters, page ?? 1)
       void queryClient.prefetchQuery(getLinkDomainsQuery(workspace.id))
-      void queryClient.prefetchQuery(tagsQuery(workspace.id))
+      void queryClient.prefetchQuery(getTagsQuery(workspace.id))
     }
   },
   component: LinksPage,
@@ -293,9 +292,7 @@ const COLUMNS = column.columns([
     meta: { width: "6.5rem", align: "end", priority: "medium" },
     cell: ({ row }) => (
       <TableDateCell>
-        <RelativeTime date={row.original.createdAt} locale={DISPLAY_LOCALE} hourCycle={HOUR_CYCLE}>
-          {formatShortDate(row.original.createdAt)}
-        </RelativeTime>
+        <ShortDate date={row.original.createdAt} />
       </TableDateCell>
     ),
   }),
@@ -358,7 +355,7 @@ function LinkList({ workspaceId }: LinkListProps) {
   const reportFailure = useConfirmFailure()
 
   const domains = useQuery(getLinkDomainsQuery(workspaceId))
-  const tags = useQuery(tagsQuery(workspaceId))
+  const tags = useQuery(getTagsQuery(workspaceId))
   const filters = useMemo(
     () => getKnownFilters({ search, domainId, tagId, status }, domains.data, tags.data),
     [search, domainId, tagId, status, domains.data, tags.data],
@@ -368,7 +365,7 @@ function LinkList({ workspaceId }: LinkListProps) {
     () => getLinkTableSearch(domains.data, tags.data),
     [domains.data, tags.data],
   )
-  const links = useQuery(linksQuery(workspaceId, filters, page))
+  const links = useQuery(getLinksQuery(workspaceId, filters, page))
   const update = useMutation(orpc.links.update.mutationOptions())
   const remove = useMutation(orpc.links.delete.mutationOptions())
 

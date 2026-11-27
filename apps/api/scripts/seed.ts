@@ -63,7 +63,7 @@ const FEATURED_LINKS = [
   { slug: "launch", url: "https://www.producthunt.com/", weight: 30 },
   { slug: "docs", url: "https://tailwindcss.com/docs", weight: 18 },
   { slug: "pricing", url: "https://stripe.com/pricing", weight: 12 },
-  { slug: "github", url: "https://github.com/piotrkulpinski", weight: 10 },
+  { slug: "github", url: "https://github.com/slypeio/slype", weight: 10 },
   { slug: "Newsletter", url: "https://substack.com/", weight: 8 },
   {
     slug: "guides/self-hosting",
@@ -82,7 +82,7 @@ const CAMPAIGN_SITES = [
   "https://en.wikipedia.org/wiki/URL_shortening",
   "https://medium.com/tag/marketing",
   "https://linear.app/changelog",
-  "https://www.linkedin.com/company/dirstarter",
+  "https://www.linkedin.com/company/github",
   "https://example.com/landing/spring-offer",
 ]
 
@@ -246,14 +246,16 @@ const tags = await db.tag.createManyAndReturn({
   data: TAGS.map(name => ({ workspaceId: DEMO_WORKSPACE_ID, name })),
 })
 
-function createLink(data: {
+interface SeedLink {
   domainId: string
   slug: string
   destination: string
   status?: "active" | "archived" | "blocked"
   importedClicks?: number
   workspaceId?: string
-}) {
+}
+
+function createLink(data: SeedLink) {
   return db.link.create({
     data: {
       workspaceId: DEMO_WORKSPACE_ID,
@@ -277,7 +279,7 @@ for (const { slug, url, weight } of FEATURED_LINKS) {
   clicks.push(...Array.from({ length: weight * 90 }, () => buildClick(go.id, link.id)))
 }
 
-// More than one page of links, so "Load more" and the filters have work to do.
+// More than one page of links, so the pagination and the filters have work to do.
 for (let index = 1; index <= 56; index++) {
   const domain = index % 3 === 0 ? links : go
   const link = await createLink({

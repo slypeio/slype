@@ -44,9 +44,9 @@ export function getLinkKeyPrefix(hostname: string) {
 }
 
 /**
- * Returns the KV key of a link. Slugs match in any case, so the key folds case, as `foldCase` says. A key that would
- * pass KV's size limit uses the slug's SHA-256 hash after a `#`. A slug that starts with `#` is
- * hashed too, so a visitor cannot ask for a hashed key by its hash.
+ * Returns the KV key of a link. Slugs match in any case, so the key folds case, as `foldCase` says.
+ * A key that would pass KV's size limit uses the slug's SHA-256 hash after a `#`. A slug that
+ * starts with `#` is hashed too, so a visitor cannot ask for a hashed key by its hash.
  */
 export async function getLinkKey(hostname: string, slug: string) {
   const foldedSlug = foldCase(slug)

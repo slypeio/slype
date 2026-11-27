@@ -1,6 +1,7 @@
 import type { InferRouterOutputs } from "@orpc/server"
 import { dayKey, formatDate, formatNumber, shiftDayKey, ucFirst } from "@underpin/utils"
 import type { AppRouter } from "api/orpc"
+import { DISPLAY_LOCALE } from "~/lib/dates"
 
 export type Stats = InferRouterOutputs<AppRouter>["stats"]["workspace"]
 
@@ -22,7 +23,7 @@ export const STATS_RANGES = [
   { value: 366, label: "1 year", shortcut: "L" },
 ]
 
-const REGION_NAMES = new Intl.DisplayNames("en-US", { type: "region" })
+const REGION_NAMES = new Intl.DisplayNames(DISPLAY_LOCALE, { type: "region" })
 
 /**
  * Keeps a `days` value the range picker offers. The router merges this result over the raw search,
@@ -42,8 +43,10 @@ export function getDayRange(days = DEFAULT_RANGE_DAYS, now = new Date()) {
   return { from: shiftDayKey(to, 1 - days), to }
 }
 
-/** A stats day as the chart draws it. Parsing a bare day reads it as UTC midnight. */
-/** One point per UTC day. Today is still running, so the chart draws it dashed. */
+/**
+ * One point per UTC day. Parsing a bare day reads it as UTC midnight. Today is still running, so
+ * the chart draws it dashed.
+ */
 export function getChartPoints(timeline: Stats["timeline"], now = new Date()) {
   const today = now.toISOString().slice(0, 10)
 
