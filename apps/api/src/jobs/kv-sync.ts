@@ -12,8 +12,6 @@ import { HOUR_MS, MINUTE_MS } from "@underpin/utils"
 import { type KvEntry, KvRefusedKeysError, type KvStore } from "../services/cloudflare/kv"
 
 const BATCH_SIZE = 1000
-const INTERVAL_MS = 2000
-const MAX_BACKOFF_MS = 5 * MINUTE_MS
 // A domain row is written outside the domain's transaction, so it can be lost. The reconcile
 // repairs anything a lost, failed or parked row left behind.
 const RECONCILE_INTERVAL_MS = HOUR_MS
@@ -210,7 +208,25 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
     return count > 0
   }
 
-  return { syncOutbox, hasParkedRows, reconcile: () => reconcileKv({ db, kv }) }
+  const reconcileWhenDue = createReconcileScheduler({
+    reconcile: () => reconcileKv({ db, kv }),
+    hasParkedRows,
+  })
+
+  /**
+   * One scheduled run: syncs batches until one comes back short, then reconciles if that is due.
+   * A failed sync throws, and the job runner retries it with a growing wait, so an outage at
+   * Cloudflare does not flood the log. A failed reconcile never fails the run.
+   */
+  async function run() {
+    while ((await syncOutbox()) === BATCH_SIZE) {
+      // A full batch leaves more rows, so the next one runs at once.
+    }
+
+    await reconcileWhenDue()
+  }
+
+  return { syncOutbox, hasParkedRows, run }
 }
 
 interface ReconcileSchedulerOptions {
@@ -222,7 +238,8 @@ interface ReconcileSchedulerOptions {
 /**
  * Decides when the reconcile runs: at the first call, an hour after each success, and early when a
  * row is parked. After a failure it waits 5 minutes even with parked rows, because during a KV
- * outage every row parks, and a full reconcile every 2 seconds would only fail again.
+ * outage every row parks, and a full reconcile every 2 seconds would only fail again. The times
+ * live in memory, which holds because the app runs as one instance.
  */
 export function createReconcileScheduler({
   reconcile,
@@ -239,54 +256,16 @@ export function createReconcileScheduler({
 
     try {
       await reconcile()
-      dueAt = now() + RECONCILE_INTERVAL_MS
-      retryAt = 0
     } catch (error) {
       retryAt = now() + RECONCILE_RETRY_MS
       dueAt = retryAt
       console.error("Could not reconcile KV, will retry in 5 minutes", error)
-    }
-  }
-}
 
-/**
- * Runs the sync on a timer. A full batch runs the next one at once, and a failure doubles the wait
- * up to five minutes, so an outage at Cloudflare does not flood the log. The reconcile runs on its own
- * schedule, and its failures never hold up the sync.
- */
-export function startKvSync({
-  syncOutbox,
-  hasParkedRows,
-  reconcile,
-}: ReturnType<typeof createKvSync>) {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let failures = 0
-  const reconcileWhenDue = createReconcileScheduler({ reconcile, hasParkedRows })
-
-  async function tick() {
-    let delay = INTERVAL_MS
-
-    try {
-      const count = await syncOutbox()
-
-      failures = 0
-      delay = count === BATCH_SIZE ? 0 : INTERVAL_MS
-      await reconcileWhenDue()
-    } catch (error) {
-      failures += 1
-      delay = Math.min(INTERVAL_MS * 2 ** failures, MAX_BACKOFF_MS)
-      console.error(`Could not sync links to KV, will retry in ${delay / 1000} s`, error)
+      return
     }
 
-    timer = setTimeout(() => void tick(), delay)
-  }
-
-  timer = setTimeout(() => void tick(), 0)
-
-  return {
-    stop() {
-      clearTimeout(timer)
-    },
+    dueAt = now() + RECONCILE_INTERVAL_MS
+    retryAt = 0
   }
 }
 

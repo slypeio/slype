@@ -1,13 +1,10 @@
-import { db } from "@slype/database"
-import { HOUR_MS } from "@underpin/utils"
+import { databaseUrl, db } from "@slype/database"
 import { createApp } from "./app"
 import { env } from "./env"
-import { createDomainChecker, startDomainChecks } from "./jobs/domain-checker"
-import { createKvSync, startKvSync } from "./jobs/kv-sync"
-import { startOutboxPurge } from "./jobs/outbox-purge"
-import { createSetupReconciler } from "./jobs/setup-reconciler"
+import { createJobs } from "./jobs/registry"
 import { createAuth } from "./lib/auth"
 import { createServerFetch } from "./lib/host-routing"
+import { createJobRunner } from "./lib/job-runner"
 import { createShutdown } from "./lib/shutdown"
 import { createAnalytics, findHighseatCredentials } from "./services/analytics/client"
 import { cloudflareKv } from "./services/cloudflare/config"
@@ -76,17 +73,21 @@ const server = Bun.serve({
 
 console.log(`API listening on ${server.url}`)
 
-startDomainChecks(createDomainChecker({ db, domains, analytics }))
-startDomainChecks(createSetupReconciler({ db, domains }), HOUR_MS)
+const jobs = createJobRunner({
+  connectionString: databaseUrl,
+  jobs: createJobs({ db, domains, analytics, kv: cloudflareKv }),
+})
 
-const kvSync = cloudflareKv && startKvSync(createKvSync({ db, kv: cloudflareKv }))
+// Without its jobs the install would stop checking domains, so a runner that cannot start, even
+// after retries, stops the process for its supervisor to restart.
+jobs.start().catch((error: unknown) => {
+  console.error("Could not start the job runner", error)
+  process.exit(1)
+})
 
-startOutboxPurge(db, { isSyncOn: cloudflareKv !== undefined })
-
-const shutDown = createShutdown({ server, backgroundTasks, clickStorage, analytics })
+const shutDown = createShutdown({ server, backgroundTasks, clickStorage, analytics, jobs })
 
 async function exitAfterShutdown() {
-  kvSync?.stop()
   await shutDown()
   process.exit(0)
 }

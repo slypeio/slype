@@ -109,6 +109,7 @@ The container applies pending migrations on every boot, before the server starts
 - A failed migration stops the boot and the container exits with an error. It never serves traffic on a half-migrated database. Every later boot then exits with `P3009` until you resolve it, as the next section shows.
 - Prisma takes a Postgres advisory lock, so two containers booting together cannot both migrate. One that waits longer than 10 seconds for the lock exits, and its restart policy starts it again.
 - The first migration enables the `citext` extension, so the database user needs the `CREATE` privilege on the database.
+- Background jobs, such as the domain checks, run on [pg-boss](https://github.com/timgit/pg-boss) in the same database. At start, the server creates a `pgboss` schema for it and keeps it up to date, which needs the same `CREATE` privilege. Nothing else needs setting up. Finished jobs are deleted after an hour. Run one container per database.
 - If the database is unreachable at boot, the container exits and its restart policy tries again.
 - A stop request during a migration lets that migration finish, then exits, as long as the stop timeout allows it. Docker sends SIGKILL when the timeout ends, which is 10 seconds by default. A killed migration counts as failed, so the sample sets `stop_grace_period: 5m`. With `docker run`, pass `--stop-timeout 300`. Use a longer time if a migration can run longer.
 
@@ -144,7 +145,7 @@ To show site icons in the dashboard, the server asks each destination and referr
 
 ## Stopping
 
-`docker stop` sends `SIGTERM` to the server. The server finishes its requests, closes connections that are still open after 5 seconds, and saves buffered clicks to Postgres. That fits in Docker's default timeout of 10 seconds, so a running server never needs more. A migration at boot does, so keep the longer timeout from "Migrations and upgrades". The timeout is only an upper limit, and a running server still stops in about 5 seconds. A forced kill loses up to one second of clicks.
+`docker stop` sends `SIGTERM` to the server. The server finishes its requests, closes connections that are still open after 5 seconds, and saves buffered clicks to Postgres. A background job still running after 4 seconds is stopped and runs again at its next scheduled time. That fits in Docker's default timeout of 10 seconds, so a running server never needs more. A migration at boot does, so keep the longer timeout from "Migrations and upgrades". The timeout is only an upper limit, and a running server still stops in about 5 seconds. A forced kill loses up to one second of clicks.
 
 ## Importing from Dub
 
