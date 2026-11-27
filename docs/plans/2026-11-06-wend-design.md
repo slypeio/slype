@@ -81,7 +81,7 @@ Check Cloudflare KV, Queues and Cloudflare for SaaS limits and pricing before bu
 
 `better-auth` owns the user, session, account and verification tables. Sign-up uses email and password with no verification step, so a self-hosted instance needs no email provider. Sign-up is open by default: anyone who reaches the dashboard can create an account and its own workspaces. `SIGN_UP=invite` makes it invite-only, and the cloud instance runs that way until billing and abuse checks exist, because open sign-up on the shared domain would invite spam links. An invite-only instance still lets the first user sign up, so a new install can create its owner. After that, the server accepts a sign-up only with a usable invite link, in a `better-auth` hook on user creation, so no route can skip it. Each invite creates one account, recorded in `Verification`, and accepting it into the workspace stays a separate step. The dashboard asks `instance.get` whether an invite is needed, hides the sign-up link and explains the rule. `Session` adds `activeWorkspaceId`, the workspace that browser last switched to. Its `ipAddress` column exists because `better-auth` writes to it, and a hook keeps it null.
 
-`Link` has its own workspace, because a shared domain holds links from many workspaces. `Domain.workspaceId` is null only on a shared domain, and a database check enforces that. `importedClicks` holds lifetime totals from another service: link clicks on `Link` and root clicks on `Domain`.
+`Link` has its own workspace, because a shared domain holds links from many workspaces. `Domain.workspaceId` is null only on a shared domain, and a database check enforces that. The optional `SHARED_DOMAINS` variable creates shared domains: at boot the server makes each listed hostname a verified shared domain, and a second boot changes nothing. The dashboard offers shared domains in the link form and keeps them out of the workspace's domain settings. `importedClicks` holds lifetime totals from another service: link clicks on `Link` and root clicks on `Domain`.
 
 Delete rules:
 
@@ -194,7 +194,7 @@ Days count from the end of the paid period.
 
 ## Abuse
 
-Customers bring their own domains. One shared short domain exists for paid plans only, on a separate registered domain.
+Customers bring their own domains. One shared short domain, `slype.link`, sits on a separate registered domain. While cloud sign-up is invite-only, every cloud workspace can create links on it. Once billing exists, it is for paid plans only.
 
 - Scan destinations with Google Web Risk at creation and again later. The free Safe Browsing API bans commercial use. Do not call `computeDiff`, because it moves `uris.search` calls to the $50 per 1,000 rate.
 - Block nested shorteners.

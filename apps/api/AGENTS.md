@@ -30,7 +30,7 @@ A file goes in `services/` when it holds state, such as a cache, or reaches some
 
 ## Environment
 
-The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it every path outside `/api` answers 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The scripts read the root `.env` through `--env-file=../../.env`.
+The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it every path outside `/api` answers 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The optional `SHARED_DOMAINS` lists hostnames that every workspace can create links on. At boot, `src/services/domains/shared-domains.ts` creates each one as a verified shared domain, or marks an existing shared row verified, and calls `invalidateDomain`, which queues the KV row when the sync is on. A second boot changes nothing. It skips a hostname a workspace owns and the dashboard's own, and never asks the TLS server, because the operator routes a shared hostname themselves. The scripts read the root `.env` through `--env-file=../../.env`.
 
 ## The cloud version
 

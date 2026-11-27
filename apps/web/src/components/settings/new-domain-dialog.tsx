@@ -15,7 +15,7 @@ import { z } from "zod"
 import { submit, useAppForm } from "~/components/form"
 import { DnsRecord } from "~/components/settings/dns-record"
 import { orpc } from "~/lib/api"
-import { getDomainsQuery } from "~/lib/domain-queries"
+import { invalidateDomainLists } from "~/lib/domain-queries"
 import { findTakeoverRecord } from "~/lib/errors"
 import { useActiveWorkspace } from "~/lib/workspaces"
 
@@ -45,7 +45,7 @@ function NewDomainForm({ onCreated }: NewDomainFormProps) {
         try {
           const domain = await create.mutateAsync({ workspaceId: workspace.id, hostname })
 
-          await queryClient.invalidateQueries({ queryKey: getDomainsQuery(workspace.id).queryKey })
+          await invalidateDomainLists(queryClient, workspace.id)
           onCreated()
           await navigate({
             to: "/settings/domains/$domainId",

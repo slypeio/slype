@@ -49,6 +49,8 @@ const values: LinkFormValues = {
   tagIds: [],
 }
 
+const SHARED_ID = "019a0000-0000-7000-8000-0000000000aa"
+
 function createDomain(id: string, verificationStatus: DomainItem["verificationStatus"]) {
   return { id, verificationStatus } as DomainItem
 }
@@ -221,6 +223,22 @@ describe("getDefaultDomainId", () => {
 
   it("should be empty with no domains", () => {
     expect(getDefaultDomainId([])).toBe("")
+  })
+
+  it("should start on a shared domain when the workspace has none of its own", () => {
+    expect(getDefaultDomainId([createDomain(SHARED_ID, "verified")])).toBe(SHARED_ID)
+  })
+
+  it("should prefer the workspace's verified domain to a shared one", () => {
+    const choices = [createDomain(OTHER_ID, "verified"), createDomain(SHARED_ID, "verified")]
+
+    expect(getDefaultDomainId(choices)).toBe(OTHER_ID)
+  })
+
+  it("should prefer a shared domain to the workspace's pending one", () => {
+    const choices = [createDomain(ID, "pending"), createDomain(SHARED_ID, "verified")]
+
+    expect(getDefaultDomainId(choices)).toBe(SHARED_ID)
   })
 })
 

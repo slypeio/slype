@@ -16,6 +16,8 @@ export type LinkPage = Extract<Outputs["links"]["list"], { items: unknown }>
 export type LinkItem = LinkPage["items"][number]
 export type TagItem = Outputs["tags"]["list"][number]
 export type DomainItem = Outputs["domains"]["list"][number]
+/** A domain a link can go on: one of the workspace's own, or a shared one. */
+export type DomainChoice = Pick<DomainItem, "id" | "hostname" | "verificationStatus">
 
 /** What a link's rules need to know, so a row and a form read them the same way. */
 type LinkRules = Pick<LinkItem, "status" | "isSharedDomain">
@@ -62,7 +64,7 @@ export function hasUnreadablePage(raw: Record<string, unknown>, search: LinkSear
  */
 export function getKnownFilters(
   filters: LinkFilters,
-  domains: DomainItem[] | undefined,
+  domains: DomainChoice[] | undefined,
   tags: TagItem[] | undefined,
 ): LinkFilters {
   const { domainId, tagId } = filters
@@ -153,8 +155,11 @@ export function findLinkStatusNote(status: LinkItem["status"]) {
   }
 }
 
-/** The domain a new link starts on: the filtered one, else the first one that serves links. */
-export function getDefaultDomainId(domains: DomainItem[], filteredDomainId?: string) {
+/**
+ * The domain a new link starts on: the filtered one, else the first one that serves links. The
+ * workspace's own domains come before shared ones, so a verified own domain wins.
+ */
+export function getDefaultDomainId(domains: DomainChoice[], filteredDomainId?: string) {
   const filtered = domains.find(domain => domain.id === filteredDomainId)
   const verified = domains.find(domain => domain.verificationStatus === "verified")
 
@@ -162,17 +167,17 @@ export function getDefaultDomainId(domains: DomainItem[], filteredDomainId?: str
 }
 
 /**
- * The domains a link form offers, by ID. The workspace's list leaves out shared domains, so a link
- * on one adds its own domain.
+ * The domains a link form offers, by ID. A link's own domain is added, because the list leaves out a
+ * shared domain that is not verified.
  */
-export function getDomainOptions(domains: DomainItem[], link?: LinkItem) {
+export function getDomainOptions(domains: DomainChoice[], link?: LinkItem) {
   const options = Object.fromEntries(domains.map(({ id, hostname }) => [id, hostname]))
 
   return link ? { ...options, [link.domainId]: link.hostname } : options
 }
 
 /** A `pending` domain serves nothing, so a link on one exists but does not redirect yet. */
-export function isDomainPending(domains: DomainItem[], domainId: string) {
+export function isDomainPending(domains: DomainChoice[], domainId: string) {
   return domains.find(domain => domain.id === domainId)?.verificationStatus === "pending"
 }
 

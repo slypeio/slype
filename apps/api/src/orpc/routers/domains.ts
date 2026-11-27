@@ -142,6 +142,28 @@ const list = authedProcedure
     }))
   })
 
+/**
+ * The domains a new link can go on: the workspace's own, then each verified shared domain. Shared
+ * domains stay out of `list`, because the workspace cannot verify, edit or delete them.
+ */
+const listForLinks = authedProcedure
+  .input(workspaceInput)
+  .use(requireRole("member"))
+  .handler(async ({ context }) => {
+    const domains = await context.db.domain.findMany({
+      where: {
+        OR: [
+          { workspaceId: context.workspace.id },
+          { shared: true, verificationStatus: "verified" },
+        ],
+      },
+      select: { id: true, hostname: true, verificationStatus: true, shared: true },
+      orderBy: [{ shared: "asc" }, { createdAt: "asc" }],
+    })
+
+    return domains
+  })
+
 const get = authedProcedure
   .input(domainInput)
   .use(requireRole("member"))
@@ -330,6 +352,7 @@ const remove = authedProcedure
 
 export const domainsRouter = {
   list,
+  listForLinks,
   get,
   create,
   verify,

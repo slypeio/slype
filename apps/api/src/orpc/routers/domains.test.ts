@@ -83,6 +83,14 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
     })
   }
 
+  function createSharedDomain(verificationStatus: "pending" | "verified" = "verified") {
+    sequence += 1
+
+    return testApp.db.domain.create({
+      data: { hostname: `shared-${sequence}.example`, shared: true, verificationStatus },
+    })
+  }
+
   function visit(url: string) {
     return testApp.handleRedirect(new Request(url))
   }
@@ -464,6 +472,20 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       expect(body).toMatchObject({ verificationStatus: "pending", isDnsLost: true })
     })
 
+    it("should keep shared domains out of the workspace's list", async () => {
+      const workspace = await createWorkspace()
+      const { id } = await createSharedDomain()
+      await createLink(workspace, id)
+
+      const { body } = await testApp.call<unknown[]>(
+        "domains/list",
+        { workspaceId: workspace.id },
+        workspace.cookie,
+      )
+
+      expect(body).toEqual([])
+    })
+
     it("should answer 403 to a stranger", async () => {
       const workspace = await createWorkspace()
       const other = await createWorkspace()
@@ -700,6 +722,61 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       const response = await askTlsCheck("go.acme.com/../admin")
 
       expect(response.status).toBe(400)
+    })
+  })
+
+  describe("listForLinks", () => {
+    it("should offer the workspace's domains first, then verified shared domains", async () => {
+      const workspace = await createWorkspace()
+      const other = await createWorkspace()
+      const own = await createDomain(workspace)
+      const foreign = await createDomain(other)
+      const shared = await createSharedDomain()
+      const pendingShared = await createSharedDomain("pending")
+
+      const { body } = await testApp.call<Record<string, unknown>[]>(
+        "domains/listForLinks",
+        { workspaceId: workspace.id },
+        workspace.cookie,
+      )
+      const ids = body.map(domain => domain.id)
+
+      expect(body[0]).toMatchObject({ id: own.id, verificationStatus: "pending", shared: false })
+      expect(body).toContainEqual({
+        id: shared.id,
+        hostname: shared.hostname,
+        verificationStatus: "verified",
+        shared: true,
+      })
+      expect(ids).not.toContain(foreign.id)
+      expect(ids).not.toContain(pendingShared.id)
+      expect(body.slice(1).every(domain => domain.shared)).toBe(true)
+    })
+
+    it("should offer a shared domain to a workspace with no domain of its own", async () => {
+      const workspace = await createWorkspace()
+      const shared = await createSharedDomain()
+
+      const { body } = await testApp.call<{ id: string }[]>(
+        "domains/listForLinks",
+        { workspaceId: workspace.id },
+        workspace.cookie,
+      )
+
+      expect(body.map(domain => domain.id)).toContain(shared.id)
+    })
+
+    it("should answer 403 to a stranger", async () => {
+      const workspace = await createWorkspace()
+      const other = await createWorkspace()
+
+      const { status } = await testApp.call(
+        "domains/listForLinks",
+        { workspaceId: workspace.id },
+        other.cookie,
+      )
+
+      expect(status).toBe(403)
     })
   })
 })
