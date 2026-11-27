@@ -69,7 +69,7 @@ volumes:
 curl -H 'Host: slype.example.com' http://127.0.0.1:6771/api/health
 ```
 
-This prints `{"status":"ok"}`. The same hostname serves the dashboard: open `BETTER_AUTH_URL` in a browser to reach the sign-in page, and sign up to create the first account. The app answers only that hostname and loopback hosts. Any other hostname goes to the redirect handler, so a request to the server's own name finds no link.
+This prints `{"status":"ok"}`, plus the image's commit as `revision` on a published image. The same hostname serves the dashboard: open `BETTER_AUTH_URL` in a browser to reach the sign-in page, and sign up to create the first account. The app answers only that hostname and loopback hosts. Any other hostname goes to the redirect handler, so a request to the server's own name finds no link.
 
 ## Settings
 

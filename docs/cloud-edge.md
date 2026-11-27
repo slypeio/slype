@@ -40,11 +40,24 @@ The first deploy needs these once. Run the `wrangler` commands from `apps/edge`,
 4. Generate the shared secret with `openssl rand -base64 32`. Set it on the Worker with `bunx wrangler secret put EDGE_API_SECRET`, and as `EDGE_API_SECRET` on the app.
 5. Create an API token with the account's **Workers KV Storage: Edit** permission. Set the app's `CLOUDFLARE_KV_ACCOUNT_ID`, `CLOUDFLARE_KV_API_TOKEN` and `CLOUDFLARE_KV_NAMESPACE_ID`.
 6. Set up Cloudflare for SaaS on the zone, as [`custom-domains.md`](custom-domains.md) describes, so custom hostnames reach the Worker.
-7. Deploy with `bun run --cwd apps/edge deploy`. `wrangler.jsonc` adds the `*/*` route on `slype.link` and the consumers of both queues.
+7. Deploy with `bun run --cwd apps/edge deploy`. After that, CI deploys it, as the next section describes. `wrangler.jsonc` adds the `*/*` route on `slype.link` and the consumers of both queues.
 8. Set `SHARED_DOMAINS=slype.link` on the app, so the app creates the shared domain at boot and every workspace can create links on it.
 9. With the app's variables set, restart the app. Its first sync rewrites all of KV. To fill KV before that, run `bun run --cwd apps/api kv:backfill` with the same variables.
 
 `APP_URL` in `wrangler.jsonc` is `https://app.slype.io`. It must not be a hostname in the `slype.link` zone, or the Worker's route would catch its own requests to the app.
+
+## Deploys
+
+The `release` job in `.github/workflows/ci.yml` deploys Slype Cloud on every push to `main`, after the `check` and `docker` jobs pass. A manual run of the workflow on `main` does the same. A run releases only while its commit is still the head of `main`, so a newer push takes over from an older one.
+
+1. CI builds the image with the commit as its `REVISION` build argument and pushes the `<sha>` and `latest` tags to `ghcr.io/slypeio/slype`.
+2. It calls Dokploy's `application.deploy` with `DOKPLOY_URL` and `DOKPLOY_API_KEY` from the repository secrets. Dokploy pulls `latest` and restarts the app.
+3. It polls `https://app.slype.io/api/health` until `revision` is this commit, for up to 15 minutes. A failed deploy fails the job there, before the Worker deploys.
+4. It deploys the Worker with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and tags the new Worker version with the commit. The Worker deploys only when `apps/edge`, `packages/redirect` or `bun.lock` changed since the newest tagged version.
+
+The app goes first, because the Worker calls the app's `/api/edge/*` routes.
+
+To roll back the app, set the Dokploy app's image to an older `ghcr.io/slypeio/slype:<sha>` tag and deploy it. Set it back to `latest` before the next release, or CI's deploy keeps the old image running and the job times out. To roll back the Worker, run `bunx wrangler rollback` from `apps/edge`, which returns to the previous version, or pass a version ID from `bunx wrangler versions list`. The next CI deploy of the Worker replaces the rollback.
 
 ## Routing custom hostnames
 

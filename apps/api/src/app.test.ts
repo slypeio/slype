@@ -15,7 +15,7 @@ const auth = createAuth({
   secret: "test-secret-that-is-long-enough-to-pass",
   baseURL: "http://localhost:6773",
 })
-const app = createApp({
+const services = {
   db,
   auth,
   linkLookup: createPostgresLinkLookup(db),
@@ -28,7 +28,8 @@ const app = createApp({
   dubFetch: async () => new Response(null, { status: 500 }),
   analytics: createTestAnalytics().analytics,
   favicons: createFaviconService(),
-})
+}
+const app = createApp(services)
 
 describe("GET /api/health", () => {
   it("answers 200 with an ok status", async () => {
@@ -36,6 +37,12 @@ describe("GET /api/health", () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ status: "ok" })
+  })
+
+  it("reports the revision the image was built from", async () => {
+    const response = await createApp({ ...services, revision: "abc123" }).request("/api/health")
+
+    expect(await response.json()).toEqual({ status: "ok", revision: "abc123" })
   })
 })
 

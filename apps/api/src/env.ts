@@ -85,6 +85,9 @@ export const env = createEnv({
     // off unless both are set and `NODE_ENV` is `production`.
     HIGHSEAT_SITE: z.string().optional(),
     HIGHSEAT_SECRET: z.string().optional(),
+    // The commit the image was built from, which `/api/health` reports. The image sets it from the
+    // `REVISION` build argument, so CI can tell when a deploy runs the new build.
+    REVISION: z.string().optional(),
   },
   runtimeEnv: process.env,
   // Compose passes an unset variable as an empty string, which counts as unset.
