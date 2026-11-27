@@ -16,8 +16,8 @@
   "kv_namespaces": [
     {
       "binding": "LINKS",
-      // Replace with the ID that `wrangler kv namespace create slype-links` prints.
-      "id": "00000000000000000000000000000000",
+      // The `slype-links` namespace.
+      "id": "fb7a4b1b1d4c4d4eb3265c349fb97860",
     },
   ],
   "queues": {
