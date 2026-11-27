@@ -1,0 +1,73 @@
+# A production Slype install: the app, Postgres, and Caddy for TLS on the dashboard and on every
+# custom domain. Put this file, Caddyfile and .env in one folder, fill in .env, then run
+# `docker compose up -d`. See docs/self-hosting.md.
+
+services:
+  slype:
+    image: ghcr.io/slypeio/slype:${SLYPE_VERSION:-latest}
+    # The image is published for amd64 only.
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://slype:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/slype
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
+      BETTER_AUTH_URL: https://${SLYPE_DASHBOARD_HOST:?Set SLYPE_DASHBOARD_HOST in .env}
+      # Only Caddy can reach the app, from inside this network, so the whole range is trusted.
+      TRUSTED_PROXIES: 172.30.0.0/24
+      SIGN_UP: ${SIGN_UP:-}
+    # Room for a migration to finish before Docker kills the container.
+    stop_grace_period: 5m
+    networks:
+      - slype
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: slype
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: slype
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U slype"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - slype
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      slype:
+        condition: service_healthy
+    environment:
+      SLYPE_DASHBOARD_HOST: ${SLYPE_DASHBOARD_HOST:?Set SLYPE_DASHBOARD_HOST in .env}
+      SLYPE_ACME_EMAIL: ${SLYPE_ACME_EMAIL:?Set SLYPE_ACME_EMAIL in .env}
+      SLYPE_UPSTREAM: slype:6771
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - slype
+
+networks:
+  slype:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
