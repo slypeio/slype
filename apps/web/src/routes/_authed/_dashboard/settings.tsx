@@ -12,6 +12,7 @@ export const Route = createFileRoute("/_authed/_dashboard/settings")({
 })
 
 const SECTIONS = [
+  { to: "/settings/general", label: "General" },
   { to: "/settings/domains", label: "Domains" },
   { to: "/settings/members", label: "Members" },
   { to: "/settings/api-keys", label: "API keys" },
