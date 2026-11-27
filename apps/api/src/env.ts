@@ -36,7 +36,8 @@ export const env = createEnv({
           ? "BETTER_AUTH_URL is not set. Use the address the dashboard is served from."
           : "BETTER_AUTH_URL must be a full URL, such as https://links.example.com.",
     }),
-    // Proxy IPs or CIDR ranges. Empty means clients reach the app directly.
+    // Proxy IPs or CIDR ranges, and `cloudflare` to trust `cf-connecting-ip` from Cloudflare.
+    // Empty means clients reach the app directly.
     TRUSTED_PROXIES: list,
     // The built dashboard's folder. The image sets it. In development Vite serves the dashboard.
     DASHBOARD_PATH: z.string().optional(),
