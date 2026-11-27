@@ -17,7 +17,8 @@ The repo is private for now and will become public under AGPLv3. Write every fil
 
 ## Workflow
 
-- **Backlog**: Linear team: `SLY`. The repo has no GitHub issues, so never create one. Load the global `linear-issues` skill before you file, edit or plan an issue.
+- **Backlog**: Linear team: `SLY`. Public visitors report bugs and ideas as GitHub issues, and Piotr moves the ones we take on into Linear. Agents never create a GitHub issue. Load the global `linear-issues` skill before you file, edit or plan an issue.
+- **Public docs**: `README.md`, `CONTRIBUTING.md` and `SECURITY.md` are for people. When a rule in this file changes, update `CONTRIBUTING.md` in the same change if it repeats that rule.
 - **Area labels**: `area:api`, `area:web` and `area:infra`. A type label (`feature`, `bug`, `tech-debt` or `design`) goes on every issue.
 - **Branches**: use the issue's `gitBranchName` from Linear.
 - **Pull requests**: open each one as a draft with `gh pr create --draft`. Put `Fixes SLY-N` in the body, as a bare ID.

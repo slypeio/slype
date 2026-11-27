@@ -1,0 +1,80 @@
+# Contributing to Slype
+
+Thanks for helping. This file covers how to run the repo, the rules the code follows, and what to check before a pull request.
+
+For a bug or a feature request, open a [GitHub issue](https://github.com/slypeio/slype/issues). For a larger change, open an issue first, so we can agree on the approach before you write the code. Security problems go through [SECURITY.md](SECURITY.md), never a public issue.
+
+## Run the repo
+
+You need [Bun](https://bun.sh) 1.4.4 or newer and Docker. The repo uses Bun for everything, so don't use npm, pnpm or yarn.
+
+```sh
+bun install
+cp .env.example .env
+docker compose up -d     # Postgres on 127.0.0.1:6770
+bun run db:deploy        # apply the migrations
+bun run db:seed          # optional: demo workspaces, links and 90 days of clicks
+bun run dev
+```
+
+`bun run dev` starts the API on port 6771 and the dashboard on http://localhost:6773. The dashboard proxies `/api` to the API. With the seed data, sign in as `demo@example.com` with the password `demo1234`.
+
+## How the repo is laid out
+
+```
+apps/api            Bun server: the API, auth and redirects. It builds the Docker image, which also serves the dashboard
+apps/web            React dashboard
+apps/edge           Cloudflare Worker, deployed only for Slype Cloud
+packages/core       Schemas and role rules that the API and the dashboard share
+packages/database   Prisma schema, migrations and client
+packages/redirect   The redirect handler, with no Cloudflare imports
+```
+
+The stack is Hono, oRPC, Prisma, `better-auth`, Postgres and React, with components from [`@underpin/ui`](https://www.npmjs.com/package/@underpin/ui). The dashboard talks to the API only through oRPC and never imports server code.
+
+Each area has an `AGENTS.md` with its details. They're written for coding agents, and they're the most complete reference for people too. The [design doc](docs/plans/2026-11-06-wend-design.md) holds the product decisions. Read it before you change the scope, the data model or the redirect path.
+
+## Rules that protect the product
+
+A pull request that breaks one of these won't merge, however good the rest is.
+
+- **Self-hosting is the default.** A fresh install needs only `DATABASE_URL` and the app's own secrets. A new integration's variables are optional, and a missing one turns its feature off instead of stopping the boot.
+- **Cloudflare stays in `apps/edge`.** The API, the dashboard and the redirect handler import nothing from Cloudflare.
+- **Every feature is open.** Slype Cloud sells hosting only, so no feature sits behind a cloud-only code path.
+- **Redirects use 302**, because browsers cache 301. A blocked link returns 410 and never shows its destination.
+- **Clicks never delay a redirect.** The click is recorded after the response.
+- **No raw IP addresses are stored.** The IP is used for the country lookup, then dropped.
+- **No code from Dub.** The importer reads Dub's API format and nothing else.
+
+## Code rules
+
+CI checks all of these:
+
+- Every package reads `process.env` only in its `env.ts`.
+- A `get*` function always returns a value. A `find*` function may return `undefined` or `null`.
+- Every colour comes from the `@underpin/ui` tokens.
+- No unused files, exports or dependencies.
+- Comments hold no issue IDs or pull request numbers.
+- `apps/web` imports its own files through the `~/*` alias. The other packages use relative imports.
+
+## Before you open a pull request
+
+Run these from the root. CI runs the same checks.
+
+```sh
+bun install --frozen-lockfile
+bun run check-types
+bunx oxlint --deny-warnings .
+bunx oxfmt --check .
+bun run lint:comments && bun run lint:intl && bun run lint:components && bun run lint:hosts
+bun run lint:colors && bun run lint:names && bun run lint:knip
+bun run test
+```
+
+The `lint:*` checks read only files that git tracks, so `git add` a new file first. `bun run test` needs Postgres from `docker compose up -d` and a `.env`. Without them the database tests skip and the run still passes, so read the skip count. If your change touches the Docker image, also run `bun run test:docker`.
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `fix(redirect): return 410 for a blocked link`. Git hooks check the message, then lint and format the staged files.
+
+## License
+
+Slype is licensed under the [AGPLv3](LICENSE).

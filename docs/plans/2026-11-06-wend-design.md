@@ -20,6 +20,8 @@ The project was called Wend until 2026-11-26, and this file keeps its old name s
 - A contributor agreement from day one, so relicensing stays possible.
 - `@underpin/ui` is public on npm under the MIT license, so self-hosters can build the dashboard from source.
 - No code is copied from Dub.
+- Public visitors report bugs and ideas as GitHub issues, and the backlog stays in Linear. Vulnerabilities go through GitHub's private vulnerability reporting, as `SECURITY.md` says.
+- `docs/plans/` stays public. It holds no secrets, and the git history would publish it anyway.
 
 ## Version 1 scope
 
