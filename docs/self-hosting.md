@@ -20,9 +20,28 @@ To build it yourself instead, run this from the root of the repo:
 docker build --file apps/api/Dockerfile -t ghcr.io/slypeio/slype:latest .
 ```
 
-## Run it
+## Run it with Caddy
 
-Slype needs a reverse proxy for TLS. The container serves plain HTTP, and the sample below publishes it on loopback only. [`deploy/Caddyfile`](../deploy/Caddyfile) is a sample Caddy setup, with TLS for custom domains.
+[`deploy/`](../deploy) holds a ready setup: the app, Postgres, and Caddy, which gets a certificate for the dashboard and for each verified custom domain. You need a server with Docker, ports 80 and 443 open, and a DNS record that points the dashboard's hostname at the server.
+
+```sh
+mkdir slype && cd slype
+curl -fsSLO https://raw.githubusercontent.com/slypeio/slype/main/deploy/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/slypeio/slype/main/deploy/Caddyfile
+curl -fsSL -o .env https://raw.githubusercontent.com/slypeio/slype/main/deploy/.env.example
+```
+
+Fill in every value in `.env`, then start it:
+
+```sh
+docker compose up -d
+```
+
+Open `https://` plus the hostname you set in `SLYPE_DASHBOARD_HOST`, and sign up to create the first account. The Compose file already sets `TRUSTED_PROXIES` for Caddy. To add more settings from the table below, add them under `environment` in `compose.yaml`.
+
+## Run it behind your own proxy
+
+If a reverse proxy already runs on the server, run only the app and Postgres. The container serves plain HTTP, and the sample below publishes it on loopback only. [`deploy/Caddyfile`](../deploy/Caddyfile) shows what the proxy must do, including TLS for custom domains.
 
 Save this as `compose.yaml`. Replace the Postgres password in both places, the secret and the hostname:
 

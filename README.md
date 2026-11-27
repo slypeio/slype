@@ -1,15 +1,87 @@
 # Slype
 
-Slype is an open source link shortener. Self-hosting is the first-class option: one Docker container plus Postgres. A paid cloud version will run the same code.
+Slype is an open source link shortener. Self-hosting is the first-class option: one Docker container plus Postgres, with no Cloudflare, Stripe or Google account needed.
 
-One workspace can hold many custom domains, each with its own root and 404 URLs. Every link counts its clicks by country, device, browser and referrer, and Slype never stores a raw IP address. You can bring your links and their click totals from Dub.
+![The Slype dashboard, showing 30 days of clicks for a workspace and its top links](docs/images/dashboard.png)
+
+## Features
+
+- **Custom domains**: connect many domains to one workspace, each with its own root and 404 URLs. A domain proves ownership with a TXT record, and Caddy issues its certificate on the first request.
+- **Links**: short links with tags, notes, search and filters. Redirects use 302, so a changed destination takes effect at once. An archived link stops redirecting, and a blocked one returns 410.
+- **Click stats**: every link counts clicks by country, device, browser and referrer, with bots left out. Slype never stores a raw IP address. It looks up the country, then drops the IP.
+- **Workspaces and teams**: owners, admins and members, with invite links that need no email provider.
+- **REST API**: manage links and tags under `/api/v1` with API keys, each limited by scope or to one domain.
+- **Import from Dub**: bring your links and their lifetime click totals.
+
+## Quickstart
+
+Save this as `compose.yaml`:
+
+```yaml
+services:
+  slype:
+    image: ghcr.io/slypeio/slype:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://slype:change-me@postgres:5432/slype
+      BETTER_AUTH_SECRET: replace-with-openssl-rand-base64-32
+      BETTER_AUTH_URL: http://localhost:6771
+    stop_grace_period: 5m
+    ports:
+      - "127.0.0.1:6771:6771"
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: slype
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: slype
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U slype"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
+```
+
+Then start it:
+
+```sh
+docker compose up -d
+```
+
+The container applies its database migrations, then serves the dashboard at http://localhost:6771. Sign up there to create the first account.
+
+The image is built for `linux/amd64`. On an Apple silicon Mac, add `platform: linux/amd64` under `image`.
+
+This setup is for trying Slype on your own machine. For a server, [`deploy/`](deploy) holds a Compose file with Caddy, which gets TLS certificates for the dashboard and every custom domain. [Self-hosting](docs/self-hosting.md) walks through it and covers every setting, upgrades and the country data.
 
 ## Docs
 
 - [Self-hosting](docs/self-hosting.md)
 - [Custom domains](docs/custom-domains.md)
 - [Importing from Dub](docs/importing-from-dub.md)
-- [Design](docs/plans/2026-11-06-wend-design.md)
+- [Cloud edge](docs/cloud-edge.md), the Cloudflare Worker that Slype Cloud uses for redirects
+
+## Slype Cloud
+
+Slype Cloud runs this same code at [app.slype.io](https://app.slype.io), with short links on `slype.link` or your own domains. It sells hosting only. Every feature lives in this repo under the same license, and no feature is held back for the cloud. Plan limits apply to cloud workspaces and never to a self-hosted install.
+
+The cloud serves redirects from a Cloudflare Worker, which lives in `apps/edge`. A self-hosted install doesn't need it.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Open a [GitHub issue](https://github.com/slypeio/slype/issues) for a bug or a feature request. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the repo and what to check before a pull request.
+
+To report a security problem, don't open an issue. Follow [SECURITY.md](SECURITY.md) instead.
 
 ## The name
 
