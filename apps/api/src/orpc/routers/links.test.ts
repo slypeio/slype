@@ -14,11 +14,6 @@ interface LinkBody {
   tags: { id: string; name: string }[]
 }
 
-interface LegacyLinkPage {
-  links: LinkBody[]
-  nextCursor: string | null
-}
-
 interface LinkPage {
   items: LinkBody[]
   total: number
@@ -1223,56 +1218,21 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(body).toEqual({ items: [], total: 0, page: 1, perPage: 25, pageCount: 1 })
     })
 
-    it("should keep the deprecated cursor form, paging to the end", async () => {
-      const setup = await createSetup()
-      const { key, path } = setup
-      const first = await createLink(setup)
-      const second = await createLink(setup)
-      const third = await createLink(setup)
-
-      const page = await testApp.rest<LegacyLinkPage>("GET", `${path}/links?limit=2`, { key })
-      await testApp.rest("DELETE", `${path}/links/${page.body.links[1]?.id}`, { key })
-      const next = await testApp.rest<LegacyLinkPage>(
-        "GET",
-        `${path}/links?limit=2&cursor=${page.body.nextCursor}`,
-        { key },
-      )
-
-      expect(page.body.links.map(({ id }) => id)).toEqual([third.id, second.id])
-      expect(page.body.nextCursor).toBe(second.id)
-      expect(next.body.links.map(({ id }) => id)).toEqual([first.id])
-      expect(next.body.nextCursor).toBeNull()
-      expect(next.body).not.toHaveProperty("items")
-    })
-
-    it("should answer a request with no paging fields in the cursor form, 50 at a time", async () => {
+    it("should answer the first page to a request with no paging fields", async () => {
       const setup = await createSetup()
       const link = await createLink(setup)
 
-      const { body } = await testApp.rest<LegacyLinkPage>("GET", `${setup.path}/links`, {
+      const { body } = await testApp.rest<LinkPage>("GET", `${setup.path}/links`, {
         key: setup.key,
       })
 
-      expect(body).toEqual({ links: [expect.objectContaining({ id: link.id })], nextCursor: null })
-    })
-
-    it("should cap the deprecated limit as before", async () => {
-      const { key, path } = await createSetup()
-
-      const { status } = await testApp.rest("GET", `${path}/links?limit=101`, { key })
-
-      expect(status).toBe(400)
-    })
-
-    it("should refuse a request that mixes both forms", async () => {
-      const setup = await createSetup()
-      const link = await createLink(setup)
-
-      const { status } = await testApp.rest("GET", `${setup.path}/links?page=1&cursor=${link.id}`, {
-        key: setup.key,
+      expect(body).toEqual({
+        items: [expect.objectContaining({ id: link.id })],
+        total: 1,
+        page: 1,
+        perPage: 25,
+        pageCount: 1,
       })
-
-      expect(status).toBe(400)
     })
 
     it("should reject a page size above the limit", async () => {

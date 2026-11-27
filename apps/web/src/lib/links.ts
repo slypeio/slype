@@ -11,9 +11,7 @@ import { formatCount } from "~/lib/stats"
 
 type Outputs = InferRouterOutputs<AppRouter>
 
-/** The list's answer to `page` and `perPage`, the form the dashboard sends. */
-export type LinkPage = Extract<Outputs["links"]["list"], { items: unknown }>
-export type LinkItem = LinkPage["items"][number]
+export type LinkItem = Outputs["links"]["list"]["items"][number]
 export type TagItem = Outputs["tags"]["list"][number]
 export type DomainItem = Outputs["domains"]["list"][number]
 /** A domain a link can go on: one of the workspace's own, or a shared one. */

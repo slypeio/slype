@@ -24,8 +24,6 @@ import {
 
 const MAX_PAGE_SIZE = 100
 const DEFAULT_PAGE_SIZE = 25
-// The page size of the deprecated cursor form, which scripts with API keys still send.
-const CURSOR_PAGE_SIZE = 50
 const DAILY_CLICK_DAYS = 30
 const GENERATED_SLUG_LENGTH = 7
 const GENERATED_SLUG_ATTEMPTS = 5
@@ -247,8 +245,6 @@ const list = accessProcedure
   .route({
     method: "GET",
     path: "/workspaces/{workspaceId}/links",
-    description:
-      "Pages by `page` and `perPage`. The `cursor` and `limit` form, with no `page`, is deprecated: it still answers `{ links, nextCursor }`.",
   })
   .input(
     workspaceInput.extend({
@@ -258,21 +254,11 @@ const list = accessProcedure
       search: createTextSchema(200).optional(),
       page: z.coerce.number().int().min(1).max(LINK_LIST_MAX_PAGE).optional(),
       perPage: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).optional(),
-      /** Deprecated, with `limit`: the last ID of the previous page. */
-      cursor: z.uuid().optional(),
-      limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).optional(),
     }),
   )
   .use(requireAccess({ role: "member", scope: "links:read" }))
   .handler(async ({ context, input }) => {
-    const { cursor, domainId, limit, search, status, tagId } = input
-    const paged = input.page !== undefined || input.perPage !== undefined
-
-    if (paged && (cursor !== undefined || limit !== undefined)) {
-      throw new ORPCError("BAD_REQUEST", {
-        message: "Use either page and perPage, or the deprecated cursor and limit.",
-      })
-    }
+    const { domainId, search, status, tagId } = input
 
     if (domainId) {
       requireDomainAccess(context, domainId)
@@ -309,25 +295,8 @@ const list = accessProcedure
       }))
     }
 
-    // IDs are UUIDv7, so they sort by creation time and stay stable when a link is deleted.
-    if (!paged) {
-      const size = limit ?? CURSOR_PAGE_SIZE
-      const links = await context.db.link.findMany({
-        where: { ...where, id: cursor ? { lt: cursor } : undefined },
-        include: linkInclude,
-        orderBy: { id: "desc" },
-        take: size + 1,
-      })
-      const page = links.slice(0, size)
-
-      return {
-        links: await withClicks(page),
-        nextCursor: links.length > size ? (page.at(-1)?.id ?? null) : null,
-      }
-    }
-
     // A page past the end comes back empty, with the count that tells the caller where the last
-    // page is.
+    // page is. IDs are UUIDv7, so ordering by ID is newest first.
     const page = input.page ?? 1
     const perPage = input.perPage ?? DEFAULT_PAGE_SIZE
     const [total, links] = await Promise.all([

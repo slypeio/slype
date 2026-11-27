@@ -3,7 +3,7 @@ import { getErrorMessage } from "@underpin/utils"
 import { toast } from "sonner"
 import { orpc } from "~/lib/api"
 import { isForbidden, isRecordMissing } from "~/lib/errors"
-import { LINKS_PER_PAGE, type LinkFilters, type LinkPage } from "~/lib/links"
+import { LINKS_PER_PAGE, type LinkFilters } from "~/lib/links"
 
 // Long enough that a hover and the click after it share one request.
 const PREFETCH_STALE_MS = 10_000
@@ -12,8 +12,6 @@ const PREFETCH_STALE_MS = 10_000
 export function getLinksQuery(workspaceId: string, filters: LinkFilters, page: number) {
   return orpc.links.list.queryOptions({
     input: { workspaceId, ...filters, page, perPage: LINKS_PER_PAGE },
-    // A request with `page` always gets the paged answer, never the deprecated cursor one.
-    select: answer => answer as LinkPage,
     placeholderData: keepPreviousData,
     // Clicks arrive all the time, so coming back to the list always asks for fresh counts.
     staleTime: 0,
