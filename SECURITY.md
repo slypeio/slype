@@ -27,7 +27,7 @@ Problems in this repo's code and in the published image. Examples for a link sho
 - Taking over a domain that another workspace has verified
 - Getting a certificate issued for a hostname that isn't verified
 - Bypassing sign-in, the invite rules or an API key's scopes
-- Server-side request forgery through the favicon fetcher
+- Server-side request forgery, such as making the server fetch an internal address
 - Storing or leaking a visitor's raw IP address
 
 ## Out of scope
