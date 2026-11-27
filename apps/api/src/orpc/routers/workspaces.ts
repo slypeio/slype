@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server"
-import { newWorkspaceSchema, workspaceNameSchema } from "@slype/core/workspace"
+import { newWorkspaceSchema, workspaceUpdateSchema } from "@slype/core/workspace"
 import type { PrismaClient } from "@slype/database/client"
 import { foldCase } from "@slype/redirect/edge"
 import type { z } from "zod"
@@ -90,13 +90,21 @@ const switchWorkspace = authedProcedure
   })
 
 const update = authedProcedure
-  .input(workspaceInput.extend({ name: workspaceNameSchema }))
+  .input(workspaceInput.extend(workspaceUpdateSchema.shape))
   .use(requireRole("admin"))
-  .handler(({ context, input }) => {
-    return context.db.workspace.update({
-      where: { id: context.workspace.id },
-      data: { name: input.name },
-    })
+  .handler(async ({ context, input }) => {
+    try {
+      return await context.db.workspace.update({
+        where: { id: context.workspace.id },
+        data: { name: input.name, slug: input.slug },
+      })
+    } catch (error) {
+      if (isUniqueConflict(error)) {
+        throw new ORPCError("CONFLICT", { message: "That workspace slug is taken." })
+      }
+
+      throw error
+    }
   })
 
 const remove = authedProcedure

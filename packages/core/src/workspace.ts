@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-export const workspaceNameSchema = z.string().trim().min(1, "Enter a name.").max(100)
+const workspaceNameSchema = z.string().trim().min(1, "Enter a name.").max(100)
 
 // `Workspace.slug` compares with case, so only lowercase slugs are accepted.
 const workspaceSlugSchema = z
@@ -13,3 +13,6 @@ export const newWorkspaceSchema = z.object({
   name: workspaceNameSchema,
   slug: workspaceSlugSchema,
 })
+
+/** A change to a workspace's name, slug or both. */
+export const workspaceUpdateSchema = newWorkspaceSchema.partial()
