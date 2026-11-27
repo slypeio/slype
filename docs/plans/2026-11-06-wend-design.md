@@ -146,7 +146,7 @@ An invite never matches on email. Sign-up verifies no address, so anyone could r
 
 ### Site icons
 
-The dashboard shows each destination's and referrer's icon. The server fetches the site's own `/favicon.ico` and serves it to signed-in users from `/api/favicon`, so a destination's hostname never reaches a third party. Every hop is checked against private addresses and pinned to the checked address. A site with no icon shows its first letter.
+The dashboard shows each destination's and referrer's icon. The server asks Google's favicon service for the hostname's icon, with a subdomain falling back to its registrable domain, and serves it to signed-in users from `/api/favicon`. Google sees only the hostname, never a link's path, and a viewer's browser never contacts Google. A site with no icon shows its first letter.
 
 ### Product analytics
 
