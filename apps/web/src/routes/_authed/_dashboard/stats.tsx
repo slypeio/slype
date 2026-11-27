@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { loadTimeSeriesChart } from "@underpin/ui/time-series-chart"
 import { StatsView } from "~/components/stats/stats-view"
 import { parseStatsSearch } from "~/lib/stats"
-import { workspaceStatsQuery } from "~/lib/stats-queries"
+import { getWorkspaceStatsQuery } from "~/lib/stats-queries"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/stats")({
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authed/_dashboard/stats")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(workspaceStatsQuery(workspace.id, deps.days))
+      void queryClient.prefetchQuery(getWorkspaceStatsQuery(workspace.id, deps.days))
       void loadTimeSeriesChart()
     }
   },
@@ -25,7 +25,7 @@ function WorkspaceStatsPage() {
   const search = Route.useSearch()
   const workspace = useActiveWorkspace()
   const query = useQuery({
-    ...workspaceStatsQuery(workspace.id, search.days),
+    ...getWorkspaceStatsQuery(workspace.id, search.days),
     placeholderData: keepPreviousData,
   })
 

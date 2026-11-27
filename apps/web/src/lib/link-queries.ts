@@ -9,7 +9,7 @@ import { LINKS_PER_PAGE, type LinkFilters, type LinkPage } from "~/lib/links"
 const PREFETCH_STALE_MS = 10_000
 
 /** One page of the link list. The last page stays on screen, dimmed, while the next one loads. */
-export function linksQuery(workspaceId: string, filters: LinkFilters, page: number) {
+export function getLinksQuery(workspaceId: string, filters: LinkFilters, page: number) {
   return orpc.links.list.queryOptions({
     input: { workspaceId, ...filters, page, perPage: LINKS_PER_PAGE },
     // A request with `page` always gets the paged answer, never the deprecated cursor one.
@@ -31,12 +31,12 @@ export function prefetchLinks(
   page: number,
 ) {
   void queryClient.prefetchQuery({
-    ...linksQuery(workspaceId, filters, page),
+    ...getLinksQuery(workspaceId, filters, page),
     staleTime: PREFETCH_STALE_MS,
   })
 }
 
-export function tagsQuery(workspaceId: string) {
+export function getTagsQuery(workspaceId: string) {
   return orpc.tags.list.queryOptions({ input: { workspaceId } })
 }
 

@@ -53,7 +53,10 @@ export function parseLinkSearch(search: Record<string, unknown>) {
   return linkSearchSchema.parse(search)
 }
 
-/** Whether the URL names a page the list cannot read (`?page=1`, `?page=abc`, a page past the API's last), to drop it. */
+/**
+ * Whether the URL names a page the list cannot read (`?page=1`, `?page=abc`, a page past the API's
+ * last), to drop it.
+ */
 export function hasUnreadablePage(raw: Record<string, unknown>, search: LinkSearch) {
   return "page" in raw && search.page === undefined
 }

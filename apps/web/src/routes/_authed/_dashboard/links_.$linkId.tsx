@@ -8,7 +8,7 @@ import { ChartIcon } from "~/components/icons"
 import { StatsView } from "~/components/stats/stats-view"
 import { getLinkLabel } from "~/lib/links"
 import { parseStatsSearch } from "~/lib/stats"
-import { linkStatsQuery } from "~/lib/stats-queries"
+import { getLinkStatsQuery } from "~/lib/stats-queries"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/links_/$linkId")({
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authed/_dashboard/links_/$linkId")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(linkStatsQuery(workspace.id, params.linkId, deps.days))
+      void queryClient.prefetchQuery(getLinkStatsQuery(workspace.id, params.linkId, deps.days))
       void loadTimeSeriesChart()
     }
   },
@@ -33,7 +33,7 @@ function LinkStatsPage() {
   const search = Route.useSearch()
   const workspace = useActiveWorkspace()
   const query = useQuery({
-    ...linkStatsQuery(workspace.id, linkId, search.days),
+    ...getLinkStatsQuery(workspace.id, linkId, search.days),
     placeholderData: keepPreviousData,
   })
 
