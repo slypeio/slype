@@ -17,7 +17,7 @@ import { orpc } from "~/lib/api"
 import { isConflict } from "~/lib/errors"
 import { tagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/lib/link-queries"
 import {
-  type DomainItem,
+  type DomainChoice,
   editLinkFormSchema,
   findLinkStatusNote,
   getDefaultDomainId,
@@ -34,7 +34,7 @@ import {
 
 interface LinkFormProps {
   workspaceId: string
-  domains: DomainItem[]
+  domains: DomainChoice[]
   /** The link to edit. Left out, the form creates one. */
   link?: LinkItem
   /** The domain the list is filtered to, which a new link starts on. */

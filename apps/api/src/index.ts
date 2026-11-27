@@ -11,6 +11,7 @@ import { cloudflareKv } from "./services/cloudflare/config"
 import { createDashboardFiles } from "./services/dashboard"
 import { createDnsResolver } from "./services/domains/dns"
 import { createDomainSetup } from "./services/domains/domain-setup"
+import { applySharedDomains } from "./services/domains/shared-domains"
 import type { DomainServices } from "./services/domains/verification"
 import { createFaviconService } from "./services/favicons"
 import { backgroundTasks, clickStorage, handleRedirect, linkLookup } from "./services/redirect"
@@ -46,6 +47,9 @@ const domains: DomainServices = {
   invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
   dashboardHostname,
 }
+
+await applySharedDomains(db, domains, env.SHARED_DOMAINS)
+
 const favicons = createFaviconService()
 const dashboard = env.DASHBOARD_PATH ? createDashboardFiles(env.DASHBOARD_PATH) : undefined
 const app = createApp({

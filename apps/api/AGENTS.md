@@ -16,7 +16,7 @@ src/orpc/           The router (`index.ts`), the procedures and their middleware
 src/lib/            Helpers: auth, sign-up rules, API keys, invites, hostnames, client IPs, host routing, shutdown
 src/services/       Units with state or outside I/O: redirect wiring, country lookup, favicons,
                     the dashboard's static files, Highseat analytics,
-                    domains (DNS, Caddy, verification, the TLS check), the Dub importer
+                    domains (DNS, Caddy, verification, the TLS check, shared domains), the Dub importer
                     and `cloudflare/`, the KV client
 src/jobs/           Background work: the job list in `registry.ts`, the domain checker, the KV sync,
                     the `Outbox` purge and the hostname cleanup
@@ -30,7 +30,7 @@ A file goes in `services/` when it holds state, such as a cache, or reaches some
 
 ## Environment
 
-The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it every path outside `/api` answers 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The scripts read the root `.env` through `--env-file=../../.env`.
+The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it every path outside `/api` answers 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The optional `SHARED_DOMAINS` lists hostnames that every workspace can create links on. At boot, `src/services/domains/shared-domains.ts` creates each one as a verified shared domain, or marks an existing shared row verified, and calls `invalidateDomain`, which queues the KV row when the sync is on. A second boot changes nothing. It skips a hostname a workspace owns and the dashboard's own, and never asks the TLS server, because the operator routes a shared hostname themselves. The scripts read the root `.env` through `--env-file=../../.env`.
 
 ## The cloud version
 
@@ -132,7 +132,7 @@ Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the rec
 
 The flow and its reasons are in the design doc, and the setup steps are in [`docs/custom-domains.md`](../../docs/custom-domains.md). Domain code lives in `src/services/domains`, hostname parsing in `src/lib/hostname.ts`, the background check in `src/jobs/domain-checker.ts`, and `src/orpc/routers/domains.ts` holds the procedures.
 
-- Go through `markVerified` and `markPending` to change a domain's status. They clear the redirect cache and call domain setup.
+- Go through `markVerified` and `markPending` to change a domain's status. They clear the redirect cache and call domain setup. The one exception is `applySharedDomains`, which verifies a shared domain without domain setup, because the operator routes a shared hostname.
 - Domain setup is Caddy (`caddy-setup.ts`) unless `CLOUDFLARE_SAAS_API_TOKEN`, `CLOUDFLARE_SAAS_ZONE_ID` and `CLOUDFLARE_SAAS_CNAME_TARGET` are all set, and then it is Cloudflare for SaaS (`cloudflare-setup.ts`). `domain-setup.ts` picks one at boot. A partial set logs a warning and uses Caddy.
 - The Cloudflare setup reaches Cloudflare with plain `fetch` and imports no Cloudflare package. Each verified domain is a custom hostname, found by its hostname, so Slype stores no Cloudflare ID. Every failure becomes a `CloudflareApiError` with no cause, because Bun's error can quote the token.
 - Call `addToSetup` and `removeFromSetup` rather than `setup.addDomain` and `setup.removeDomain`. The row is already committed when they run, so they log a refusal instead of failing the request. A refused add shows on the row as pending, and the background check adds the hostname again.

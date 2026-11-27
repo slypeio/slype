@@ -1,6 +1,6 @@
 import { createDataTableSearch } from "@underpin/ui/data-table-search"
 import {
-  type DomainItem,
+  type DomainChoice,
   getKnownFilters,
   getTableFilters,
   LINKS_PER_PAGE,
@@ -19,7 +19,10 @@ const FILTER_KEYS = ["domainId", "tagId", "status"] as const
  * schema, which checks each ID and caps the page at the API's last. A domain or tag this
  * workspace does not have reads as no filter, so an old `?tagId=` never reads as a filtered list.
  */
-export function getLinkTableSearch(domains: DomainItem[] | undefined, tags: TagItem[] | undefined) {
+export function getLinkTableSearch(
+  domains: DomainChoice[] | undefined,
+  tags: TagItem[] | undefined,
+) {
   return createDataTableSearch({
     keys: KEYS,
     perPage: LINKS_PER_PAGE,

@@ -41,7 +41,8 @@ The first deploy needs these once. Run the `wrangler` commands from `apps/edge`,
 5. Create an API token with the account's **Workers KV Storage: Edit** permission. Set the app's `CLOUDFLARE_KV_ACCOUNT_ID`, `CLOUDFLARE_KV_API_TOKEN` and `CLOUDFLARE_KV_NAMESPACE_ID`.
 6. Set up Cloudflare for SaaS on the zone, as [`custom-domains.md`](custom-domains.md) describes, so custom hostnames reach the Worker.
 7. Deploy with `bun run --cwd apps/edge deploy`. `wrangler.jsonc` adds the `*/*` route on `slype.link` and the consumers of both queues.
-8. With the app's variables set, restart the app. Its first sync rewrites all of KV. To fill KV before that, run `bun run --cwd apps/api kv:backfill` with the same variables.
+8. Set `SHARED_DOMAINS=slype.link` on the app, so the app creates the shared domain at boot and every workspace can create links on it.
+9. With the app's variables set, restart the app. Its first sync rewrites all of KV. To fill KV before that, run `bun run --cwd apps/api kv:backfill` with the same variables.
 
 `APP_URL` in `wrangler.jsonc` is `https://app.slype.io`. It must not be a hostname in the `slype.link` zone, or the Worker's route would catch its own requests to the app.
 
@@ -63,6 +64,7 @@ A hostname in a zone on the same Cloudflare account does not route through the S
 | App | `CLOUDFLARE_KV_ACCOUNT_ID` | The Cloudflare account ID |
 | App | `CLOUDFLARE_KV_API_TOKEN` | The token with **Workers KV Storage: Edit** |
 | App | `CLOUDFLARE_KV_NAMESPACE_ID` | The ID of `slype-links` |
+| App | `SHARED_DOMAINS` | `slype.link`, the domain every workspace can create links on |
 
 The three `CLOUDFLARE_KV_*` variables work together. With only some of them set, the app logs a warning and leaves KV alone.
 
