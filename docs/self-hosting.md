@@ -79,7 +79,7 @@ This prints `{"status":"ok"}`. The same hostname serves the dashboard: open `BET
 | `BETTER_AUTH_SECRET` | Yes      | Signs session cookies. Generate one with `openssl rand -base64 32`.                          |
 | `BETTER_AUTH_URL`    | Yes      | The address of the dashboard and API. Every other hostname goes to the redirect handler.     |
 | `DASHBOARD_PATH`     | No       | The built dashboard's folder. The image sets it to its own copy.                             |
-| `TRUSTED_PROXIES`    | Behind a proxy | Comma-separated IPs or CIDR ranges of your reverse proxies. See the next section.      |
+| `TRUSTED_PROXIES`    | Behind a proxy | Comma-separated IPs or CIDR ranges of your reverse proxies, plus `cloudflare` behind Cloudflare. See the next section. |
 | `SIGN_UP`            | No       | `open` (the default) lets anyone create an account. `invite` needs an invite link, except for the first user, so create your account before you make the instance public. |
 | `RUN_MIGRATIONS`     | No       | Set it to `false` to skip migrations on boot.                                                |
 | `COUNTRY_DATABASE_PATH` | No | The country database file. The image sets it to its own copy. |
@@ -101,6 +101,13 @@ With both set, the dashboard loads Highseat's tracker, which it reads from the s
 **Set `TRUSTED_PROXIES` if anything sits in front of the container.** Without it, the app sees the proxy as the only client. Every visitor then shares one sign-in rate limit, so a few failed sign-ins lock everyone out for a short time. Every click also gets an empty country. The container prints a reminder at boot while the variable is unset.
 
 Use the address the proxy connects from, as the container sees it. With a proxy in the same Compose project, or on the host through the published port, that is in the Docker network's range, such as `172.18.0.0/16`. `docker network inspect` shows the range. Trust only your own proxies, because a trusted proxy can claim any client address.
+
+### Behind Cloudflare
+
+Add the `cloudflare` entry when the site sits behind proxied Cloudflare records. Cloudflare connects from its own addresses and names the visitor in `cf-connecting-ip`. The app reads that header only when the hop that reached your proxy is in [Cloudflare's published ranges](https://www.cloudflare.com/ips/), so a client that connects to your server directly cannot set its own address.
+
+- **Cloudflare connects to the app:** `TRUSTED_PROXIES=cloudflare`.
+- **Cloudflare connects to your proxy:** list the proxy too, as in `TRUSTED_PROXIES=cloudflare,172.18.0.0/16`. The proxy must pass the Cloudflare address in `x-forwarded-for`, which Traefik and Caddy do by default.
 
 ## Migrations and upgrades
 

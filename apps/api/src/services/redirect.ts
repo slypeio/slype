@@ -11,10 +11,7 @@ export const linkLookup = createLinkLookup(db, { kvDomainSync: cloudflareKv !== 
 export const clickStorage = createPostgresClickStorage(db)
 export const backgroundTasks = createBackgroundTasks()
 
-const countryLookup = createCountryLookup({
-  path: env.COUNTRY_DATABASE_PATH,
-  trustedProxies: env.TRUSTED_PROXIES,
-})
+const countryLookup = createCountryLookup({ path: env.COUNTRY_DATABASE_PATH })
 const redirectHandler = createRedirectHandler({ linkLookup, clickStorage, countryLookup })
 
 export function handleRedirect(request: Request) {

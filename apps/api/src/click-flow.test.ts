@@ -57,7 +57,7 @@ describe.skipIf(skipWithoutPostgres)("click flow", () => {
     const linkLookup = createPostgresLinkLookup(db)
     const clickStorage = createPostgresClickStorage(db, { flushIntervalMs: 60_000 })
     const backgroundTasks = createBackgroundTasks()
-    const countryLookup = createCountryLookup({ path: DATABASE_PATH, trustedProxies })
+    const countryLookup = createCountryLookup({ path: DATABASE_PATH })
     const handler = createRedirectHandler({ linkLookup, clickStorage, countryLookup })
 
     return {

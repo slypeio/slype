@@ -92,7 +92,6 @@ export async function createTestApp({
     secret: TEST_AUTH_SECRET,
     baseURL: BASE_URL,
     signUpMode,
-    trustedProxies,
     rateLimitEnabled,
     analytics: tracked.analytics,
   })

@@ -11,7 +11,6 @@ interface AuthOptions {
   secret: string
   baseURL: string
   signUpMode?: SignUpMode // Defaults to `open`.
-  trustedProxies?: string[]
   rateLimitEnabled?: boolean // Defaults to on only under `NODE_ENV=production`.
   analytics?: Pick<Analytics, "track">
 }
@@ -41,7 +40,6 @@ export function createAuth({
   secret,
   baseURL,
   signUpMode = "open",
-  trustedProxies,
   rateLimitEnabled,
   analytics,
 }: AuthOptions) {
@@ -53,6 +51,8 @@ export function createAuth({
     database: prismaAdapter(db, { provider: "postgresql" }),
     // Email verification stays off, so a self-hosted instance needs no email provider.
     emailAndPassword: { enabled: true },
+    // `createFetch` replaces `x-forwarded-for` with the client alone, so the limiter needs no
+    // trusted proxies of its own.
     rateLimit: { enabled: rateLimitEnabled },
     session: {
       additionalFields: {
@@ -64,7 +64,6 @@ export function createAuth({
     advanced: {
       database: { generateId: false },
       disableOriginCheck: false,
-      ipAddress: { trustedProxies },
     },
     databaseHooks: {
       user: {
