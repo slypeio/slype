@@ -148,7 +148,7 @@ The build downloads DB-IP's IP to Country Lite database to `/app/data/country.mm
 
 ## Outbound requests
 
-To show site icons in the dashboard, the server asks each destination and referrer site for its `/favicon.ico`. Only your server contacts those sites, and no third party learns your destinations. It refuses private addresses, gives up after 3 seconds and keeps the answers in memory for a day. A blocked request only leaves a letter in place of the icon.
+To show site icons in the dashboard, the server asks each destination and referrer site for its `/favicon.ico`, then for the icons its home page lists. A subdomain without an icon uses its main domain's icon. Only your server contacts those sites, and no third party learns your destinations. It refuses private addresses, gives up after 10 seconds and keeps the answers in memory for a day. A blocked request only leaves a letter in place of the icon.
 
 ## Stopping
 

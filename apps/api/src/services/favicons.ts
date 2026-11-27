@@ -1,10 +1,7 @@
-import {
-  directProvider,
-  type FaviconProvider,
-  findFavicon as findProviderFavicon,
-} from "@underpin/favicon"
+import { type FaviconProvider, findFavicon as findProviderFavicon } from "@underpin/favicon"
 import { DAY_MS, HOUR_MS } from "@underpin/utils"
 import { parseHostname } from "../lib/hostname"
+import { siteProvider } from "./site-favicons"
 
 interface Favicon {
   body: Uint8Array<ArrayBuffer>
@@ -16,7 +13,11 @@ interface CacheEntry {
   expiresAt: number
 }
 
-const FETCH_TIMEOUT_MS = 3000
+const FETCH_TIMEOUT_MS = 4000
+
+// A lookup can take several requests: the icon, the home page, the icons it names, then the same
+// for the registrable domain.
+const LOOKUP_TIMEOUT_MS = 10_000
 const MAX_CACHE_ENTRIES = 2000
 const MAX_CACHE_BYTES = 16 * 1024 * 1024
 const MAX_IN_FLIGHT = 32
@@ -28,8 +29,12 @@ export const MISS_TTL_MS = HOUR_MS
  * Stops waiting at the deadline, even for a DNS lookup, which has no way to be cancelled. A failure
  * counts as a miss, so a site that is down is asked again only once the miss expires.
  */
-async function loadFavicon(hostname: string, provider: FaviconProvider): Promise<Favicon | null> {
-  const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS)
+async function loadFavicon(
+  hostname: string,
+  provider: FaviconProvider,
+  timeout: number,
+): Promise<Favicon | null> {
+  const signal = AbortSignal.timeout(timeout)
   const deadline = new Promise<never>((_, reject) => {
     signal.addEventListener("abort", () => reject(signal.reason), { once: true })
   })
@@ -53,16 +58,19 @@ export type FaviconService = ReturnType<typeof createFaviconService>
 interface FaviconServiceOptions {
   /** Where icons come from. Tests pass a fake, so they never reach the network. */
   provider?: FaviconProvider
+  /** The time limit for one lookup, in milliseconds. */
+  timeout?: number
   now?: () => number
 }
 
 /**
- * Fetches a site's own `/favicon.ico` through `directProvider`, so a destination's hostname never
- * leaves this server for a third party, and every address it reaches must be public. Icons stay in
- * memory, and a host with none is remembered too.
+ * Fetches a site's own icon through `siteProvider`, so a destination's hostname never leaves this
+ * server for a third party, and every address it reaches must be public. Icons stay in memory, and
+ * a host with none is remembered too.
  */
 export function createFaviconService({
-  provider = directProvider({ timeout: FETCH_TIMEOUT_MS }),
+  provider = siteProvider({ timeout: FETCH_TIMEOUT_MS }),
+  timeout = LOOKUP_TIMEOUT_MS,
   now = Date.now,
 }: FaviconServiceOptions = {}) {
   const cache = new Map<string, CacheEntry>()
@@ -115,7 +123,7 @@ export function createFaviconService({
       return "busy"
     }
 
-    const load = loadFavicon(hostname, provider)
+    const load = loadFavicon(hostname, provider, timeout)
       .then(favicon => {
         store(hostname, favicon)
 

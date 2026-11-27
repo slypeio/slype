@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test"
 import dns, { type LookupAddress } from "node:dns"
 import { skipWithoutPostgres } from "@slype/database/test-database"
-import { directProvider, type FaviconProvider } from "@underpin/favicon"
+import type { FaviconProvider } from "@underpin/favicon"
 import { createTestApp } from "../test-app"
 import { createFaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./favicons"
 
-const PRIVATE_HOST = "intranet.acme.com"
+// A registrable domain, so the lookup has no parent domain to fall back to.
+const PRIVATE_HOST = "acme-intranet.com"
 const resolvedHosts: string[] = []
 const { lookup } = dns
 
@@ -72,17 +73,17 @@ describe("createFaviconService", () => {
     resolvedHosts.length = 0
 
     expect(await createFaviconService().findFavicon(PRIVATE_HOST)).toBeNull()
-    expect(resolvedHosts).toEqual([PRIVATE_HOST])
-
-    // A refused address is a miss. A connection to the loopback address would reject instead.
-    expect(await directProvider().find(PRIVATE_HOST)).toBeNull()
+    // The icon and the home page each resolve the host, and each is refused before it connects.
+    expect(resolvedHosts).toEqual([PRIVATE_HOST, PRIVATE_HOST])
   })
 
   it("should give up at the deadline", async () => {
     const { provider } = createFakeProvider(() => new Promise(() => {}))
 
-    expect(await createFaviconService({ provider }).findFavicon("acme.com")).toBeNull()
-  }, 5000)
+    const service = createFaviconService({ provider, timeout: 50 })
+
+    expect(await service.findFavicon("acme.com")).toBeNull()
+  })
 
   it("should cache an icon until it expires", async () => {
     let time = 0
