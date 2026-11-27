@@ -24,6 +24,8 @@ import {
 
 const MAX_PAGE_SIZE = 100
 const DEFAULT_PAGE_SIZE = 25
+// The page size of the deprecated cursor form, which scripts with API keys still send.
+const CURSOR_PAGE_SIZE = 50
 const DAILY_CLICK_DAYS = 30
 const GENERATED_SLUG_LENGTH = 7
 const GENERATED_SLUG_ATTEMPTS = 5
@@ -240,9 +242,6 @@ function queueDelete(db: Prisma.TransactionClient, hostname: string, slug: strin
     data: { action: "delete", hostname: foldCase(hostname), slug: foldCase(slug) },
   })
 }
-
-// The cursor form is what the API served first, and outside scripts with API keys still send it.
-const CURSOR_PAGE_SIZE = 50
 
 const list = accessProcedure
   .route({
