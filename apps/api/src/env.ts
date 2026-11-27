@@ -1,6 +1,7 @@
 import { createEnv } from "@t3-oss/env-core"
 import { z } from "zod"
 import { countryEnv } from "./country-env"
+import { parseHostname } from "./lib/hostname"
 import { SIGN_UP_MODES } from "./lib/sign-up"
 
 // A comma-separated list. Unset or empty means no entries.
@@ -13,6 +14,22 @@ const list = z
       .map(entry => entry.trim())
       .filter(Boolean),
   )
+
+// A comma-separated list of hostnames, stored the way the database compares them.
+const hostnameList = list.transform((entries, context) =>
+  entries.map(entry => {
+    const hostname = parseHostname(entry)
+
+    if (!hostname) {
+      context.addIssue({
+        code: "custom",
+        message: `${entry} is not a hostname, such as slype.link.`,
+      })
+    }
+
+    return hostname ?? entry
+  }),
+)
 
 /**
  * The server's settings, checked once at boot. Only the app's own secrets are required: every
@@ -43,6 +60,10 @@ export const env = createEnv({
     DASHBOARD_PATH: z.string().optional(),
     // Who may create an account. `invite` needs an invite link, except for the instance's first user.
     SIGN_UP: z.enum(SIGN_UP_MODES).default("open"),
+    // Hostnames every workspace can create links on, such as `slype.link`. At boot the server makes
+    // each one a verified shared domain. The operator points it at the server, or at the Worker in
+    // the cloud. Unset, nothing changes.
+    SHARED_DOMAINS: hostnameList,
     // Dub API keys, one per Dub workspace, for `bun run import:dub`.
     DUB_API_KEYS: list,
     // Cloudflare for SaaS, for the cloud instance. Without all three, custom domains use Caddy.

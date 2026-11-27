@@ -18,6 +18,7 @@
     "DASHBOARD_PATH",
     "DATABASE_URL",
     "EDGE_API_SECRET",
+    "SHARED_DOMAINS",
     "SIGN_UP",
     "TRUSTED_PROXIES"
   ],

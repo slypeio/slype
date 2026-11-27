@@ -34,7 +34,7 @@ import { NotFoundPage, RouterError } from "~/components/layout/router-error"
 import { DnsRecord } from "~/components/settings/dns-record"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
-import { getDomainsQuery } from "~/lib/domain-queries"
+import { invalidateDomainLists } from "~/lib/domain-queries"
 import {
   type DomainCheck,
   findCheckMessage,
@@ -74,7 +74,7 @@ function useDomain() {
   async function refresh() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: options.queryKey }),
-      queryClient.invalidateQueries({ queryKey: getDomainsQuery(workspace.id).queryKey }),
+      invalidateDomainLists(queryClient, workspace.id),
     ])
   }
 
@@ -283,7 +283,7 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
 
     // The delete also removes the API keys limited to this domain.
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: getDomainsQuery(workspace.id).queryKey }),
+      invalidateDomainLists(queryClient, workspace.id),
       queryClient.invalidateQueries({ queryKey: getApiKeysQuery(workspace.id).queryKey }),
     ])
     toast.success("Domain deleted")
