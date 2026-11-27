@@ -4,7 +4,7 @@ import { BackLink } from "@underpin/ui/section-header"
 import { loadTimeSeriesChart } from "@underpin/ui/time-series-chart"
 import { StatsView } from "~/components/stats/stats-view"
 import { parseStatsSearch } from "~/lib/stats"
-import { domainStatsQuery } from "~/lib/stats-queries"
+import { getDomainStatsQuery } from "~/lib/stats-queries"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/domains_/$domainId/stats")({
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authed/_dashboard/domains_/$domainId/sta
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(domainStatsQuery(workspace.id, params.domainId, deps.days))
+      void queryClient.prefetchQuery(getDomainStatsQuery(workspace.id, params.domainId, deps.days))
       void loadTimeSeriesChart()
     }
   },
@@ -29,7 +29,7 @@ function DomainStatsPage() {
   const search = Route.useSearch()
   const workspace = useActiveWorkspace()
   const query = useQuery({
-    ...domainStatsQuery(workspace.id, domainId, search.days),
+    ...getDomainStatsQuery(workspace.id, domainId, search.days),
     placeholderData: keepPreviousData,
   })
 

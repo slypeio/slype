@@ -15,7 +15,7 @@ import { setFieldError, submit, useAppForm } from "~/components/form"
 import { TagField } from "~/components/links/tag-field"
 import { orpc } from "~/lib/api"
 import { isConflict } from "~/lib/errors"
-import { tagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/lib/link-queries"
+import { getTagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/lib/link-queries"
 import {
   type DomainChoice,
   editLinkFormSchema,
@@ -46,7 +46,7 @@ interface LinkFormProps {
 function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: LinkFormProps) {
   const invalidate = useInvalidateLinks()
   const refreshStaleRows = useRefreshStaleRows()
-  const tags = useQuery(tagsQuery(workspaceId)).data
+  const tags = useQuery(getTagsQuery(workspaceId)).data
   const create = useMutation(orpc.links.create.mutationOptions())
   const update = useMutation(orpc.links.update.mutationOptions())
   const schema = link ? editLinkFormSchema : newLinkFormSchema

@@ -6,7 +6,6 @@ import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
-import { RelativeTime } from "@underpin/ui/relative-time"
 import { RouterRowLink } from "@underpin/ui/router"
 import { SectionHeader } from "@underpin/ui/section-header"
 import {
@@ -22,9 +21,9 @@ import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { DeleteIcon, EditIcon, PlusIcon, TagIcon } from "~/components/icons"
 import { TagDialog } from "~/components/links/tag-dialog"
+import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
-import { DISPLAY_LOCALE, formatShortDate, HOUR_CYCLE } from "~/lib/dates"
-import { tagsQuery, useConfirmFailure, useInvalidateLinks } from "~/lib/link-queries"
+import { getTagsQuery, useConfirmFailure, useInvalidateLinks } from "~/lib/link-queries"
 import { formatLinkCount, type TagItem } from "~/lib/links"
 import { formatCount } from "~/lib/stats"
 import { findActiveWorkspace, useCurrentWorkspace } from "~/lib/workspaces"
@@ -35,7 +34,7 @@ export const Route = createFileRoute("/_authed/_dashboard/tags")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(tagsQuery(workspace.id))
+      void queryClient.prefetchQuery(getTagsQuery(workspace.id))
     }
   },
   component: TagsPage,
@@ -55,7 +54,7 @@ interface TagListProps {
 
 function TagList({ workspaceId }: TagListProps) {
   const router = useRouter()
-  const tags = useQuery(tagsQuery(workspaceId))
+  const tags = useQuery(getTagsQuery(workspaceId))
   const remove = useMutation(orpc.tags.delete.mutationOptions())
   const invalidate = useInvalidateLinks()
   const reportFailure = useConfirmFailure()
@@ -91,13 +90,7 @@ function TagList({ workspaceId }: TagListProps) {
           meta: { width: "6.5rem", align: "end", priority: "medium" },
           cell: ({ row }) => (
             <TableDateCell>
-              <RelativeTime
-                date={row.original.createdAt}
-                locale={DISPLAY_LOCALE}
-                hourCycle={HOUR_CYCLE}
-              >
-                {formatShortDate(row.original.createdAt)}
-              </RelativeTime>
+              <ShortDate date={row.original.createdAt} />
             </TableDateCell>
           ),
         }),

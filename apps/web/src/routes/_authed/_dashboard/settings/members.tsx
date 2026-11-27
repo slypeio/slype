@@ -36,7 +36,7 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/members")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(membersQuery(workspace.id))
+      void queryClient.prefetchQuery(getMembersQuery(workspace.id))
     }
   },
   component: MembersPage,
@@ -52,7 +52,7 @@ const COLUMNS: TableColumn[] = [
 
 const SKELETON_ROWS = 3
 
-function membersQuery(workspaceId: string) {
+function getMembersQuery(workspaceId: string) {
   return orpc.members.list.queryOptions({ input: { workspaceId } })
 }
 
@@ -98,7 +98,7 @@ function RoleSelect({ member, roles, onChange }: RoleSelectProps) {
 function MembersPage() {
   const workspace = useActiveWorkspace()
   const { data: session } = useQuery(sessionQuery)
-  const options = membersQuery(workspace.id)
+  const options = getMembersQuery(workspace.id)
   const members = useQuery(options)
   const queryClient = useQueryClient()
   const navigate = useNavigate()

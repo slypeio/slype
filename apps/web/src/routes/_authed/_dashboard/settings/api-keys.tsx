@@ -5,7 +5,6 @@ import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { EmptyState } from "@underpin/ui/empty-state"
-import { RelativeTime } from "@underpin/ui/relative-time"
 import { SectionHeader } from "@underpin/ui/section-header"
 import {
   Table,
@@ -23,9 +22,9 @@ import { toast } from "sonner"
 import { HintBadge } from "~/components/hint-badge"
 import { KeyIcon, PlusIcon } from "~/components/icons"
 import { NewApiKeyDialog } from "~/components/settings/new-api-key-dialog"
+import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
-import { DISPLAY_LOCALE, formatShortDate, HOUR_CYCLE } from "~/lib/dates"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { getKeyLimitLabel } from "~/lib/domains"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
@@ -128,13 +127,7 @@ function ApiKeysList() {
                   detail={
                     <>
                       {getKeyLimitLabel(apiKey.domainId, domains.data)} ·{" "}
-                      <RelativeTime
-                        date={apiKey.createdAt}
-                        locale={DISPLAY_LOCALE}
-                        hourCycle={HOUR_CYCLE}
-                      >
-                        {formatShortDate(apiKey.createdAt)}
-                      </RelativeTime>
+                      <ShortDate date={apiKey.createdAt} />
                       {apiKey.createdBy && ` · ${apiKey.createdBy.name}`}
                     </>
                   }

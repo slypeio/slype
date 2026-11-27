@@ -29,10 +29,10 @@ export function formatShortDate(date: Date | string, now = new Date(), timeZone 
     return `${Math.floor(elapsed / HOUR_MS)}h`
   }
 
-  const year = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric" })
+  const year = new Intl.DateTimeFormat(DISPLAY_LOCALE, { timeZone, year: "numeric" })
   const sameYear = year.format(instant) === year.format(now)
 
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, {
     timeZone,
     month: "short",
     day: "numeric",

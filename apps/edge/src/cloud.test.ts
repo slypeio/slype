@@ -3,20 +3,7 @@ import { skipWithoutPostgres } from "@slype/database/test-database"
 import { getLinkKey } from "@slype/redirect/edge"
 import { createKvSync, createTestApp } from "api/testing"
 import { createBindingKvStore } from "./test-kv"
-import { createTestWorker, EDGE_SECRET } from "./test-worker"
-
-/** Polls until the check passes, and fails after 10 seconds. */
-async function waitFor(check: () => Promise<boolean>, message: string) {
-  const deadline = Date.now() + 10_000
-
-  while (!(await check())) {
-    if (Date.now() > deadline) {
-      throw new Error(message)
-    }
-
-    await Bun.sleep(20)
-  }
-}
+import { createTestWorker, EDGE_SECRET, waitFor } from "./test-worker"
 
 /**
  * The cloud version end to end: the real app on its own Postgres database, its KV sync writing to

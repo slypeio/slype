@@ -22,7 +22,7 @@ import { getErrorMessage } from "@underpin/utils"
 import { useState } from "react"
 import { toast } from "sonner"
 import { orpc } from "~/lib/api"
-import { tagsQuery, useInvalidateLinks } from "~/lib/link-queries"
+import { getTagsQuery, useInvalidateLinks } from "~/lib/link-queries"
 
 interface TagOption {
   id: string
@@ -41,7 +41,7 @@ const getTagLabel = withComboboxCreateLabel((tag: TagOption) => tag.name)
 export function TagField({ workspaceId }: TagFieldProps) {
   const field = useFieldContext<string[]>()
   const invalidate = useInvalidateLinks()
-  const tags = useQuery(tagsQuery(workspaceId)).data ?? []
+  const tags = useQuery(getTagsQuery(workspaceId)).data ?? []
   const createTag = useMutation(orpc.tags.create.mutationOptions())
   const [query, setQuery] = useState("")
 

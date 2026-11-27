@@ -21,6 +21,19 @@ interface TestWorkerOptions {
 
 let script: Promise<string> | undefined
 
+/** Polls until the check passes, and fails after 10 seconds. */
+export async function waitFor(check: () => boolean | Promise<boolean>, message: string) {
+  const deadline = Date.now() + 10_000
+
+  while (!(await check())) {
+    if (Date.now() > deadline) {
+      throw new Error(message)
+    }
+
+    await Bun.sleep(20)
+  }
+}
+
 /** Bundles `src/index.ts` once per test file, the way `wrangler deploy` does. */
 function buildScript() {
   script ??= Bun.build({

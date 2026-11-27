@@ -22,9 +22,6 @@ const COMPONENT_IMPORT = /from "~\/components\/([^"]+)"/g
 const UI_IMPORT = /from "@underpin\/ui[/"]/
 const AREA_IMPORT = /^([a-z-]+)\//
 
-/** Exports a component file may hold beside its components, with the reason they stay there. */
-const ALLOWED_EXPORTS: Record<string, string[]> = {}
-
 // A component is a function named in PascalCase, or a constant a factory returns one into (the
 // icon registry). SCREAMING_SNAKE is a constant, not a component.
 const EXPORT = /^export (?:(?:async )?function|const|let|var|class|enum) ([A-Za-z0-9_]+)/
@@ -81,13 +78,8 @@ for await (const path of new Glob("**/*.{ts,tsx}").scan(ROOT)) {
     }
 
     const name = line.match(EXPORT)?.[1]
-    const isAllowed = name !== undefined && ALLOWED_EXPORTS[path]?.includes(name)
 
-    if (
-      isComponentFile(path) &&
-      !isAllowed &&
-      (OTHER_EXPORT.test(line) || (name && !COMPONENT.test(name)))
-    ) {
+    if (isComponentFile(path) && (OTHER_EXPORT.test(line) || (name && !COMPONENT.test(name)))) {
       failures.push(`${at}: a component file exports ${name ?? "a non-component"}; move it to lib/`)
     }
 
