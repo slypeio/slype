@@ -98,7 +98,7 @@ describe("createCountryLookup", () => {
         headers: { "x-forwarded-for": CLOUDFLARE_EDGE, "cf-connecting-ip": BRITISH_IP },
       })
 
-      expect(country).not.toBe("GB")
+      expect(country).toBeNull()
     })
 
     it("should ignore cf-connecting-ip from a client that skips Cloudflare", async () => {
