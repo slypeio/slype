@@ -10,8 +10,6 @@ CI publishes the image to GitHub's container registry on every push to `main`:
 docker pull ghcr.io/slypeio/slype:latest
 ```
 
-While the repository is private, so is the image. Sign in first with `docker login ghcr.io`, using a GitHub token that has the `read:packages` scope.
-
 Builds are also tagged with their full commit SHA, such as `ghcr.io/slypeio/slype:<sha>`. When several pushes land close together, CI may publish only the newest one. Pin a SHA tag to choose when you upgrade. The image is built for `linux/amd64`.
 
 To build it yourself instead, run this from the root of the repo:
