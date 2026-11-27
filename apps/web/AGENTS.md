@@ -10,7 +10,10 @@ src/router.tsx      The TanStack Router instance
 src/routes/         One file per route. Vite regenerates `src/routeTree.gen.ts`, which is committed
 src/components/     Components, one folder per screen area
 src/lib/            Everything that is not a component: queries, schemas, formatters, the oRPC client
+public/             Favicons, app icons and the web app manifest, served at the site root
 ```
+
+The logo, the favicons and the app icons come from the Figma file "Slype · Brand" (`1dsJFaymKGjijuiXbUlIKm`). Change them there first, then export the files again: never edit one here by hand. `components/logo.tsx` draws the logo inline in the text colour, so it follows the theme.
 
 The dashboard talks to the API only through oRPC. `src/lib/api.ts` builds the client from the `AppRouter` type in `api/orpc`. Import only types from the API, and shared schemas and role rules from `@slype/core`. Oxlint fails on a value import from `api/orpc`, because it would pull server code into the browser bundle.
 
