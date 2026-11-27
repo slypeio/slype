@@ -12,7 +12,7 @@ The first user is Piotr: 3 Dub workspaces, 5 domains, 344 links and 182,880 life
 
 ## Name and domains
 
-The project was called Wend until 2026-11-26, and this file keeps its old name so existing links still work. The site lives at `slype.io`. `slype.link` is the shared short-link domain that `apps/edge` serves in the cloud version. The code lives at `github.com/slypeio/slype`, and the workspace packages use the `@slype` npm scope.
+The project was called Wend until 2026-11-26. The site lives at `slype.io`. `slype.link` is the shared short-link domain that `apps/edge` serves in the cloud version. The code lives at `github.com/slypeio/slype`, and the workspace packages use the `@slype` npm scope.
 
 ## Licensing and distribution
 

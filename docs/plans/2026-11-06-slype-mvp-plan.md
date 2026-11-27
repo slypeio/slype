@@ -1,6 +1,6 @@
 # Slype MVP plan
 
-Goal: build the MVP locally, run the cloud version on `ex44` and move 342 links on 4 domains off Dub. The [design doc](2026-11-06-wend-design.md) holds the product decisions. Linear holds each issue's detail and "Done when". This file holds the order and the technical choices that span issues.
+Goal: build the MVP locally, run the cloud version on `ex44` and move 342 links on 4 domains off Dub. The [design doc](2026-11-06-slype-design.md) holds the product decisions. Linear holds each issue's detail and "Done when". This file holds the order and the technical choices that span issues.
 
 Linear: team `SLY`, project "Self-hosted Slype replaces Dub", initiative "Launch Slype".
 

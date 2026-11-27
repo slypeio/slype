@@ -9,7 +9,7 @@ One workspace can hold many custom domains, each with its own root and 404 URLs.
 - [Self-hosting](docs/self-hosting.md)
 - [Custom domains](docs/custom-domains.md)
 - [Importing from Dub](docs/importing-from-dub.md)
-- [Design](docs/plans/2026-11-06-wend-design.md)
+- [Design](docs/plans/2026-11-06-slype-design.md)
 
 ## The name
 

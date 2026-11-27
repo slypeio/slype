@@ -1,6 +1,6 @@
 # Slype: agent guidelines
 
-Slype is an open source link shortener with self-hosting as the first-class option and a paid cloud version. Self-hosting is one Docker container plus Postgres. The approved design is in [`docs/plans/2026-11-06-wend-design.md`](docs/plans/2026-11-06-wend-design.md). Read it before you change scope, the data model or the redirect path. The build order is in [`docs/plans/2026-11-06-wend-mvp-plan.md`](docs/plans/2026-11-06-wend-mvp-plan.md).
+Slype is an open source link shortener with self-hosting as the first-class option and a paid cloud version. Self-hosting is one Docker container plus Postgres. The approved design is in [`docs/plans/2026-11-06-slype-design.md`](docs/plans/2026-11-06-slype-design.md). Read it before you change scope, the data model or the redirect path. The build order is in [`docs/plans/2026-11-06-slype-mvp-plan.md`](docs/plans/2026-11-06-slype-mvp-plan.md).
 
 The repo is private for now and will become public under AGPLv3. Write every file as if it were public already.
 
