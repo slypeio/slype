@@ -74,6 +74,20 @@ describe("getIconLinks", () => {
     ])
   })
 
+  it("should skip tags that only start with link", () => {
+    expect(
+      getIconLinks(`<linked rel="icon" href="/a.png"><link rel="icon" href="/b.png">`, PAGE_URL),
+    ).toEqual(["https://acme.com/b.png"])
+  })
+
+  it("should read a page full of unclosed link tags in linear time", () => {
+    const page = "<link ".repeat(500_000)
+    const started = performance.now()
+
+    expect(getIconLinks(page, PAGE_URL)).toEqual([])
+    expect(performance.now() - started).toBeLessThan(500)
+  })
+
   it("should read only the head", () => {
     const page = `<head></head><body><link rel="icon" href="/body.png"></body>`
 

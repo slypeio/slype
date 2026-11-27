@@ -15,7 +15,8 @@ const MAX_ICON_LINKS = 3
 // Some sites refuse a request without a browser-like agent, so this one names itself as a bot.
 const USER_AGENT = "Mozilla/5.0 (compatible; Slype favicon fetcher)"
 
-const LINK_TAG = /<link\b[^>]*>/gi
+// A real `<link>` tag is a few hundred characters. A longer one is skipped unread.
+const MAX_TAG_LENGTH = 2048
 const ATTRIBUTE = /([^\s"'=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
 
 type Download = typeof downloadPublicUrl
@@ -36,6 +37,32 @@ function getCandidateHosts(hostname: string) {
   const domain = getDomain(hostname, { allowPrivateDomains: true })
 
   return domain && domain !== hostname ? [hostname, domain] : [hostname]
+}
+
+/**
+ * Yields each `<link ...>` tag in one pass over the text, so a page full of unclosed tags costs no
+ * more than a normal one. A regular expression would rescan the rest of the page for each of them.
+ */
+function* getLinkTags(html: string) {
+  const lower = html.toLowerCase()
+  let start = lower.indexOf("<link")
+
+  while (start !== -1) {
+    const end = lower.indexOf(">", start)
+
+    // No later tag can close either, so the scan ends here.
+    if (end === -1) {
+      return
+    }
+
+    const nameEnd = lower[start + 5]
+
+    if (end - start <= MAX_TAG_LENGTH && (nameEnd === undefined || /[\s/>]/.test(nameEnd))) {
+      yield html.slice(start, end + 1)
+    }
+
+    start = lower.indexOf("<link", end)
+  }
 }
 
 function readAttributes(tag: string) {
@@ -59,7 +86,7 @@ export function getIconLinks(html: string, pageUrl: URL) {
   const icons: string[] = []
   const touchIcons: string[] = []
 
-  for (const [tag] of head.matchAll(LINK_TAG)) {
+  for (const tag of getLinkTags(head)) {
     const attributes = readAttributes(tag)
     const rel = attributes.get("rel")?.toLowerCase().split(/\s+/) ?? []
     const href = attributes.get("href")?.trim().replaceAll("&amp;", "&")
