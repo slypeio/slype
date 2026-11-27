@@ -9,8 +9,6 @@ import {
   toKvLink,
 } from "@slype/redirect/edge"
 import { HOUR_MS, MINUTE_MS } from "@underpin/utils"
-import { z } from "zod"
-import { createJobState, type JobState } from "../lib/job-state"
 import { type KvEntry, KvRefusedKeysError, type KvStore } from "../services/cloudflare/kv"
 
 const BATCH_SIZE = 1000
@@ -23,19 +21,9 @@ const MAX_ERROR_LENGTH = 1000
 /** A row that failed this often waits for the next reconcile, so later rows keep flowing. */
 export const MAX_ATTEMPTS = 5
 
-// When the reconcile is due next, and when it may retry after a failure, in epoch milliseconds.
-const reconcileTimesSchema = z.object({ dueAt: z.number(), retryAt: z.number() })
-
-type ReconcileTimes = z.infer<typeof reconcileTimesSchema>
-
 interface KvSyncOptions {
   db: Prisma.TransactionClient
   kv: KvStore
-}
-
-interface KvSyncJobOptions extends KvSyncOptions {
-  /** Where the reconcile keeps its times. Defaults to the `kv-reconcile` row in `JobState`. */
-  reconcileState?: Pick<JobState<ReconcileTimes>, "get" | "set">
 }
 
 /** A KV write: a value to put, or null to delete the key. */
@@ -79,14 +67,7 @@ function getRefusedRowIds(error: unknown, rowKeys: Map<OutboxModel["id"], string
  * value to write. A domain row (no slug) carries nothing, and the current row is read instead,
  * because the routes that change a domain write it outside a transaction.
  */
-export function createKvSync({
-  db,
-  kv,
-  reconcileState = createJobState(db, "kv-reconcile", reconcileTimesSchema, {
-    dueAt: 0,
-    retryAt: 0,
-  }),
-}: KvSyncJobOptions) {
+export function createKvSync({ db, kv }: KvSyncOptions) {
   async function collectChanges(rows: OutboxModel[]) {
     const changes: KvChanges = new Map()
     const rowKeys = new Map<OutboxModel["id"], string>()
@@ -230,7 +211,6 @@ export function createKvSync({
   const reconcileWhenDue = createReconcileScheduler({
     reconcile: () => reconcileKv({ db, kv }),
     hasParkedRows,
-    state: reconcileState,
   })
 
   /**
@@ -246,36 +226,30 @@ export function createKvSync({
     await reconcileWhenDue()
   }
 
-  /** Makes the next run reconcile, as an instance does when it starts. */
-  async function requestReconcile() {
-    await reconcileState.set({ dueAt: 0, retryAt: 0 })
-  }
-
-  return { syncOutbox, hasParkedRows, run, requestReconcile }
+  return { syncOutbox, hasParkedRows, run }
 }
 
 interface ReconcileSchedulerOptions {
   reconcile: () => Promise<unknown>
   hasParkedRows: () => Promise<boolean>
-  state: Pick<JobState<ReconcileTimes>, "get" | "set">
   now?: () => number
 }
 
 /**
- * Decides when the reconcile runs: when `requestReconcile` asks, an hour after each success, and
- * early when a row is parked. After a failure it waits 5 minutes even with parked rows, because
- * during a KV outage every row parks, and a full reconcile every 2 seconds would only fail again.
- * The times live in `state`, so every instance follows one schedule.
+ * Decides when the reconcile runs: at the first call, an hour after each success, and early when a
+ * row is parked. After a failure it waits 5 minutes even with parked rows, because during a KV
+ * outage every row parks, and a full reconcile every 2 seconds would only fail again. The times
+ * live in memory, which holds because the app runs as one instance.
  */
 export function createReconcileScheduler({
   reconcile,
   hasParkedRows,
-  state,
   now = Date.now,
 }: ReconcileSchedulerOptions) {
-  return async function reconcileWhenDue() {
-    const { dueAt, retryAt } = await state.get()
+  let dueAt = 0
+  let retryAt = 0
 
+  return async function reconcileWhenDue() {
     if (now() < retryAt || (now() < dueAt && !(await hasParkedRows()))) {
       return
     }
@@ -283,15 +257,15 @@ export function createReconcileScheduler({
     try {
       await reconcile()
     } catch (error) {
-      const nextAt = now() + RECONCILE_RETRY_MS
-
-      await state.set({ dueAt: nextAt, retryAt: nextAt })
+      retryAt = now() + RECONCILE_RETRY_MS
+      dueAt = retryAt
       console.error("Could not reconcile KV, will retry in 5 minutes", error)
 
       return
     }
 
-    await state.set({ dueAt: now() + RECONCILE_INTERVAL_MS, retryAt: 0 })
+    dueAt = now() + RECONCILE_INTERVAL_MS
+    retryAt = 0
   }
 }
 

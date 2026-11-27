@@ -52,7 +52,6 @@ describe.skipIf(skipWithoutPostgres)("createSetupReconciler", () => {
     tls = createFakeDomainSetup()
     warn.mockClear()
     await testApp.db.domain.deleteMany()
-    await testApp.db.jobState.deleteMany()
   })
 
   afterAll(async () => {
@@ -75,16 +74,6 @@ describe.skipIf(skipWithoutPostgres)("createSetupReconciler", () => {
       expect(second).toBe(1)
       expect(tls.states.has("gone.acme.com")).toBe(false)
       expect(tls.states.size).toBe(3)
-    })
-
-    it("should remember a leftover across a restart", async () => {
-      await holdClaimedHostnames(3)
-      holdHostnames("gone.acme.com")
-
-      await createReconciler()()
-
-      expect(await createReconciler()()).toBe(1)
-      expect(tls.states.has("gone.acme.com")).toBe(false)
     })
 
     it("should keep the hostname of a verified domain, in any case", async () => {
@@ -176,7 +165,6 @@ describe.skipIf(skipWithoutPostgres)("createSetupReconciler", () => {
       let shouldClaim = false
       // The real database, with a domain that gets verified just after the run lists its leftovers.
       const racingDb = {
-        jobState: db.jobState,
         domain: {
           count: db.domain.count.bind(db.domain),
           async findMany(args: Parameters<typeof db.domain.findMany>[0]) {

@@ -3,38 +3,21 @@ import { createReconcileScheduler } from "./kv-sync"
 
 const MINUTE = 60_000
 
-/** The `JobState` row, held in memory. */
-function createTimes() {
-  let times = { dueAt: 0, retryAt: 0 }
-
-  return {
-    get: async () => times,
-    set: async (next: typeof times) => {
-      times = next
-    },
-  }
-}
-
 function createScheduler({ parked = false, failing = false } = {}) {
   const clock = { now: 0 }
   const state = { parked, failing }
-  const times = createTimes()
   const reconcile = mock(async () => {
     if (state.failing) {
       throw new Error("Cloudflare KV answered 503 to GET: no details")
     }
   })
+  const reconcileWhenDue = createReconcileScheduler({
+    reconcile,
+    hasParkedRows: async () => state.parked,
+    now: () => clock.now,
+  })
 
-  function createInstance() {
-    return createReconcileScheduler({
-      reconcile,
-      hasParkedRows: async () => state.parked,
-      state: times,
-      now: () => clock.now,
-    })
-  }
-
-  return { clock, state, reconcile, reconcileWhenDue: createInstance(), createInstance }
+  return { clock, state, reconcile, reconcileWhenDue }
 }
 
 describe("createReconcileScheduler", () => {
@@ -48,17 +31,6 @@ describe("createReconcileScheduler", () => {
     await reconcileWhenDue()
 
     expect(reconcile).toHaveBeenCalledTimes(2)
-  })
-
-  it("should follow one schedule across instances", async () => {
-    const { clock, reconcile, reconcileWhenDue, createInstance } = createScheduler()
-    const restarted = createInstance()
-
-    await reconcileWhenDue()
-    clock.now = 30 * MINUTE
-    await restarted()
-
-    expect(reconcile).toHaveBeenCalledTimes(1)
   })
 
   it("should run early when a row is parked", async () => {

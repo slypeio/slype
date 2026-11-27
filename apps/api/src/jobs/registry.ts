@@ -37,8 +37,6 @@ export function createJobs({ db, domains, analytics, kv }: JobsOptions) {
     "kv-sync": kvSync && {
       cron: "*/2 * * * * *",
       runAtStart: true,
-      // Each instance reconciles once it starts, which repairs what a lost row left behind.
-      onStart: kvSync.requestReconcile,
       run: kvSync.run,
       // From 2 seconds, doubling up to 5 minutes, for about 3 hours before the schedule starts over.
       retry: { limit: 40, delaySeconds: 2, maxDelaySeconds: 300 },

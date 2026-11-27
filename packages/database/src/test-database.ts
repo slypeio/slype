@@ -73,5 +73,5 @@ export async function createTestDatabase() {
     throw error
   }
 
-  return { db, url: databaseUrl, runPrisma, drop }
+  return { db, runPrisma, drop }
 }

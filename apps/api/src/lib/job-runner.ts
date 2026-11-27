@@ -7,8 +7,6 @@ export interface ScheduledJob {
   run: () => Promise<unknown>
   /** Also queues a run when an instance starts, so the first one need not wait for the schedule. */
   runAtStart?: boolean
-  /** Runs on each instance as it starts, before its first run is queued. */
-  onStart?: () => Promise<void>
   /**
    * Retries a failed run, doubling the wait from `delaySeconds` up to `maxDelaySeconds`. While a
    * retry waits, the schedule queues nothing. Without it, a failed run waits for the next one.
@@ -24,8 +22,6 @@ interface JobRunnerOptions {
   jobs: ScheduledJobs
   /** The Postgres schema of pg-boss's own tables, which it creates and migrates at start. */
   schema?: string
-  /** How often an instance claims the schedules. Tests shorten it so a run starts within a second. */
-  cronMonitorIntervalSeconds?: number
 }
 
 // Its own pool, apart from Prisma's, so a burst of requests cannot stall the jobs or their heartbeats.
@@ -41,22 +37,15 @@ const START_ATTEMPTS = 5
 
 /**
  * Runs scheduled jobs on pg-boss, in the app's own Postgres. Each job has an `exclusive` queue, so at
- * most one run is queued or active across every instance, and a run that outlasts its interval makes
- * the next one skip. The schedule itself is claimed by one instance at a time.
+ * most one run is queued or active, and a run that outlasts its interval makes the next one skip.
  */
-export function createJobRunner({
-  connectionString,
-  jobs,
-  schema = "pgboss",
-  cronMonitorIntervalSeconds,
-}: JobRunnerOptions) {
+export function createJobRunner({ connectionString, jobs, schema = "pgboss" }: JobRunnerOptions) {
   const boss = new PgBoss({
     connectionString,
     schema,
     max: POOL_SIZE,
     application_name: "slype-jobs",
     openTelemetry: { enabled: false },
-    ...(cronMonitorIntervalSeconds && { cronMonitorIntervalSeconds }),
   })
 
   // An EventEmitter with no `error` listener throws out of the process.
@@ -94,10 +83,9 @@ export function createJobRunner({
     })
 
     await boss.schedule(name, job.cron, {}, { tz: "UTC", precision })
-    await job.onStart?.()
 
     if (job.runAtStart) {
-      // Another instance's run may hold the queue already, and then this queues nothing.
+      // A run still queued from before the restart holds the queue, and then this queues nothing.
       await boss.send(name, {})
     }
   }
