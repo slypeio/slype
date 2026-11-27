@@ -52,7 +52,7 @@ The route `*/*` on `slype.link` catches every request that enters the zone, incl
 
 For HTTP validation, Cloudflare serves the certificate authority's token "at our edge", because the hostname's CNAME resolves to Cloudflare ([HTTP validation](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/security/certificate-management/issue-and-validate/validate-certificates/http/)). The docs do not say whether that happens before a Worker route runs. So the Worker passes `/.well-known/acme-challenge/*` and `/.well-known/pki-validation/*` on with `fetch(request)` rather than answering 404, and a request a Worker sends to its own hostname goes past the Worker to the zone's origin side, where Cloudflare can answer it. No test can show this without a real zone: the first custom hostname's certificate turning active in SLY-15 confirms it.
 
-A hostname in a zone on the same Cloudflare account does not route through the SaaS zone. Give that zone its own route to the Worker, such as `go.example.com/*`, and keep its record proxied.
+A hostname in a zone on the same Cloudflare account does not route through the SaaS zone. Give that zone its own route to the Worker, such as `go.example.com/*`, and keep its record proxied. Add the route in the Cloudflare dashboard, not in `wrangler.jsonc`, because the hostname belongs to that instance and not to the code. `wrangler deploy` keeps routes it did not create, and lists them in a warning.
 
 ## Variables
 
