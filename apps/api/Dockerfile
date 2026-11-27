@@ -79,6 +79,9 @@ COPY --from=server /app/dist/server.js ./
 COPY --from=server /app/data data
 COPY --from=dashboard /app/apps/web/dist dashboard
 COPY --chmod=755 apps/api/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# Last, so a new commit rebuilds no earlier layer. CI passes the commit, and `/api/health` reports it.
+ARG REVISION=""
+ENV REVISION=${REVISION}
 USER bun
 EXPOSE 6771
 # A loopback host always reaches the app, whatever `BETTER_AUTH_URL` says.

@@ -63,6 +63,7 @@ const app = createApp({
   favicons,
   edgeSecret: env.EDGE_API_SECRET,
   dashboard,
+  revision: env.REVISION,
 })
 const server = Bun.serve({
   port: env.API_PORT,

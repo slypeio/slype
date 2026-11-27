@@ -88,38 +88,97 @@ jobs:
         env:
           DATABASE_URL: postgresql://slype:slype@127.0.0.1:5432/slype
 
-  # Builds the image from the same commit and pushes it to GitHub's container registry, only after
-  # both jobs above pass on main. The workflow's own token can push, so no secret is needed.
-  publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  # Publishes the image built from this commit, then deploys Slype Cloud: the app on Dokploy first,
+  # because the Worker calls the app's `/api/edge/*` routes, then the Worker when it changed. It runs
+  # only after both jobs above pass on main. One job, so one release finishes before the next starts.
+  release:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: [check, docker]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
-    # One publish runs at a time. Runs can still finish out of push order, so `latest` moves only
-    # while this commit is still the head of `main`.
+    # Runs can still finish out of push order, so a run releases only while its commit is the head
+    # of `main`. The newer run releases instead.
     concurrency:
-      group: publish
+      group: release
       cancel-in-progress: false
     env:
       IMAGE: ghcr.io/slypeio/slype
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The Worker step compares this commit with the one it last deployed.
+          fetch-depth: 0
       - run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: >-
           docker build --file apps/api/Dockerfile
+          --build-arg "REVISION=$GITHUB_SHA"
           --label "org.opencontainers.image.revision=$GITHUB_SHA"
           --tag "$IMAGE:$GITHUB_SHA" --tag "$IMAGE:latest" .
       - run: docker push "$IMAGE:$GITHUB_SHA"
-      - name: Move latest only if this commit is still the head of main
+      - name: Check that this commit is still the head of main
+        id: head
         run: |
           head=$(git ls-remote origin refs/heads/main | cut -f1)
           if [ "$head" = "$GITHUB_SHA" ]; then
-            docker push "$IMAGE:latest"
+            echo "current=true" >> "$GITHUB_OUTPUT"
           else
-            echo "main moved to $head, so latest stays on the newer build"
+            echo "::notice::main moved to $head, so latest and the deploys stay with the newer run"
           fi
+      - if: steps.head.outputs.current == 'true'
+        run: docker push "$IMAGE:latest"
+
+      # Dokploy pulls `latest` and restarts the app. The trigger returns before the new container
+      # runs, so the next step waits until the public health check reports this commit.
+      - name: Deploy the app
+        if: steps.head.outputs.current == 'true'
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+        run: >-
+          curl -fsS -X POST "$DOKPLOY_URL/api/application.deploy"
+          -H "x-api-key: $DOKPLOY_API_KEY"
+          -H "Content-Type: application/json"
+          -d '{"applicationId": "PVBH_AmWG1vTMR5ADKc0V"}'
+      - name: Wait until the app runs this commit
+        if: steps.head.outputs.current == 'true'
+        run: |
+          deadline=$(( $(date +%s) + 900 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            revision=$(curl -fsS https://app.slype.io/api/health | jq -r '.revision // empty' || true)
+            if [ "$revision" = "$GITHUB_SHA" ]; then
+              echo "The app runs $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The app still reports ${revision:-no revision} after 15 minutes. Check the deployment in Dokploy."
+          exit 1
+
+      - if: steps.head.outputs.current == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
+      - if: steps.head.outputs.current == 'true'
+        run: bun install --frozen-lockfile
+      # Each CI deploy tags its Worker version with the commit. The Worker deploys again only when
+      # the Worker, the shared handler or the lockfile changed since the newest tagged version, so a
+      # push that lost the race to a newer one still ships its Worker change with the newer run.
+      - name: Deploy the Worker when it changed
+        if: steps.head.outputs.current == 'true'
+        working-directory: apps/edge
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          deployed=$(bunx wrangler versions list --json | jq -r 'sort_by(.number) | map(.annotations["workers/tag"] // empty) | last // empty')
+          if [ -n "$deployed" ] && git cat-file -e "$deployed^{commit}" 2>/dev/null \
+            && git diff --quiet "$deployed" "$GITHUB_SHA" -- . ../../packages/redirect ../../bun.lock; then
+            echo "The Worker has not changed since $deployed, so it stays as it is"
+            exit 0
+          fi
+          bun run deploy --tag "$GITHUB_SHA" --message "CI deploy of $GITHUB_SHA"

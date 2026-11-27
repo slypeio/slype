@@ -21,6 +21,7 @@ interface AppServices extends Omit<Context, "headers" | "keepRequestOpen"> {
   // path outside `/api` answers 404.
   dashboard?: DashboardFiles
   edgeSecret?: string // Serves `/api/edge/*` for the cloud Worker. Unset, those routes answer 404.
+  revision?: string // The commit the image was built from, reported by `/api/health`.
 }
 
 // An upstream file is untrusted, so nothing in it may run if someone opens this URL directly.
@@ -47,6 +48,7 @@ export function createApp({
   favicons,
   dashboard,
   edgeSecret,
+  revision,
 }: AppServices) {
   const app = new Hono<{ Bindings: RequestServer }>()
 
@@ -78,7 +80,7 @@ export function createApp({
 
   // Liveness only: the process is up and serving. It checks no dependency.
   app.get("/api/health", context => {
-    return context.json({ status: "ok" })
+    return context.json({ status: "ok", revision })
   })
 
   if (edgeSecret) {
