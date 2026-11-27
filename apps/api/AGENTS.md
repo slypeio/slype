@@ -146,9 +146,11 @@ The flow and its reasons are in the design doc, and the setup steps are in [`doc
 
 ## Favicons
 
-The dashboard loads site icons from `GET /api/favicon?hostname=`, and `src/services/favicons.ts` caches what `src/services/site-favicons.ts` finds: the site's own `/favicon.ico`, then up to three icons from the `<link rel="icon">` and `apple-touch-icon` tags in its home page's `<head>`. A subdomain with no icon falls back to its registrable domain from `tldts`, with private suffixes such as `vercel.app` treated as public ones, so `get.sellfy.com` shows the icon of `sellfy.com`. A destination's hostname never goes to a third party such as Google. The route needs a session.
+The dashboard loads site icons from `GET /api/favicon?hostname=`. `src/services/favicons.ts` asks Google's favicon service through `googleProvider` from `@underpin/favicon`, and serves the answer itself, so a viewer's browser never contacts Google. Google sees only a hostname, never a link's path, so a lookup never counts as a click on a tracked link. The route needs a session.
 
-Every request goes through `downloadPublicUrl` from `@underpin/fetch`: every hop, redirects included, must resolve to public addresses only, and the connection uses the checked address. Never hand this code a plain `fetch`. Never log its errors, because they can quote an address. Only raster images pass, by their first bytes, because an SVG can carry script. A failure is cached for an hour, like a miss, so a site that is down is not asked again on every view. A site with no usable icon shows its first letter.
+A subdomain with no icon falls back to its registrable domain from `tldts`, so `get.sellfy.com` shows the icon of `sellfy.com`. Private suffixes such as `vercel.app` count as public ones, so a site on a shared host never borrows the host's icon.
+
+Only raster images pass, by their first bytes, because an SVG can carry script. Never log a lookup's errors, because they can quote an address. A failure is cached for an hour, like a miss, so an outage is not retried on every view. A site with no usable icon shows its first letter.
 
 ## Dub importer
 

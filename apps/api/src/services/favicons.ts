@@ -1,7 +1,7 @@
-import { type FaviconProvider, findFavicon as findProviderFavicon } from "@underpin/favicon"
+import { type FaviconProvider, googleProvider } from "@underpin/favicon"
 import { DAY_MS, HOUR_MS } from "@underpin/utils"
+import { getDomain } from "tldts"
 import { parseHostname } from "../lib/hostname"
-import { siteProvider } from "./site-favicons"
 
 interface Favicon {
   body: Uint8Array<ArrayBuffer>
@@ -13,17 +13,39 @@ interface CacheEntry {
   expiresAt: number
 }
 
-const FETCH_TIMEOUT_MS = 4000
+const FETCH_TIMEOUT_MS = 3000
 
-// A lookup can take several requests: the icon, the home page, the icons it names, then the same
-// for the registrable domain.
-const LOOKUP_TIMEOUT_MS = 10_000
+// A lookup can ask twice: for the host, then for its registrable domain.
+const LOOKUP_TIMEOUT_MS = 2 * FETCH_TIMEOUT_MS
 const MAX_CACHE_ENTRIES = 2000
 const MAX_CACHE_BYTES = 16 * 1024 * 1024
 const MAX_IN_FLIGHT = 32
 
 export const ICON_TTL_MS = DAY_MS
 export const MISS_TTL_MS = HOUR_MS
+
+/**
+ * The host, then its registrable domain when that differs, so `get.sellfy.com` shows the icon of
+ * `sellfy.com`. Private suffixes such as `vercel.app` count as public ones, so one site on a shared
+ * host never borrows the host's icon.
+ */
+function getCandidateHosts(hostname: string) {
+  const domain = getDomain(hostname, { allowPrivateDomains: true })
+
+  return domain && domain !== hostname ? [hostname, domain] : [hostname]
+}
+
+async function findFirstFavicon(hostname: string, provider: FaviconProvider, signal: AbortSignal) {
+  for (const host of getCandidateHosts(hostname)) {
+    const favicon = await provider.find(host, signal)
+
+    if (favicon) {
+      return favicon
+    }
+  }
+
+  return null
+}
 
 /**
  * Stops waiting at the deadline, even for a DNS lookup, which has no way to be cancelled. A failure
@@ -40,10 +62,7 @@ async function loadFavicon(
   })
 
   try {
-    const favicon = await Promise.race([
-      findProviderFavicon(hostname, [provider], signal),
-      deadline,
-    ])
+    const favicon = await Promise.race([findFirstFavicon(hostname, provider, signal), deadline])
 
     // A response body needs bytes on a plain `ArrayBuffer`, so the icon is copied once here.
     return favicon && { body: new Uint8Array(favicon.body), contentType: favicon.contentType }
@@ -64,12 +83,12 @@ interface FaviconServiceOptions {
 }
 
 /**
- * Fetches a site's own icon through `siteProvider`, so a destination's hostname never leaves this
- * server for a third party, and every address it reaches must be public. Icons stay in memory, and
+ * Fetches icons from Google's favicon service through this server, so a viewer's browser never
+ * contacts Google, and Google sees only a hostname, never a link's path. Icons stay in memory, and
  * a host with none is remembered too.
  */
 export function createFaviconService({
-  provider = siteProvider({ timeout: FETCH_TIMEOUT_MS }),
+  provider = googleProvider({ timeout: FETCH_TIMEOUT_MS }),
   timeout = LOOKUP_TIMEOUT_MS,
   now = Date.now,
 }: FaviconServiceOptions = {}) {

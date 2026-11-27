@@ -1,29 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test"
-import dns, { type LookupAddress } from "node:dns"
+import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
 import type { FaviconProvider } from "@underpin/favicon"
 import { createTestApp } from "../test-app"
 import { createFaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./favicons"
-
-// A registrable domain, so the lookup has no parent domain to fall back to.
-const PRIVATE_HOST = "acme-intranet.com"
-const resolvedHosts: string[] = []
-const { lookup } = dns
-
-// The test host resolves to loopback without a real DNS query. Every other name, such as the test
-// database's, still goes to the system resolver.
-void mock.module("node:dns", () => ({
-  ...dns,
-  lookup(hostname: string, ...rest: unknown[]) {
-    if (hostname !== PRIVATE_HOST) {
-      return Reflect.apply(lookup, dns, [hostname, ...rest])
-    }
-
-    const callback = rest.at(-1) as (error: null, addresses: LookupAddress[]) => void
-    resolvedHosts.push(hostname)
-    callback(null, [{ address: "127.0.0.1", family: 4 }])
-  },
-}))
 
 const ICON = { body: Uint8Array.of(0, 0, 1, 0, 1, 0), contentType: "image/x-icon" }
 
@@ -69,12 +48,28 @@ describe("createFaviconService", () => {
     expect(asked).toEqual([])
   })
 
-  it("should refuse a host that resolves to a private address with the default provider", async () => {
-    resolvedHosts.length = 0
+  it("should fall back to the registrable domain when a subdomain has no icon", async () => {
+    const { asked, provider } = createFakeProvider(async hostname =>
+      hostname === "acme.com" ? ICON : null,
+    )
 
-    expect(await createFaviconService().findFavicon(PRIVATE_HOST)).toBeNull()
-    // The icon and the home page each resolve the host, and each is refused before it connects.
-    expect(resolvedHosts).toEqual([PRIVATE_HOST, PRIVATE_HOST])
+    expect(await createFaviconService({ provider }).findFavicon("get.acme.com")).toEqual(ICON)
+    expect(asked).toEqual(["get.acme.com", "acme.com"])
+  })
+
+  it("should keep a subdomain's own icon", async () => {
+    const { asked, provider } = createFakeProvider()
+
+    await createFaviconService({ provider }).findFavicon("docs.acme.com")
+
+    expect(asked).toEqual(["docs.acme.com"])
+  })
+
+  it("should not borrow the icon of a shared host", async () => {
+    const { asked, provider } = createFakeProvider(async () => null)
+
+    expect(await createFaviconService({ provider }).findFavicon("acme.vercel.app")).toBeNull()
+    expect(asked).toEqual(["acme.vercel.app"])
   })
 
   it("should give up at the deadline", async () => {

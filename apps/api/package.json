@@ -25,7 +25,6 @@
     "@t3-oss/env-core": "^0.13.11",
     "@underpin/analytics": "^0.4.0",
     "@underpin/favicon": "^0.1.0",
-    "@underpin/fetch": "^0.1.1",
     "@underpin/utils": "^3.5.0",
     "better-auth": "^1.7.18",
     "highseat": "^0.12.0",
