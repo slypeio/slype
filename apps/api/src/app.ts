@@ -80,7 +80,7 @@ export function createApp({
 
   // Liveness only: the process is up and serving. It checks no dependency.
   app.get("/api/health", context => {
-    return context.json(revision ? { status: "ok", revision } : { status: "ok" })
+    return context.json({ status: "ok", revision })
   })
 
   if (edgeSecret) {
