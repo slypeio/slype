@@ -36,7 +36,7 @@ Later: geo and device targeting, passwords, expiry, conversion tracking and webh
 
 ## Stack
 
-Hono, oRPC, Prisma, `better-auth`, Postgres and React, matching Highseat. Bun is the runtime and package manager.
+Hono, oRPC, Prisma, `better-auth`, Postgres and React, matching Highseat. Bun is the runtime and package manager. Background jobs run on pg-boss in the same Postgres, as in Highseat and Revinel, so self-hosting needs no other service. The app runs as one instance.
 
 ## Architecture
 
