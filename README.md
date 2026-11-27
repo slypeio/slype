@@ -70,7 +70,6 @@ For a real install, generate the secret with `openssl rand -base64 32`, change t
 - [Custom domains](docs/custom-domains.md)
 - [Importing from Dub](docs/importing-from-dub.md)
 - [Cloud edge](docs/cloud-edge.md), the Cloudflare Worker that Slype Cloud uses for redirects
-- [Design](docs/plans/2026-11-06-wend-design.md), the product decisions behind Slype
 
 ## Slype Cloud
 

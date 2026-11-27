@@ -32,7 +32,7 @@ packages/redirect   The redirect handler, with no Cloudflare imports
 
 The stack is Hono, oRPC, Prisma, `better-auth`, Postgres and React, with components from [`@underpin/ui`](https://www.npmjs.com/package/@underpin/ui). The dashboard talks to the API only through oRPC and never imports server code.
 
-Each area has an `AGENTS.md` with its details. They're written for coding agents, and they're the most complete reference for people too. The [design doc](docs/plans/2026-11-06-wend-design.md) holds the product decisions. Read it before you change the scope, the data model or the redirect path.
+Each area has an `AGENTS.md` with its details. They're written for coding agents, and they're the most complete reference for people too. Before you change the scope, the data model or the redirect path, open an issue to discuss it.
 
 ## Rules that protect the product
 

@@ -1,6 +1,6 @@
 # Slype: agent guidelines
 
-Slype is an open source link shortener with self-hosting as the first-class option and a paid cloud version. Self-hosting is one Docker container plus Postgres. The approved design is in [`docs/plans/2026-11-06-wend-design.md`](docs/plans/2026-11-06-wend-design.md). Read it before you change scope, the data model or the redirect path. The build order is in [`docs/plans/2026-11-06-wend-mvp-plan.md`](docs/plans/2026-11-06-wend-mvp-plan.md).
+Slype is an open source link shortener with self-hosting as the first-class option and a paid cloud version. Self-hosting is one Docker container plus Postgres. The approved design is the [Slype design](https://linear.app/piotrkulpinski/document/slype-design-cb93bff5d5b6) document in Linear. Read it before you change scope, the data model or the redirect path. The build order is in the [Slype MVP plan](https://linear.app/piotrkulpinski/document/slype-mvp-plan-9564d201f5b9). Both stay out of the repo, so contributors read only `README.md`, `CONTRIBUTING.md` and the `AGENTS.md` files.
 
 The repo is private for now and will become public under AGPLv3. Write every file as if it were public already.
 
@@ -24,7 +24,7 @@ The repo is private for now and will become public under AGPLv3. Write every fil
 - **Pull requests**: open each one as a draft with `gh pr create --draft`. Put `Fixes SLY-N` in the body, as a bare ID.
 - **Commits**: follow the global `commits` skill.
 - **Writing**: follow the global `writing-style` skill. No em dashes anywhere, including comments and commit messages.
-- **Direction changes**: update the design doc in the same change.
+- **Direction changes**: update the design doc in Linear when the change merges.
 
 ## Stack
 
