@@ -6,7 +6,7 @@ The Bun server. It serves the API, auth and redirects, and in the Docker image a
 
 ```
 src/index.ts        Boots the server: wires the services and starts the job runner
-src/app.ts          The Hono app: health, auth, oRPC, the REST API and the favicon route
+src/app.ts          The Hono app: health, auth, oRPC, the REST API, the favicon route and workspace icons
 src/edge.ts         The `/api/edge/*` routes the cloud Worker calls
 src/env.ts          The server's settings
 src/country-env.ts  The one setting `geo:update` reads
@@ -151,6 +151,10 @@ The dashboard loads site icons from `GET /api/favicon?hostname=`. `src/services/
 A subdomain with no icon falls back to its registrable domain from `tldts`, so `get.sellfy.com` shows the icon of `sellfy.com`. Private suffixes such as `vercel.app` count as public ones, so a site on a shared host never borrows the host's icon.
 
 Only raster images pass, by their first bytes, because an SVG can carry script. Never log a lookup's errors, because they can quote an address. A failure is cached for an hour, like a miss, so an outage is not retried on every view. A site with no usable icon shows its first letter.
+
+## Workspace icons
+
+`workspaces.setIcon` takes the icon as a `File`, which oRPC sends as multipart form data, and `workspaces.removeIcon` deletes it. Both need an admin. The dashboard scales the image to 128 pixels first, and the server keeps only PNG, JPEG and WebP up to `WORKSPACE_ICON_MAX_BYTES`, judged by `findImageType` from `@underpin/favicon`, never by the sent type. The bytes live in `WorkspaceIcon`, a table of their own, so no workspace query loads them. `GET /api/workspaces/:id/icon` serves the icon to the workspace's members, with the same headers as a favicon. A request whose `v` matches the stored hash is cached for a year, and any other `v` must revalidate. In tests, `callWithFile` from `src/test-app.ts` sends a procedure a file the way the dashboard does.
 
 ## Dub importer
 

@@ -119,6 +119,18 @@ model Workspace {
   tags        Tag[]
   apiKeys     ApiKey[]
   sessions    Session[]
+  icon        WorkspaceIcon?
+}
+
+// The bytes sit in their own table, so no workspace query loads them.
+model WorkspaceIcon {
+  workspaceId String   @id
+  body        Bytes
+  contentType String
+  hash        String // Goes in the icon's URL, so a new icon gets a new URL.
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 }
 
 model Membership {
@@ -136,22 +148,22 @@ model Membership {
 }
 
 model Domain {
-  id                 String                   @id @default(uuid(7))
+  id                 String                    @id @default(uuid(7))
   workspaceId        String? // Null only on a shared domain. A CHECK in the migration enforces this.
-  hostname           String                   @unique @db.Citext
-  verificationStatus DomainVerificationStatus @default(pending)
+  hostname           String                    @unique @db.Citext
+  verificationStatus DomainVerificationStatus  @default(pending)
   verifiedAt         DateTime? // Set on every successful proof. On a pending domain it means the DNS record was lost.
   lastCheckedAt      DateTime? // When the background check last looked up the DNS record.
-  failedChecks       Int                      @default(0) // Consecutive checks that found the record missing.
+  failedChecks       Int                       @default(0) // Consecutive checks that found the record missing.
   setupStatus        DomainVerificationStatus? // What the TLS server reports, such as Cloudflare. Null when it reports nothing, as with Caddy.
   setupDetail        String? // The TLS server's reason the hostname is still pending.
-  setupFailures      Int                      @default(0) // Consecutive attempts the TLS server refused to add the hostname.
+  setupFailures      Int                       @default(0) // Consecutive attempts the TLS server refused to add the hostname.
   rootUrl            String?
   notFoundUrl        String?
-  shared             Boolean                  @default(false)
-  importedClicks     Int                      @default(0) // The lifetime root click total brought over from another service.
-  createdAt          DateTime                 @default(now())
-  updatedAt          DateTime                 @updatedAt
+  shared             Boolean                   @default(false)
+  importedClicks     Int                       @default(0) // The lifetime root click total brought over from another service.
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
 
   workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   links     Link[]
