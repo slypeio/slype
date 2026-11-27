@@ -8,6 +8,7 @@ import {
   getDestinationLabel,
   getDomainOptions,
   getKnownFilters,
+  hasNoLinkDomain,
   getTableFilters,
   getKnownTagIds,
   getLinkFormValues,
@@ -239,6 +240,20 @@ describe("getDefaultDomainId", () => {
     const choices = [createDomain(ID, "pending"), createDomain(SHARED_ID, "verified")]
 
     expect(getDefaultDomainId(choices)).toBe(SHARED_ID)
+  })
+})
+
+describe("hasNoLinkDomain", () => {
+  it("should be true with no domains at all", () => {
+    expect(hasNoLinkDomain([])).toBe(true)
+  })
+
+  it("should be false when the only domain is a shared one", () => {
+    expect(hasNoLinkDomain([createDomain(SHARED_ID, "verified")])).toBe(false)
+  })
+
+  it("should be false before the list loads", () => {
+    expect(hasNoLinkDomain(undefined)).toBe(false)
   })
 })
 

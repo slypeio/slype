@@ -66,6 +66,7 @@ import {
   getLinkLimits,
   getShortUrl,
   hasLinkFilters,
+  hasNoLinkDomain,
   hasUnreadablePage,
   LINK_STATUSES,
   type LinkItem,
@@ -379,7 +380,7 @@ function LinkList({ workspaceId }: LinkListProps) {
   const isFiltered = hasLinkFilters(filters)
   // A workspace with no links has nothing to search or filter.
   const isEmpty = links.data?.total === 0 && !isFiltered
-  const hasNoDomain = domains.isSuccess && domainRows.length === 0
+  const hasNoDomain = hasNoLinkDomain(domains.data)
   const noDomainReason = hasNoDomain ? "Add a domain to this workspace first." : undefined
 
   async function setStatus(link: LinkItem, status: "active" | "archived") {

@@ -16,7 +16,7 @@ src/orpc/           The router (`index.ts`), the procedures and their middleware
 src/lib/            Helpers: auth, sign-up rules, API keys, invites, hostnames, client IPs, host routing, shutdown
 src/services/       Units with state or outside I/O: redirect wiring, country lookup, favicons,
                     the dashboard's static files, Highseat analytics,
-                    domains (DNS, Caddy, verification, the TLS check), the Dub importer
+                    domains (DNS, Caddy, verification, the TLS check, shared domains), the Dub importer
                     and `cloudflare/`, the KV client
 src/jobs/           Background work: the job list in `registry.ts`, the domain checker, the KV sync,
                     the `Outbox` purge and the hostname cleanup
@@ -132,7 +132,7 @@ Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the rec
 
 The flow and its reasons are in the design doc, and the setup steps are in [`docs/custom-domains.md`](../../docs/custom-domains.md). Domain code lives in `src/services/domains`, hostname parsing in `src/lib/hostname.ts`, the background check in `src/jobs/domain-checker.ts`, and `src/orpc/routers/domains.ts` holds the procedures.
 
-- Go through `markVerified` and `markPending` to change a domain's status. They clear the redirect cache and call domain setup.
+- Go through `markVerified` and `markPending` to change a domain's status. They clear the redirect cache and call domain setup. The one exception is `applySharedDomains`, which verifies a shared domain without domain setup, because the operator routes a shared hostname.
 - Domain setup is Caddy (`caddy-setup.ts`) unless `CLOUDFLARE_SAAS_API_TOKEN`, `CLOUDFLARE_SAAS_ZONE_ID` and `CLOUDFLARE_SAAS_CNAME_TARGET` are all set, and then it is Cloudflare for SaaS (`cloudflare-setup.ts`). `domain-setup.ts` picks one at boot. A partial set logs a warning and uses Caddy.
 - The Cloudflare setup reaches Cloudflare with plain `fetch` and imports no Cloudflare package. Each verified domain is a custom hostname, found by its hostname, so Slype stores no Cloudflare ID. Every failure becomes a `CloudflareApiError` with no cause, because Bun's error can quote the token.
 - Call `addToSetup` and `removeFromSetup` rather than `setup.addDomain` and `setup.removeDomain`. The row is already committed when they run, so they log a refusal instead of failing the request. A refused add shows on the row as pending, and the background check adds the hostname again.

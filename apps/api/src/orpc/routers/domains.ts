@@ -149,8 +149,8 @@ const list = authedProcedure
 const listForLinks = authedProcedure
   .input(workspaceInput)
   .use(requireRole("member"))
-  .handler(async ({ context }) => {
-    const domains = await context.db.domain.findMany({
+  .handler(({ context }) =>
+    context.db.domain.findMany({
       where: {
         OR: [
           { workspaceId: context.workspace.id },
@@ -159,10 +159,8 @@ const listForLinks = authedProcedure
       },
       select: { id: true, hostname: true, verificationStatus: true, shared: true },
       orderBy: [{ shared: "asc" }, { createdAt: "asc" }],
-    })
-
-    return domains
-  })
+    }),
+  )
 
 const get = authedProcedure
   .input(domainInput)

@@ -10,11 +10,12 @@ describe.skipIf(skipWithoutPostgres)("applySharedDomains", () => {
   let error: ReturnType<typeof spyOn>
 
   function apply(hostnames: string[]) {
-    return applySharedDomains(testApp.db, {
-      hostnames,
+    const services = {
       dashboardHostname: "app.slype.example",
-      invalidateDomain: hostname => invalidated.push(hostname),
-    })
+      invalidateDomain: (hostname: string) => void invalidated.push(hostname),
+    }
+
+    return applySharedDomains(testApp.db, services, hostnames)
   }
 
   beforeAll(async () => {
@@ -86,11 +87,12 @@ describe.skipIf(skipWithoutPostgres)("applySharedDomains", () => {
     it("should queue the domain for KV when the sync is on", async () => {
       const linkLookup = createLinkLookup(testApp.db, { kvDomainSync: true })
 
-      await applySharedDomains(testApp.db, {
-        hostnames: ["Slype.link"],
+      const services = {
         dashboardHostname: "app.slype.example",
-        invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
-      })
+        invalidateDomain: (hostname: string) => linkLookup.invalidateDomain(hostname),
+      }
+
+      await applySharedDomains(testApp.db, services, ["Slype.link"])
 
       // The KV row is written after the change, without blocking it.
       const deadline = Date.now() + 2000
@@ -104,7 +106,7 @@ describe.skipIf(skipWithoutPostgres)("applySharedDomains", () => {
     })
   })
 
-  describe("idempotence", () => {
+  describe("edge cases", () => {
     it("should change nothing on a second run", async () => {
       await apply(["slype.link"])
       const before = await testApp.db.domain.findFirstOrThrow()
@@ -131,7 +133,7 @@ describe.skipIf(skipWithoutPostgres)("applySharedDomains", () => {
     })
   })
 
-  describe("refusals", () => {
+  describe("sad paths", () => {
     it("should leave a hostname a workspace owns alone", async () => {
       const workspace = await testApp.db.workspace.create({ data: { name: "Acme", slug: "acme" } })
       const owned = await testApp.db.domain.create({
@@ -144,6 +146,28 @@ describe.skipIf(skipWithoutPostgres)("applySharedDomains", () => {
       expect(changed).toEqual([])
       expect(domain).toMatchObject({ shared: false, verificationStatus: "pending" })
       expect(error).toHaveBeenCalledWith(expect.stringContaining("a workspace owns it"))
+    })
+
+    it("should apply the other hostnames when one fails", async () => {
+      const services = {
+        dashboardHostname: "app.slype.example",
+        invalidateDomain: (hostname: string) => {
+          if (hostname === "broken.slype.example") {
+            throw new Error("Cache down")
+          }
+        },
+      }
+
+      const changed = await applySharedDomains(testApp.db, services, [
+        "broken.slype.example",
+        "slype.link",
+      ])
+
+      expect(changed).toEqual(["slype.link"])
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining("broken.slype.example"),
+        expect.any(Error),
+      )
     })
 
     it("should skip the dashboard's hostname", async () => {

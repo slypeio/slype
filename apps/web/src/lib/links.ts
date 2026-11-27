@@ -156,8 +156,17 @@ export function findLinkStatusNote(status: LinkItem["status"]) {
 }
 
 /**
- * The domain a new link starts on: the filtered one, else the first one that serves links. The
- * workspace's own domains come before shared ones, so a verified own domain wins.
+ * Whether the workspace has nowhere to put a link: no domain of its own and no shared one. A list
+ * that has not loaded yet counts as having one, so the button does not flash disabled.
+ */
+export function hasNoLinkDomain(domains: DomainChoice[] | undefined) {
+  return domains?.length === 0
+}
+
+/**
+ * The domain a new link starts on: the filtered one, else the first one that serves links.
+ * `domains.listForLinks` lists the workspace's own domains first, so a verified own domain wins
+ * over a shared one.
  */
 export function getDefaultDomainId(domains: DomainChoice[], filteredDomainId?: string) {
   const filtered = domains.find(domain => domain.id === filteredDomainId)

@@ -48,14 +48,8 @@ const domains: DomainServices = {
   invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
   dashboardHostname,
 }
-// A failure only leaves the shared domains as they were, so the server still starts.
-await applySharedDomains(db, {
-  hostnames: env.SHARED_DOMAINS,
-  dashboardHostname,
-  invalidateDomain: hostname => domains.invalidateDomain(hostname),
-}).catch((error: unknown) => {
-  console.error("Could not apply SHARED_DOMAINS", error)
-})
+
+await applySharedDomains(db, domains, env.SHARED_DOMAINS)
 
 const favicons = createFaviconService()
 const dashboard = env.DASHBOARD_PATH ? createDashboardFiles(env.DASHBOARD_PATH) : undefined
