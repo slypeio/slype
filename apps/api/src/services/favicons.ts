@@ -49,7 +49,7 @@ async function findFirstFavicon(hostname: string, provider: FaviconProvider, sig
 
 /**
  * Stops waiting at the deadline, even for a DNS lookup, which has no way to be cancelled. A failure
- * counts as a miss, so a site that is down is asked again only once the miss expires.
+ * counts as a miss, so an outage is retried only once the miss expires.
  */
 async function loadFavicon(
   hostname: string,
