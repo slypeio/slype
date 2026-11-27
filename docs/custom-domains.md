@@ -4,7 +4,7 @@ A custom domain needs two DNS records and a TLS server. Slype works with Caddy, 
 
 ## Set up Caddy
 
-Copy [`deploy/Caddyfile`](../deploy/Caddyfile) and set the variables listed at its top. Ports 80 and 443 must reach Caddy, because the certificate authority connects to them.
+The Compose file in [`deploy/`](../deploy) runs Caddy with this setup already, as [self-hosting](self-hosting.md#run-it-with-caddy) describes. To run Caddy yourself, copy [`deploy/Caddyfile`](../deploy/Caddyfile) and set the variables listed at its top. Ports 80 and 443 must reach Caddy, because the certificate authority connects to them.
 
 `TRUSTED_PROXIES` in the app must name Caddy's address. Without it, the app sees Caddy as the client for every request, so all clients share one sign-in rate limit and country stats stay empty.
 

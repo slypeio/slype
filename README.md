@@ -62,7 +62,7 @@ The container applies its database migrations, then serves the dashboard at http
 
 The image is built for `linux/amd64`. On an Apple silicon Mac, add `platform: linux/amd64` under `image`.
 
-For a real install, generate the secret with `openssl rand -base64 32`, change the Postgres password in both places, and put a reverse proxy with TLS in front. [Self-hosting](docs/self-hosting.md) covers the proxy, every setting, upgrades and the country data.
+This setup is for trying Slype on your own machine. For a server, [`deploy/`](deploy) holds a Compose file with Caddy, which gets TLS certificates for the dashboard and every custom domain. [Self-hosting](docs/self-hosting.md) walks through it and covers every setting, upgrades and the country data.
 
 ## Docs
 
