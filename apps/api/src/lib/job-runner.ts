@@ -1,6 +1,12 @@
 import { HOUR_MS } from "@underpin/utils"
 import { PgBoss, type Queue } from "pg-boss"
 
+interface JobRetry {
+  limit: number
+  delaySeconds: number
+  maxDelaySeconds: number
+}
+
 export interface ScheduledJob {
   /** A cron expression in UTC. One with six fields starts with seconds, so it can run every few seconds. */
   cron: string
@@ -11,7 +17,7 @@ export interface ScheduledJob {
    * Retries a failed run, doubling the wait from `delaySeconds` up to `maxDelaySeconds`. While a
    * retry waits, the schedule queues nothing. Without it, a failed run waits for the next one.
    */
-  retry?: { limit: number; delaySeconds: number; maxDelaySeconds: number }
+  retry?: JobRetry
 }
 
 /** Every job by name. An undefined job is off, and the runner removes its schedule. */
@@ -27,10 +33,13 @@ interface JobRunnerOptions {
 // Its own pool, apart from Prisma's, so a burst of requests cannot stall the jobs or their heartbeats.
 const POOL_SIZE = 3
 
-// A crashed instance holds its job for about this long before another instance may run it.
+// A crashed process's job fails once its heartbeat is this old, at pg-boss's next check, so after a
+// restart its queue frees within about twice this.
 const HEARTBEAT_SECONDS = 10
+const SUPERVISE_INTERVAL_SECONDS = 10
 
-// Finished jobs, and queued jobs that no worker took, are deleted after this, so no table grows.
+// Finished jobs, and queued jobs that no worker took, are deleted after this, so no table grows. A
+// run that takes longer than this fails too.
 const KEEP_SECONDS = HOUR_MS / 1000
 
 const START_ATTEMPTS = 5
@@ -45,6 +54,7 @@ export function createJobRunner({ connectionString, jobs, schema = "pgboss" }: J
     schema,
     max: POOL_SIZE,
     application_name: "slype-jobs",
+    superviseIntervalSeconds: SUPERVISE_INTERVAL_SECONDS,
     openTelemetry: { enabled: false },
   })
 
@@ -60,7 +70,7 @@ export function createJobRunner({ connectionString, jobs, schema = "pgboss" }: J
         retryBackoff: true,
         retryDelayMax: job.retry.maxDelaySeconds,
       }),
-      expireInSeconds: HOUR_MS / 1000,
+      expireInSeconds: KEEP_SECONDS,
       heartbeatSeconds: HEARTBEAT_SECONDS,
       deleteAfterSeconds: KEEP_SECONDS,
       retentionSeconds: KEEP_SECONDS,

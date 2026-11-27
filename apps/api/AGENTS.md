@@ -55,7 +55,7 @@ Every background job runs on pg-boss, in the app's own Postgres, so self-hosting
 - The app runs as one instance, as Highseat and Revinel do, so a job may keep state between runs in memory. A restart forgets it, which only delays the next reconcile or cleanup by one run. Running a second instance needs that state moved to Postgres first.
 - Each queue is `exclusive`, so at most one run of a job is queued or active. A run that outlasts its interval makes the next one skip, and while a `kv-sync` retry waits, its schedule queues nothing.
 - A job whose feature is off is `undefined` in the registry, and the runner removes its schedule at start. That covers `kv-sync` without the KV variables, and `hostname-cleanup` on Caddy.
-- A running job sends a heartbeat every 5 seconds. A crashed process's job fails once its heartbeat is 10 seconds old, and a job that a shutdown cuts short fails and runs again after the restart. Finished jobs, and queued jobs no worker took, are deleted after an hour, so the `pgboss` tables stay small.
+- A running job sends a heartbeat every 5 seconds. pg-boss checks heartbeats every 10 seconds, so after a crash the job's queue frees within about 20 seconds of the restart. A job that a shutdown cuts short fails: `kv-sync` retries after the restart, and the other jobs wait for their next run. Finished jobs, and queued jobs no worker took, are deleted after an hour, so the `pgboss` tables stay small.
 
 ## Analytics
 
