@@ -4,6 +4,10 @@ import { createCountryLookup } from "./country-lookup"
 
 const DATABASE_PATH = new URL("testdata/country-test.mmdb", import.meta.url).pathname
 const PROXY = "192.0.2.10"
+// Traefik on the overlay network, and a Cloudflare edge that connects to it.
+const TRAEFIK = "10.0.1.5"
+const CLOUDFLARE_EDGE = "162.158.1.1"
+const BEHIND_CLOUDFLARE = ["cloudflare", "10.0.1.0/24"]
 
 // These addresses are in the test database.
 const BRITISH_IP = "81.2.69.160"
@@ -15,7 +19,7 @@ async function findCountry(
   peer: string,
   { trustedProxies = [], headers }: { trustedProxies?: string[]; headers?: HeadersInit } = {},
 ) {
-  const lookup = createCountryLookup({ path: DATABASE_PATH, trustedProxies })
+  const lookup = createCountryLookup({ path: DATABASE_PATH })
   const countries: (string | null)[] = []
 
   const serverFetch = createFetch(
@@ -69,6 +73,62 @@ describe("createCountryLookup", () => {
     })
   })
 
+  describe("behind Cloudflare", () => {
+    it("should read cf-connecting-ip from the edge behind a trusted proxy", async () => {
+      const country = await findCountry(TRAEFIK, {
+        trustedProxies: BEHIND_CLOUDFLARE,
+        headers: { "x-forwarded-for": CLOUDFLARE_EDGE, "cf-connecting-ip": BRITISH_IP },
+      })
+
+      expect(country).toBe("GB")
+    })
+
+    it("should read cf-connecting-ip from an edge that connects directly", async () => {
+      const country = await findCountry(CLOUDFLARE_EDGE, {
+        trustedProxies: ["cloudflare"],
+        headers: { "cf-connecting-ip": JAPANESE_IP },
+      })
+
+      expect(country).toBe("JP")
+    })
+
+    it("should ignore cf-connecting-ip without the cloudflare entry", async () => {
+      const country = await findCountry(TRAEFIK, {
+        trustedProxies: ["10.0.1.0/24"],
+        headers: { "x-forwarded-for": CLOUDFLARE_EDGE, "cf-connecting-ip": BRITISH_IP },
+      })
+
+      expect(country).not.toBe("GB")
+    })
+
+    it("should ignore cf-connecting-ip from a client that skips Cloudflare", async () => {
+      const country = await findCountry(TRAEFIK, {
+        trustedProxies: BEHIND_CLOUDFLARE,
+        headers: { "x-forwarded-for": AMERICAN_IP, "cf-connecting-ip": BRITISH_IP },
+      })
+
+      expect(country).toBe("US")
+    })
+
+    it("should ignore cf-connecting-ip from a peer outside Cloudflare", async () => {
+      const country = await findCountry(AMERICAN_IP, {
+        trustedProxies: BEHIND_CLOUDFLARE,
+        headers: { "x-forwarded-for": CLOUDFLARE_EDGE, "cf-connecting-ip": BRITISH_IP },
+      })
+
+      expect(country).toBe("US")
+    })
+
+    it("should ignore an invalid cf-connecting-ip", async () => {
+      const country = await findCountry(TRAEFIK, {
+        trustedProxies: BEHIND_CLOUDFLARE,
+        headers: { "x-forwarded-for": AMERICAN_IP, "cf-connecting-ip": "not-an-ip" },
+      })
+
+      expect(country).toBe("US")
+    })
+  })
+
   describe("forged headers", () => {
     it("should ignore x-forwarded-for with no trusted proxy", async () => {
       const country = await findCountry(BRITISH_IP, {
@@ -107,7 +167,7 @@ describe("createCountryLookup", () => {
 
   describe("sad paths", () => {
     it("should turn off without a file, and say so", () => {
-      const lookup = createCountryLookup({ path: "/missing/country.mmdb", trustedProxies: [] })
+      const lookup = createCountryLookup({ path: "/missing/country.mmdb" })
       const request = new Request("https://go.acme.com/", {
         headers: { "x-forwarded-for": BRITISH_IP },
       })
@@ -118,7 +178,7 @@ describe("createCountryLookup", () => {
 
     it("should turn off with a corrupt file", () => {
       const path = new URL("testdata/README.md", import.meta.url).pathname
-      const lookup = createCountryLookup({ path, trustedProxies: [] })
+      const lookup = createCountryLookup({ path })
       const request = new Request("https://go.acme.com/", {
         headers: { "x-forwarded-for": BRITISH_IP },
       })
@@ -135,7 +195,7 @@ describe("createCountryLookup", () => {
     })
 
     it("should return null for a request that skipped createFetch", () => {
-      const lookup = createCountryLookup({ path: DATABASE_PATH, trustedProxies: [] })
+      const lookup = createCountryLookup({ path: DATABASE_PATH })
 
       expect(lookup.findCountry(new Request("https://go.acme.com/"))).toBeNull()
     })

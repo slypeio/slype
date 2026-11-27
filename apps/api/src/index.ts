@@ -34,7 +34,6 @@ const auth = createAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   signUpMode: env.SIGN_UP,
-  trustedProxies: env.TRUSTED_PROXIES,
   analytics,
 })
 const domains: DomainServices = {
