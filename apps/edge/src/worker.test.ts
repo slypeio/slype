@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import type { RedirectDomain } from "@slype/redirect"
 import { type ClickMessage, getDomainKey, getLinkKey, type KvLink } from "@slype/redirect/edge"
-import { APP_URL, createTestWorker, EDGE_SECRET } from "./test-worker"
+import { APP_URL, createTestWorker, EDGE_SECRET, waitFor } from "./test-worker"
 
 const DOMAIN: RedirectDomain = {
   id: "0198f1d2-0000-7000-8000-000000000001",
@@ -64,22 +64,6 @@ function createFakeApp() {
   return { state, handle }
 }
 
-/** Polls until the condition holds, and fails after 10 seconds. `poll` runs before each check. */
-async function waitFor(condition: () => boolean, message: string, poll?: () => Promise<void>) {
-  const deadline = Date.now() + 10_000
-
-  await poll?.()
-
-  while (!condition()) {
-    if (Date.now() > deadline) {
-      throw new Error(message)
-    }
-
-    await Bun.sleep(20)
-    await poll?.()
-  }
-}
-
 describe("edge Worker", () => {
   const app = createFakeApp()
   let worker: Awaited<ReturnType<typeof createTestWorker>>
@@ -117,13 +101,10 @@ describe("edge Worker", () => {
   async function waitForKey(key: string) {
     let value: string | null = null
 
-    await waitFor(
-      () => value !== null,
-      `The Worker did not write ${key} to KV`,
-      async () => {
-        value = await worker.kv.get(key)
-      },
-    )
+    await waitFor(async () => {
+      value = await worker.kv.get(key)
+      return value !== null
+    }, `The Worker did not write ${key} to KV`)
 
     return value as string | null
   }
