@@ -13,7 +13,9 @@ src/lib/            Everything that is not a component: queries, schemas, format
 public/             Favicons, app icons and the web app manifest, served at the site root
 ```
 
-The logo, the favicons and the app icons come from the Figma file "Slype · Brand" (`1dsJFaymKGjijuiXbUlIKm`). Change them there first, then export the files again: never edit one here by hand. `components/logo.tsx` draws the logo inline in the text colour, so it follows the theme.
+The logo, the favicons and the app icons come from the Figma file "Slype · Brand" (`1dsJFaymKGjijuiXbUlIKm`). Change them there first, then export the files again: never edit one here by hand. `components/logo.tsx` draws the logo inline: the top half of the symbol takes `var(--color-brand)` and the rest takes the text colour, so both follow the theme.
+
+The brand accent, Slype's persimmon, lives in `src/app.css`, which sets the `@underpin/ui` brand tokens (`--color-brand`, `-ink`, `-subtle`, `-on`). It is the only file where `lint:colors` allows a colour literal, because the product's accent has to be defined somewhere. Every other colour comes from the tokens.
 
 The dashboard talks to the API only through oRPC. `src/lib/api.ts` builds the client from the `AppRouter` type in `api/orpc`. Import only types from the API, and shared schemas and role rules from `@slype/core`. Oxlint fails on a value import from `api/orpc`, because it would pull server code into the browser bundle.
 

@@ -1,5 +1,6 @@
-// The horizontal lockup from the "Slype · Brand" Figma file, Logo / Horizontal with Color=Mono.
-// It draws in the text colour, so it follows the theme. Change it in Figma first.
+// The horizontal lockup from the "Slype · Brand" Figma file, Logo / Horizontal, in its two-tone colour.
+// The top of the symbol takes the brand accent and the rest the text colour, so both follow the
+// theme. Change it in Figma first.
 const SYMBOL_TOP = "M11.13 64.87A38 38 0 0 1 64.87 11.13Z"
 const SYMBOL_BOTTOM = "M5.13 78.87A38 38 0 0 0 58.87 25.13Z"
 const WORDMARK =
@@ -10,7 +11,7 @@ export function Logo() {
   return (
     <svg viewBox="0 0 353.41 96.73" className="h-7 w-auto" fill="currentColor">
       <title>Slype</title>
-      <path d={SYMBOL_TOP} />
+      <path d={SYMBOL_TOP} fill="var(--color-brand)" />
       <path d={SYMBOL_BOTTOM} />
       <path d={WORDMARK} transform="translate(106 5.77)" />
     </svg>

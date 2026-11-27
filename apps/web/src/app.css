@@ -1,9 +1,17 @@
 @import "tailwindcss";
 @import "@underpin/ui/styles.css";
 
-/* Slype's gray is neutral, with no hue. The accent stays the package's. */
+/*
+ * Slype's gray is neutral, with no hue. The accent is Slype's persimmon from the "Slype · Brand"
+ * Figma file, which replaces the package's steel blue through its brand tokens. This file is the
+ * only place in the dashboard allowed colour literals.
+ */
 @theme {
   --gray-chroma: 0;
+  --color-brand: light-dark(oklch(0.585 0.185 38), oklch(0.72 0.16 42));
+  --color-brand-ink: light-dark(oklch(0.52 0.16 38), oklch(0.82 0.11 41));
+  --color-brand-subtle: light-dark(oklch(0.585 0.185 38 / 10%), oklch(0.72 0.16 42 / 16%));
+  --color-brand-on: light-dark(oklch(1 0 0), var(--gray-ink));
 }
 
 @layer base {
