@@ -145,13 +145,7 @@ function WorkspaceIconCard() {
         description="Shown beside the name in the workspace menu. A square image works best."
       >
         <div className="flex items-center gap-4 py-4">
-          {/* The inset moves from the image to the frame, so the image's own corners can round. */}
-          <EntityAvatar
-            size="lg"
-            name={workspace.name}
-            src={iconUrl}
-            className="p-1 [&_img]:rounded-lg [&_img]:p-0"
-          />
+          <EntityAvatar size="lg" name={workspace.name} src={iconUrl} />
 
           {canManage && (
             <div className="flex flex-wrap gap-2">
