@@ -6,7 +6,7 @@ The Bun server. It serves the API, auth and redirects, and in the Docker image a
 
 ```
 src/index.ts        Boots the server: wires the services and starts the job runner
-src/app.ts          The Hono app: health, auth, oRPC, the REST API, the favicon route and workspace icons
+src/app.ts          The Hono app: health, auth, oRPC, the REST API, the favicon route, workspace icons and body limits
 src/edge.ts         The `/api/edge/*` routes the cloud Worker calls
 src/env.ts          The server's settings
 src/country-env.ts  The one setting `geo:update` reads
@@ -81,6 +81,10 @@ The image bundles the server into one file and keeps only the Prisma CLI in `nod
 ## Seed data
 
 `bun run db:seed` runs `scripts/seed.ts`. It fills the database with demo workspaces, domains, links and 90 days of clicks, and signs in as `demo@example.com` / `demo1234`. It replaces what it seeded, keeps the users, and refuses to run under `NODE_ENV=production`. Seeded IDs must be UUIDs, because the API refuses anything else. A redirect test uses `http://go.localhost:6771/<slug>`.
+
+## Request body limits
+
+`createApp` caps every body on `/api/auth/*`, `/api/rpc/*` and `/api/v1/*` at `MAX_BODY_BYTES` (1 MB), and on `/api/edge/*` at `MAX_EDGE_BODY_BYTES` (4 MB), with Hono's `bodyLimit`. The cap runs before oRPC reads the body, so before a procedure checks the caller's role. A declared `content-length` over the cap is refused unread, and a streamed body stops being read once it passes the cap. Either answers 413 with a `PAYLOAD_TOO_LARGE` error. `Bun.serve` in `src/index.ts` sets `maxRequestBodySize` to the edge cap as a backstop, in place of Bun's default of 128 MB. The caps are constants, not settings. A procedure that takes a file, such as a workspace icon, still validates its own smaller size in `.input()`. A new route that needs a larger body gets its own `bodyLimit` and must stay under the Bun backstop.
 
 ## Auth and workspaces
 
