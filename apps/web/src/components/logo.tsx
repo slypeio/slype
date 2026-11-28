@@ -1,6 +1,5 @@
-// The horizontal lockup from the "Slype · Brand" Figma file, Logo / Horizontal, in its two-tone colour.
-// The top of the symbol takes the brand accent and the rest the text colour, so both follow the
-// theme. Change it in Figma first.
+// The horizontal lockup from the "Slype · Brand" Figma file. Change it in Figma first.
+// The top of the symbol takes the brand accent and the rest the text colour, so both follow the theme.
 const SYMBOL_TOP = "M11.13 64.87A38 38 0 0 1 64.87 11.13Z"
 const SYMBOL_BOTTOM = "M5.13 78.87A38 38 0 0 0 58.87 25.13Z"
 const WORDMARK =

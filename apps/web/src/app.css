@@ -2,9 +2,8 @@
 @import "@underpin/ui/styles.css";
 
 /*
- * Slype's gray is neutral, with no hue. The accent is Slype's persimmon from the "Slype · Brand"
- * Figma file, which replaces the package's steel blue through its brand tokens. This file is the
- * only place in the dashboard allowed colour literals.
+ * Slype's gray is neutral, with no hue. The accent is the persimmon from the "Slype · Brand" Figma
+ * file. `lint:colors` skips this file, so it is the one place colour literals may live.
  */
 @theme {
   --gray-chroma: 0;
