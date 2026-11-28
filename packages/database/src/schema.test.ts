@@ -68,6 +68,7 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
         "User",
         "Verification",
         "Workspace",
+        "WorkspaceIcon",
       ])
     })
 

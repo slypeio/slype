@@ -24,11 +24,14 @@ interface AppServices extends Omit<Context, "headers" | "keepRequestOpen"> {
   revision?: string // The commit the image was built from, reported by `/api/health`.
 }
 
-// An upstream file is untrusted, so nothing in it may run if someone opens this URL directly.
-const FAVICON_HEADERS = {
+// A fetched or uploaded image is untrusted, so nothing in it may run if someone opens its URL.
+const IMAGE_HEADERS = {
   "content-security-policy": "default-src 'none'; sandbox",
   "x-content-type-options": "nosniff",
 }
+
+// A URL with the current hash never changes its answer, so it may be cached for a year.
+const CURRENT_ICON_TTL_S = 365 * 24 * 60 * 60
 
 // A refusal is an answer, so only unexpected failures reach the log.
 function logUnexpectedError(error: unknown) {
@@ -112,9 +115,39 @@ export function createApp({
     }
 
     return context.body(favicon.body, 200, {
-      ...FAVICON_HEADERS,
+      ...IMAGE_HEADERS,
       "content-type": favicon.contentType,
       "cache-control": `private, max-age=${ICON_TTL_MS / 1000}`,
+    })
+  })
+
+  // Like the favicon route, `<img>` tags load this, so it reads the session cookie.
+  app.get("/api/workspaces/:workspaceId/icon", async context => {
+    const session = await findSession(auth, context.req.raw.headers)
+
+    if (!session) {
+      return context.body(null, 401, { "cache-control": "no-store" })
+    }
+
+    const icon = await db.workspaceIcon.findFirst({
+      where: {
+        workspaceId: context.req.param("workspaceId"),
+        workspace: { memberships: { some: { userId: session.user.id } } },
+      },
+    })
+
+    if (!icon) {
+      return context.body(null, 404, { "cache-control": "no-store" })
+    }
+
+    const isCurrent = context.req.query("v") === icon.hash
+
+    return context.body(new Uint8Array(icon.body), 200, {
+      ...IMAGE_HEADERS,
+      "content-type": icon.contentType,
+      "cache-control": isCurrent
+        ? `private, max-age=${CURRENT_ICON_TTL_S}, immutable`
+        : "private, no-cache",
     })
   })
 

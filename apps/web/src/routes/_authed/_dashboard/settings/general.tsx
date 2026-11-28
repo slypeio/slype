@@ -2,16 +2,20 @@ import { hasRole } from "@slype/core/members"
 import { workspaceUpdateSchema } from "@slype/core/workspace"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { DangerRow } from "@underpin/ui/danger-row"
 import { DangerZoneCard } from "@underpin/ui/danger-zone-card"
+import { EntityAvatar } from "@underpin/ui/entity-avatar"
 import { Form } from "@underpin/ui/form"
 import { FormSection } from "@underpin/ui/form-section"
 import { getErrorMessage } from "@underpin/utils"
+import { type ChangeEvent, useRef } from "react"
 import { toast } from "sonner"
 import { setFieldError, submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
 import { isConflict } from "~/lib/errors"
+import { findWorkspaceIconUrl, getScaledWorkspaceIcon } from "~/lib/workspace-icons"
 import { useActiveWorkspace, workspacesQuery } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/general")({
@@ -92,6 +96,88 @@ function WorkspaceDetailsCard() {
   )
 }
 
+/** Admins upload or remove the icon. The browser scales it before it leaves the page. */
+function WorkspaceIconCard() {
+  const workspace = useActiveWorkspace()
+  const queryClient = useQueryClient()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const setIcon = useMutation(orpc.workspaces.setIcon.mutationOptions())
+  const removeIcon = useMutation(orpc.workspaces.removeIcon.mutationOptions())
+  const canManage = hasRole(workspace.role, "admin")
+  const iconUrl = findWorkspaceIconUrl(workspace)
+
+  async function refresh(message: string) {
+    await queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey })
+    toast.success(message)
+  }
+
+  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    // Clearing the input lets the same file be picked again after a failure.
+    event.target.value = ""
+
+    if (!file) {
+      return
+    }
+
+    try {
+      const icon = await getScaledWorkspaceIcon(file)
+      await setIcon.mutateAsync({ workspaceId: workspace.id, icon })
+      await refresh("Icon saved")
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+    }
+  }
+
+  async function handleRemove() {
+    try {
+      await removeIcon.mutateAsync({ workspaceId: workspace.id })
+      await refresh("Icon removed")
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+    }
+  }
+
+  return (
+    <Card>
+      <FormSection
+        title="Icon"
+        description="Shown beside the name in the workspace menu. A square image works best."
+      >
+        <div className="flex items-center gap-4 py-4">
+          <EntityAvatar size="lg" name={workspace.name} src={iconUrl} />
+
+          {canManage && (
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={inputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFile}
+              />
+
+              <Button
+                variant="secondary"
+                isPending={setIcon.isPending}
+                onClick={() => inputRef.current?.click()}
+              >
+                {iconUrl ? "Replace icon…" : "Upload icon…"}
+              </Button>
+
+              {iconUrl && (
+                <Button variant="ghost" isPending={removeIcon.isPending} onClick={handleRemove}>
+                  Remove
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      </FormSection>
+    </Card>
+  )
+}
+
 /** Asks for the slug, because the delete takes every link and click with it. */
 function DeleteWorkspaceCard() {
   const workspace = useActiveWorkspace()
@@ -132,6 +218,8 @@ function GeneralPage() {
     <>
       {/* The key refills the form when a save or another tab changes the workspace. */}
       <WorkspaceDetailsCard key={`${workspace.name}|${workspace.slug}`} />
+
+      <WorkspaceIconCard />
 
       {hasRole(workspace.role, "owner") && <DeleteWorkspaceCard />}
     </>
