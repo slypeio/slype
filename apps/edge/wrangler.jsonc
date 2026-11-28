@@ -7,9 +7,9 @@
   "compatibility_date": "2026-08-01",
   "workers_dev": false,
   "preview_urls": false,
-  // Every hostname in the `slype.link` zone, including the custom hostnames that Cloudflare for
-  // SaaS sends to its fallback origin.
-  "routes": [{ "pattern": "*/*", "zone_name": "slype.link" }],
+  // No `routes`: with any route listed here, `wrangler deploy` replaces all of the Worker's routes
+  // with that list. The routes belong to each instance, so they are added once in Cloudflare, as
+  // `docs/cloud-edge.md` describes.
   "vars": {
     "APP_URL": "https://app.slype.io",
   },
