@@ -17,12 +17,5 @@ export const newWorkspaceSchema = z.object({
 /** A change to a workspace's name, slug or both. */
 export const workspaceUpdateSchema = newWorkspaceSchema.partial()
 
-/** The width and height, in pixels, that the dashboard scales a workspace icon to. */
-export const WORKSPACE_ICON_SIZE = 128
-
-/** The largest icon the server stores. A 128 pixel square is far smaller. */
+/** The largest icon the server stores. A 128 pixel WebP or JPEG is far smaller. */
 export const WORKSPACE_ICON_MAX_BYTES = 64 * 1024
-
-export const workspaceIconSchema = z
-  .file()
-  .max(WORKSPACE_ICON_MAX_BYTES, "Use an icon of at most 64 KB.")

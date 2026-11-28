@@ -1,4 +1,7 @@
-import { WORKSPACE_ICON_SIZE } from "@slype/core/workspace"
+import { WORKSPACE_ICON_MAX_BYTES } from "@slype/core/workspace"
+
+/** The width and height, in pixels, of the icon the browser uploads. */
+const ICON_SIZE = 128
 
 /** The icon's URL, or nothing for a workspace without one. The hash makes a new icon a new URL. */
 export function findWorkspaceIconUrl({ id, iconHash }: { id: string; iconHash: string | null }) {
@@ -16,6 +19,10 @@ function loadImage(file: Blob) {
   }).finally(() => URL.revokeObjectURL(url))
 }
 
+function encodeCanvas(canvas: HTMLCanvasElement, type: string) {
+  return new Promise<Blob | null>(resolve => canvas.toBlob(resolve, type, 0.9))
+}
+
 /**
  * Crops an image to its centre square and scales it to the stored size, so any image the browser
  * can read uploads as a small raster. An SVG comes out as plain pixels, with no script left in it.
@@ -29,8 +36,8 @@ export async function getScaledWorkspaceIcon(file: Blob) {
   }
 
   const canvas = document.createElement("canvas")
-  canvas.width = WORKSPACE_ICON_SIZE
-  canvas.height = WORKSPACE_ICON_SIZE
+  canvas.width = ICON_SIZE
+  canvas.height = ICON_SIZE
   const context = canvas.getContext("2d")
 
   if (!context) {
@@ -46,12 +53,17 @@ export async function getScaledWorkspaceIcon(file: Blob) {
     side,
     0,
     0,
-    WORKSPACE_ICON_SIZE,
-    WORKSPACE_ICON_SIZE,
+    ICON_SIZE,
+    ICON_SIZE,
   )
 
-  // Safari cannot encode WebP and hands back a PNG, which the server takes too.
-  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/webp", 0.9))
+  // Safari cannot encode WebP and hands back a PNG. A noisy photo as a PNG can pass the size limit,
+  // so that case goes out as a JPEG instead, which loses only the transparency.
+  let blob = await encodeCanvas(canvas, "image/webp")
+
+  if (blob && blob.size > WORKSPACE_ICON_MAX_BYTES) {
+    blob = await encodeCanvas(canvas, "image/jpeg")
+  }
 
   if (!blob) {
     throw new Error("This browser could not scale that image.")

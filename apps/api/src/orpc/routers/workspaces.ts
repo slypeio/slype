@@ -1,13 +1,13 @@
 import { ORPCError } from "@orpc/server"
 import {
   newWorkspaceSchema,
-  workspaceIconSchema,
+  WORKSPACE_ICON_MAX_BYTES,
   workspaceUpdateSchema,
 } from "@slype/core/workspace"
 import type { PrismaClient } from "@slype/database/client"
 import { foldCase } from "@slype/redirect/edge"
 import { findImageType } from "@underpin/favicon"
-import type { z } from "zod"
+import { z } from "zod"
 import type { Analytics } from "../../services/analytics/client"
 import type { EventProperties } from "../../services/analytics/events"
 import { removeFromSetup } from "../../services/domains/verification"
@@ -113,11 +113,15 @@ const update = authedProcedure
     }
   })
 
-// The dashboard sends PNG or WebP. A JPEG upload from a script is fine too.
+// The dashboard sends WebP, PNG or JPEG.
 const ICON_TYPES = new Set(["image/png", "image/jpeg", "image/webp"])
 
+const iconSchema = z
+  .file()
+  .max(WORKSPACE_ICON_MAX_BYTES, `Use an icon of at most ${WORKSPACE_ICON_MAX_BYTES / 1024} KB.`)
+
 const setIcon = authedProcedure
-  .input(workspaceInput.extend({ icon: workspaceIconSchema }))
+  .input(workspaceInput.extend({ icon: iconSchema }))
   .use(requireRole("admin"))
   .handler(async ({ context, input }) => {
     const body = new Uint8Array(await input.icon.arrayBuffer())

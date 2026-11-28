@@ -30,6 +30,9 @@ const IMAGE_HEADERS = {
   "x-content-type-options": "nosniff",
 }
 
+// A URL with the current hash never changes its answer, so it may be cached for a year.
+const CURRENT_ICON_TTL_S = 365 * 24 * 60 * 60
+
 // A refusal is an answer, so only unexpected failures reach the log.
 function logUnexpectedError(error: unknown) {
   if (!(error instanceof ORPCError) || error.status >= 500) {
@@ -137,13 +140,14 @@ export function createApp({
       return context.body(null, 404, { "cache-control": "no-store" })
     }
 
-    // The URL carries the hash, so a URL with the current hash never changes its answer.
     const isCurrent = context.req.query("v") === icon.hash
 
     return context.body(new Uint8Array(icon.body), 200, {
       ...IMAGE_HEADERS,
       "content-type": icon.contentType,
-      "cache-control": isCurrent ? "private, max-age=31536000, immutable" : "private, no-cache",
+      "cache-control": isCurrent
+        ? `private, max-age=${CURRENT_ICON_TTL_S}, immutable`
+        : "private, no-cache",
     })
   })
 

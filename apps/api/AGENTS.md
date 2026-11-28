@@ -154,7 +154,7 @@ Only raster images pass, by their first bytes, because an SVG can carry script. 
 
 ## Workspace icons
 
-`workspaces.setIcon` takes the icon as a `File`, which oRPC sends as multipart form data, and `workspaces.removeIcon` deletes it. Both need an admin. The dashboard scales the image to 128 pixels first, and the server keeps only PNG, JPEG and WebP up to `WORKSPACE_ICON_MAX_BYTES`, judged by `findImageType` from `@underpin/favicon`, never by the sent type. The bytes live in `WorkspaceIcon`, a table of their own, so no workspace query loads them. `GET /api/workspaces/:id/icon` serves the icon to the workspace's members, with the same headers as a favicon. A request whose `v` matches the stored hash is cached for a year, and any other `v` must revalidate. In tests, `callWithFile` from `src/test-app.ts` sends a procedure a file the way the dashboard does.
+`workspaces.setIcon` takes the icon as a `File`, which oRPC sends as multipart form data, and `workspaces.removeIcon` deletes it. Both need an admin. The dashboard scales the image to 128 pixels first, and the server keeps only PNG, JPEG and WebP up to `WORKSPACE_ICON_MAX_BYTES`, judged by `findImageType` from `@underpin/favicon`, never by the sent type. The bytes live in `WorkspaceIcon`, a table of their own, so no workspace query loads them. `GET /api/workspaces/:id/icon` serves the icon to the workspace's members, with the same security headers as a favicon. A request whose `v` matches the stored hash is cached for a year, and any other `v` must revalidate. In tests, `callWithFile` from `src/test-app.ts` sends a procedure a file the way the dashboard does.
 
 ## Dub importer
 
