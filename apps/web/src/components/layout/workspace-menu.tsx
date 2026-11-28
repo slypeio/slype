@@ -16,6 +16,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ChevronsUpDownIcon, PlusIcon } from "~/components/icons"
 import { WorkspaceDialog } from "~/components/layout/workspace-dialog"
+import { findWorkspaceIconUrl } from "~/lib/workspace-icons"
 import { useCurrentWorkspace, useSwitchWorkspace, useWorkspaces } from "~/lib/workspaces"
 
 /** The workspace switcher: the current workspace, the others, and the way to add one. */
@@ -47,6 +48,7 @@ export function WorkspaceMenu() {
           render={
             <NavButton
               label={current.name}
+              avatar={findWorkspaceIconUrl(current)}
               variant="outline"
               suffix={<ChevronsUpDownIcon className="ml-auto text-ink-muted" />}
             />
@@ -60,7 +62,11 @@ export function WorkspaceMenu() {
             <MenuRadioGroup value={current.id} onValueChange={handleSwitch}>
               {workspaces.map(workspace => (
                 <MenuRadioItem key={workspace.id} value={workspace.id} closeOnClick>
-                  <EntityAvatar size="sm" name={workspace.name} />
+                  <EntityAvatar
+                    size="sm"
+                    name={workspace.name}
+                    src={findWorkspaceIconUrl(workspace)}
+                  />
                   <span className="truncate">{workspace.name}</span>
                 </MenuRadioItem>
               ))}

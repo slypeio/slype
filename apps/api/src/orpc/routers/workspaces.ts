@@ -1,8 +1,13 @@
 import { ORPCError } from "@orpc/server"
-import { newWorkspaceSchema, workspaceUpdateSchema } from "@slype/core/workspace"
+import {
+  newWorkspaceSchema,
+  WORKSPACE_ICON_MAX_BYTES,
+  workspaceUpdateSchema,
+} from "@slype/core/workspace"
 import type { PrismaClient } from "@slype/database/client"
 import { foldCase } from "@slype/redirect/edge"
-import type { z } from "zod"
+import { findImageType } from "@underpin/favicon"
+import { z } from "zod"
 import type { Analytics } from "../../services/analytics/client"
 import type { EventProperties } from "../../services/analytics/events"
 import { removeFromSetup } from "../../services/domains/verification"
@@ -50,7 +55,7 @@ export async function createOwnedWorkspace(
 const list = authedProcedure.handler(async ({ context }) => {
   const memberships = await context.db.membership.findMany({
     where: { userId: context.user.id },
-    include: { workspace: true },
+    include: { workspace: { include: { icon: { select: { hash: true } } } } },
     orderBy: { createdAt: "asc" },
   })
 
@@ -63,6 +68,7 @@ const list = authedProcedure.handler(async ({ context }) => {
     id: workspace.id,
     name: workspace.name,
     slug: workspace.slug,
+    iconHash: workspace.icon?.hash ?? null,
     role,
     isActive: workspace.id === activeId,
   }))
@@ -105,6 +111,44 @@ const update = authedProcedure
 
       throw error
     }
+  })
+
+// The dashboard sends WebP, PNG or JPEG.
+const ICON_TYPES = new Set(["image/png", "image/jpeg", "image/webp"])
+
+const iconSchema = z
+  .file()
+  .max(WORKSPACE_ICON_MAX_BYTES, `Use an icon of at most ${WORKSPACE_ICON_MAX_BYTES / 1024} KB.`)
+
+const setIcon = authedProcedure
+  .input(workspaceInput.extend({ icon: iconSchema }))
+  .use(requireRole("admin"))
+  .handler(async ({ context, input }) => {
+    const body = new Uint8Array(await input.icon.arrayBuffer())
+    // The sent type can say anything, so the first bytes decide. An SVG can carry script.
+    const contentType = findImageType(body)
+
+    if (!contentType || !ICON_TYPES.has(contentType)) {
+      throw new ORPCError("BAD_REQUEST", { message: "Use a PNG, JPEG or WebP image." })
+    }
+
+    const hash = new Bun.CryptoHasher("sha256").update(body).digest("hex").slice(0, 16)
+    const data = { body, contentType, hash }
+
+    await context.db.workspaceIcon.upsert({
+      where: { workspaceId: context.workspace.id },
+      create: { workspaceId: context.workspace.id, ...data },
+      update: data,
+    })
+
+    return { iconHash: hash }
+  })
+
+const removeIcon = authedProcedure
+  .input(workspaceInput)
+  .use(requireRole("admin"))
+  .handler(async ({ context }) => {
+    await context.db.workspaceIcon.deleteMany({ where: { workspaceId: context.workspace.id } })
   })
 
 const remove = authedProcedure
@@ -159,5 +203,7 @@ export const workspacesRouter = {
   get,
   switch: switchWorkspace,
   update,
+  setIcon,
+  removeIcon,
   delete: remove,
 }

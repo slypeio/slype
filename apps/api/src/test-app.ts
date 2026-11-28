@@ -174,6 +174,30 @@ export async function createTestApp({
     return { status: response.status, body: body.json }
   }
 
+  /** Calls a procedure whose input holds one file at `field`, the way the dashboard sends it. */
+  async function callWithFile<T = Record<string, unknown>>(
+    path: string,
+    input: Record<string, unknown>,
+    field: string,
+    file: Blob,
+    cookie = "",
+  ) {
+    const form = new FormData()
+    // oRPC swaps the file in at `maps`, which must point at a key the JSON already has.
+    const json = { ...input, [field]: null }
+    form.set("data", JSON.stringify({ json, meta: [], maps: [[field]] }))
+    form.set("0", file)
+
+    const response = await app.request(`/api/rpc/${path}`, {
+      method: "POST",
+      headers: { "x-csrf-token": "orpc", cookie },
+      body: form,
+    })
+    const body = (await response.json()) as { json: T }
+
+    return { status: response.status, body: body.json }
+  }
+
   /** Calls the REST API under `/api/v1`, the way a script with an API key does. */
   async function rest<T = Record<string, unknown>>(
     method: string,
@@ -250,5 +274,6 @@ export async function createTestApp({
     signIn,
     signInFrom,
     call,
+    callWithFile,
   }
 }

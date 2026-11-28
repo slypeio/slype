@@ -16,3 +16,6 @@ export const newWorkspaceSchema = z.object({
 
 /** A change to a workspace's name, slug or both. */
 export const workspaceUpdateSchema = newWorkspaceSchema.partial()
+
+/** The largest icon the server stores. A 128 pixel WebP or JPEG is far smaller. */
+export const WORKSPACE_ICON_MAX_BYTES = 64 * 1024
