@@ -105,6 +105,8 @@ describe("POST /api/rpc/instance/get", () => {
 describe("request body limits", () => {
   const encoder = new TextEncoder()
   const boundary = "slype-test-boundary"
+  const multipartType = `multipart/form-data; boundary=${boundary}`
+  const edgeApp = createApp({ ...services, edgeSecret: "edge-secret" })
 
   /** An RPC body for `instance/get` of exactly `size` bytes, padded inside its JSON. */
   function getJsonBody(size: number) {
@@ -159,8 +161,8 @@ describe("request body limits", () => {
           read += chunkSize
           controller.enqueue(new Uint8Array(chunkSize).fill(32))
         },
-        // Nothing is read ahead, so the count is what the app pulled.
       },
+      // Nothing is read ahead, so the count is what the app pulled.
       { highWaterMark: 0 },
     )
 
@@ -186,17 +188,22 @@ describe("request body limits", () => {
     expect(await response.json()).toMatchObject({ code: "PAYLOAD_TOO_LARGE", status: 413 })
   })
 
+  it("answers a multipart call just under the limit", async () => {
+    const response = await postRpc(getMultipartBody(MAX_BODY_BYTES - 1), multipartType)
+
+    expect(response.status).toBe(200)
+  })
+
   it("answers a multipart call at the limit", async () => {
     const body = getMultipartBody(MAX_BODY_BYTES)
-    const response = await postRpc(body, `multipart/form-data; boundary=${boundary}`)
+    const response = await postRpc(body, multipartType)
 
     expect(encoder.encode(body).length).toBe(MAX_BODY_BYTES)
     expect(response.status).toBe(200)
   })
 
   it("refuses a multipart call over the limit with 413", async () => {
-    const body = getMultipartBody(MAX_BODY_BYTES + 1)
-    const response = await postRpc(body, `multipart/form-data; boundary=${boundary}`)
+    const response = await postRpc(getMultipartBody(MAX_BODY_BYTES + 1), multipartType)
 
     expect(response.status).toBe(413)
   })
@@ -252,7 +259,6 @@ describe("request body limits", () => {
   })
 
   it("lets the Worker send a click batch over the dashboard limit", async () => {
-    const edgeApp = createApp({ ...services, edgeSecret: "edge-secret" })
     const body = JSON.stringify({ clicks: [], padding: "x".repeat(MAX_BODY_BYTES) })
     const response = await edgeApp.request("/api/edge/clicks", {
       method: "POST",
@@ -260,12 +266,11 @@ describe("request body limits", () => {
       body,
     })
 
-    // Past the limit, the wrong secret is the only refusal.
+    // The body passes the dashboard limit, so only the wrong secret refuses it.
     expect(response.status).toBe(401)
   })
 
   it("refuses a click batch over the Worker limit with 413", async () => {
-    const edgeApp = createApp({ ...services, edgeSecret: "edge-secret" })
     const response = await edgeApp.request("/api/edge/clicks", {
       method: "POST",
       headers: {
