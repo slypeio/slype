@@ -3,6 +3,7 @@ import { onError, ORPCError } from "@orpc/server"
 import { RPCHandler } from "@orpc/server/fetch"
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
 import { Hono } from "hono"
+import { bodyLimit } from "hono/body-limit"
 import { createEdgeRoutes } from "./edge"
 import { findSession } from "./lib/auth"
 import { appRouter, restRouter } from "./orpc/index"
@@ -32,6 +33,32 @@ const IMAGE_HEADERS = {
 
 // A URL with the current hash never changes its answer, so it may be cached for a year.
 const CURRENT_ICON_TTL_S = 365 * 24 * 60 * 60
+
+// No dashboard or REST call comes near 1 MB: the largest is a 64 KB workspace icon, and the Dub
+// import sends only a key. The limit applies before oRPC reads the body, so before any procedure checks
+// the caller's role.
+export const MAX_BODY_BYTES = 1024 * 1024
+
+// The Worker's click batches are the largest bodies the app takes. 4 MB fits the 1,000 clicks
+// `/api/edge/clicks` accepts, each with a referrer at its full length.
+export const MAX_EDGE_BODY_BYTES = 4 * 1024 * 1024
+
+/**
+ * Refuses a body over `maxSize` with 413. A declared length over it is refused unread, and a
+ * streamed body stops being read once it passes the limit.
+ */
+function limitBody(maxSize: number) {
+  return bodyLimit({
+    maxSize,
+    onError: context => {
+      const error = new ORPCError("PAYLOAD_TOO_LARGE", {
+        message: `The request body is over ${maxSize} bytes.`,
+      })
+
+      return context.json(error.toJSON(), 413)
+    },
+  })
+}
 
 // A refusal is an answer, so only unexpected failures reach the log.
 function logUnexpectedError(error: unknown) {
@@ -86,7 +113,12 @@ export function createApp({
     return context.json({ status: "ok", revision })
   })
 
+  for (const path of ["/api/auth/*", "/api/rpc/*", "/api/v1/*"]) {
+    app.use(path, limitBody(MAX_BODY_BYTES))
+  }
+
   if (edgeSecret) {
+    app.use("/api/edge/*", limitBody(MAX_EDGE_BODY_BYTES))
     app.route("/api/edge", createEdgeRoutes({ db, secret: edgeSecret }))
   }
 

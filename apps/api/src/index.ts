@@ -1,5 +1,5 @@
 import { databaseUrl, db } from "@slype/database"
-import { createApp } from "./app"
+import { createApp, MAX_EDGE_BODY_BYTES } from "./app"
 import { env } from "./env"
 import { createJobs } from "./jobs/registry"
 import { createAuth } from "./lib/auth"
@@ -65,8 +65,11 @@ const app = createApp({
   dashboard,
   revision: env.REVISION,
 })
+// A backstop behind the per-route limits in `createApp`: Bun refuses a larger body with 413 before
+// any handler runs. Its own default is 128 MB.
 const server = Bun.serve({
   port: env.API_PORT,
+  maxRequestBodySize: MAX_EDGE_BODY_BYTES,
   fetch: createServerFetch({
     dashboardHostname,
     app,
