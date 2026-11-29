@@ -40,7 +40,7 @@ The first deploy needs these once. Run the `wrangler` commands from `apps/edge`,
 4. Generate the shared secret with `openssl rand -base64 32`. Set it on the Worker with `bunx wrangler secret put EDGE_API_SECRET`, and as `EDGE_API_SECRET` on the app.
 5. Create an API token with the account's **Workers KV Storage: Edit** permission. Set the app's `CLOUDFLARE_KV_ACCOUNT_ID`, `CLOUDFLARE_KV_API_TOKEN` and `CLOUDFLARE_KV_NAMESPACE_ID`.
 6. Set up Cloudflare for SaaS on the zone, as [`custom-domains.md`](custom-domains.md) describes, so custom hostnames reach the Worker.
-7. Deploy with `bun run --cwd apps/edge deploy`. After that, CI deploys it, as the next section describes. `wrangler.jsonc` adds the `*/*` route on `slype.link` and the consumers of both queues.
+7. Deploy with `bun run --cwd apps/edge deploy`. After that, CI deploys it, as the next section describes. `wrangler.jsonc` adds the consumers of both queues. It lists no routes, so a deploy leaves the routes from step 6 as they are.
 8. Set `SHARED_DOMAINS=slype.link` on the app, so the app creates the shared domain at boot and every workspace can create links on it.
 9. With the app's variables set, restart the app. Its first sync rewrites all of KV. To fill KV before that, run `bun run --cwd apps/api kv:backfill` with the same variables.
 
@@ -65,7 +65,7 @@ The route `*/*` on `slype.link` catches every request that enters the zone, incl
 
 For HTTP validation, Cloudflare serves the certificate authority's token "at our edge", because the hostname's CNAME resolves to Cloudflare ([HTTP validation](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/security/certificate-management/issue-and-validate/validate-certificates/http/)). The docs do not say whether that happens before a Worker route runs. So the Worker passes `/.well-known/acme-challenge/*` and `/.well-known/pki-validation/*` on with `fetch(request)` rather than answering 404, and a request a Worker sends to its own hostname goes past the Worker to the zone's origin side, where Cloudflare can answer it. No test can show this without a real zone. The first custom hostname whose certificate turns active confirms it.
 
-A hostname in a zone on the same Cloudflare account does not route through the SaaS zone. Give that zone its own route to the Worker, such as `go.example.com/*`, and keep its record proxied. Add the route in the Cloudflare dashboard, not in `wrangler.jsonc`, because the hostname belongs to that instance and not to the code. `wrangler deploy` keeps routes it did not create, and lists them in a warning.
+A hostname in a zone on the same Cloudflare account does not route through the SaaS zone. Give that zone its own route to the Worker, such as `go.example.com/*`, and keep its record proxied. Add the route in the Cloudflare dashboard, as with `*/*`. Never add a `routes` list to `wrangler.jsonc`: with one, `wrangler deploy` replaces every route of the Worker with that list, and a dashboard route disappears while its record stays proxied.
 
 ## Variables
 
