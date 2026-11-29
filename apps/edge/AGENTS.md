@@ -11,7 +11,7 @@ src/kv-lookup.ts    The link lookup: KV first, then the app, then the answer bac
 src/clicks.ts       Click storage on the queue, the queue consumer and the country lookup
 src/app-client.ts   The only code that calls the app's `/api/edge/*` routes
 src/test-*.ts       Test helpers: the Worker in Miniflare, and a KV store over its binding
-wrangler.jsonc      The Worker's config: route, KV namespace, queue and consumer
+wrangler.jsonc      The Worker's config: KV namespace, queue and consumer. No routes, see `docs/cloud-edge.md`
 ```
 
 ## Rules
