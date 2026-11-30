@@ -26,7 +26,7 @@ jobs:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     permissions:
       contents: read
-    uses: underpinhq/underpin/.github/workflows/quality.yml@fbf961997e3cb7766887aa693423b6f1389c13e8 # @underpin/config@1.14.0
+    uses: underpinhq/underpin/.github/workflows/quality.yml@bb2981de02522aa44b752d78466b840caf7686c5 # @underpin/config@1.15.0
     with:
       postgres-image: postgres:17-alpine
       timeout-minutes: 10
@@ -35,7 +35,7 @@ jobs:
         # Non-mutating. The repo's `lint` script uses --fix.
         bunx oxlint --deny-warnings .
         bunx oxfmt --check .
-        # comments, intl, colors, hosts and names, configured in underpin-checks.config.ts
+        # comments, intl, colors, hosts and names, configured in underpin.config.ts
         bun run lint:checks
         # a shared component sits in components/, a non-component in lib/
         bun run lint:components
