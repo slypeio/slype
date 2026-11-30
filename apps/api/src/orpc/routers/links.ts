@@ -123,23 +123,23 @@ async function countLinkClicks(db: Prisma.TransactionClient, links: LinkWithRela
 }
 
 /**
- * Finds how many of the last 30 days the chart covers: from the UTC day of the workspace's first
- * human click on a link, so days before Slype recorded any click do not draw as a fall to zero.
- * Imported clicks have no dates and never count. The link filter becomes a `linkId` subquery, so
- * the query stays on the `Click` index. A workspace with no click in the window keeps all 30 days,
- * and the chart keeps at least 2, because a line needs two points.
+ * Counts the days the chart covers, up to 30: from the UTC day of the workspace's first human
+ * click on a link, because imported clicks have no dates and would draw as a fall to zero. A line
+ * needs two points, so the chart keeps at least 2 days.
  */
 async function countChartDays(
   db: Prisma.TransactionClient,
   { workspace, domainLimit }: Access,
-  windowStart: string,
-  tomorrow: string,
+  today: string,
 ) {
+  const windowStart = shiftDayKey(today, 1 - DAILY_CLICK_DAYS)
+
+  // The `link` filter becomes a `linkId` subquery, which keeps the query on the `Click` index.
   const { _min } = await db.click.aggregate({
     _min: { clickedAt: true },
     where: {
       isBot: false,
-      clickedAt: { gte: new Date(windowStart), lt: new Date(tomorrow) },
+      clickedAt: { gte: new Date(windowStart), lt: new Date(shiftDayKey(today, 1)) },
       link: { workspaceId: workspace.id, domainId: domainLimit ?? undefined },
     },
   })
@@ -162,12 +162,7 @@ async function countChartDays(
 async function countDailyClicks(db: Prisma.TransactionClient, access: Access, linkIds: string[]) {
   const { workspace, domainLimit } = access
   const today = dayKey(Date.now())
-  const days = await countChartDays(
-    db,
-    access,
-    shiftDayKey(today, 1 - DAILY_CLICK_DAYS),
-    shiftDayKey(today, 1),
-  )
+  const days = await countChartDays(db, access, today)
   const firstDay = shiftDayKey(today, 1 - days)
   const rows = await db.$queryRaw<{ linkId: string; day: number; clicks: bigint }[]>`
     SELECT click."linkId", (click."clickedAt"::date - ${firstDay}::date) AS day, count(*) AS clicks

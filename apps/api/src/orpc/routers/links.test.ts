@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
+import { DAY_MS } from "@underpin/utils"
 import { createTestApp } from "../../test-app"
 
 interface LinkBody {
@@ -979,8 +980,6 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
   })
 
   describe("daily clicks", () => {
-    const DAY_MS = 86_400_000
-
     function daysAgo(days: number) {
       return new Date(Date.now() - days * DAY_MS)
     }
