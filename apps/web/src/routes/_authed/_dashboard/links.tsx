@@ -298,7 +298,7 @@ const COLUMNS = column.columns([
   }),
   column.display({
     id: "trend",
-    header: "30 days",
+    header: "Trend",
     meta: { width: "6.5rem", priority: "low" },
     cell: ({ row: { original: link } }) =>
       // No recent clicks leaves the cell empty rather than drawing a flat line.

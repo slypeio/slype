@@ -9,7 +9,7 @@ import {
 } from "@slype/core/links"
 import { type LinkModel, LinkStatus, type Prisma } from "@slype/database/client"
 import { foldCase, toKvLink } from "@slype/redirect/edge"
-import { dayKey, shiftDayKey } from "@underpin/utils"
+import { DAY_MS, dayKey, shiftDayKey } from "@underpin/utils"
 import { z } from "zod"
 import {
   type Access,
@@ -123,16 +123,47 @@ async function countLinkClicks(db: Prisma.TransactionClient, links: LinkWithRela
 }
 
 /**
- * Counts each link's human clicks per UTC day, for the last 30 days ending today, in one query. A
- * page holds at most 100 links, so the answer holds at most 3,000 rows. Starting from `linkId` keeps
- * it on the `Click` index, and the join repeats what the caller may reach.
+ * Counts the days the chart covers, up to 30: from the UTC day of the workspace's first human
+ * click on a link, because imported clicks have no dates and would draw as a fall to zero. A line
+ * needs two points, so the chart keeps at least 2 days.
  */
-async function countDailyClicks(
+async function countChartDays(
   db: Prisma.TransactionClient,
   { workspace, domainLimit }: Access,
-  linkIds: string[],
+  today: string,
 ) {
-  const firstDay = shiftDayKey(dayKey(Date.now()), 1 - DAILY_CLICK_DAYS)
+  const windowStart = shiftDayKey(today, 1 - DAILY_CLICK_DAYS)
+
+  // The `link` filter becomes a `linkId` subquery, which keeps the query on the `Click` index.
+  const { _min } = await db.click.aggregate({
+    _min: { clickedAt: true },
+    where: {
+      isBot: false,
+      clickedAt: { gte: new Date(windowStart), lt: new Date(shiftDayKey(today, 1)) },
+      link: { workspaceId: workspace.id, domainId: domainLimit ?? undefined },
+    },
+  })
+
+  if (!_min.clickedAt) {
+    return DAILY_CLICK_DAYS
+  }
+
+  const skipped = (Date.parse(dayKey(_min.clickedAt)) - Date.parse(windowStart)) / DAY_MS
+
+  return DAILY_CLICK_DAYS - Math.min(skipped, DAILY_CLICK_DAYS - 2)
+}
+
+/**
+ * Counts each link's human clicks per UTC day, from the workspace's first recorded click or 30 days
+ * ago, whichever is later, to today. A page holds at most 100 links, so the answer holds at most
+ * 3,000 rows. Starting from `linkId` keeps it on the `Click` index, and the join repeats what the
+ * caller may reach.
+ */
+async function countDailyClicks(db: Prisma.TransactionClient, access: Access, linkIds: string[]) {
+  const { workspace, domainLimit } = access
+  const today = dayKey(Date.now())
+  const days = await countChartDays(db, access, today)
+  const firstDay = shiftDayKey(today, 1 - days)
   const rows = await db.$queryRaw<{ linkId: string; day: number; clicks: bigint }[]>`
     SELECT click."linkId", (click."clickedAt"::date - ${firstDay}::date) AS day, count(*) AS clicks
     FROM "Click" click
@@ -144,14 +175,14 @@ async function countDailyClicks(
       AND (${domainLimit}::text IS NULL OR link."domainId" = ${domainLimit})
     GROUP BY 1, 2
   `
-  const dailyClicks = new Map(linkIds.map(id => [id, Array<number>(DAILY_CLICK_DAYS).fill(0)]))
+  const dailyClicks = new Map(linkIds.map(id => [id, Array<number>(days).fill(0)]))
 
   for (const { linkId, day, clicks } of rows) {
-    const days = dailyClicks.get(linkId)
+    const counts = dailyClicks.get(linkId)
 
     // A click dated after today has no place on the chart.
-    if (days && day < DAILY_CLICK_DAYS) {
-      days[day] = Number(clicks)
+    if (counts && day < days) {
+      counts[day] = Number(clicks)
     }
   }
 
