@@ -4,6 +4,7 @@ import { AuthCard, AuthCardSkeleton, AuthPage } from "@underpin/ui/auth-card"
 import { Button } from "@underpin/ui/button"
 import { Callout, CalloutText } from "@underpin/ui/callout"
 import { TextLink } from "@underpin/ui/text-link"
+import { AuthField } from "~/components/auth-field"
 import { Logo } from "~/components/logo"
 import { orpc } from "~/lib/api"
 import { sessionQuery, signOut } from "~/lib/auth"
@@ -50,7 +51,7 @@ function InvitePage() {
   )
 
   return (
-    <AuthPage logo={<Logo />}>
+    <AuthPage logo={<Logo />} background={<AuthField />}>
       {invite.isPending && <AuthCardSkeleton mark={false} />}
 
       {invite.isError && (

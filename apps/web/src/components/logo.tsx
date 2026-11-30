@@ -6,7 +6,7 @@ const WORDMARK =
 
 export function Logo() {
   return (
-    <svg viewBox="0 0 353.41 96.73" className="h-7 w-auto" fill="currentColor">
+    <svg viewBox="0 0 353.41 96.73" className="h-6 w-auto" fill="currentColor">
       <title>Slype</title>
       <path d={SYMBOL_TOP} className="fill-brand" />
       <path d={SYMBOL_BOTTOM} />

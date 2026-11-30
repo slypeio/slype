@@ -39,7 +39,7 @@ function SignInPage() {
 
   return (
     <AuthCard
-      title="Sign in"
+      title="Sign in to Slype"
       footer={
         // An invite-only instance offers sign-up only to someone who arrived from an invite link.
         (!instance.data?.inviteRequired || findInviteToken(redirect)) && (
