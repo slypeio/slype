@@ -71,7 +71,7 @@ Each package reads `process.env` only in its `env.ts`, through `@t3-oss/env-core
 
 ## Code rules
 
-CI checks each of these rules, so a change that breaks one fails there. `bun run lint:checks` runs the `@underpin/checks` CLI, which reads `underpin-checks.config.ts`: it holds the names, comments, intl, hosts and colours checks.
+CI checks each of these rules, so a change that breaks one fails there. `bun run lint:checks` runs the `@underpin/checks` CLI, which reads `underpin.config.ts`: it holds the names, comments, intl, hosts and colours checks.
 
 - **Names**: a `get*` function always returns a value, and a `find*` function may return `undefined` or `null`. The `names` check reads each function's return type with the TypeScript 5 compiler API. Test and `*.e2e.ts` files are skipped. It reads the `tsconfig.json` of every app and package, so a new one needs a `tsconfig.json` at its root to be checked.
 - **Colours**: every colour comes from the `@underpin/ui` tokens. The `colors` check fails on a colour literal in `apps/api/src`, `apps/web` or `packages/core/src`.

@@ -5,7 +5,7 @@ export default defineKnipConfig({
   internalPackages: ["packages/core"],
   workspaces: {
     // The `underpin-checks` CLI loads its config, so nothing imports it.
-    ".": { entry: ["underpin-checks.config.ts"] },
+    ".": { entry: ["underpin.config.ts"] },
     // Imported by the generated Prisma client, which is gitignored.
     "packages/database": { ignoreDependencies: ["@prisma/client"] },
   },

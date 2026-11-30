@@ -6,7 +6,7 @@ const RELATIVE_IMPORTS = ["./**", "../**"]
 
 // Every number and date formatter lives in `apps/web/src/lib/dates.ts` or
 // `apps/web/src/lib/stats.ts`, so the dashboard formats each figure one way. The `intl` check in
-// `underpin-checks.config.ts` keeps `Intl` there too.
+// `underpin.config.ts` keeps `Intl` there too.
 const UTILS_FORMATTERS = {
   name: "@underpin/utils",
   importNames: [
