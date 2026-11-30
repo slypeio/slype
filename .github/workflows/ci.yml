@@ -19,46 +19,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Underpin's shared quality workflow runs each command below, even after one fails, and lists
+  # the failed ones on the run's summary page. Its Postgres service sets `DATABASE_URL`, and the
+  # database tests create their own databases on that server.
   check:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # The database tests create their own databases on this server, and they fail without it.
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: slype
-          POSTGRES_PASSWORD: slype
-          POSTGRES_DB: slype
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U slype"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The version comes from packageManager in package.json.
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          no-cache: true
-      - run: bun install --frozen-lockfile
-      - run: bun run check-types
-      - run: bunx oxlint --deny-warnings . # Non-mutating. The repo's `lint` script uses --fix.
-      - run: bunx oxfmt --check .
-      - run: bun run lint:comments # no issue IDs or agent markers in comments
-      - run: bun run lint:intl # every figure and date goes through lib/dates.ts or lib/stats.ts
-      - run: bun run lint:components # a shared component sits in components/, a non-component in lib/
-      - run: bun run lint:hosts # the dashboard loads nothing from a third-party host
-      - run: bun run lint:colors # every colour comes from the @underpin/ui tokens
-      - run: bun run lint:names # a get* function always returns a value, a find* function may not
-      - run: bun run lint:knip # no unused files, exports or dependencies
-      - run: bun run --cwd apps/edge bundle # wrangler bundles the cloud Worker, with no account
-      - run: bun run test
-        env:
-          DATABASE_URL: postgresql://slype:slype@127.0.0.1:5432/slype
+    permissions:
+      contents: read
+    uses: underpinhq/underpin/.github/workflows/quality.yml@bb2981de02522aa44b752d78466b840caf7686c5 # @underpin/config@1.15.0
+    with:
+      postgres-image: postgres:17-alpine
+      timeout-minutes: 10
+      commands: |
+        bun run check-types
+        # Non-mutating. The repo's `lint` script uses --fix.
+        bunx oxlint --deny-warnings .
+        bunx oxfmt --check .
+        # The comments, intl, colors, hosts and names checks, configured in underpin.config.ts.
+        bun run lint:checks
+        # A shared component sits in components/, a non-component in lib/.
+        bun run lint:components
+        # No unused files, exports or dependencies.
+        bun run lint:knip
+        # Wrangler bundles the cloud Worker, with no account.
+        bun run --cwd apps/edge bundle
+        bun run test
 
   # Builds the image and runs it with only `DATABASE_URL` and the app's own secrets.
   docker:

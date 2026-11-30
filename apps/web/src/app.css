@@ -3,7 +3,8 @@
 
 /*
  * Slype's gray is neutral, with no hue. The accent is the persimmon from the "Slype · Brand" Figma
- * file. `lint:colors` skips this file, so it is the one place colour literals may live.
+ * file. The `colors` check in `underpin.config.ts` skips this file, so it is the one place colour
+ * literals may live.
  */
 @theme {
   --gray-chroma: 0;

@@ -15,7 +15,7 @@ public/             Favicons, app icons and the web app manifest, served at the 
 
 The logo, the favicons and the app icons come from the Figma file "Slype · Brand" (`1dsJFaymKGjijuiXbUlIKm`). Change them there first, then export the files again: never edit one here by hand. `components/logo.tsx` draws the logo inline: the top half of the symbol takes the brand accent (`fill-brand`) and the rest takes the text colour, so both follow the theme.
 
-The brand accent, Slype's persimmon, lives in `src/app.css`, which sets the `@underpin/ui` brand tokens (`--color-brand`, `-ink`, `-subtle`, `-on`). It is the only file where `lint:colors` allows a colour literal, because the product's accent has to be defined somewhere.
+The brand accent, Slype's persimmon, lives in `src/app.css`, which sets the `@underpin/ui` brand tokens (`--color-brand`, `-ink`, `-subtle`, `-on`). It is the only file where the `colors` check allows a colour literal, because the product's accent has to be defined somewhere.
 
 The dashboard talks to the API only through oRPC. `src/lib/api.ts` builds the client from the `AppRouter` type in `api/orpc`. Import only types from the API, and shared schemas and role rules from `@slype/core`. Oxlint fails on a value import from `api/orpc`, because it would pull server code into the browser bundle.
 
@@ -27,9 +27,9 @@ The components come from `@underpin/ui`, installed from npm. Its source lives in
 
 CI checks each of these rules, so a change that breaks one fails there.
 
-- **Formatting a figure or date**: every `Intl` formatter and every `@underpin/utils` formatter lives in `src/lib/dates.ts` or `src/lib/stats.ts`. Other code calls the functions there, such as `formatCount`. `bun run lint:intl` and an Oxlint rule enforce this.
+- **Formatting a figure or date**: every `Intl` formatter and every `@underpin/utils` formatter lives in `src/lib/dates.ts` or `src/lib/stats.ts`. Other code calls the functions there, such as `formatCount`. The `intl` check in `bun run lint:checks` and an Oxlint rule enforce this.
 - **Component layout**: `src/components/<area>/` holds one screen area's components, and a component two areas share sits in `components/` itself. A component file exports only components and types, and everything else goes in `lib/`. `lib/` holds code that renders nothing, so it imports no component and nothing from `@underpin/ui`. A `.ts` file in `components/` is one that needs `@underpin/ui` but renders nothing, such as `form.ts`. `bun run lint:components` enforces this.
-- **Hosts**: the dashboard loads nothing from a third-party host. `bun run lint:hosts` fails on an absolute URL in `src`, except in a `placeholder`, an `href` or a `.invalid` address.
+- **Hosts**: the dashboard loads nothing from a third-party host. The `hosts` check in `bun run lint:checks` fails on an absolute URL in `src`, except in a `placeholder`, an `href` or a `.invalid` address.
 - **Favicons**: load a site's icon from `/api/favicon?hostname=` through `Favicon` from `@underpin/ui/favicon`, with the URL from `getFaviconUrl`. Never point an `<img>` at a destination's own host or at Google directly: the server proxies Google, so a viewer's browser never contacts it.
 - **Country data**: any page that shows country data credits DB-IP with a link to `https://db-ip.com`, as its CC BY 4.0 license requires.
 
