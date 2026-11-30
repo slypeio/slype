@@ -195,13 +195,33 @@ async function checkDashboardRoutes() {
   const shortDomain = await request(SHORT_HOSTNAME, "/sign-in")
 
   assert.doesNotMatch(await shortDomain.text(), /<div id="root">/)
+}
 
-  // Vite copies `apps/web/public` into the build, so the image must include that folder.
-  for (const path of ["/favicon.ico", "/favicon.svg", "/manifest.webmanifest"]) {
+/**
+ * Loads every icon the page and its web manifest name. Vite copies them from `apps/web/public`,
+ * so a build context without that folder ships a page whose icons answer 404.
+ */
+async function checkPublicFiles() {
+  async function checkFile(path: string) {
     const response = await request(DASHBOARD_HOSTNAME, path)
 
-    assert.equal(response.status, 200, `${path} returned ${response.status}`)
-    await response.body?.cancel()
+    assert.equal(response.status, 200, `The image has no ${path}`)
+
+    return response
+  }
+
+  const html = await (await request(DASHBOARD_HOSTNAME, "/")).text()
+  const links = html.matchAll(/<link rel="(?:icon|apple-touch-icon|manifest)" href="([^"]+)"/g)
+  const paths = [...links].map(([, href = ""]) => href)
+  const manifestPath = paths.find(path => path.endsWith(".webmanifest"))
+
+  assert.ok(manifestPath, "The page names no web manifest")
+
+  const manifest = await checkFile(manifestPath)
+  const { icons } = (await manifest.json()) as { icons: { src: string }[] }
+
+  for (const path of [...paths, ...icons.map(icon => icon.src)]) {
+    await (await checkFile(path)).body?.cancel()
   }
 }
 
@@ -461,6 +481,7 @@ async function runChecks() {
   await checkHealthEndpoint()
   await checkSignInPage()
   await checkDashboardRoutes()
+  await checkPublicFiles()
   await checkAnalyticsOff()
   await checkJobRunner()
 
