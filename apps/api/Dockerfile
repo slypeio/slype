@@ -42,6 +42,7 @@ RUN bun install --frozen-lockfile --filter web --ignore-scripts
 COPY packages/core/src packages/core/src
 COPY packages/tsconfig packages/tsconfig
 COPY apps/web/index.html apps/web/tsconfig.json apps/web/vite.config.ts apps/web/
+COPY apps/web/public apps/web/public
 COPY apps/web/src apps/web/src
 RUN bun run --cwd apps/web build
 
