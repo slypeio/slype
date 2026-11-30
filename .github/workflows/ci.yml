@@ -35,13 +35,13 @@ jobs:
         # Non-mutating. The repo's `lint` script uses --fix.
         bunx oxlint --deny-warnings .
         bunx oxfmt --check .
-        # comments, intl, colors, hosts and names, configured in underpin.config.ts
+        # The comments, intl, colors, hosts and names checks, configured in underpin.config.ts.
         bun run lint:checks
-        # a shared component sits in components/, a non-component in lib/
+        # A shared component sits in components/, a non-component in lib/.
         bun run lint:components
-        # no unused files, exports or dependencies
+        # No unused files, exports or dependencies.
         bun run lint:knip
-        # wrangler bundles the cloud Worker, with no account
+        # Wrangler bundles the cloud Worker, with no account.
         bun run --cwd apps/edge bundle
         bun run test
 
