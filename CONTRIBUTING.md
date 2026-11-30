@@ -66,12 +66,11 @@ bun install --frozen-lockfile
 bun run check-types
 bunx oxlint --deny-warnings .
 bunx oxfmt --check .
-bun run lint:comments && bun run lint:intl && bun run lint:components && bun run lint:hosts
-bun run lint:colors && bun run lint:names && bun run lint:knip
+bun run lint:checks && bun run lint:components && bun run lint:knip
 bun run test
 ```
 
-The `lint:*` checks read only files that git tracks, so `git add` a new file first. `bun run test` needs Postgres from `docker compose up -d` and a `.env`. Without them the database tests skip and the run still passes, so read the skip count. If your change touches the Docker image, also run `bun run test:docker`.
+`lint:checks` reads only files that git tracks, so `git add` a new file first. `bun run test` needs Postgres from `docker compose up -d` and a `.env`. Without them the database tests skip and the run still passes, so read the skip count. If your change touches the Docker image, also run `bun run test:docker`.
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `fix(redirect): return 410 for a blocked link`. Git hooks check the message, then lint and format the staged files.
 
