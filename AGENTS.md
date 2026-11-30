@@ -74,7 +74,7 @@ Each package reads `process.env` only in its `env.ts`, through `@t3-oss/env-core
 CI checks each of these rules, so a change that breaks one fails there. `bun run lint:checks` runs the `@underpin/checks` CLI, which reads `underpin.config.ts`: it holds the names, comments, intl, hosts and colours checks.
 
 - **Names**: a `get*` function always returns a value, and a `find*` function may return `undefined` or `null`. The `names` check reads each function's return type with the TypeScript 5 compiler API. Test and `*.e2e.ts` files are skipped. It reads the `tsconfig.json` of every app and package, so a new one needs a `tsconfig.json` at its root to be checked.
-- **Colours**: every colour comes from the `@underpin/ui` tokens. The `colors` check fails on a colour literal in `apps/api/src`, `apps/web` or `packages/core/src`.
+- **Colours**: every colour comes from the `@underpin/ui` tokens. The `colors` check fails on a colour literal in `apps/api/src`, `apps/web` or `packages/core/src`. The one exception is `apps/web/src/app.css`, which sets the product's brand accent through the `@underpin/ui` brand tokens.
 - **Comments**: no issue IDs, pull request numbers or agent markers. The `comments` check fails on them.
 - **Unused code**: no unused file, export or dependency. An export that nothing else imports loses its `export`. `bun run lint:knip` checks this, and `knip.config.ts` lists each exception with its reason.
 - **Imports**: `apps/web` uses the `~/*` alias for its own files. `apps/api` and the packages use relative imports, so the dashboard can type check the router it imports.
