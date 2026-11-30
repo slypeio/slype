@@ -1093,6 +1093,61 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(links[0]?.dailyClicks?.at(-1)).toBe(1)
     })
 
+    it("should start at the day of the workspace's first click", async () => {
+      const setup = await createSetup()
+      const first = await createLink(setup)
+      const second = await createLink(setup)
+
+      await addClicks(first, setup.domain.id, daysAgo(3), 2)
+      await addClicks(second, setup.domain.id, daysAgo(0), 5)
+
+      const links = await listLinks(setup)
+
+      expect(links.find(({ id }) => id === first.id)?.dailyClicks).toEqual([2, 0, 0, 0])
+      expect(links.find(({ id }) => id === second.id)?.dailyClicks).toEqual([0, 0, 0, 5])
+    })
+
+    it("should keep at least 2 days when the first click is today", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+
+      await addClicks(link, setup.domain.id, daysAgo(0), 1)
+
+      const [listed] = await listLinks(setup)
+
+      expect(listed?.dailyClicks).toEqual([0, 1])
+    })
+
+    it("should start from neither bots nor another workspace's clicks", async () => {
+      const setup = await createSetup()
+      const other = await createSetup()
+      const link = await createLink(setup)
+      const foreign = await createLink(other)
+
+      await addClicks(link, setup.domain.id, daysAgo(10), 1, true)
+      await addClicks(foreign, other.domain.id, daysAgo(10), 1)
+      await addClicks(link, setup.domain.id, daysAgo(2), 1)
+
+      const [listed] = await listLinks(setup)
+
+      expect(listed?.dailyClicks).toEqual([1, 0, 0])
+    })
+
+    it("should start from a domain-limited key's own domain", async () => {
+      const setup = await createSetup()
+      const otherDomain = await testApp.createDomain(setup.workspaceId)
+      const limitedKey = await testApp.createKey(setup, { domainId: setup.domain.id })
+      const inside = await createLink(setup)
+      const outside = await createLink(setup, { domainId: otherDomain.id })
+
+      await addClicks(outside, otherDomain.id, daysAgo(10), 1)
+      await addClicks(inside, setup.domain.id, daysAgo(1), 1)
+
+      const [listed] = await listLinks({ key: limitedKey, path: setup.path })
+
+      expect(listed?.dailyClicks).toEqual([1, 0])
+    })
+
     it("should hold only the page it lists", async () => {
       const setup = await createSetup()
 
