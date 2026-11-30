@@ -5,8 +5,8 @@ import { defineConfig } from "oxlint"
 const RELATIVE_IMPORTS = ["./**", "../**"]
 
 // Every number and date formatter lives in `apps/web/src/lib/dates.ts` or
-// `apps/web/src/lib/stats.ts`, so the dashboard formats each figure one way. `bun run lint:intl`
-// keeps `Intl` there too.
+// `apps/web/src/lib/stats.ts`, so the dashboard formats each figure one way. The `intl` check in
+// `underpin.config.ts` keeps `Intl` there too.
 const UTILS_FORMATTERS = {
   name: "@underpin/utils",
   importNames: [

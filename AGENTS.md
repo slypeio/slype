@@ -28,7 +28,7 @@ The repo is private for now and will become public under AGPLv3. Write every fil
 
 ## Stack
 
-Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Postgres, React and `@underpin/ui`, installed from npm. Its source lives in Highseat's `packages/ui`, so make UI fixes there. Linting and formatting use Oxlint with the `@underpin/config/oxlint-tanstack` preset, and Oxfmt. Tests use `bun test --isolate`, which gives each test file a fresh global, so no test can rely on state another file left behind. Dependencies use caret ranges. Keep Prisma on 7.x, because npm's `latest` tag points at an 8.0 release candidate.
+Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Postgres, React and `@underpin/ui`, installed from npm. Its source lives in Highseat's `packages/ui`, so make UI fixes there. Linting and formatting use Oxlint with the `@underpin/config/oxlint-tanstack` preset, and Oxfmt. The repo checks run on `@underpin/checks`, and Knip and the TypeScript settings start from `@underpin/config` presets. CI calls Underpin's shared `quality.yml` workflow, pinned to a commit. Tests use `bun test --isolate`, which gives each test file a fresh global, so no test can rely on state another file left behind. Dependencies use caret ranges. Keep Prisma on 7.x, because npm's `latest` tag points at an 8.0 release candidate.
 
 ## Project structure
 
@@ -38,9 +38,8 @@ apps/web            React dashboard, served by Vite in development and by apps/a
 apps/edge           Cloudflare Worker, deployed only for cloud
 packages/core       Schemas and role rules that the API and the dashboard share
 packages/database   Prisma schema, migrations and client
-packages/lint-names The `lint:names` check
 packages/redirect   Shared redirect handler with no Cloudflare imports
-packages/tsconfig   Shared TypeScript config
+packages/tsconfig   Shared TypeScript config, which extends @underpin/config
 scripts             Repo scripts, such as the `lint:components` check
 ```
 
@@ -56,7 +55,6 @@ Read the file for the area you work in.
 - [`packages/core/AGENTS.md`](packages/core/AGENTS.md): what may live in the shared package
 - [`packages/database/AGENTS.md`](packages/database/AGENTS.md): migrations, `citext` and test databases
 - [`packages/redirect/AGENTS.md`](packages/redirect/AGENTS.md): the handler, its entry points and the adapters
-- [`packages/lint-names/AGENTS.md`](packages/lint-names/AGENTS.md): the naming check
 - [`packages/tsconfig/AGENTS.md`](packages/tsconfig/AGENTS.md): the shared compiler settings
 
 ## Running the app
@@ -73,14 +71,14 @@ Each package reads `process.env` only in its `env.ts`, through `@t3-oss/env-core
 
 ## Code rules
 
-CI checks each of these rules, so a change that breaks one fails there.
+CI checks each of these rules, so a change that breaks one fails there. `bun run lint:checks` runs the `@underpin/checks` CLI, which reads `underpin.config.ts`: it holds the names, comments, intl, hosts and colours checks.
 
-- **Names**: a `get*` function always returns a value, and a `find*` function may return `undefined` or `null`. `bun run lint:names` reads each function's return type with the TypeScript 5 compiler API.
-- **Colours**: every colour comes from the `@underpin/ui` tokens. `bun run lint:colors` fails on a colour literal in `apps/api/src`, `apps/web` or `packages/core/src`. The one exception is `apps/web/src/app.css`, which sets the product's brand accent through the `@underpin/ui` brand tokens.
-- **Comments**: no issue IDs, pull request numbers or agent markers. `bun run lint:comments` fails on them.
-- **Unused code**: no unused file, export or dependency. An export that nothing else imports loses its `export`. `bun run lint:knip` checks this, and `knip.jsonc` lists each exception with its reason.
+- **Names**: a `get*` function always returns a value, and a `find*` function may return `undefined` or `null`. The `names` check reads each function's return type with the TypeScript 5 compiler API. Test and `*.e2e.ts` files are skipped. It reads the `tsconfig.json` of every app and package, so a new one needs a `tsconfig.json` at its root to be checked.
+- **Colours**: every colour comes from the `@underpin/ui` tokens. The `colors` check fails on a colour literal in `apps/api/src`, `apps/web` or `packages/core/src`. The one exception is `apps/web/src/app.css`, which sets the product's brand accent through the `@underpin/ui` brand tokens.
+- **Comments**: no issue IDs, pull request numbers or agent markers. The `comments` check fails on them.
+- **Unused code**: no unused file, export or dependency. An export that nothing else imports loses its `export`. `bun run lint:knip` checks this, and `knip.config.ts` lists each exception with its reason.
 - **Imports**: `apps/web` uses the `~/*` alias for its own files. `apps/api` and the packages use relative imports, so the dashboard can type check the router it imports.
-- **Dashboard rules**: `lint:intl`, `lint:components` and `lint:hosts` guard the dashboard. `apps/web/AGENTS.md` explains each.
+- **Dashboard rules**: the `intl` and `hosts` checks and `lint:components` guard the dashboard. `apps/web/AGENTS.md` explains each.
 
 ## Verification checklist
 
@@ -90,7 +88,7 @@ Run these before you open a pull request. CI runs steps 1 to 6 and step 10.
 2. `bun run check-types`
 3. `bunx oxlint --deny-warnings .`
 4. `bunx oxfmt --check .`
-5. `bun run lint:comments`, `lint:intl`, `lint:components`, `lint:hosts`, `lint:colors`, `lint:names` and `lint:knip`. The `git grep` checks read only tracked files, so `git add` a new file first.
+5. `bun run lint:checks`, `lint:components` and `lint:knip`. The pattern checks in `lint:checks` run `git grep`, so they read only tracked files: `git add` a new file first.
 6. `cp .env.example .env` if the worktree has no `.env`, `docker compose up -d`, then `bun run test`. Without `.env` the database tests skip, the run still exits 0, and it prints a warning. Read the skip count.
 7. `devport run`, then confirm both processes start.
 8. `curl <api URL>/api/health` and `curl <app URL>/api/health`, using the URLs from `devport`. Both return `{"status":"ok"}`. The second request goes through the Vite proxy. The main checkout uses ports 6771 and 6773.
