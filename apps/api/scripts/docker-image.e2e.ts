@@ -195,6 +195,14 @@ async function checkDashboardRoutes() {
   const shortDomain = await request(SHORT_HOSTNAME, "/sign-in")
 
   assert.doesNotMatch(await shortDomain.text(), /<div id="root">/)
+
+  // Vite copies `apps/web/public` into the build, so the image must include that folder.
+  for (const path of ["/favicon.ico", "/favicon.svg", "/manifest.webmanifest"]) {
+    const response = await request(DASHBOARD_HOSTNAME, path)
+
+    assert.equal(response.status, 200, `${path} returned ${response.status}`)
+    await response.body?.cancel()
+  }
 }
 
 /**
