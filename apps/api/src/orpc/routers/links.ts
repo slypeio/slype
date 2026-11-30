@@ -9,7 +9,7 @@ import {
 } from "@slype/core/links"
 import { type LinkModel, LinkStatus, type Prisma } from "@slype/database/client"
 import { foldCase, toKvLink } from "@slype/redirect/edge"
-import { dayKey, shiftDayKey } from "@underpin/utils"
+import { DAY_MS, dayKey, shiftDayKey } from "@underpin/utils"
 import { z } from "zod"
 import {
   type Access,
@@ -125,9 +125,9 @@ async function countLinkClicks(db: Prisma.TransactionClient, links: LinkWithRela
 /**
  * Finds how many of the last 30 days the chart covers: from the UTC day of the workspace's first
  * human click on a link, so days before Slype recorded any click do not draw as a fall to zero.
- * Imported clicks have no dates and never count. One `LIMIT 1` probe per link keeps the query on
- * the `Click` index. A workspace with no click in the window keeps all 30 days, and the chart
- * keeps at least 2, because a line needs two points.
+ * Imported clicks have no dates and never count. The link filter becomes a `linkId` subquery, so
+ * the query stays on the `Click` index. A workspace with no click in the window keeps all 30 days,
+ * and the chart keeps at least 2, because a line needs two points.
  */
 async function countChartDays(
   db: Prisma.TransactionClient,
@@ -135,25 +135,22 @@ async function countChartDays(
   windowStart: string,
   tomorrow: string,
 ) {
-  const [row] = await db.$queryRaw<{ day: number | null }[]>`
-    SELECT (min(first."clickedAt")::date - ${windowStart}::date) AS day
-    FROM "Link" link
-    CROSS JOIN LATERAL (
-      SELECT click."clickedAt"
-      FROM "Click" click
-      WHERE click."linkId" = link."id"
-        AND click."isBot" = false
-        AND click."clickedAt" >= ${windowStart}::timestamp
-        AND click."clickedAt" < ${tomorrow}::timestamp
-      ORDER BY click."clickedAt"
-      LIMIT 1
-    ) first
-    WHERE link."workspaceId" = ${workspace.id}
-      AND (${domainLimit}::text IS NULL OR link."domainId" = ${domainLimit})
-  `
-  const skipped = Math.min(row?.day ?? 0, DAILY_CLICK_DAYS - 2)
+  const { _min } = await db.click.aggregate({
+    _min: { clickedAt: true },
+    where: {
+      isBot: false,
+      clickedAt: { gte: new Date(windowStart), lt: new Date(tomorrow) },
+      link: { workspaceId: workspace.id, domainId: domainLimit ?? undefined },
+    },
+  })
 
-  return DAILY_CLICK_DAYS - Math.max(skipped, 0)
+  if (!_min.clickedAt) {
+    return DAILY_CLICK_DAYS
+  }
+
+  const skipped = (Date.parse(dayKey(_min.clickedAt)) - Date.parse(windowStart)) / DAY_MS
+
+  return DAILY_CLICK_DAYS - Math.min(skipped, DAILY_CLICK_DAYS - 2)
 }
 
 /**
