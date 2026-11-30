@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { AuthCard, AuthPage } from "@underpin/ui/auth-card"
 import { TextLink } from "@underpin/ui/text-link"
+import { AuthField } from "~/components/auth-field"
 import { Logo } from "~/components/logo"
 import { WorkspaceForm } from "~/components/workspace-form"
 import { signOut } from "~/lib/auth"
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/_authed/onboarding")({
 
 function OnboardingPage() {
   return (
-    <AuthPage logo={<Logo />}>
+    <AuthPage logo={<Logo />} background={<AuthField />}>
       <AuthCard
         title="Create your workspace"
         description="A workspace holds your domains, links and members."

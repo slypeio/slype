@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 import { AuthPage } from "@underpin/ui/auth-card"
+import { AuthField } from "~/components/auth-field"
 import { Logo } from "~/components/logo"
 import { sessionQuery } from "~/lib/auth"
 
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/_public")({
 
 function PublicLayout() {
   return (
-    <AuthPage logo={<Logo />}>
+    <AuthPage logo={<Logo />} background={<AuthField />}>
       <Outlet />
     </AuthPage>
   )
