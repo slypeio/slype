@@ -9,7 +9,7 @@
         "@commitlint/config-conventional": "^21.2.4",
         "@types/bun": "^1.4.4",
         "@underpin/checks": "^0.2.0",
-        "@underpin/config": "^1.15.0",
+        "@underpin/config": "^1.16.0",
         "knip": "^6.42.1",
         "lefthook": "^2.2.2",
         "oxfmt": "^0.74.0",
@@ -149,7 +149,7 @@
       "name": "@slype/tsconfig",
       "version": "0.0.0",
       "devDependencies": {
-        "@underpin/config": "^1.15.0",
+        "@underpin/config": "^1.16.0",
       },
     },
   },
@@ -900,7 +900,7 @@
 
     "@underpin/checks": ["@underpin/checks@0.2.0", "", { "dependencies": { "underpin-checks-typescript": "npm:typescript@5.9.3" }, "bin": { "underpin-checks": "bin/underpin-checks.js" } }, "sha512-OKlDqtnUlQjxFRY+GpDl9ITtjwQCY21f9FrEOCnfmYI6lA+w94PykUyPzLK1Mg+oeS2q4MPxzDA09nnrnfIfKQ=="],
 
-    "@underpin/config": ["@underpin/config@1.15.0", "", { "peerDependencies": { "@commitlint/cli": ">=21", "@commitlint/config-conventional": ">=21", "conventional-changelog-conventionalcommits": ">=10", "eslint-plugin-better-tailwindcss": ">=4", "knip": ">=6", "lefthook": ">=2", "oxfmt": ">=0.58", "oxlint": ">=1.73", "semantic-release": ">=25", "typescript": ">=5" }, "optionalPeers": ["@commitlint/cli", "@commitlint/config-conventional", "conventional-changelog-conventionalcommits", "eslint-plugin-better-tailwindcss", "knip", "lefthook", "oxfmt", "oxlint", "semantic-release", "typescript"], "bin": { "kodeks": "bin/underpin.js", "underpin": "bin/underpin.js" } }, "sha512-SSwSCL0Qg7xqkukBuNcSkcfpppw/hWoQnvsWZ5pxiVynVAHbztoSjfaXfHnD2rz68bV93b1PF4J1WfgI8foutA=="],
+    "@underpin/config": ["@underpin/config@1.16.0", "", { "peerDependencies": { "@commitlint/cli": ">=21", "@commitlint/config-conventional": ">=21", "conventional-changelog-conventionalcommits": ">=10", "eslint-plugin-better-tailwindcss": ">=4", "knip": ">=6", "lefthook": ">=2", "oxfmt": ">=0.58", "oxlint": ">=1.73", "semantic-release": ">=25", "typescript": ">=5" }, "optionalPeers": ["@commitlint/cli", "@commitlint/config-conventional", "conventional-changelog-conventionalcommits", "eslint-plugin-better-tailwindcss", "knip", "lefthook", "oxfmt", "oxlint", "semantic-release", "typescript"], "bin": { "kodeks": "bin/underpin.js", "underpin": "bin/underpin.js" } }, "sha512-BMzEjbdJ2l/THo7bVBKpFjERx3JC8vedrqfHqOO8ZFtgp0IabA1KyrCjL36jwaNqjyCQUefOYt5FHorgTH0SOQ=="],
 
     "@underpin/favicon": ["@underpin/favicon@0.1.0", "", { "dependencies": { "@underpin/fetch": "^0.1.1", "@underpin/utils": "^3.5.0" } }, "sha512-dEIC5XmNomwfLuIDsOQoRAzd9FXRuLn3CtraA1LrJhJV66NCecQUy+Xb7dYmOtD6ZEQW2C+IcFrgO10siAM1WA=="],
 
