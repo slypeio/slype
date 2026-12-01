@@ -3,6 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "devDependencies": {
-    "@underpin/config": "^1.15.0"
+    "@underpin/config": "^1.16.0"
   }
 }
