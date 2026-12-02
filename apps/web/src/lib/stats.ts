@@ -1,7 +1,17 @@
 import type { InferRouterOutputs } from "@orpc/server"
-import { dayKey, formatDate, formatNumber, shiftDayKey, ucFirst } from "@underpin/utils"
+import {
+  dayKey,
+  formatCount,
+  formatDate,
+  formatNumber,
+  shiftDayKey,
+  ucFirst,
+} from "@underpin/utils"
 import type { AppRouter } from "api/orpc"
 import { DISPLAY_LOCALE } from "~/lib/dates"
+
+// The dashboard reads every formatter from here, so this module passes the shared one through.
+export { formatCount }
 
 export type Stats = InferRouterOutputs<AppRouter>["stats"]["workspace"]
 
@@ -57,7 +67,8 @@ export function getChartPoints(timeline: Stats["timeline"], now = new Date()) {
   }))
 }
 
-export function formatCount(value: number) {
+/** A count with every digit: "182,880". */
+export function formatExactCount(value: number) {
   return formatNumber(value)
 }
 
@@ -89,7 +100,7 @@ export function formatTooltipDay(date: Date) {
 
 /** Names the chart for a screen reader: the days it covers and the clicks it adds up to. */
 export function getChartLabel({ clicks, from, to }: Pick<Stats, "clicks" | "from" | "to">) {
-  const total = clicks === 1 ? "1 click" : `${formatCount(clicks)} clicks`
+  const total = formatCount(clicks, "click")
   const options = { dateStyle: "long", timeZone: "UTC" } as const
 
   return `Clicks per day from ${formatDate(from, options)} to ${formatDate(to, options)} (UTC), ${total} in total`
@@ -173,5 +184,5 @@ export function findClicksChange({
 
 /** The line under the lifetime total. The lifetime total counts imports, so it names them. */
 export function getLifetimeHint({ importedClicks }: Pick<Stats, "importedClicks">) {
-  return importedClicks > 0 ? `${formatCount(importedClicks)} imported` : "All time"
+  return importedClicks > 0 ? `${formatExactCount(importedClicks)} imported` : "All time"
 }

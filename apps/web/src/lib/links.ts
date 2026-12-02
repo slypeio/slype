@@ -115,7 +115,7 @@ export function getDestinationLabel(destination: string) {
 }
 
 export function formatLinkCount(count: number) {
-  return count === 1 ? "1 link" : `${formatCount(count)} links`
+  return formatCount(count, "link")
 }
 
 /**

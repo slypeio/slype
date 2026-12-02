@@ -27,6 +27,7 @@ import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { getKeyLimitLabel } from "~/lib/domains"
+import { formatCount } from "~/lib/stats"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/api-keys")({
@@ -135,9 +136,7 @@ function ApiKeysList() {
 
                 <TableCell>
                   <HintBadge
-                    label={
-                      apiKey.scopes.length === 1 ? "1 scope" : `${apiKey.scopes.length} scopes`
-                    }
+                    label={formatCount(apiKey.scopes.length, "scope")}
                     hint={apiKey.scopes.join(", ")}
                     variant="outline"
                   />

@@ -22,7 +22,7 @@ import {
   findEmptyChart,
   formatChartDay,
   formatCompactCount,
-  formatCount,
+  formatExactCount,
   formatTooltipDay,
   getChartLabel,
   getChartNote,
@@ -80,7 +80,7 @@ function StatsSummary({ query, days }: StatsSummaryProps) {
           id: "clicks",
           label: "Clicks",
           value: stats?.clicks ?? missing,
-          format: formatCount,
+          format: formatExactCount,
           hint: `Last ${stats?.timeline.length ?? days} days, UTC`,
           trend: change !== undefined && <Trend change={change} locale={DISPLAY_LOCALE} />,
           // A range with no clicks draws no chart, so the card shows `empty` in its place.
@@ -91,7 +91,7 @@ function StatsSummary({ query, days }: StatsSummaryProps) {
                   label: "Clicks",
                   "aria-label": getChartLabel(stats),
                   formatTick: formatCompactCount,
-                  formatValue: formatCount,
+                  formatValue: formatExactCount,
                   formatDate: formatChartDay,
                   formatTooltipDate: formatTooltipDay,
                 }
@@ -101,7 +101,7 @@ function StatsSummary({ query, days }: StatsSummaryProps) {
           id: "lifetime",
           label: "Lifetime clicks",
           value: stats?.lifetimeClicks ?? missing,
-          format: formatCount,
+          format: formatExactCount,
           hint: stats ? getLifetimeHint(stats) : query.isPending && <HintSkeleton />,
         },
       ]}
