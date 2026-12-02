@@ -10,9 +10,6 @@ import {
 import type { AppRouter } from "api/orpc"
 import { DISPLAY_LOCALE } from "~/lib/dates"
 
-// The dashboard reads every formatter from here, so this module passes the shared one through.
-export { formatCount }
-
 export type Stats = InferRouterOutputs<AppRouter>["stats"]["workspace"]
 
 type StatsTotals = Pick<Stats, "clicks" | "lifetimeClicks" | "importedClicks">

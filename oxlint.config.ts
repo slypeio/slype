@@ -10,7 +10,6 @@ const RELATIVE_IMPORTS = ["./**", "../**"]
 const UTILS_FORMATTERS = {
   name: "@underpin/utils",
   importNames: [
-    "formatCount",
     "formatCurrency",
     "formatDate",
     "formatDateRange",

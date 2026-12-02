@@ -5,9 +5,9 @@ import {
   LINK_NOTES_MAX_LENGTH,
   slugSchema,
 } from "@slype/core/links"
+import { formatCount } from "@underpin/utils"
 import type { AppRouter } from "api/orpc"
 import { z } from "zod"
-import { formatCount } from "~/lib/stats"
 
 type Outputs = InferRouterOutputs<AppRouter>
 

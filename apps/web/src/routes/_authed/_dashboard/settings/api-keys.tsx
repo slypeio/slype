@@ -17,6 +17,7 @@ import {
   TableSkeletonRow,
 } from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
+import { formatCount } from "@underpin/utils"
 import { useState } from "react"
 import { toast } from "sonner"
 import { HintBadge } from "~/components/hint-badge"
@@ -27,7 +28,6 @@ import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { getKeyLimitLabel } from "~/lib/domains"
-import { formatCount } from "~/lib/stats"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/api-keys")({
