@@ -25,7 +25,7 @@ import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
 import { getTagsQuery, useConfirmFailure, useInvalidateLinks } from "~/lib/link-queries"
 import { formatLinkCount, type TagItem } from "~/lib/links"
-import { formatCount } from "~/lib/stats"
+import { formatExactCount } from "~/lib/stats"
 import { findActiveWorkspace, useCurrentWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/tags")({
@@ -81,7 +81,7 @@ function TagList({ workspaceId }: TagListProps) {
           header: "Links",
           meta: { width: "5rem", align: "end" },
           cell: ({ row }) => (
-            <TableNumberCell>{formatCount(row.original.linkCount)}</TableNumberCell>
+            <TableNumberCell>{formatExactCount(row.original.linkCount)}</TableNumberCell>
           ),
         }),
         column.display({
@@ -143,7 +143,7 @@ function TagList({ workspaceId }: TagListProps) {
         getRowLabel={tag => tag.name}
         getRowHref={tag => router.buildLocation({ to: "/links", search: { tagId: tag.id } }).href}
         renderRowLink={<RouterRowLink />}
-        format={formatCount}
+        format={formatExactCount}
         loading={tags.isPending}
         message={
           tags.isError ? (

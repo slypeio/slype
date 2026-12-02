@@ -25,7 +25,7 @@ import { ShortDate } from "~/components/short-date"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { getDomainStatus } from "~/lib/domains"
 import type { DomainItem } from "~/lib/links"
-import { formatCount } from "~/lib/stats"
+import { formatExactCount } from "~/lib/stats"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/domains/")({
@@ -57,7 +57,9 @@ const COLUMNS = column.columns([
     id: "links",
     header: "Links",
     meta: { width: "5rem", align: "end", priority: "medium" },
-    cell: ({ row }) => <TableNumberCell>{formatCount(row.original.linkCount)}</TableNumberCell>,
+    cell: ({ row }) => (
+      <TableNumberCell>{formatExactCount(row.original.linkCount)}</TableNumberCell>
+    ),
   }),
   column.display({
     id: "createdAt",
@@ -137,7 +139,7 @@ function DomainsPage() {
           }).href
         }
         renderRowLink={<RouterRowLink />}
-        format={formatCount}
+        format={formatExactCount}
         loading={domains.isPending}
         message={
           domains.isError ? (

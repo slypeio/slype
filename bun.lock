@@ -31,7 +31,7 @@
         "@t3-oss/env-core": "^0.13.11",
         "@underpin/analytics": "^0.4.0",
         "@underpin/favicon": "^0.1.0",
-        "@underpin/utils": "^3.5.0",
+        "@underpin/utils": "^3.8.0",
         "better-auth": "^1.7.18",
         "highseat": "^0.12.0",
         "hono": "^4.13.13",
@@ -79,7 +79,7 @@
         "@tanstack/react-table": "^9.3.1",
         "@underpin/analytics-react": "^0.1.2",
         "@underpin/ui": "^2.15.2",
-        "@underpin/utils": "^3.5.0",
+        "@underpin/utils": "^3.8.0",
         "better-auth": "^1.7.18",
         "highseat": "^0.12.0",
         "react": "^19.3.1",
@@ -908,7 +908,7 @@
 
     "@underpin/ui": ["@underpin/ui@2.15.2", "", { "dependencies": { "@fontsource-variable/geist-mono": "^5.3.0", "@hugeicons/core-free-icons": "^4.4.0", "@hugeicons/react": "^1.1.10", "@tanstack/charts": "1.0.0", "cn": "^0.5.2", "d3-shape": "3.2.0", "react-day-picker": "^10.0.2", "react-hotkeys-hook": "^5.3.3", "sonner": "^2.0.8", "tailwind-variants": "^4.0.1" }, "peerDependencies": { "@base-ui/react": "^1.9.0", "@dnd-kit/core": ">=6", "@dnd-kit/sortable": ">=10", "@dnd-kit/utilities": ">=3", "@tanstack/react-form": ">=1", "@tanstack/react-router": ">=1", "@tanstack/react-table": ">=9", "react": ">=19", "react-dom": ">=19", "tailwindcss": ">=4", "tailwindcss-animate": ">=1", "zod": ">=4" }, "optionalPeers": ["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities", "@tanstack/react-form", "@tanstack/react-router", "@tanstack/react-table", "zod"] }, "sha512-Twf8AW6tUtyiRxWh5qMfagY1nCvU+7yRx+9+/XLbS04hB0vAM3Y1mAa91T2q2eqfNBElsgGvW26CCb02SC+WZw=="],
 
-    "@underpin/utils": ["@underpin/utils@3.5.0", "", { "dependencies": { "@sindresorhus/slugify": "^3.0.1" } }, "sha512-4BWkn6rkpQivDQbjOhwfk8i6+pmH9TLpTJT8/qoLdQJwtmYhoewMhYWjhuRQcB/PbNVFjlJVuxjRSfMdarLD5Q=="],
+    "@underpin/utils": ["@underpin/utils@3.8.0", "", { "dependencies": { "@sindresorhus/slugify": "^3.0.1" } }, "sha512-iRkM2Oj5utqieEJ8iEd/tFDjpzlttJPCQBh4IqMmZX8HHVpytOMYxL31xH+b9SzXzwv4XPWIH9fMj6oAkFHpug=="],
 
     "@visx/curve": ["@visx/curve@4.0.1-alpha.0", "", { "dependencies": { "@visx/vendor": "4.0.0-alpha.0" } }, "sha512-jRu61Uz274pV1zyioXmboyrLutYbnKsgjj4njSGCnhdXj5GkZvZbg+ThDb6oOzoAnJOBRLz4rzPlWvNJOzuVMg=="],
 

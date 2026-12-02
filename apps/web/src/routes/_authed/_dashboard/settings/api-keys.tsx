@@ -17,6 +17,7 @@ import {
   TableSkeletonRow,
 } from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
+import { formatCount } from "@underpin/utils"
 import { useState } from "react"
 import { toast } from "sonner"
 import { HintBadge } from "~/components/hint-badge"
@@ -135,9 +136,7 @@ function ApiKeysList() {
 
                 <TableCell>
                   <HintBadge
-                    label={
-                      apiKey.scopes.length === 1 ? "1 scope" : `${apiKey.scopes.length} scopes`
-                    }
+                    label={formatCount(apiKey.scopes.length, "scope")}
                     hint={apiKey.scopes.join(", ")}
                     variant="outline"
                   />
