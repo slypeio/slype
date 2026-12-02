@@ -10,7 +10,7 @@ import { GlobeIcon, LinkIcon } from "~/components/icons"
 import { findDestinationHostname, getFaviconUrl } from "~/lib/favicons"
 import { getLinkLabel } from "~/lib/links"
 import {
-  formatCount,
+  formatExactCount,
   formatShare,
   getBrowserName,
   getCountryName,
@@ -84,7 +84,7 @@ function Breakdown({ rows, total, ...frame }: BreakdownProps) {
             icon={row.icon}
             value={row.clicks}
             max={max}
-            format={formatCount}
+            format={formatExactCount}
             secondaryValue={formatShare(row.clicks, total)}
             overlay={row.overlay}
             className={cn(row.overlay && LINKED_ROW_CLASSES)}

@@ -26,7 +26,7 @@ import {
 } from "@underpin/ui/table"
 import { TableFacetFilter, TableToolbar } from "@underpin/ui/table-toolbar"
 import { cn } from "@underpin/ui/variants"
-import { getErrorMessage } from "@underpin/utils"
+import { formatCount, getErrorMessage } from "@underpin/utils"
 import { createContext, use, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { HintBadge } from "~/components/hint-badge"
@@ -71,7 +71,7 @@ import {
   type LinkItem,
   parseLinkSearch,
 } from "~/lib/links"
-import { formatCompactCount, formatCount } from "~/lib/stats"
+import { formatCompactCount, formatExactCount } from "~/lib/stats"
 import { findActiveWorkspace, useCurrentWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/links")({
@@ -313,9 +313,7 @@ const COLUMNS = column.columns([
     header: "Clicks",
     meta: { width: "5.5rem", align: "end" },
     cell: ({ row: { original: link } }) => (
-      <TableNumberCell
-        title={`${formatCount(link.clicks)} ${link.clicks === 1 ? "click" : "clicks"}`}
-      >
+      <TableNumberCell title={formatCount(link.clicks, "click")}>
         {formatCompactCount(link.clicks)}
       </TableNumberCell>
     ),
@@ -433,7 +431,7 @@ function LinkList({ workspaceId }: LinkListProps) {
           }
           isRowInactive={link => link.status === "archived"}
           size="identity"
-          format={formatCount}
+          format={formatExactCount}
           empty={{
             icon: <LinkIcon />,
             title: "No links yet",

@@ -9,7 +9,7 @@ import {
   findEmptyChart,
   formatChartDay,
   formatCompactCount,
-  formatCount,
+  formatExactCount,
   formatShare,
   formatTooltipDay,
   getChartLabel,
@@ -157,13 +157,13 @@ describe("getChartNote", () => {
   })
 })
 
-describe("formatCount", () => {
+describe("formatExactCount", () => {
   it("should group thousands", () => {
-    expect(formatCount(182_880)).toBe("182,880")
+    expect(formatExactCount(182_880)).toBe("182,880")
   })
 
   it("should show zero", () => {
-    expect(formatCount(0)).toBe("0")
+    expect(formatExactCount(0)).toBe("0")
   })
 })
 
