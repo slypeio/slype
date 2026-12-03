@@ -35,6 +35,19 @@ import {
 } from "~/lib/links"
 
 /**
+ * Resolves to whether the browser put the text on the clipboard. Over plain HTTP, which a
+ * self-hosted install may serve, the clipboard API does not exist at all.
+ */
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
  * Puts a new link's short URL on the clipboard, since sharing it is why it was made. Safari can
  * refuse a copy that waited on the network, so the toast then offers a copy by hand.
  */
@@ -60,16 +73,6 @@ async function announceNewLink(link: Pick<LinkItem, "hostname" | "slug">) {
       },
     },
   })
-}
-
-/** Resolves to whether the browser put the text on the clipboard. */
-async function copyText(text: string) {
-  return (
-    (await navigator.clipboard?.writeText(text).then(
-      () => true,
-      () => false,
-    )) ?? false
-  )
 }
 
 interface LinkFormProps {
