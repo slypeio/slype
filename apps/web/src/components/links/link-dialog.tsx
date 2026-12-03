@@ -24,13 +24,38 @@ import {
   getDomainOptions,
   getKnownTagIds,
   getLinkFormValues,
+  getLinkLabel,
   getLinkLimits,
   getLinkUpdateInput,
   getNewLinkInput,
+  getShortUrl,
   isDomainPending,
   type LinkItem,
   newLinkFormSchema,
 } from "~/lib/links"
+
+/**
+ * Puts a new link's short URL on the clipboard, since sharing it is why it was made. Safari can
+ * refuse a copy that waited on the network, so the toast then offers a copy by hand.
+ */
+async function announceNewLink(link: Pick<LinkItem, "hostname" | "slug">) {
+  const url = getShortUrl(link)
+  const description = getLinkLabel(link)
+  const copied = await navigator.clipboard?.writeText(url).then(
+    () => true,
+    () => false,
+  )
+
+  if (copied) {
+    toast.success("Link created and copied", { description })
+    return
+  }
+
+  toast.success("Link created", {
+    description,
+    action: { label: "Copy", onClick: () => void navigator.clipboard?.writeText(url) },
+  })
+}
 
 interface LinkFormProps {
   workspaceId: string
@@ -68,12 +93,13 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
       return submit(formApi, async () => {
         const parsed = schema.parse(value)
         const values = { ...parsed, tagIds: getKnownTagIds(parsed.tagIds, tags) }
+        let created: Pick<LinkItem, "hostname" | "slug"> | undefined
 
         try {
           if (link) {
             await update.mutateAsync({ workspaceId, ...getLinkUpdateInput(link, values) })
           } else {
-            await create.mutateAsync({ workspaceId, ...getNewLinkInput(values) })
+            created = await create.mutateAsync({ workspaceId, ...getNewLinkInput(values) })
           }
         } catch (error) {
           // A tag or the link itself changed elsewhere, so the next try needs the current rows.
@@ -88,8 +114,13 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
         }
 
         await invalidate()
-        toast.success(link ? "Link saved" : "Link created")
         onClose()
+
+        if (created) {
+          await announceNewLink(created)
+        } else {
+          toast.success("Link saved")
+        }
       })
     },
   })
