@@ -41,20 +41,35 @@ import {
 async function announceNewLink(link: Pick<LinkItem, "hostname" | "slug">) {
   const url = getShortUrl(link)
   const description = getLinkLabel(link)
-  const copied = await navigator.clipboard?.writeText(url).then(
-    () => true,
-    () => false,
-  )
 
-  if (copied) {
+  if (await copyText(url)) {
     toast.success("Link created and copied", { description })
     return
   }
 
   toast.success("Link created", {
     description,
-    action: { label: "Copy", onClick: () => void navigator.clipboard?.writeText(url) },
+    action: {
+      label: "Copy",
+      onClick: async () => {
+        if (await copyText(url)) {
+          toast.success("Link copied", { description })
+        } else {
+          toast.error("Could not copy the link", { description })
+        }
+      },
+    },
   })
+}
+
+/** Resolves to whether the browser put the text on the clipboard. */
+async function copyText(text: string) {
+  return (
+    (await navigator.clipboard?.writeText(text).then(
+      () => true,
+      () => false,
+    )) ?? false
+  )
 }
 
 interface LinkFormProps {
