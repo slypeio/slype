@@ -119,6 +119,28 @@ describe("createRedirectHandler", () => {
       expect(clicks).toEqual([])
     })
 
+    it.each([
+      ["Sec-Purpose", "prefetch"],
+      ["Sec-Purpose", "prefetch;prerender"],
+      ["Sec-Purpose", "Prefetch; anonymous-client-ip"],
+      ["Purpose", "prefetch"],
+    ])("should record no click for a %s: %s request", async (header, value) => {
+      const { response, clicks } = await runRequest("https://go.acme.com/launch", {
+        headers: { [header]: value },
+      })
+
+      expect(response.status).toBe(302)
+      expect(clicks).toEqual([])
+    })
+
+    it("should record a click for a purpose other than prefetch", async () => {
+      const { clicks } = await runRequest("https://go.acme.com/launch", {
+        headers: { "Sec-Purpose": "preview" },
+      })
+
+      expect(clicks).toHaveLength(1)
+    })
+
     it("should fill the click from the request headers", async () => {
       const { clicks } = await runRequest("https://go.acme.com/launch", {
         headers: {
