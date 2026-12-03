@@ -67,6 +67,16 @@ function parseSlug(pathname: string) {
   } catch {}
 }
 
+/**
+ * Tells whether the browser fetched the link ahead of a click. Chrome sends `Sec-Purpose: prefetch`,
+ * with `;prerender` or other parameters after it, and older browsers send `Purpose: prefetch`.
+ */
+function isPrefetch(request: Request) {
+  const purpose = request.headers.get("sec-purpose") ?? request.headers.get("purpose")
+
+  return purpose?.split(";")[0]?.trim().toLowerCase() === "prefetch"
+}
+
 function waitForNextTask() {
   return new Promise(resolve => {
     setTimeout(resolve, 0)
@@ -175,8 +185,9 @@ export function createRedirectHandler({
     try {
       const { response, clickTarget } = await resolveRequest(request, hostname)
 
-      // A HEAD request comes from a tool checking the link, not from a visitor.
-      if (clickTarget && request.method === "GET") {
+      // A HEAD request comes from a tool checking the link, and a prefetch from a browser
+      // guessing the next page. Neither is a visitor.
+      if (clickTarget && request.method === "GET" && !isPrefetch(request)) {
         recordClick(request, clickTarget, waitUntil)
       }
 
