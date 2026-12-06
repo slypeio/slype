@@ -21,13 +21,12 @@ import { Field, useFieldContext } from "@underpin/ui/form"
 import { getErrorMessage } from "@underpin/utils"
 import { useState } from "react"
 import { toast } from "sonner"
+import { TagDot } from "~/components/tag-badge"
 import { orpc } from "~/lib/api"
 import { getTagsQuery, useInvalidateLinks } from "~/lib/link-queries"
+import type { TagItem } from "~/lib/links"
 
-interface TagOption {
-  id: string
-  name: string
-}
+type TagOption = Pick<TagItem, "id" | "name" | "color">
 
 type TagChoice = TagOption | ComboboxCreateOption
 
@@ -101,7 +100,10 @@ export function TagField({ workspaceId }: TagFieldProps) {
         >
           <ComboboxChips>
             {selected.map(tag => (
-              <ComboboxChip key={tag.id}>{tag.name}</ComboboxChip>
+              <ComboboxChip key={tag.id} label={tag.name}>
+                <TagDot color={tag.color} className="mr-1.5 align-middle" />
+                {tag.name}
+              </ComboboxChip>
             ))}
 
             <ComboboxChipsInput
@@ -120,7 +122,11 @@ export function TagField({ workspaceId }: TagFieldProps) {
                 isComboboxCreateOption(option) ? (
                   <ComboboxCreateItem key="create" value={option} />
                 ) : (
-                  <ComboboxItem key={option.id} value={option}>
+                  <ComboboxItem
+                    key={option.id}
+                    value={option}
+                    prefix={<TagDot color={option.color} />}
+                  >
                     {option.name}
                   </ComboboxItem>
                 )

@@ -14,6 +14,50 @@
   --color-brand-on: light-dark(oklch(1 0 0), var(--gray-ink));
 }
 
+/*
+ * Tag colours. An element with `data-tag-color` sets `--tag` for the tag's dot and tinted fill and
+ * `--tag-ink` for its label. They read the Tailwind palette, one step lighter in dark mode. Gray
+ * takes the theme's own muted ink. `TAG_COLORS` in `@slype/core/links` lists the same names.
+ */
+@layer base {
+  [data-tag-color] {
+    --tag: var(--color-ink-muted);
+    --tag-ink: var(--color-ink-secondary);
+  }
+  [data-tag-color="red"] {
+    --tag: light-dark(var(--color-red-500), var(--color-red-400));
+    --tag-ink: light-dark(var(--color-red-700), var(--color-red-300));
+  }
+  [data-tag-color="orange"] {
+    --tag: light-dark(var(--color-orange-500), var(--color-orange-400));
+    --tag-ink: light-dark(var(--color-orange-700), var(--color-orange-300));
+  }
+  [data-tag-color="amber"] {
+    --tag: light-dark(var(--color-amber-500), var(--color-amber-400));
+    --tag-ink: light-dark(var(--color-amber-700), var(--color-amber-300));
+  }
+  [data-tag-color="green"] {
+    --tag: light-dark(var(--color-green-500), var(--color-green-400));
+    --tag-ink: light-dark(var(--color-green-700), var(--color-green-300));
+  }
+  [data-tag-color="teal"] {
+    --tag: light-dark(var(--color-teal-500), var(--color-teal-400));
+    --tag-ink: light-dark(var(--color-teal-700), var(--color-teal-300));
+  }
+  [data-tag-color="blue"] {
+    --tag: light-dark(var(--color-blue-500), var(--color-blue-400));
+    --tag-ink: light-dark(var(--color-blue-700), var(--color-blue-300));
+  }
+  [data-tag-color="violet"] {
+    --tag: light-dark(var(--color-violet-500), var(--color-violet-400));
+    --tag-ink: light-dark(var(--color-violet-700), var(--color-violet-300));
+  }
+  [data-tag-color="pink"] {
+    --tag: light-dark(var(--color-pink-500), var(--color-pink-400));
+    --tag-ink: light-dark(var(--color-pink-700), var(--color-pink-300));
+  }
+}
+
 @layer base {
   body {
     @apply bg-canvas font-sans text-ink antialiased;

@@ -1,4 +1,4 @@
-import { tagNameSchema } from "@slype/core/links"
+import { tagColorSchema, tagNameSchema } from "@slype/core/links"
 import { useMutation } from "@tanstack/react-query"
 import {
   Dialog,
@@ -13,16 +13,17 @@ import { Form } from "@underpin/ui/form"
 import { toast } from "sonner"
 import { z } from "zod"
 import { setFieldError, submit, useAppForm } from "~/components/form"
+import { TagColorField } from "~/components/links/tag-color-field"
 import { orpc } from "~/lib/api"
 import { isConflict } from "~/lib/errors"
 import { useInvalidateLinks, useRefreshStaleRows } from "~/lib/link-queries"
 import type { TagItem } from "~/lib/links"
 
-const tagFormSchema = z.object({ name: tagNameSchema })
+const tagFormSchema = z.object({ name: tagNameSchema, color: tagColorSchema })
 
 interface TagFormProps {
   workspaceId: string
-  /** The tag to rename. Left out, the form creates one. */
+  /** The tag to edit. Left out, the form creates one. */
   tag?: TagItem
   onClose: () => void
 }
@@ -34,17 +35,17 @@ function TagForm({ workspaceId, tag, onClose }: TagFormProps) {
   const update = useMutation(orpc.tags.update.mutationOptions())
 
   const form = useAppForm({
-    defaultValues: { name: tag?.name ?? "" },
+    defaultValues: { name: tag?.name ?? "", color: tag?.color ?? "blue" },
     validators: { onDynamic: tagFormSchema },
     onSubmit: ({ value, formApi }) => {
       return submit(formApi, async () => {
-        const { name } = tagFormSchema.parse(value)
+        const { name, color } = tagFormSchema.parse(value)
 
         try {
           if (tag) {
-            await update.mutateAsync({ workspaceId, tagId: tag.id, name })
+            await update.mutateAsync({ workspaceId, tagId: tag.id, name, color })
           } else {
-            await create.mutateAsync({ workspaceId, name })
+            await create.mutateAsync({ workspaceId, name, color })
           }
         } catch (error) {
           await refreshStaleRows(error)
@@ -80,6 +81,8 @@ function TagForm({ workspaceId, tag, onClose }: TagFormProps) {
             />
           )}
         </form.AppField>
+
+        <form.AppField name="color">{() => <TagColorField />}</form.AppField>
 
         <form.FormError />
       </DialogBody>

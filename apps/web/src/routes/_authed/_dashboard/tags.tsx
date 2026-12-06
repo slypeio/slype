@@ -71,7 +71,9 @@ function TagList({ workspaceId }: TagListProps) {
           header: "Tag",
           cell: ({ row }) => (
             <TableIdentityCell
-              leading={<TagIcon className="size-4 text-ink-muted" />}
+              leading={
+                <TagIcon data-tag-color={row.original.color} className="size-4 text-(--tag)" />
+              }
               title={<DataTableRowLink>{row.original.name}</DataTableRowLink>}
             />
           ),

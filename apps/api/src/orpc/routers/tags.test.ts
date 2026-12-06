@@ -5,6 +5,7 @@ import { createTestApp } from "../../test-app"
 interface TagBody {
   id: string
   name: string
+  color: string
   linkCount?: number
 }
 
@@ -39,6 +40,24 @@ describe.skipIf(skipWithoutPostgres)("tags", () => {
       expect(listed.body).toMatchObject([{ id: created.body.id, name: "spring-launch" }])
       expect(deleted.status).toBe(204)
       expect(empty.body).toEqual([])
+    })
+
+    it("should store a picked colour and change it without the name", async () => {
+      const owner = await testApp.createOwner()
+      const key = await testApp.createKey(owner)
+      const path = `/workspaces/${owner.workspaceId}/tags`
+
+      const created = await testApp.rest<TagBody>("POST", path, {
+        key,
+        body: { name: "launch", color: "teal" },
+      })
+      const updated = await testApp.rest<TagBody>("PATCH", `${path}/${created.body.id}`, {
+        key,
+        body: { color: "pink" },
+      })
+
+      expect(created.body.color).toBe("teal")
+      expect(updated.body).toMatchObject({ name: "launch", color: "pink" })
     })
 
     it("should work for a signed-in member over oRPC", async () => {
@@ -106,6 +125,18 @@ describe.skipIf(skipWithoutPostgres)("tags", () => {
       expect(body).toEqual([])
     })
 
+    it("should answer 400 for a colour outside the palette", async () => {
+      const owner = await testApp.createOwner()
+      const key = await testApp.createKey(owner)
+
+      const { status } = await testApp.rest("POST", `/workspaces/${owner.workspaceId}/tags`, {
+        key,
+        body: { name: "launch", color: "chartreuse" },
+      })
+
+      expect(status).toBe(400)
+    })
+
     it("should answer 403 to a key without the scope", async () => {
       const owner = await testApp.createOwner()
       const key = await testApp.createKey(owner, { scopes: ["tags:read"] })
@@ -164,6 +195,36 @@ describe.skipIf(skipWithoutPostgres)("tags", () => {
 
       expect(all.body[0]?.linkCount).toBe(2)
       expect(limited.body[0]?.linkCount).toBe(1)
+    })
+
+    it("should give each new tag without a colour the next one in the palette", async () => {
+      const owner = await testApp.createOwner()
+      const key = await testApp.createKey(owner)
+      const path = `/workspaces/${owner.workspaceId}/tags`
+
+      const first = await testApp.rest<TagBody>("POST", path, { key, body: { name: "one" } })
+      const second = await testApp.rest<TagBody>("POST", path, { key, body: { name: "two" } })
+
+      expect(first.body.color).toBe("red")
+      expect(second.body.color).toBe("orange")
+    })
+
+    it("should return each tag's colour on a link", async () => {
+      const owner = await testApp.createOwner()
+      const domain = await testApp.createDomain(owner.workspaceId)
+      const key = await testApp.createKey(owner)
+      const path = `/workspaces/${owner.workspaceId}`
+      const { body: tag } = await testApp.rest<TagBody>("POST", `${path}/tags`, {
+        key,
+        body: { name: "launch", color: "violet" },
+      })
+
+      const { body } = await testApp.rest("POST", `${path}/links`, {
+        key,
+        body: { domainId: domain.id, destination: "https://acme.com", tagIds: [tag.id] },
+      })
+
+      expect(body.tags).toEqual([{ id: tag.id, name: "launch", color: "violet" }])
     })
 
     it("should remove a deleted tag from its links and keep the links", async () => {

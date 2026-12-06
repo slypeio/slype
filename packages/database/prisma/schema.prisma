@@ -35,6 +35,19 @@ enum LinkCheckResult {
   unknown // A 403 or 429 says nothing about whether the destination is alive.
 }
 
+// A tag takes one colour from a fixed palette, so every colour has a light and a dark token.
+enum TagColor {
+  gray
+  red
+  orange
+  amber
+  green
+  teal
+  blue
+  violet
+  pink
+}
+
 enum OutboxAction {
   upsert
   delete
@@ -202,6 +215,7 @@ model Tag {
   id          String   @id @default(uuid(7))
   workspaceId String
   name        String
+  color       TagColor @default(gray)
   createdAt   DateTime @default(now())
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)

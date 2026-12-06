@@ -93,7 +93,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       const listed = await testApp.rest<LinkPage>("GET", `${path}/links?page=1`, { key })
 
       expect(edited.body).toMatchObject({ destination: "https://acme.com/plans", notes: null })
-      expect(tagged.body.tags).toEqual([{ id: tag.id, name: "launch" }])
+      expect(tagged.body.tags).toMatchObject([{ id: tag.id, name: "launch" }])
       expect(archived.body.status).toBe("archived")
       expect(listed.body.items).toMatchObject([
         { id: link.id, status: "archived", tags: [{ name: "launch" }] },
