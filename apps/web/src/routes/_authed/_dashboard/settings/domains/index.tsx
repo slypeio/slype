@@ -84,9 +84,9 @@ const COLUMNS = column.columns([
   column.display({
     id: "createdAt",
     header: "Added",
-    meta: { width: "6.5rem", align: "end", priority: "medium" },
+    meta: { width: "8rem", align: "end", priority: "medium" },
     cell: ({ row }) => (
-      <TableDateCell>
+      <TableDateCell className="whitespace-nowrap">
         <ShortDate date={row.original.createdAt} />
       </TableDateCell>
     ),

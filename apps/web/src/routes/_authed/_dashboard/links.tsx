@@ -290,9 +290,9 @@ const COLUMNS = column.columns([
   column.display({
     id: "createdAt",
     header: "Created",
-    meta: { width: "6.5rem", align: "end", priority: "medium" },
+    meta: { width: "8rem", align: "end", priority: "medium" },
     cell: ({ row }) => (
-      <TableDateCell>
+      <TableDateCell className="whitespace-nowrap">
         <ShortDate date={row.original.createdAt} />
       </TableDateCell>
     ),
@@ -300,7 +300,7 @@ const COLUMNS = column.columns([
   column.display({
     id: "trend",
     header: "Trend",
-    meta: { width: "6.5rem", priority: "low" },
+    meta: { width: "6.5rem", align: "end", priority: "low" },
     cell: ({ row: { original: link } }) =>
       // No recent clicks leaves the cell empty rather than drawing a flat line.
       link.dailyClicks.some(clicks => clicks > 0) ? (
