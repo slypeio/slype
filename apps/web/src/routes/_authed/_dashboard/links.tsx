@@ -299,7 +299,7 @@ const COLUMNS = column.columns([
   column.display({
     id: "trend",
     header: "Trend",
-    meta: { width: "6.5rem", priority: "low" },
+    meta: { width: "6.5rem", align: "end", priority: "low" },
     cell: ({ row: { original: link } }) =>
       // No recent clicks leaves the cell empty rather than drawing a flat line.
       link.dailyClicks.some(clicks => clicks > 0) ? (
