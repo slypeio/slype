@@ -500,6 +500,97 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
     })
   })
 
+  describe("reorder", () => {
+    async function listIds(workspace: Workspace, procedure = "domains/list") {
+      const { body } = await testApp.call<{ id: string }[]>(
+        procedure,
+        { workspaceId: workspace.id },
+        workspace.cookie,
+      )
+
+      return body.map(domain => domain.id)
+    }
+
+    it("should list domains in the saved order, in both lists", async () => {
+      const workspace = await createWorkspace()
+      const first = await createVerifiedDomain(workspace)
+      const second = await createVerifiedDomain(workspace)
+      const third = await createVerifiedDomain(workspace)
+      const order = [third.id, first.id, second.id]
+
+      const { status } = await testApp.call(
+        "domains/reorder",
+        { workspaceId: workspace.id, domainIds: order },
+        workspace.cookie,
+      )
+
+      expect(status).toBe(200)
+      expect(await listIds(workspace)).toEqual(order)
+      // Shared domains from other tests follow the workspace's own, so only those are compared.
+      const forLinks = await listIds(workspace, "domains/listForLinks")
+      expect(forLinks.slice(0, order.length)).toEqual(order)
+    })
+
+    it("should list a domain added after a reorder last", async () => {
+      const workspace = await createWorkspace()
+      const first = await createDomain(workspace)
+      const second = await createDomain(workspace)
+      await testApp.call(
+        "domains/reorder",
+        { workspaceId: workspace.id, domainIds: [second.id, first.id] },
+        workspace.cookie,
+      )
+
+      const added = await createDomain(workspace)
+
+      expect(await listIds(workspace)).toEqual([second.id, first.id, added.id])
+    })
+
+    it("should keep shared domains after the workspace's own", async () => {
+      const workspace = await createWorkspace()
+      const shared = await createSharedDomain()
+      const own = await createVerifiedDomain(workspace)
+      await testApp.call(
+        "domains/reorder",
+        { workspaceId: workspace.id, domainIds: [own.id] },
+        workspace.cookie,
+      )
+
+      const ids = await listIds(workspace, "domains/listForLinks")
+
+      expect(ids.indexOf(own.id)).toBeLessThan(ids.indexOf(shared.id))
+    })
+
+    it("should leave another workspace's domain alone", async () => {
+      const workspace = await createWorkspace()
+      const other = await createWorkspace()
+      const theirs = await createDomain(other)
+
+      await testApp.call(
+        "domains/reorder",
+        { workspaceId: workspace.id, domainIds: [theirs.id] },
+        workspace.cookie,
+      )
+      const domain = await testApp.db.domain.findUniqueOrThrow({ where: { id: theirs.id } })
+
+      expect(domain.position).toBeNull()
+    })
+
+    it("should refuse a member", async () => {
+      const workspace = await createWorkspace()
+      const { id } = await createDomain(workspace)
+      const cookie = await createMember(workspace, "member")
+
+      const { status } = await testApp.call(
+        "domains/reorder",
+        { workspaceId: workspace.id, domainIds: [id] },
+        cookie,
+      )
+
+      expect(status).toBe(403)
+    })
+  })
+
   describe("update", () => {
     it("should change the root URL, and clear the cached domain", async () => {
       const workspace = await createWorkspace()
