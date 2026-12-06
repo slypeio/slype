@@ -60,6 +60,20 @@ const COLUMNS = column.columns([
     ),
   }),
   column.display({
+    id: "status",
+    header: "Status",
+    meta: { width: "9.5rem", align: "end" },
+    cell: ({ row }) => {
+      const status = getDomainStatus(row.original)
+
+      return (
+        <TableBadgeCell>
+          <Badge tone={status.tone}>{status.label}</Badge>
+        </TableBadgeCell>
+      )
+    },
+  }),
+  column.display({
     id: "links",
     header: "Links",
     meta: { width: "5rem", align: "end", priority: "medium" },
@@ -76,20 +90,6 @@ const COLUMNS = column.columns([
         <ShortDate date={row.original.createdAt} />
       </TableDateCell>
     ),
-  }),
-  column.display({
-    id: "status",
-    header: "Status",
-    meta: { width: "9.5rem" },
-    cell: ({ row }) => {
-      const status = getDomainStatus(row.original)
-
-      return (
-        <TableBadgeCell>
-          <Badge tone={status.tone}>{status.label}</Badge>
-        </TableBadgeCell>
-      )
-    },
   }),
   column.display({
     id: "menu",
