@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { checkVerificationRecord, getVerificationRecord } from "./dns"
+import { checkVerificationRecord, createDnsResolver, getVerificationRecord } from "./dns"
 
 const WORKSPACE_ID = "0195f3a0-0000-7000-8000-000000000001"
 const OTHER_WORKSPACE_ID = "0195f3a0-0000-7000-8000-000000000002"
@@ -9,6 +9,22 @@ function createFailingResolver(code: string) {
     resolveTxt: () => Promise.reject(Object.assign(new Error(`queryTxt ${code}`), { code })),
   }
 }
+
+describe("createDnsResolver", () => {
+  it("should use a new resolver for each lookup", async () => {
+    const answers = [[["first"]], [["second"]]]
+    let created = 0
+
+    const resolver = createDnsResolver(() => {
+      const answer = answers[created++] ?? []
+      return { resolveTxt: () => Promise.resolve(answer) }
+    })
+
+    expect(await resolver.resolveTxt("_slype-challenge.go.acme.com")).toEqual([["first"]])
+    expect(await resolver.resolveTxt("_slype-challenge.go.acme.com")).toEqual([["second"]])
+    expect(created).toBe(2)
+  })
+})
 
 describe("getVerificationRecord", () => {
   it("should name a TXT record under the hostname", () => {
