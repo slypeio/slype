@@ -9,15 +9,15 @@ function createConflictError() {
   return new ORPCError("CONFLICT", { message: "That tag already exists." })
 }
 
+function createNotFoundError() {
+  return new ORPCError("NOT_FOUND", { message: "That tag does not exist." })
+}
+
 /** The colours a new tag takes in turn when none is picked. Gray stays a deliberate choice. */
 const ROTATING_COLORS = TAG_COLORS.filter(color => color !== "gray")
 
 function getNextTagColor(tagCount: number): TagColor {
   return ROTATING_COLORS[tagCount % ROTATING_COLORS.length] ?? "blue"
-}
-
-function createNotFoundError() {
-  return new ORPCError("NOT_FOUND", { message: "That tag does not exist." })
 }
 
 const list = accessProcedure

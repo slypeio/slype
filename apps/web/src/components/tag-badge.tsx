@@ -3,18 +3,18 @@ import { Badge } from "@underpin/ui/badge"
 import { cn } from "@underpin/ui/variants"
 import type { ComponentProps } from "react"
 
-interface TagDotProps extends ComponentProps<"span"> {
+interface TagDotProps {
   color: TagColor
+  className?: string
 }
 
 /** A tag's colour as a small dot, beside its name in a picker or a list. */
-export function TagDot({ color, className, ...props }: TagDotProps) {
+export function TagDot({ color, className }: TagDotProps) {
   return (
     <span
       aria-hidden
       data-tag-color={color}
       className={cn("inline-block size-2 shrink-0 rounded-full bg-(color:--tag)", className)}
-      {...props}
     />
   )
 }
