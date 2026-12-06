@@ -3,10 +3,11 @@ import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
+import { createDataTableSearch } from "@underpin/ui/data-table-search"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
-import { RouterRowLink } from "@underpin/ui/router"
+import { RouterRowLink, useDataTableRoute } from "@underpin/ui/router"
 import { SectionHeader } from "@underpin/ui/section-header"
 import {
   TableActionsCell,
@@ -24,11 +25,15 @@ import { TagDialog } from "~/components/links/tag-dialog"
 import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
 import { getTagsQuery, useConfirmFailure, useInvalidateLinks } from "~/lib/link-queries"
-import { formatLinkCount, type TagItem } from "~/lib/links"
+import { formatLinkCount, sortTags, type TagItem } from "~/lib/links"
 import { formatExactCount } from "~/lib/stats"
 import { findActiveWorkspace, useCurrentWorkspace } from "~/lib/workspaces"
 
+/** The sort in the URL. The API lists tags by name, so that is the default. */
+const TAG_TABLE = createDataTableSearch({ sort: { id: "tag", desc: false } })
+
 export const Route = createFileRoute("/_authed/_dashboard/tags")({
+  validateSearch: TAG_TABLE.schema.pick({ sort: true, order: true }),
   // Not awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient } }) => {
     const workspace = findActiveWorkspace(queryClient)
@@ -54,7 +59,14 @@ interface TagListProps {
 
 function TagList({ workspaceId }: TagListProps) {
   const router = useRouter()
+  const table = useDataTableRoute(TAG_TABLE, Route.useSearch())
   const tags = useQuery(getTagsQuery(workspaceId))
+  // The state is read afresh on each render, so the rows key on the sort's own values.
+  const { id: sortId, desc: sortDesc } = table.state.sort ?? {}
+  const rows = useMemo(
+    () => sortTags(tags.data ?? [], sortId ? { id: sortId, desc: sortDesc ?? false } : undefined),
+    [tags.data, sortId, sortDesc],
+  )
   const remove = useMutation(orpc.tags.delete.mutationOptions())
   const invalidate = useInvalidateLinks()
   const reportFailure = useConfirmFailure()
@@ -69,6 +81,7 @@ function TagList({ workspaceId }: TagListProps) {
         column.display({
           id: "tag",
           header: "Tag",
+          meta: { sortable: "ascending" },
           cell: ({ row }) => (
             <TableIdentityCell
               leading={
@@ -81,7 +94,7 @@ function TagList({ workspaceId }: TagListProps) {
         column.display({
           id: "links",
           header: "Links",
-          meta: { width: "5rem", align: "end" },
+          meta: { width: "5rem", align: "end", sortable: "descending" },
           cell: ({ row }) => (
             <TableNumberCell>{formatExactCount(row.original.linkCount)}</TableNumberCell>
           ),
@@ -89,7 +102,7 @@ function TagList({ workspaceId }: TagListProps) {
         column.display({
           id: "createdAt",
           header: "Created",
-          meta: { width: "8rem", align: "end", priority: "medium" },
+          meta: { width: "8rem", align: "end", priority: "medium", sortable: "descending" },
           cell: ({ row }) => (
             <TableDateCell className="whitespace-nowrap">
               <ShortDate date={row.original.createdAt} />
@@ -140,7 +153,9 @@ function TagList({ workspaceId }: TagListProps) {
       <DataTable
         aria-label="Tags"
         columns={columns}
-        data={tags.data ?? []}
+        data={rows}
+        state={table.state}
+        onStateChange={table.onStateChange}
         getRowId={tag => tag.id}
         getRowLabel={tag => tag.name}
         getRowHref={tag => router.buildLocation({ to: "/links", search: { tagId: tag.id } }).href}

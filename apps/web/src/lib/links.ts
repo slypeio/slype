@@ -3,6 +3,7 @@ import {
   destinationSchema,
   LINK_LIST_MAX_PAGE,
   LINK_NOTES_MAX_LENGTH,
+  LINK_SORTS,
   slugSchema,
 } from "@slype/core/links"
 import { formatCount } from "@underpin/utils"
@@ -39,8 +40,20 @@ const linkFiltersSchema = z.object({
 
 export type LinkFilters = z.infer<typeof linkFiltersSchema>
 
+/**
+ * The column the list sorts by and its direction. Each is left out of the URL while it is the
+ * default, the newest link first, so a missing `order` reads as descending.
+ */
+const linkOrderSchema = z.object({
+  sort: z.enum(LINK_SORTS).optional().catch(undefined),
+  order: z.enum(["asc", "desc"]).optional().catch(undefined),
+})
+
+export type LinkOrder = z.infer<typeof linkOrderSchema>
+
 /** Page 1 is left out of the URL, so `?page=` names only a later page. */
 const linkSearchSchema = linkFiltersSchema.extend({
+  ...linkOrderSchema.shape,
   page: z.coerce.number().int().min(2).max(LINK_LIST_MAX_PAGE).optional().catch(undefined),
 })
 
@@ -209,6 +222,33 @@ export const editLinkFormSchema = createLinkFormSchema(slugSchema)
 export type LinkFormValues = z.input<typeof newLinkFormSchema>
 
 /** Leaves out tags deleted since the form opened. Before the tags load, nothing can be known. */
+function compareTagNames(a: TagItem, b: TagItem) {
+  return a.name.localeCompare(b.name)
+}
+
+/** The comparison behind each sortable column of the tag list. */
+const TAG_COMPARES: Record<string, (a: TagItem, b: TagItem) => number> = {
+  tag: compareTagNames,
+  links: (a, b) => a.linkCount - b.linkCount,
+  createdAt: (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+}
+
+/**
+ * The tag list in the order its table asks for. The API sends every tag at once, so the table
+ * sorts them here. Ties fall back to the name, A to Z.
+ */
+export function sortTags(tags: TagItem[], sort: { id: string; desc: boolean } | undefined) {
+  const compare = sort && TAG_COMPARES[sort.id]
+
+  if (!compare) {
+    return tags
+  }
+
+  const direction = sort.desc ? -1 : 1
+
+  return tags.toSorted((a, b) => direction * compare(a, b) || compareTagNames(a, b))
+}
+
 export function getKnownTagIds(tagIds: string[], tags: TagItem[] | undefined) {
   return tags ? tagIds.filter(tagId => tags.some(tag => tag.id === tagId)) : tagIds
 }

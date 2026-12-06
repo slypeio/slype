@@ -5,9 +5,11 @@ import {
   destinationSchema,
   LINK_LIST_MAX_PAGE,
   LINK_NOTES_MAX_LENGTH,
+  LINK_SORTS,
+  type LinkSort,
   slugSchema,
 } from "@slype/core/links"
-import { type LinkModel, LinkStatus, type Prisma } from "@slype/database/client"
+import { type LinkModel, LinkStatus, Prisma } from "@slype/database/client"
 import { foldCase, toKvLink } from "@slype/redirect/edge"
 import { DAY_MS, dayKey, shiftDayKey } from "@underpin/utils"
 import { z } from "zod"
@@ -111,6 +113,55 @@ function serializeLink({ domain, tags, ...link }: LinkWithRelations) {
  * Counts each link's lifetime clicks in one query: its imported total plus its recorded clicks.
  * Bots are recorded but never counted.
  */
+type SortOrder = "asc" | "desc"
+
+/**
+ * A page of link IDs ranked by clicks: imported ones plus human ones, as each row counts them. The
+ * ranking needs every matching link's count, so the IDs come first and Postgres ranks them in one
+ * query. Ties fall back to the newest link.
+ */
+async function getLinkIdsByClicks(
+  db: Prisma.TransactionClient,
+  where: Prisma.LinkWhereInput,
+  order: SortOrder,
+  skip: number,
+  take: number,
+) {
+  const matches = await db.link.findMany({ where, select: { id: true } })
+
+  if (matches.length === 0) {
+    return []
+  }
+
+  const direction = order === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT link."id"
+    FROM "Link" link
+    LEFT JOIN LATERAL (
+      SELECT count(*) AS "clicks"
+      FROM "Click" click
+      WHERE click."linkId" = link."id" AND click."isBot" = false
+    ) counted ON true
+    WHERE link."id" = ANY(${matches.map(match => match.id)})
+    ORDER BY link."importedClicks" + counted."clicks" ${direction}, link."id" DESC
+    LIMIT ${take} OFFSET ${skip}
+  `
+
+  return rows.map(row => row.id)
+}
+
+/** The order of a sort the database applies itself. The ID breaks ties, so pages never overlap. */
+function getLinkOrderBy(
+  sort: Exclude<LinkSort, "clicks">,
+  order: SortOrder,
+): Prisma.LinkOrderByWithRelationInput[] {
+  if (sort === "link") {
+    return [{ domain: { hostname: order } }, { slug: order }, { id: order }]
+  }
+
+  return [{ createdAt: order }, { id: order }]
+}
+
 async function countLinkClicks(db: Prisma.TransactionClient, links: LinkWithRelations[]) {
   const rows = await db.click.groupBy({
     by: ["linkId"],
@@ -285,11 +336,13 @@ const list = accessProcedure
       search: createTextSchema(200).optional(),
       page: z.coerce.number().int().min(1).max(LINK_LIST_MAX_PAGE).optional(),
       perPage: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).optional(),
+      sort: z.enum(LINK_SORTS).default("createdAt"),
+      order: z.enum(["asc", "desc"]).default("desc"),
     }),
   )
   .use(requireAccess({ role: "member", scope: "links:read" }))
   .handler(async ({ context, input }) => {
-    const { domainId, search, status, tagId } = input
+    const { domainId, search, status, tagId, sort, order } = input
 
     if (domainId) {
       requireDomainAccess(context, domainId)
@@ -326,19 +379,35 @@ const list = accessProcedure
       }))
     }
 
+    async function getPage(skip: number, take: number) {
+      if (sort !== "clicks") {
+        return context.db.link.findMany({
+          where,
+          include: linkInclude,
+          orderBy: getLinkOrderBy(sort, order),
+          skip,
+          take,
+        })
+      }
+
+      const ids = await getLinkIdsByClicks(context.db, where, order, skip, take)
+      const links = await context.db.link.findMany({
+        where: { id: { in: ids } },
+        include: linkInclude,
+      })
+      const linksById = new Map(links.map(link => [link.id, link]))
+
+      // A link deleted between the two reads drops out of the page.
+      return ids.flatMap(id => linksById.get(id) ?? [])
+    }
+
     // A page past the end comes back empty, with the count that tells the caller where the last
-    // page is. IDs are UUIDv7, so ordering by ID is newest first.
+    // page is.
     const page = input.page ?? 1
     const perPage = input.perPage ?? DEFAULT_PAGE_SIZE
     const [total, links] = await Promise.all([
       context.db.link.count({ where }),
-      context.db.link.findMany({
-        where,
-        include: linkInclude,
-        orderBy: { id: "desc" },
-        skip: (page - 1) * perPage,
-        take: perPage,
-      }),
+      getPage((page - 1) * perPage, perPage),
     ])
 
     return {
