@@ -2,15 +2,27 @@ import { orpc } from "~/lib/api"
 import { getDayRange } from "~/lib/stats"
 
 // A route's loader and its page both build their query here, so the two always share a cache key.
+// The range ends today in the workspace's zone, which `workspace.timezone` names.
 
-export function getWorkspaceStatsQuery(workspaceId: string, days?: number) {
-  return orpc.stats.workspace.queryOptions({ input: { workspaceId, ...getDayRange(days) } })
+interface StatsWorkspace {
+  id: string
+  timezone: string
 }
 
-export function getLinkStatsQuery(workspaceId: string, linkId: string, days?: number) {
-  return orpc.stats.link.queryOptions({ input: { workspaceId, linkId, ...getDayRange(days) } })
+export function getWorkspaceStatsQuery(workspace: StatsWorkspace, days?: number) {
+  return orpc.stats.workspace.queryOptions({
+    input: { workspaceId: workspace.id, ...getDayRange(workspace.timezone, days) },
+  })
 }
 
-export function getDomainStatsQuery(workspaceId: string, domainId: string, days?: number) {
-  return orpc.stats.domain.queryOptions({ input: { workspaceId, domainId, ...getDayRange(days) } })
+export function getLinkStatsQuery(workspace: StatsWorkspace, linkId: string, days?: number) {
+  return orpc.stats.link.queryOptions({
+    input: { workspaceId: workspace.id, linkId, ...getDayRange(workspace.timezone, days) },
+  })
+}
+
+export function getDomainStatsQuery(workspace: StatsWorkspace, domainId: string, days?: number) {
+  return orpc.stats.domain.queryOptions({
+    input: { workspaceId: workspace.id, domainId, ...getDayRange(workspace.timezone, days) },
+  })
 }

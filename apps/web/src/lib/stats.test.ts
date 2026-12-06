@@ -78,50 +78,56 @@ describe("getDayRange", () => {
   const now = new Date("2026-11-06T23:30:00.000Z")
 
   it("should default to 30 days ending today", () => {
-    expect(getDayRange(undefined, now)).toEqual({ from: "2026-10-08", to: "2026-11-06" })
+    expect(getDayRange("UTC", undefined, now)).toEqual({ from: "2026-10-08", to: "2026-11-06" })
   })
 
   it("should reach back to the same date a year ago at 366 days", () => {
-    expect(getDayRange(366, now)).toEqual({ from: "2025-11-06", to: "2026-11-06" })
+    expect(getDayRange("UTC", 366, now)).toEqual({ from: "2025-11-06", to: "2026-11-06" })
   })
 
-  it("should use the UTC day, whatever the local time", () => {
-    const justAfterMidnight = new Date("2026-11-07T00:10:00.000Z")
-
-    expect(getDayRange(7, justAfterMidnight).to).toBe("2026-11-07")
+  it("should end on today in the workspace's zone", () => {
+    expect(getDayRange("Europe/Warsaw", 7, now).to).toBe("2026-11-07")
+    expect(getDayRange("America/New_York", 7, now).to).toBe("2026-11-06")
   })
 })
 
 describe("getChartPoints", () => {
   it("should place each day at UTC midnight", () => {
-    const [point] = getChartPoints([{ date: "2026-11-06", clicks: 4 }])
+    const [point] = getChartPoints({
+      timeline: [{ date: "2026-11-06", clicks: 4 }],
+      timeZone: "Europe/Warsaw",
+    })
 
     expect(point).toEqual({ date: new Date("2026-11-06T00:00:00.000Z"), value: 4 })
   })
 
-  it("should mark today as still running", () => {
-    const now = new Date("2026-11-06T15:00:00.000Z")
-    const points = getChartPoints(
-      [
-        { date: "2026-11-05", clicks: 9 },
-        { date: "2026-11-06", clicks: 2 },
-      ],
-      now,
-    )
+  it("should mark today in the workspace's zone as still running", () => {
+    // Still Nov 6 in UTC, and already Nov 7 in Warsaw.
+    const now = new Date("2026-11-06T23:30:00.000Z")
+    const timeline = [
+      { date: "2026-11-06", clicks: 9 },
+      { date: "2026-11-07", clicks: 2 },
+    ]
 
-    expect(points.map(point => point.partial)).toEqual([undefined, true])
+    expect(
+      getChartPoints({ timeline, timeZone: "Europe/Warsaw" }, now).map(point => point.partial),
+    ).toEqual([undefined, true])
+    expect(getChartPoints({ timeline, timeZone: "UTC" }, now).map(point => point.partial)).toEqual([
+      true,
+      undefined,
+    ])
   })
 })
 
 describe("day labels", () => {
   const midnight = new Date("2026-11-06T00:00:00.000Z")
 
-  it("should keep the UTC day on the axis", () => {
+  it("should print the point's own day on the axis", () => {
     expect(formatChartDay(midnight)).toBe("Nov 6")
   })
 
-  it("should name UTC in the tooltip", () => {
-    expect(formatTooltipDay(midnight)).toBe("November 6, 2026 (UTC)")
+  it("should print the point's own day in the tooltip", () => {
+    expect(formatTooltipDay(midnight)).toBe("November 6, 2026")
   })
 })
 
@@ -130,7 +136,7 @@ describe("getChartLabel", () => {
     const label = getChartLabel({ clicks: 1243, from: "2026-10-08", to: "2026-11-06" })
 
     expect(label).toBe(
-      "Clicks per day from October 8, 2026 to November 6, 2026 (UTC), 1,243 clicks in total",
+      "Clicks per day from October 8, 2026 to November 6, 2026, 1,243 clicks in total",
     )
   })
 
@@ -142,17 +148,30 @@ describe("getChartLabel", () => {
 })
 
 describe("getChartNote", () => {
-  it("should mention bots and UTC with no imports", () => {
-    const note = getChartNote({ clicks: 3, lifetimeClicks: 3, importedClicks: 0 })
+  const totals = { clicks: 3, lifetimeClicks: 3, importedClicks: 0 }
 
-    expect(note).toBe("Bots are left out, and days are UTC.")
+  it("should mention bots and the zone with no imports", () => {
+    const note = getChartNote({ ...totals, timeZone: "UTC" })
+
+    expect(note).toBe("Bots are left out, and each day starts at midnight in UTC.")
+  })
+
+  it("should print the zone with spaces", () => {
+    const note = getChartNote({ ...totals, timeZone: "America/New_York" })
+
+    expect(note).toEndWith("midnight in America/New York.")
   })
 
   it("should explain why imports are missing from the chart", () => {
-    const note = getChartNote({ clicks: 3, lifetimeClicks: 1203, importedClicks: 1200 })
+    const note = getChartNote({
+      ...totals,
+      lifetimeClicks: 1203,
+      importedClicks: 1200,
+      timeZone: "UTC",
+    })
 
     expect(note).toBe(
-      "Imports have no dates, so the chart skips them. Bots are left out, and days are UTC.",
+      "Imports have no dates, so the chart skips them. Bots are left out, and each day starts at midnight in UTC.",
     )
   })
 })

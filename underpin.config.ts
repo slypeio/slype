@@ -9,10 +9,15 @@ export default defineConfig({
       exclude: ["**/*.gen.ts"],
       binary: true,
     },
-    // Every figure and date goes through `lib/dates.ts` or `lib/stats.ts`.
+    // Every figure and date goes through `lib/dates.ts` or `lib/stats.ts`. `time-zone.ts` prints
+    // nothing: it checks zone names and finds the day an instant falls on.
     intl: {
       paths: ["apps/api/src", "apps/api/scripts", "apps/web/src", "packages/*/src/**"],
-      exclude: ["apps/web/src/lib/dates.ts", "apps/web/src/lib/stats.ts"],
+      exclude: [
+        "apps/web/src/lib/dates.ts",
+        "apps/web/src/lib/stats.ts",
+        "packages/core/src/time-zone.ts",
+      ],
       binary: true,
     },
     // Every colour comes from the `@underpin/ui` tokens.

@@ -1,7 +1,9 @@
 import { ORPCError } from "@orpc/server"
+import { getZoneDayKey } from "@slype/core/time-zone"
 import { Prisma, type PrismaClient } from "@slype/database/client"
-import { DAY_MS, dayKey, shiftDayKey, sumBy } from "@underpin/utils"
+import { DAY_MS, shiftDayKey, sumBy } from "@underpin/utils"
 import { z } from "zod"
+import { getZoneDay, getZoneDayStart } from "../../lib/zone-days"
 import { authedProcedure, requireRole, workspaceInput } from "../procedures"
 
 type ClickScope =
@@ -10,9 +12,11 @@ type ClickScope =
   | { type: "sharedDomain"; domainId: string; workspaceId: string }
   | { type: "workspace"; workspaceId: string }
 
+/** Calendar days in the workspace's zone, both inclusive. */
 interface DayRange {
   from: string
   to: string
+  timeZone: string
 }
 
 interface BreakdownRow {
@@ -33,14 +37,18 @@ const rangeFields = { from: z.iso.date().optional(), to: z.iso.date().optional()
 // Referrers are full URLs, so counting them whole would split one site across every page.
 const REFERRER_HOST = Prisma.sql`lower(substring("referrer" from '^[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^/?#@]*@)?([^/?#:]+)'))`
 
-function countDays({ from, to }: DayRange) {
+function countDays({ from, to }: Pick<DayRange, "from" | "to">) {
   return (Date.parse(to) - Date.parse(from)) / DAY_MS + 1
 }
 
-/** Resolves the UTC days a stats query covers, both inclusive. */
-function getDayRange({ from, to }: Partial<DayRange>): DayRange {
-  const lastDay = to ?? dayKey(Date.now())
-  const range = { from: from ?? shiftDayKey(lastDay, 1 - DEFAULT_RANGE_DAYS), to: lastDay }
+/** Resolves the days a stats query covers, both inclusive. Today is today in `timeZone`. */
+function getDayRange({ from, to }: Partial<Pick<DayRange, "from" | "to">>, timeZone: string) {
+  const lastDay = to ?? getZoneDayKey(Date.now(), timeZone)
+  const range: DayRange = {
+    from: from ?? shiftDayKey(lastDay, 1 - DEFAULT_RANGE_DAYS),
+    to: lastDay,
+    timeZone,
+  }
 
   if (range.from < EARLIEST_DAY || range.to > LATEST_DAY) {
     throw new ORPCError("BAD_REQUEST", {
@@ -63,7 +71,7 @@ function getDayRange({ from, to }: Partial<DayRange>): DayRange {
 function getPreviousRange(range: DayRange): DayRange {
   const days = countDays(range)
 
-  return { from: shiftDayKey(range.from, -days), to: shiftDayKey(range.from, -1) }
+  return { ...range, from: shiftDayKey(range.from, -days), to: shiftDayKey(range.from, -1) }
 }
 
 /**
@@ -76,8 +84,8 @@ function selectClicks(scope: ClickScope, range?: DayRange) {
   const columns = Prisma.sql`click."linkId", click."clickedAt", click."country", click."device", click."browser", click."referrer"`
   const filter = range
     ? Prisma.sql`click."isBot" = false
-        AND click."clickedAt" >= ${range.from}::timestamp
-        AND click."clickedAt" < ${shiftDayKey(range.to, 1)}::timestamp`
+        AND click."clickedAt" >= ${getZoneDayStart(range.from, range.timeZone)}
+        AND click."clickedAt" < ${getZoneDayStart(shiftDayKey(range.to, 1), range.timeZone)}`
     : Prisma.sql`click."isBot" = false`
 
   switch (scope.type) {
@@ -123,7 +131,7 @@ async function countClicks(db: PrismaClient, scope: ClickScope, range?: DayRange
 
 async function getTimeline(db: PrismaClient, scope: ClickScope, range: DayRange) {
   const rows = await db.$queryRaw<{ date: string; clicks: bigint }[]>`
-    SELECT to_char("clickedAt", 'YYYY-MM-DD') AS date, count(*) AS clicks
+    SELECT to_char(${getZoneDay(Prisma.sql`"clickedAt"`, range.timeZone)}, 'YYYY-MM-DD') AS date, count(*) AS clicks
     FROM (${selectClicks(scope, range)}) AS scoped
     GROUP BY 1
   `
@@ -171,17 +179,18 @@ async function getTopLinks(db: PrismaClient, scope: ClickScope, range: DayRange)
 }
 
 /**
- * Builds the stats of one scope. `importedClicks` has no dates, so it counts toward
- * `lifetimeClicks` and never toward the range. Bots appear in neither. `previousClicks` counts
- * the same number of days before the range, for the change against it.
+ * Builds the stats of one scope, with days in the workspace's zone. `importedClicks` has no dates,
+ * so it counts toward `lifetimeClicks` and never toward the range. Bots appear in neither.
+ * `previousClicks` counts the same number of days before the range, for the change against it.
  */
 async function getStats(
   db: PrismaClient,
   scope: ClickScope,
   importedClicks: number,
-  input: Partial<DayRange>,
+  input: Partial<Pick<DayRange, "from" | "to">>,
+  timeZone: string,
 ) {
-  const range = getDayRange(input)
+  const range = getDayRange(input, timeZone)
 
   const [recordedClicks, previousClicks, timeline, links, countries, devices, browsers, referrers] =
     await Promise.all([
@@ -202,6 +211,7 @@ async function getStats(
     previousClicks,
     from: range.from,
     to: range.to,
+    timeZone,
     timeline,
     links,
     countries,
@@ -238,7 +248,13 @@ const link = authedProcedure
     }
 
     const scope = { type: "link", linkId: found.id } as const
-    const stats = await getStats(context.db, scope, found.importedClicks, input)
+    const stats = await getStats(
+      context.db,
+      scope,
+      found.importedClicks,
+      input,
+      context.workspace.timezone,
+    )
 
     return {
       ...stats,
@@ -272,19 +288,20 @@ const domain = authedProcedure
     }
 
     const linkImports = await sumLinkImports(context.db, { domainId: found.id, workspaceId })
+    const timeZone = context.workspace.timezone
     const domain = { hostname: found.hostname, shared: found.shared }
 
     // A shared domain holds other workspaces' links, so a workspace sees only its own part of it.
     if (found.shared) {
       const scope = { type: "sharedDomain", domainId: found.id, workspaceId } as const
 
-      return { ...(await getStats(context.db, scope, linkImports, input)), domain }
+      return { ...(await getStats(context.db, scope, linkImports, input, timeZone)), domain }
     }
 
     const scope = { type: "domain", domainId: found.id } as const
     const importedClicks = linkImports + found.importedClicks
 
-    return { ...(await getStats(context.db, scope, importedClicks, input)), domain }
+    return { ...(await getStats(context.db, scope, importedClicks, input, timeZone)), domain }
   })
 
 const workspace = authedProcedure
@@ -301,7 +318,13 @@ const workspace = authedProcedure
     ])
     const importedClicks = linkImports + (_sum.importedClicks ?? 0)
 
-    return getStats(context.db, { type: "workspace", workspaceId }, importedClicks, input)
+    return getStats(
+      context.db,
+      { type: "workspace", workspaceId },
+      importedClicks,
+      input,
+      context.workspace.timezone,
+    )
   })
 
 export const statsRouter = { link, domain, workspace }
