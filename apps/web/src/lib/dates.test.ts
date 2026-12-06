@@ -8,20 +8,16 @@ function ago(milliseconds: number) {
 }
 
 describe("formatShortDate", () => {
-  it("should say now within a minute", () => {
-    expect(formatShortDate(ago(30_000), NOW, "UTC")).toBe("now")
+  it("should print the day for a moment earlier today", () => {
+    expect(formatShortDate(ago(30_000), NOW, "UTC")).toBe("Nov 6")
+    expect(formatShortDate(ago(3 * 3_600_000), NOW, "UTC")).toBe("Nov 6")
   })
 
-  it("should say now for a clock slightly ahead", () => {
-    expect(formatShortDate(ago(-5000), NOW, "UTC")).toBe("now")
+  it("should print the day for a clock slightly ahead", () => {
+    expect(formatShortDate(ago(-5000), NOW, "UTC")).toBe("Nov 6")
   })
 
-  it("should count minutes and hours within a day", () => {
-    expect(formatShortDate(ago(5 * 60_000), NOW, "UTC")).toBe("5m")
-    expect(formatShortDate(ago(3 * 3_600_000), NOW, "UTC")).toBe("3h")
-  })
-
-  it("should print the day after a day", () => {
+  it("should print the day for an earlier day", () => {
     expect(formatShortDate(ago(26 * 3_600_000), NOW, "UTC")).toBe("Nov 5")
     expect(formatShortDate("2026-01-15T08:00:00.000Z", NOW, "UTC")).toBe("Jan 15")
   })
