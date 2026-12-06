@@ -12,13 +12,13 @@
     "@slype/redirect": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261125.1",
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@slype/database": "workspace:*",
     "@slype/tsconfig": "workspace:*",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.4.5",
     "api": "workspace:*",
     "miniflare": "^4.20260730.0",
     "typescript": "^7.0.2",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.171.0"
   }
 }

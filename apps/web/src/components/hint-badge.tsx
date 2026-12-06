@@ -3,7 +3,10 @@ import { showTooltip, Tooltip } from "@underpin/ui/tooltip"
 import { cn } from "@underpin/ui/variants"
 import { type ComponentProps, type MouseEvent, useId } from "react"
 
-interface HintBadgeProps extends Omit<ComponentProps<typeof Badge>, "render" | "children"> {
+interface HintBadgeProps extends Omit<
+  ComponentProps<typeof Badge>,
+  "render" | "children" | "dot" | "pulse"
+> {
   label: string
   /** The sentence behind the badge, for anyone who asks. */
   hint: string
