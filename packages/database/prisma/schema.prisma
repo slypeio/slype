@@ -162,6 +162,7 @@ model Domain {
   notFoundUrl        String?
   shared             Boolean                   @default(false)
   importedClicks     Int                       @default(0) // The lifetime root click total brought over from another service.
+  position           Int? // The workspace's own order. Null until the first reorder, and a domain added later lists after the placed ones.
   createdAt          DateTime                  @default(now())
   updatedAt          DateTime                  @updatedAt
 

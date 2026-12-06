@@ -3,11 +3,12 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
-import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
+import { DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { MenuItem } from "@underpin/ui/menu"
 import { RouterRowLink } from "@underpin/ui/router"
 import { SectionHeader } from "@underpin/ui/section-header"
+import { DataTableDragHandle, SortableDataTable } from "@underpin/ui/sortable-data-table"
 import {
   TableActionsCell,
   TableActionsMenu,
@@ -22,7 +23,7 @@ import { useState } from "react"
 import { ChartIcon, GlobeIcon, PlusIcon } from "~/components/icons"
 import { NewDomainDialog } from "~/components/settings/new-domain-dialog"
 import { ShortDate } from "~/components/short-date"
-import { getDomainsQuery } from "~/lib/domain-queries"
+import { getDomainsQuery, useDomainOrder } from "~/lib/domain-queries"
 import { getDomainStatus } from "~/lib/domains"
 import type { DomainItem } from "~/lib/links"
 import { formatExactCount } from "~/lib/stats"
@@ -48,7 +49,12 @@ const COLUMNS = column.columns([
     header: "Domain",
     cell: ({ row }) => (
       <TableIdentityCell
-        leading={<GlobeIcon className="size-4 text-ink-muted" />}
+        leading={
+          <>
+            <DataTableDragHandle />
+            <GlobeIcon className="size-4 text-ink-muted" />
+          </>
+        }
         title={<DataTableRowLink>{row.original.hostname}</DataTableRowLink>}
       />
     ),
@@ -110,6 +116,7 @@ function DomainsPage() {
   const domains = useQuery(getDomainsQuery(workspace.id))
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const canManage = hasRole(workspace.role, "admin")
+  const order = useDomainOrder(workspace.id, domains.data)
 
   const newDomainButton = canManage && (
     <Button variant="secondary" prefix={<PlusIcon />} onClick={() => setIsDialogOpen(true)}>
@@ -126,10 +133,14 @@ function DomainsPage() {
         actions={!!domains.data?.length && newDomainButton}
       />
 
-      <DataTable
+      <SortableDataTable
         aria-label="Domains"
+        noun="domain"
         columns={COLUMNS}
-        data={domains.data ?? []}
+        data={order.domains ?? []}
+        disabled={!canManage}
+        handleVisibility="hover"
+        onMove={order.move}
         getRowId={domain => domain.id}
         getRowLabel={domain => domain.hostname}
         getRowHref={domain =>

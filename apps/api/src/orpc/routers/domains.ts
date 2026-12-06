@@ -61,6 +61,12 @@ function trackDomainVerified({ analytics, user, workspace }: DomainActor, domain
 
 const domainInput = workspaceInput.extend({ domainId: z.uuid() })
 
+/** The workspace's own order: placed domains first, then the rest by when they were added. */
+const domainOrder = [
+  { position: { sort: "asc", nulls: "last" } },
+  { createdAt: "asc" },
+] satisfies Prisma.DomainOrderByWithRelationInput[]
+
 function isRecordMissing(error: unknown) {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025"
 }
@@ -133,7 +139,7 @@ const list = authedProcedure
     const domains = await context.db.domain.findMany({
       where: { workspaceId: context.workspace.id },
       include: { _count: { select: { links: true } } },
-      orderBy: { createdAt: "asc" },
+      orderBy: domainOrder,
     })
 
     return domains.map(domain => ({
@@ -158,7 +164,7 @@ const listForLinks = authedProcedure
         ],
       },
       select: { id: true, hostname: true, verificationStatus: true, shared: true },
-      orderBy: [{ shared: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ shared: "asc" }, ...domainOrder],
     }),
   )
 
@@ -348,6 +354,27 @@ const remove = authedProcedure
     })
   })
 
+/**
+ * Saves the workspace's order of its domains, first to last. The dashboard sends every domain in
+ * its new order. An ID from another workspace changes nothing.
+ */
+const reorder = authedProcedure
+  .input(workspaceInput.extend({ domainIds: z.array(z.uuid()).max(1000) }))
+  .use(requireRole("admin"))
+  .handler(async ({ context, input }) => {
+    const domainIds = [...new Set(input.domainIds)]
+
+    // One transaction, so a reader never sees half of a move.
+    await context.db.$transaction(
+      domainIds.map((id, position) =>
+        context.db.domain.updateMany({
+          where: { id, workspaceId: context.workspace.id },
+          data: { position },
+        }),
+      ),
+    )
+  })
+
 export const domainsRouter = {
   list,
   listForLinks,
@@ -356,4 +383,5 @@ export const domainsRouter = {
   verify,
   update,
   delete: remove,
+  reorder,
 }
