@@ -221,7 +221,6 @@ export const editLinkFormSchema = createLinkFormSchema(slugSchema)
 
 export type LinkFormValues = z.input<typeof newLinkFormSchema>
 
-/** Leaves out tags deleted since the form opened. Before the tags load, nothing can be known. */
 function compareTagNames(a: TagItem, b: TagItem) {
   return a.name.localeCompare(b.name)
 }
@@ -249,6 +248,7 @@ export function sortTags(tags: TagItem[], sort: { id: string; desc: boolean } | 
   return tags.toSorted((a, b) => direction * compare(a, b) || compareTagNames(a, b))
 }
 
+/** Leaves out tags deleted since the form opened. Before the tags load, nothing can be known. */
 export function getKnownTagIds(tagIds: string[], tags: TagItem[] | undefined) {
   return tags ? tagIds.filter(tagId => tags.some(tag => tag.id === tagId)) : tagIds
 }

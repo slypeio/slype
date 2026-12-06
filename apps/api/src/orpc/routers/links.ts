@@ -109,10 +109,6 @@ function serializeLink({ domain, tags, ...link }: LinkWithRelations) {
   }
 }
 
-/**
- * Counts each link's lifetime clicks in one query: its imported total plus its recorded clicks.
- * Bots are recorded but never counted.
- */
 type SortOrder = "asc" | "desc"
 
 /**
@@ -162,6 +158,10 @@ function getLinkOrderBy(
   return [{ createdAt: order }, { id: order }]
 }
 
+/**
+ * Counts each link's lifetime clicks in one query: its imported total plus its recorded clicks.
+ * Bots are recorded but never counted.
+ */
 async function countLinkClicks(db: Prisma.TransactionClient, links: LinkWithRelations[]) {
   const rows = await db.click.groupBy({
     by: ["linkId"],
