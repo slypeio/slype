@@ -16,6 +16,7 @@ import { DangerZoneCard } from "@underpin/ui/danger-zone-card"
 import { Form } from "@underpin/ui/form"
 import { FormSection } from "@underpin/ui/form-section"
 import { ActionsMenu, MenuItem, MenuSeparator } from "@underpin/ui/menu"
+import { Page } from "@underpin/ui/page"
 import {
   BackLink,
   SectionHeader,
@@ -24,14 +25,15 @@ import {
   SectionHeaderBody,
   SectionHeaderTitle,
 } from "@underpin/ui/section-header"
+import { Skeleton } from "@underpin/ui/skeleton"
 import { getErrorMessage } from "@underpin/utils"
-import { useState } from "react"
+import { Suspense, useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
+import { DnsRecord } from "~/components/domains/dns-record"
 import { submit, useAppForm } from "~/components/form"
 import { ChartIcon, DeleteIcon } from "~/components/icons"
 import { NotFoundPage, RouterError } from "~/components/layout/router-error"
-import { DnsRecord } from "~/components/settings/dns-record"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { invalidateDomainLists } from "~/lib/domain-queries"
@@ -43,9 +45,19 @@ import {
 } from "~/lib/domains"
 import { isRecordMissing } from "~/lib/errors"
 import { formatLinkCount } from "~/lib/links"
-import { useActiveWorkspace } from "~/lib/workspaces"
+import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
-export const Route = createFileRoute("/_authed/_dashboard/settings/domains/$domainId")({
+export const Route = createFileRoute("/_authed/_dashboard/domains/$domainId")({
+  // Not awaited, so a click navigates at once and the page reads the warm cache.
+  loader: ({ context: { queryClient }, params: { domainId } }) => {
+    const workspace = findActiveWorkspace(queryClient)
+
+    if (workspace) {
+      void queryClient.prefetchQuery(
+        orpc.domains.get.queryOptions({ input: { workspaceId: workspace.id, domainId } }),
+      )
+    }
+  },
   component: DomainPage,
   errorComponent: DomainError,
 })
@@ -287,7 +299,7 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
       queryClient.invalidateQueries({ queryKey: getApiKeysQuery(workspace.id).queryKey }),
     ])
     toast.success("Domain deleted")
-    await navigate({ to: "/settings/domains" })
+    await navigate({ to: "/domains" })
   }
 
   return (
@@ -310,6 +322,16 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
 }
 
 function DomainPage() {
+  return (
+    <Page width="narrow" className="mx-auto">
+      <Suspense fallback={<Skeleton className="h-48 rounded-lg" />}>
+        <DomainDetails />
+      </Suspense>
+    </Page>
+  )
+}
+
+function DomainDetails() {
   const { domain, workspace } = useDomain()
   const status = getDomainStatus(domain)
   const canManage = hasRole(workspace.role, "admin")
@@ -317,14 +339,14 @@ function DomainPage() {
 
   return (
     <>
-      {/* Composed by hand, since the settings layout holds the page's one <h1>. */}
+      {/* Composed by hand, so the status badge sits beside the hostname. */}
       <SectionHeader size="page" wrap={false}>
         <SectionHeaderBody>
           <SectionHeaderBack>
-            <BackLink render={<Link to="/settings/domains" />}>Domains</BackLink>
+            <BackLink render={<Link to="/domains" />}>Domains</BackLink>
           </SectionHeaderBack>
 
-          <SectionHeaderTitle as="h2" className="flex min-w-0 items-center gap-2">
+          <SectionHeaderTitle as="h1" className="flex min-w-0 items-center gap-2">
             <span className="truncate">{domain.hostname}</span>
             <Badge tone={status.tone}>{status.label}</Badge>
           </SectionHeaderTitle>

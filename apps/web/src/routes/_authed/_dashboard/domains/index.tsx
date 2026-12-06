@@ -6,6 +6,7 @@ import { Button } from "@underpin/ui/button"
 import { DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { MenuItem } from "@underpin/ui/menu"
+import { Page } from "@underpin/ui/page"
 import { RouterRowLink } from "@underpin/ui/router"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { DataTableDragHandle, SortableDataTable } from "@underpin/ui/sortable-data-table"
@@ -20,8 +21,8 @@ import {
 } from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
 import { useState } from "react"
+import { NewDomainDialog } from "~/components/domains/new-domain-dialog"
 import { ChartIcon, GlobeIcon, PlusIcon } from "~/components/icons"
-import { NewDomainDialog } from "~/components/settings/new-domain-dialog"
 import { ShortDate } from "~/components/short-date"
 import { getDomainsQuery, useDomainOrder } from "~/lib/domain-queries"
 import { getDomainStatus } from "~/lib/domains"
@@ -29,7 +30,7 @@ import type { DomainItem } from "~/lib/links"
 import { formatExactCount } from "~/lib/stats"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
-export const Route = createFileRoute("/_authed/_dashboard/settings/domains/")({
+export const Route = createFileRoute("/_authed/_dashboard/domains/")({
   // Not awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient } }) => {
     const workspace = findActiveWorkspace(queryClient)
@@ -125,9 +126,8 @@ function DomainsPage() {
   )
 
   return (
-    <>
+    <Page width="narrow" className="mx-auto">
       <SectionHeader
-        size="card"
         title="Domains"
         description="Each domain serves its own links, once DNS proves it is yours."
         actions={!!domains.data?.length && newDomainButton}
@@ -145,7 +145,7 @@ function DomainsPage() {
         getRowLabel={domain => domain.hostname}
         getRowHref={domain =>
           router.buildLocation({
-            to: "/settings/domains/$domainId",
+            to: "/domains/$domainId",
             params: { domainId: domain.id },
           }).href
         }
@@ -173,6 +173,6 @@ function DomainsPage() {
       />
 
       <NewDomainDialog open={isDialogOpen} onOpenChange={setIsDialogOpen} />
-    </>
+    </Page>
   )
 }

@@ -440,7 +440,7 @@ function LinkList({ workspaceId }: LinkListProps) {
               ? "Links live on a domain. Add a domain to this workspace first."
               : "Create a link, then share it to start counting clicks.",
             action: hasNoDomain && (
-              <Button size="sm" render={<Link to="/settings/domains" />}>
+              <Button size="sm" render={<Link to="/domains" />}>
                 Open domain settings
               </Button>
             ),
