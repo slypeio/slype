@@ -8,18 +8,14 @@ export const HOUR_CYCLE = "h23"
 const READER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /**
- * A moment short enough for a column: the day itself, "Oct 12", with the year added once it is
- * not the current one, "Oct 12, 2025". Every row uses this one form, so a column reads evenly.
+ * A moment short enough for a column, always with its year, "Oct 12, 2025", so every row of a
+ * column reads the same.
  */
-export function formatShortDate(date: Date | string, now = new Date(), timeZone = READER_ZONE) {
-  const instant = new Date(date)
-  const year = new Intl.DateTimeFormat(DISPLAY_LOCALE, { timeZone, year: "numeric" })
-  const sameYear = year.format(instant) === year.format(now)
-
+export function formatShortDate(date: Date | string, timeZone = READER_ZONE) {
   return new Intl.DateTimeFormat(DISPLAY_LOCALE, {
     timeZone,
     month: "short",
     day: "numeric",
-    year: sameYear ? undefined : "numeric",
-  }).format(instant)
+    year: "numeric",
+  }).format(new Date(date))
 }
