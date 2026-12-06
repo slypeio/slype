@@ -133,7 +133,6 @@ function DomainsPage() {
         actions={!!domains.data?.length && newDomainButton}
       />
 
-      {/* The order is the workspace's own, and every domain list follows it. */}
       <SortableDataTable
         aria-label="Domains"
         noun="domain"

@@ -36,11 +36,9 @@ interface ReorderVariables {
 }
 
 /**
- * The workspace's domains as the settings page draws them, and the move a drag makes. The cache
- * takes the new order at once, the save follows, and a failed save puts the old order back.
- * The moved list also lives in state set by the drop itself, because TanStack Query tells its
- * readers about a cache write a task later, and for that frame the dropped row would stand back
- * in its old slot.
+ * The workspace's domains in display order, and the move a drag makes. A failed save puts the old
+ * order back. The moved list also lives in state, because TanStack Query reports a cache write a
+ * task late, and for that frame the dropped row would jump back to its old slot.
  */
 export function useDomainOrder(workspaceId: string, domains: DomainItem[] | undefined) {
   const queryClient = useQueryClient()
