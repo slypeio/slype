@@ -33,7 +33,7 @@ const GENERATED_SLUG_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 const linkInclude = {
   domain: { select: { hostname: true, shared: true } },
-  tags: { select: { tag: { select: { id: true, name: true } } } },
+  tags: { select: { tag: { select: { id: true, name: true, color: true } } } },
 } as const
 
 type LinkWithRelations = Prisma.LinkGetPayload<{ include: typeof linkInclude }>

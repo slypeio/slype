@@ -1,6 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router"
-import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { CopyButton } from "@underpin/ui/copy-button"
@@ -44,6 +43,7 @@ import {
 import { LinkDialog } from "~/components/links/link-dialog"
 import { getLinkTableSearch } from "~/components/links/link-table"
 import { ShortDate } from "~/components/short-date"
+import { TagBadge } from "~/components/tag-badge"
 import { orpc } from "~/lib/api"
 import { getLinkDomainsQuery } from "~/lib/domain-queries"
 import { findDestinationHostname, getFaviconUrl } from "~/lib/favicons"
@@ -273,15 +273,16 @@ const COLUMNS = column.columns([
     cell: ({ row: { original: link } }) => (
       <TableTagsCell
         tags={link.tags.map(tag => (
-          <Badge
+          <TagBadge
             key={tag.id}
+            color={tag.color}
             size="sm"
             className={cn("max-w-20", ABOVE_ROW_LINK)}
             render={<Link to="/links" search={{ tagId: tag.id }} />}
           >
             {/* On a child, because `text-overflow` has no effect on a flex container. */}
             <span className="truncate">{tag.name}</span>
-          </Badge>
+          </TagBadge>
         ))}
       />
     ),

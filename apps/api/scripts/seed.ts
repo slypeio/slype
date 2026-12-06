@@ -56,7 +56,14 @@ const REFERRERS = [
   "https://www.youtube.com/",
 ]
 
-const TAGS = ["newsletter", "social", "docs", "partners", "launch", "ads"]
+const TAGS = [
+  { name: "newsletter", color: "blue" },
+  { name: "social", color: "pink" },
+  { name: "docs", color: "gray" },
+  { name: "partners", color: "violet" },
+  { name: "launch", color: "orange" },
+  { name: "ads", color: "green" },
+] as const
 
 // Real sites, so the favicon route and the destination column have something to show.
 const FEATURED_LINKS = [
@@ -243,7 +250,7 @@ await db.domain.create({
 })
 
 const tags = await db.tag.createManyAndReturn({
-  data: TAGS.map(name => ({ workspaceId: DEMO_WORKSPACE_ID, name })),
+  data: TAGS.map(tag => ({ workspaceId: DEMO_WORKSPACE_ID, ...tag })),
 })
 
 interface SeedLink {
