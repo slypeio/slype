@@ -21,8 +21,20 @@ function isNoRecordError(error: unknown) {
   return error instanceof Error && "code" in error && NO_RECORD_CODES.has(String(error.code))
 }
 
-export function createDnsResolver(): DnsResolver {
+type TxtResolver = Pick<Resolver, "resolveTxt">
+
+function createSystemResolver(): TxtResolver {
   return new Resolver({ timeout: 5000, tries: 2 })
+}
+
+/**
+ * Each lookup gets its own `Resolver`, because Bun's instance keeps the first answer for a name. A
+ * check that ran before the owner added the record would otherwise miss it until a restart.
+ */
+export function createDnsResolver(createResolver = createSystemResolver): DnsResolver {
+  return {
+    resolveTxt: name => createResolver().resolveTxt(name),
+  }
 }
 
 /**
