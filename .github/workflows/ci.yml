@@ -80,6 +80,9 @@ jobs:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: [check, docker]
     runs-on: ubuntu-latest
+    # The deploy secrets and the Dokploy application id live in this environment, which only `main`
+    # may deploy to, so a workflow change on another branch cannot read them.
+    environment: production
     timeout-minutes: 30
     permissions:
       contents: read
@@ -124,11 +127,12 @@ jobs:
         env:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_APPLICATION_ID: ${{ vars.DOKPLOY_APPLICATION_ID }}
         run: >-
           curl -fsS -X POST "$DOKPLOY_URL/api/application.deploy"
           -H "x-api-key: $DOKPLOY_API_KEY"
           -H "Content-Type: application/json"
-          -d '{"applicationId": "PVBH_AmWG1vTMR5ADKc0V"}'
+          -d "{\"applicationId\": \"$DOKPLOY_APPLICATION_ID\"}"
       - name: Wait until the app runs this commit
         if: steps.head.outputs.current == 'true'
         run: |
