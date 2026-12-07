@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in Slype doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create a link with ...
+        2. Open ...
+        3. See ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - A self-hosted install
+        - Slype Cloud
+        - A local checkout of the repo
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag or commit. On a self-hosted install, `/api/health` reports the commit as `revision`.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The container's log lines around the problem. Remove secrets and anything personal first.
+      render: text
