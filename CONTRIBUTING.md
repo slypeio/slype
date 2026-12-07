@@ -4,6 +4,8 @@ Thanks for helping. This file covers how to run the repo, the rules the code fol
 
 For a bug or a feature request, open a [GitHub issue](https://github.com/slypeio/slype/issues). For a larger change, open an issue first, so we can agree on the approach before you write the code. Security problems go through [SECURITY.md](SECURITY.md), never a public issue.
 
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Run the repo
 
 You need [Bun](https://bun.sh) 1.4.4 or newer and Docker. The repo uses Bun for everything, so don't use npm, pnpm or yarn.
