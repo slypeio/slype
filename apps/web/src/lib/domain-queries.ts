@@ -10,6 +10,10 @@ export function getDomainsQuery(workspaceId: string) {
   return orpc.domains.list.queryOptions({ input: { workspaceId } })
 }
 
+export function getDomainQuery(workspaceId: string, domainId: string) {
+  return orpc.domains.get.queryOptions({ input: { workspaceId, domainId } })
+}
+
 /** The domains a link can go on: the workspace's own, then the shared ones. */
 export function getLinkDomainsQuery(workspaceId: string) {
   return orpc.domains.listForLinks.queryOptions({ input: { workspaceId } })

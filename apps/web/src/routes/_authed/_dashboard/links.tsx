@@ -344,7 +344,7 @@ function LinksPage() {
 
 interface LinkListProps {
   workspaceId: string
-  /** Only admins add domains, so a member's empty list sends them to one. */
+  /** Only admins add domains, so a member's empty list asks them to find one. */
   canAddDomain: boolean
 }
 

@@ -7,7 +7,7 @@ import { ChartIcon, GlobeIcon, LinkIcon, SettingsIcon, TagIcon } from "~/compone
 export function SidebarNav() {
   return (
     <Nav aria-label="Main" className="gap-4">
-      <div className="flex flex-col gap-0.5">
+      <NavGroup>
         <NavLink icon={<LinkIcon />} render={<Link to="/links" />}>
           Links
         </NavLink>
@@ -17,7 +17,7 @@ export function SidebarNav() {
         <NavLink icon={<ChartIcon />} render={<Link to="/stats" />}>
           Analytics
         </NavLink>
-      </div>
+      </NavGroup>
 
       <NavGroup label="Library">
         <NavLink icon={<TagIcon />} render={<Link to="/tags" />}>
@@ -35,15 +35,15 @@ export function SidebarNav() {
 }
 
 interface NavGroupProps {
-  label: string
+  label?: string
   children: ReactNode
 }
 
-/** A run of rows under a muted label. */
+/** A run of rows, under a muted label when it has one. */
 function NavGroup({ label, children }: NavGroupProps) {
   return (
     <div className="flex flex-col gap-0.5">
-      <NavLabel>{label}</NavLabel>
+      {label && <NavLabel>{label}</NavLabel>}
       {children}
     </div>
   )

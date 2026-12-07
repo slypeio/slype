@@ -36,7 +36,7 @@ import { ChartIcon, DeleteIcon } from "~/components/icons"
 import { NotFoundPage, RouterError } from "~/components/layout/router-error"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
-import { invalidateDomainLists } from "~/lib/domain-queries"
+import { getDomainQuery, invalidateDomainLists } from "~/lib/domain-queries"
 import {
   type DomainCheck,
   findCheckMessage,
@@ -53,9 +53,7 @@ export const Route = createFileRoute("/_authed/_dashboard/domains/$domainId")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(
-        orpc.domains.get.queryOptions({ input: { workspaceId: workspace.id, domainId } }),
-      )
+      void queryClient.prefetchQuery(getDomainQuery(workspace.id, domainId))
     }
   },
   component: DomainPage,
@@ -77,9 +75,7 @@ const ADMIN_ONLY_REASON = "Only admins can change a domain."
 function useDomain() {
   const workspace = useActiveWorkspace()
   const { domainId } = Route.useParams()
-  const options = orpc.domains.get.queryOptions({
-    input: { workspaceId: workspace.id, domainId },
-  })
+  const options = getDomainQuery(workspace.id, domainId)
   const { data: domain } = useSuspenseQuery(options)
   const queryClient = useQueryClient()
 
