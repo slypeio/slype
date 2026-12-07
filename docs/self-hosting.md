@@ -69,14 +69,14 @@ services:
       - "127.0.0.1:6771:6771"
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: slype
       POSTGRES_PASSWORD: change-me
       POSTGRES_DB: slype
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U slype"]
       interval: 5s
@@ -143,6 +143,8 @@ The container applies pending migrations on every boot, before the server starts
 - Background jobs, such as the domain checks, run on [pg-boss](https://github.com/timgit/pg-boss) in the same database. At start, the server creates a `pgboss` schema for it and keeps it up to date, which needs the same `CREATE` privilege. Nothing else needs setting up. Finished jobs are deleted after an hour. Run one container per database.
 - If the database is unreachable at boot, the container exits and its restart policy tries again.
 - A stop request during a migration lets that migration finish, then exits, as long as the stop timeout allows it. Docker sends SIGKILL when the timeout ends, which is 10 seconds by default. A killed migration counts as failed, so the sample sets `stop_grace_period: 5m`. With `docker run`, pass `--stop-timeout 300`. Use a longer time if a migration can run longer.
+
+The sample Compose files run Postgres 18. A new Postgres major version cannot read the old one's data, so changing the image tag alone leaves Postgres unable to start. Move the data with `pg_dump` and a restore, or with `pg_upgrade`, as the [Postgres upgrade guide](https://www.postgresql.org/docs/current/upgrading.html) describes.
 
 To migrate separately, set `RUN_MIGRATIONS=false` and run `bun run db:deploy` from a checkout of the same version before you start the new image.
 
