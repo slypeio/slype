@@ -121,7 +121,9 @@ export async function createTestDatabase() {
   const name = `slype_test_${crypto.randomUUID().replaceAll("-", "")}`
   const databaseUrl = getDatabaseUrl(name)
 
-  const server = new SQL(getServerUrl())
+  // Test files run in parallel workers, and Postgres allows 100 connections by default, so each
+  // test database gets a small pool.
+  const server = new SQL(getServerUrl(), { max: 1 })
 
   try {
     const template = await ensureTemplate(server)
@@ -131,7 +133,7 @@ export async function createTestDatabase() {
     throw error
   }
 
-  const db = createClient(databaseUrl)
+  const db = createClient(databaseUrl, { max: 3 })
 
   function runPrisma(command: string[]) {
     return runPrismaOn(databaseUrl, command)
