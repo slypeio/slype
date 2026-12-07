@@ -81,13 +81,13 @@ function StatsSummary({ query, days }: StatsSummaryProps) {
           label: "Clicks",
           value: stats?.clicks ?? missing,
           format: formatExactCount,
-          hint: `Last ${stats?.timeline.length ?? days} days, UTC`,
+          hint: `Last ${stats?.timeline.length ?? days} days`,
           trend: change !== undefined && <Trend change={change} locale={DISPLAY_LOCALE} />,
           // A range with no clicks draws no chart, so the card shows `empty` in its place.
           chart:
             stats && !emptyChart
               ? {
-                  data: getChartPoints(stats.timeline),
+                  data: getChartPoints(stats),
                   label: "Clicks",
                   "aria-label": getChartLabel(stats),
                   formatTick: formatCompactCount,

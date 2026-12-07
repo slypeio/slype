@@ -111,6 +111,34 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
       expect(body).toMatchObject({ name: "Acme", slug: "renamed-slug" })
     })
 
+    it("should start a workspace on UTC when it names no zone", async () => {
+      const { cookie } = await createUser()
+      const { id } = await createWorkspace(cookie)
+
+      const { body } = await testApp.call("workspaces/get", { workspaceId: id }, cookie)
+
+      expect(body.timezone).toBe("UTC")
+    })
+
+    it("should let an admin change the time zone, stored in its canonical spelling", async () => {
+      const { cookie, workspaceId } = await createMember("admin")
+
+      const { status, body } = await testApp.call(
+        "workspaces/update",
+        { workspaceId, timezone: "europe/warsaw" },
+        cookie,
+      )
+      const { body: list } = await testApp.call<{ id: string; timezone: string }[]>(
+        "workspaces/list",
+        {},
+        cookie,
+      )
+
+      expect(status).toBe(200)
+      expect(body.timezone).toBe("Europe/Warsaw")
+      expect(list.find(({ id }) => id === workspaceId)?.timezone).toBe("Europe/Warsaw")
+    })
+
     it("should let the owner delete a workspace", async () => {
       const { cookie } = await createUser()
       const workspace = await createWorkspace(cookie)
@@ -175,6 +203,21 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
       expect(calls.map(({ status }) => status)).toEqual([403, 403, 403, 403])
       expect(workspace.name).toBe("Acme")
     })
+
+    it.each(["Mars/Olympus", "+01:00", "", "Europe/Warsaw; DROP TABLE"])(
+      "should answer 400 to the time zone %p",
+      async timezone => {
+        const { cookie, workspaceId } = await createMember("admin")
+
+        const { status } = await testApp.call(
+          "workspaces/update",
+          { workspaceId, timezone },
+          cookie,
+        )
+
+        expect(status).toBe(400)
+      },
+    )
 
     it("should answer 403 for a workspace that does not exist", async () => {
       const { cookie } = await createUser()

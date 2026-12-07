@@ -160,6 +160,7 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
           {field => (
             <field.TextField
               label="Destination"
+              isRequired
               type="url"
               inputMode="url"
               autoComplete="off"
@@ -177,6 +178,7 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
                 {field => (
                   <field.SelectField
                     label="Domain"
+                    isRequired
                     items={getDomainOptions(domains, link)}
                     disabledReason={link && "A link cannot move to another domain."}
                     description={

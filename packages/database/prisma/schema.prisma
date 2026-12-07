@@ -123,6 +123,7 @@ model Workspace {
   name      String
   slug      String         @unique
   plan      WorkspacePlan? // Null on self-hosted workspaces, which have no plan limits.
+  timezone  String         @default("UTC") // The IANA zone its stats days start at midnight in.
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
 

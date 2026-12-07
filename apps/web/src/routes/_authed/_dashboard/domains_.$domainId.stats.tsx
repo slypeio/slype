@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authed/_dashboard/domains_/$domainId/sta
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(getDomainStatsQuery(workspace.id, params.domainId, deps.days))
+      void queryClient.prefetchQuery(getDomainStatsQuery(workspace, params.domainId, deps.days))
       void loadTimeSeriesChart()
     }
   },
@@ -29,7 +29,7 @@ function DomainStatsPage() {
   const search = Route.useSearch()
   const workspace = useActiveWorkspace()
   const query = useQuery({
-    ...getDomainStatsQuery(workspace.id, domainId, search.days),
+    ...getDomainStatsQuery(workspace, domainId, search.days),
     placeholderData: keepPreviousData,
   })
 

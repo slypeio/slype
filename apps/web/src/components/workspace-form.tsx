@@ -6,7 +6,11 @@ import { slugify } from "@underpin/utils"
 import type { ReactNode } from "react"
 import { setFieldError, submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
+import { READER_ZONE } from "~/lib/dates"
 import { isConflict } from "~/lib/errors"
+
+// The form always holds a zone, so its values match the schema's input.
+const workspaceFormSchema = newWorkspaceSchema.required({ timezone: true })
 
 interface WorkspaceFormProps {
   className?: string
@@ -16,8 +20,9 @@ interface WorkspaceFormProps {
 }
 
 /**
- * The name and slug of a new workspace. The slug follows the name until the user edits it. Creating
- * the workspace also makes it the active one on the server, so home opens on it.
+ * The name and slug of a new workspace, which takes the creator's time zone. The slug follows the
+ * name until the user edits it. Creating the workspace also makes it the active one on the server,
+ * so home opens on it.
  */
 export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormProps) {
   const queryClient = useQueryClient()
@@ -25,12 +30,13 @@ export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormP
   const create = useMutation(orpc.workspaces.create.mutationOptions())
 
   const form = useAppForm({
-    defaultValues: { name: "", slug: "" },
-    validators: { onDynamic: newWorkspaceSchema },
+    // The zone is the creator's own. Admins change it later in Settings > General.
+    defaultValues: { name: "", slug: "", timezone: READER_ZONE },
+    validators: { onDynamic: workspaceFormSchema },
     onSubmit: ({ value, formApi }) => {
       return submit(formApi, async () => {
         try {
-          await create.mutateAsync(newWorkspaceSchema.parse(value))
+          await create.mutateAsync(workspaceFormSchema.parse(value))
         } catch (error) {
           if (!isConflict(error)) {
             throw error
@@ -64,11 +70,11 @@ export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormP
           },
         }}
       >
-        {field => <field.TextField label="Name" maxLength={100} placeholder="Acme" />}
+        {field => <field.TextField label="Name" isRequired maxLength={100} placeholder="Acme" />}
       </form.AppField>
 
       <form.AppField name="slug">
-        {field => <field.TextField label="Slug" maxLength={48} placeholder="acme" />}
+        {field => <field.TextField label="Slug" isRequired maxLength={48} placeholder="acme" />}
       </form.AppField>
 
       <form.FormError />

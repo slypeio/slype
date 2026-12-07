@@ -25,6 +25,7 @@ interface Stats {
   previousClicks: number
   from: string
   to: string
+  timeZone: string
   timeline: { date: string; clicks: number }[]
   links: { id: string; hostname: string; slug: string; destination: string; clicks: number }[]
   countries: Breakdown[]
@@ -53,12 +54,12 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
   }
 
   /** Signs up a user who owns a new workspace, so every test owns its data. */
-  async function createOwner() {
+  async function createOwner(timezone?: string) {
     const id = nextId()
     const { cookie } = await testApp.signUp(`owner-${id}@acme.com`)
     const { body } = await testApp.call(
       "workspaces/create",
-      { name: "Acme", slug: `workspace-${id}` },
+      { name: "Acme", slug: `workspace-${id}`, timezone },
       cookie,
     )
 
@@ -460,6 +461,46 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const stats = await getStats("workspace", { workspaceId }, cookie)
 
       expect(stats).toMatchObject({ lifetimeClicks: 4, clicks: 2 })
+    })
+
+    it("should start each day at midnight in the workspace's zone", async () => {
+      const { cookie, workspaceId } = await createOwner("Europe/Warsaw")
+      const { id: domainId } = await createDomain(workspaceId)
+      // Warsaw runs one hour ahead of UTC in November.
+      await createClicks(
+        { domainId, clickedAt: "2026-10-31T22:59:59.999Z" },
+        { domainId, clickedAt: "2026-10-31T23:00:00.000Z" },
+        { domainId, clickedAt: "2026-11-03T22:59:59.999Z" },
+        { domainId, clickedAt: "2026-11-03T23:00:00.000Z" },
+      )
+
+      const stats = await getStats("workspace", { workspaceId }, cookie)
+
+      expect(stats).toMatchObject({ timeZone: "Europe/Warsaw", lifetimeClicks: 4, clicks: 2 })
+      expect(stats.timeline).toEqual([
+        { date: "2026-11-01", clicks: 1 },
+        { date: "2026-11-02", clicks: 0 },
+        { date: "2026-11-03", clicks: 1 },
+      ])
+    })
+
+    it("should follow a daylight saving change inside the range", async () => {
+      // New York leaves daylight saving on November 1, so that day lasts 25 hours.
+      const { cookie, workspaceId } = await createOwner("America/New_York")
+      const { id: domainId } = await createDomain(workspaceId)
+      await createClicks(
+        { domainId, clickedAt: "2026-11-01T03:59:59.999Z" },
+        { domainId, clickedAt: "2026-11-02T04:30:00.000Z" },
+        { domainId, clickedAt: "2026-11-02T05:00:00.000Z" },
+      )
+
+      const { timeline } = await getStats("workspace", { workspaceId }, cookie)
+
+      expect(timeline).toEqual([
+        { date: "2026-11-01", clicks: 1 },
+        { date: "2026-11-02", clicks: 1 },
+        { date: "2026-11-03", clicks: 0 },
+      ])
     })
 
     it("should name a shared domain and mark it as shared", async () => {

@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server"
+import { timeZoneSchema } from "@slype/core/time-zone"
 import { newWorkspaceSchema } from "@slype/core/workspace"
 import { z } from "zod"
 import type { Analytics } from "../../services/analytics/client"
@@ -61,12 +62,13 @@ async function getDubSnapshot({ dubFetch }: Context, apiKey: string) {
 // Dub keys belong to one workspace, so the workspace to create comes from the key. A rerun finds it
 // among the caller's memberships.
 const createWorkspace = authedProcedure
-  .input(z.object({ apiKey: dubApiKeySchema }))
+  .input(z.object({ apiKey: dubApiKeySchema, timezone: timeZoneSchema.optional() }))
   .handler(async ({ context, input }) => {
     context.keepRequestOpen()
 
     const { workspace } = await getDubSnapshot(context, input.apiKey)
-    const parsed = newWorkspaceSchema.safeParse(workspace)
+    // Dub's answer names no zone, so the new workspace takes the one the dashboard sends.
+    const parsed = newWorkspaceSchema.safeParse({ ...workspace, timezone: input.timezone })
 
     if (!parsed.success) {
       throw new ORPCError("BAD_REQUEST", {

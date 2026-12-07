@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authed/_dashboard/stats")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(getWorkspaceStatsQuery(workspace.id, deps.days))
+      void queryClient.prefetchQuery(getWorkspaceStatsQuery(workspace, deps.days))
       void loadTimeSeriesChart()
     }
   },
@@ -25,7 +25,7 @@ function WorkspaceStatsPage() {
   const search = Route.useSearch()
   const workspace = useActiveWorkspace()
   const query = useQuery({
-    ...getWorkspaceStatsQuery(workspace.id, search.days),
+    ...getWorkspaceStatsQuery(workspace, search.days),
     placeholderData: keepPreviousData,
   })
 

@@ -77,6 +77,7 @@ function NewDomainForm({ onCreated }: NewDomainFormProps) {
           {field => (
             <field.TextField
               label="Hostname"
+              isRequired
               placeholder="go.acme.com"
               autoCapitalize="none"
               autoCorrect="off"

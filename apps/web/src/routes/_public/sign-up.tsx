@@ -69,16 +69,21 @@ function SignUpPage() {
         <form.FormError />
 
         <form.AppField name="name">
-          {field => <field.TextField label="Name" autoComplete="name" />}
+          {field => <field.TextField label="Name" isRequired autoComplete="name" />}
         </form.AppField>
 
         <form.AppField name="email">
-          {field => <field.TextField label="Email" type="email" autoComplete="email" />}
+          {field => <field.TextField label="Email" isRequired type="email" autoComplete="email" />}
         </form.AppField>
 
         <form.AppField name="password">
           {field => (
-            <field.TextField label="Password" type="password" autoComplete="new-password" />
+            <field.TextField
+              label="Password"
+              isRequired
+              type="password"
+              autoComplete="new-password"
+            />
           )}
         </form.AppField>
 

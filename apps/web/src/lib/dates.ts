@@ -7,7 +7,7 @@ export const DISPLAY_LOCALE = "en-US"
 export const HOUR_CYCLE = "h23"
 
 /** The reader's own zone. Tests pass a fixed one. */
-const READER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+export const READER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /** A day for a column, always with its year, "Oct 12, 2025", so every row reads the same. */
 export function formatShortDate(date: Date | string, timeZone = READER_ZONE) {

@@ -101,7 +101,9 @@ function NewApiKeyFlow({ revealedKey, onCreated }: NewApiKeyFlowProps) {
         />
 
         <form.AppField name="name">
-          {field => <field.TextField label="Name" maxLength={100} placeholder="Deploy script" />}
+          {field => (
+            <field.TextField label="Name" isRequired maxLength={100} placeholder="Deploy script" />
+          )}
         </form.AppField>
 
         <form.AppField name="scopes">

@@ -54,12 +54,17 @@ function SignInPage() {
         <form.FormError />
 
         <form.AppField name="email">
-          {field => <field.TextField label="Email" type="email" autoComplete="email" />}
+          {field => <field.TextField label="Email" isRequired type="email" autoComplete="email" />}
         </form.AppField>
 
         <form.AppField name="password">
           {field => (
-            <field.TextField label="Password" type="password" autoComplete="current-password" />
+            <field.TextField
+              label="Password"
+              isRequired
+              type="password"
+              autoComplete="current-password"
+            />
           )}
         </form.AppField>
 

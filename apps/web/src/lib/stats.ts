@@ -1,12 +1,5 @@
 import type { InferRouterOutputs } from "@orpc/server"
-import {
-  dayKey,
-  formatCount,
-  formatDate,
-  formatNumber,
-  shiftDayKey,
-  ucFirst,
-} from "@underpin/utils"
+import { dayIn, formatCount, formatDate, formatNumber, shiftDayKey, ucFirst } from "@underpin/utils"
 import type { AppRouter } from "api/orpc"
 import { DISPLAY_LOCALE } from "~/lib/dates"
 
@@ -43,19 +36,23 @@ export function parseStatsSearch(search: Record<string, unknown>): StatsSearch {
   return { days: isOffered && days !== DEFAULT_RANGE_DAYS ? days : undefined }
 }
 
-/** The UTC days of a range that ends today, both inclusive. */
-export function getDayRange(days = DEFAULT_RANGE_DAYS, now = new Date()) {
-  const to = dayKey(now)
+/** The days of a range that ends today in the workspace's zone, both inclusive. */
+export function getDayRange(timeZone: string, days = DEFAULT_RANGE_DAYS, now = new Date()) {
+  const to = dayIn(now, timeZone)
 
   return { from: shiftDayKey(to, 1 - days), to }
 }
 
 /**
- * One point per UTC day. Parsing a bare day reads it as UTC midnight. Today is still running, so
- * the chart draws it dashed.
+ * One point per day in the workspace's zone. Parsing a bare day reads it as UTC midnight, so the
+ * labels below format in UTC to print that same day back. Today is still running, so the chart
+ * draws it dashed.
  */
-export function getChartPoints(timeline: Stats["timeline"], now = new Date()) {
-  const today = now.toISOString().slice(0, 10)
+export function getChartPoints(
+  { timeline, timeZone }: Pick<Stats, "timeline" | "timeZone">,
+  now = new Date(),
+) {
+  const today = dayIn(now, timeZone)
 
   return timeline.map(({ date, clicks }) => ({
     date: new Date(date),
@@ -92,7 +89,7 @@ export function formatChartDay(date: Date) {
 }
 
 export function formatTooltipDay(date: Date) {
-  return `${formatDate(date, { dateStyle: "long", timeZone: "UTC" })} (UTC)`
+  return formatDate(date, { dateStyle: "long", timeZone: "UTC" })
 }
 
 /** Names the chart for a screen reader: the days it covers and the clicks it adds up to. */
@@ -100,12 +97,17 @@ export function getChartLabel({ clicks, from, to }: Pick<Stats, "clicks" | "from
   const total = formatCount(clicks, "click")
   const options = { dateStyle: "long", timeZone: "UTC" } as const
 
-  return `Clicks per day from ${formatDate(from, options)} to ${formatDate(to, options)} (UTC), ${total} in total`
+  return `Clicks per day from ${formatDate(from, options)} to ${formatDate(to, options)}, ${total} in total`
 }
 
-/** Says what the chart leaves out, and why its sum can differ from the lifetime total. */
-export function getChartNote({ importedClicks }: StatsTotals) {
-  const base = "Bots are left out, and days are UTC."
+/** A zone's name as people read it: "America/New York". */
+export function formatTimeZone(timeZone: string) {
+  return timeZone.replaceAll("_", " ")
+}
+
+/** Says what the chart leaves out, why its sum can differ from the lifetime total, and its zone. */
+export function getChartNote({ importedClicks, timeZone }: StatsTotals & Pick<Stats, "timeZone">) {
+  const base = `Bots are left out, and each day starts at midnight in ${formatTimeZone(timeZone)}.`
 
   return importedClicks === 0 ? base : `Imports have no dates, so the chart skips them. ${base}`
 }
