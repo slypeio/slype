@@ -77,9 +77,13 @@ jobs:
   # because the Worker calls the app's `/api/edge/*` routes, then the Worker when it changed. It runs
   # only after both jobs above pass on main. One job, so one release finishes before the next starts.
   release:
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    # Only this repo deploys Slype Cloud, so a fork with Actions on skips the job.
+    if: github.repository == 'slypeio/slype' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: [check, docker]
     runs-on: ubuntu-latest
+    # The deploy secrets and the Dokploy application id belong in this environment, which only `main`
+    # may deploy to, so a workflow change on another branch cannot read them.
+    environment: production
     timeout-minutes: 30
     permissions:
       contents: read
@@ -124,11 +128,12 @@ jobs:
         env:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_APPLICATION_ID: ${{ vars.DOKPLOY_APPLICATION_ID }}
         run: >-
           curl -fsS -X POST "$DOKPLOY_URL/api/application.deploy"
           -H "x-api-key: $DOKPLOY_API_KEY"
           -H "Content-Type: application/json"
-          -d '{"applicationId": "the Dokploy application id"}'
+          -d "{\"applicationId\": \"$DOKPLOY_APPLICATION_ID\"}"
       - name: Wait until the app runs this commit
         if: steps.head.outputs.current == 'true'
         run: |
