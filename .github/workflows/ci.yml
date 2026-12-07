@@ -20,15 +20,13 @@ concurrency:
 
 jobs:
   # Underpin's shared quality workflow runs each command below, even after one fails, and lists
-  # the failed ones on the run's summary page. Its Postgres service sets `DATABASE_URL`, and the
-  # database tests create their own databases on that server.
+  # the failed ones on the run's summary page. The tests run in the `test` job beside it.
   check:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     permissions:
       contents: read
     uses: underpinhq/underpin/.github/workflows/quality.yml@bb2981de02522aa44b752d78466b840caf7686c5 # @underpin/config@1.15.0
     with:
-      postgres-image: postgres:18-alpine
       timeout-minutes: 10
       commands: |
         bun run check-types
@@ -43,7 +41,66 @@ jobs:
         bun run lint:knip
         # Wrangler bundles the cloud Worker, with no account.
         bun run --cwd apps/edge bundle
-        bun run test
+
+  # The tests need the base branch's history to pick the files a pull request affects, and the
+  # shared workflow checks out one commit, so they run in their own job. The database tests create
+  # their own databases on the Postgres service.
+  test:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      # `bun test --changed` follows relative and `~/` imports, but not imports of a workspace
+      # package such as `@slype/redirect`. So a pull request runs only the affected test files when
+      # every file it changes sits in a leaf app (the dashboard or the Worker) or is a doc. Any
+      # other change, such as a shared package, the API, a manifest, the lockfile, the migrations or
+      # this workflow, runs every test, and so does every push to `main`.
+      - name: Pick the tests
+        id: pick
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "Not a pull request, so every test runs"
+            exit 0
+          fi
+          base=$(git merge-base HEAD "origin/$BASE_REF")
+          shared=$(git diff --name-only "$base" HEAD \
+            | awk '/^apps\/(web|edge)\/package\.json$/ || !/^apps\/(web|edge)\/|^docs\/|\.md$/')
+          if [ -n "$shared" ]; then
+            echo "These changes reach every test, so every test runs:"
+            echo "$shared"
+          else
+            echo "Only the dashboard, the Worker or docs changed, so only the affected tests run"
+            echo "args=--changed=$base --pass-with-no-tests" >> "$GITHUB_OUTPUT"
+          fi
+      - run: bun run test ${{ steps.pick.outputs.args }}
 
   # Builds the image and runs it with only `DATABASE_URL` and the app's own secrets.
   docker:
@@ -75,11 +132,11 @@ jobs:
 
   # Publishes the image built from this commit, then deploys Slype Cloud: the app on Dokploy first,
   # because the Worker calls the app's `/api/edge/*` routes, then the Worker when it changed. It runs
-  # only after both jobs above pass on main. One job, so one release finishes before the next starts.
+  # only after the jobs above pass on main. One job, so one release finishes before the next starts.
   release:
     # Only this repo deploys Slype Cloud, so a fork with Actions on skips the job.
     if: github.repository == 'slypeio/slype' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    needs: [check, docker]
+    needs: [check, test, docker]
     runs-on: ubuntu-latest
     # The deploy secrets and the Dokploy application id belong in this environment, which only `main`
     # may deploy to, so a workflow change on another branch cannot read them.

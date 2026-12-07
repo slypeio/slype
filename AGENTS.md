@@ -77,7 +77,7 @@ CI checks each of these rules, so a change that breaks one fails there. `bun run
 
 ## Verification checklist
 
-Run these before you open a pull request. CI runs steps 1 to 6 and step 10.
+Run these before you open a pull request. CI runs steps 1 to 6 and step 10. On a pull request that changes only `apps/web`, `apps/edge` or docs, CI runs only the test files that import a changed file, so run the whole suite here.
 
 1. `bun install --frozen-lockfile`
 2. `bun run check-types`
