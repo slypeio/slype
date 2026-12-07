@@ -149,7 +149,10 @@ describe.skipIf(skipWithoutPostgres)("imports", () => {
         where: { hostname },
         orderBy: { slug: "asc" },
       })
-      const link = await testApp.db.link.findFirstOrThrow({ where: { slug: "pricing" } })
+      // Other tests in this file import a "pricing" link too, so the domain picks this one.
+      const link = await testApp.db.link.findFirstOrThrow({
+        where: { slug: "pricing", domain: { hostname } },
+      })
 
       expect(rows.map(row => [row.action, row.slug])).toEqual([
         ["upsert", "pricing"],

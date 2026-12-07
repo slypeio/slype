@@ -6,8 +6,9 @@ export * from "./.generated/client/enums"
 export type * from "./.generated/client/models"
 export * from "./lookup"
 
-export function createClient(connectionString: string) {
+/** `max` caps the connection pool, which defaults to 10 connections. */
+export function createClient(connectionString: string, { max }: { max?: number } = {}) {
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 5000 }),
+    adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 5000, max }),
   })
 }

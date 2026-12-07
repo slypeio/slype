@@ -33,7 +33,7 @@ describe.skipIf(skipWithoutPostgres)("cloud redirect flow", () => {
 
   /** Waits for writes queued outside a transaction, then syncs every pending row. */
   async function sync() {
-    await Bun.sleep(20)
+    await testApp.settleBackgroundTasks()
 
     while ((await syncOutbox()) > 0) {
       // A full batch leaves more rows, so the loop runs until none are pending.

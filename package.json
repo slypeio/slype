@@ -16,7 +16,7 @@
     "lint:components": "bun scripts/check-web-components.ts",
     "lint:knip": "DATABASE_URL=${DATABASE_URL:-postgresql://knip@localhost/knip} knip",
     "format": "oxfmt --write .",
-    "test": "bun test --isolate",
+    "test": "bun test --parallel",
     "test:docker": "bun run --cwd apps/api test:docker",
     "db:generate": "bun run --cwd packages/database db:generate",
     "db:migrate": "bun run --cwd packages/database db:migrate",

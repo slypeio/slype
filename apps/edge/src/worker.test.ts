@@ -77,17 +77,34 @@ describe("edge Worker", () => {
   })
 
   beforeEach(async () => {
+    app.state.isDown = false
+    await drainClicks()
+
     app.state.domains.clear()
     app.state.links.clear()
     app.state.storedSlugs.clear()
     app.state.requests.length = 0
     app.state.clicks.length = 0
-    app.state.isDown = false
 
     for (const { name } of (await worker.kv.list()).keys) {
       await worker.kv.delete(name)
     }
   })
+
+  /**
+   * The queue delivers a click after its response, so a click from the previous test can still be
+   * on its way. A marked click sent now arrives after it, so the state is clean once it does.
+   */
+  async function drainClicks() {
+    const marker = `https://drain.example/${crypto.randomUUID()}`
+    await seedKv(DOMAIN, { slug: "drain", value: LINK })
+
+    await worker.visit("https://go.acme.com/drain", { headers: { referer: marker } })
+    await waitFor(
+      () => app.state.clicks.some(click => click.referrer === marker),
+      "The marked click did not reach the app",
+    )
+  }
 
   async function seedKv(domain: RedirectDomain, link?: { slug: string; value: KvLink }) {
     await worker.kv.put(getDomainKey(domain.hostname), JSON.stringify(domain))
