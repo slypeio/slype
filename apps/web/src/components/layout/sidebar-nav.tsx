@@ -24,16 +24,13 @@ export function SidebarNav() {
           Tags
         </NavLink>
       </NavGroup>
-    </Nav>
-  )
-}
 
-/** The workspace's settings row, pinned in the rail's footer above the account menu. */
-export function SettingsNavLink() {
-  return (
-    <NavLink icon={<SettingsIcon />} render={<Link to="/settings" />}>
-      Settings
-    </NavLink>
+      <NavGroup label="Workspace">
+        <NavLink icon={<SettingsIcon />} render={<Link to="/settings" />}>
+          Settings
+        </NavLink>
+      </NavGroup>
+    </Nav>
   )
 }
 
