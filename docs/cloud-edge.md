@@ -48,10 +48,10 @@ The first deploy needs these once. Run the `wrangler` commands from `apps/edge`,
 
 ## Deploys
 
-The `release` job in `.github/workflows/ci.yml` deploys Slype Cloud on every push to `main`, after the `check` and `docker` jobs pass. A manual run of the workflow on `main` does the same. A run releases only while its commit is still the head of `main`, so a newer push takes over from an older one.
+The `release` job in `.github/workflows/ci.yml` deploys Slype Cloud on every push to `main`, after the `check` and `docker` jobs pass. It runs only in `slypeio/slype`, never in a fork, and in the `production` environment, which holds its secrets and only `main` may deploy to. A manual run of the workflow on `main` does the same. A run releases only while its commit is still the head of `main`, so a newer push takes over from an older one.
 
 1. CI builds the image with the commit as its `REVISION` build argument and pushes the `<sha>` and `latest` tags to `ghcr.io/slypeio/slype`.
-2. It calls Dokploy's `application.deploy` with `DOKPLOY_URL` and `DOKPLOY_API_KEY` from the repository secrets. Dokploy pulls `latest` and restarts the app.
+2. It calls Dokploy's `application.deploy` for the app named by the `DOKPLOY_APPLICATION_ID` variable, with the `DOKPLOY_URL` and `DOKPLOY_API_KEY` secrets. Dokploy pulls `latest` and restarts the app.
 3. It polls `https://app.slype.io/api/health` until `revision` is this commit, for up to 15 minutes. A failed deploy fails the job there, before the Worker deploys.
 4. It deploys the Worker with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and tags the new Worker version with the commit. The Worker deploys only when `apps/edge`, `packages/redirect` or `bun.lock` changed since the newest tagged version.
 
