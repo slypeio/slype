@@ -5,7 +5,8 @@
 services:
   slype:
     image: ghcr.io/slypeio/slype:${SLYPE_VERSION:-latest}
-    # The image is published for amd64 only.
+    # Releases, such as SLYPE_VERSION=0.1.0, are built for amd64 and arm64, and `latest` for amd64
+    # only. On an arm64 server running a release, remove this line.
     platform: linux/amd64
     restart: unless-stopped
     depends_on:

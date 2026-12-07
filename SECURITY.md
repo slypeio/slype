@@ -17,7 +17,7 @@ You'll get a reply within 3 working days. Once a fix ships, the advisory is publ
 
 ## Supported versions
 
-Slype ships from `main`, and only the latest image, `ghcr.io/slypeio/slype:latest`, gets fixes. Pull the new image to upgrade, as [self-hosting](docs/self-hosting.md#migrations-and-upgrades) explains.
+Fixes ship in the newest release and in `ghcr.io/slypeio/slype:latest`, which follows `main`. Older releases get no fixes, so upgrade to the newest one, as [self-hosting](docs/self-hosting.md#migrations-and-upgrades) explains. The [releases page](https://github.com/slypeio/slype/releases) lists every version.
 
 ## In scope
 

@@ -60,7 +60,7 @@ docker compose up -d
 
 The container applies its database migrations, then serves the dashboard at http://localhost:6771. Sign up there to create the first account.
 
-The image is built for `linux/amd64`. On an Apple silicon Mac, add `platform: linux/amd64` under `image`.
+`latest` follows `main` and is built for `linux/amd64`, so on an Apple silicon Mac, add `platform: linux/amd64` under `image`. Each release also has its own tag, such as `ghcr.io/slypeio/slype:0.1.0`, built for both `amd64` and `arm64`. [Self-hosting](docs/self-hosting.md#get-the-image) lists the tags.
 
 This setup is for trying Slype on your own machine. For a server, [`deploy/`](deploy) holds a Compose file with Caddy, which gets TLS certificates for the dashboard and every custom domain. [Self-hosting](docs/self-hosting.md) walks through it and covers every setting, upgrades and the country data.
 
