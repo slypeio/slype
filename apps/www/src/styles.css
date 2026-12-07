@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@underpin/ui/styles.css";
+@import "@underpin/ui/tokens.css";
 
 /*
  * The brand accent and the neutral gray, as `apps/web/src/app.css` sets them, so the site and the

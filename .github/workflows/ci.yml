@@ -81,9 +81,8 @@ jobs:
       # `bun test --changed` follows relative and `~/` imports, but not imports of a workspace
       # package such as `@slype/redirect`. So a pull request runs only the affected test files when
       # every file it changes sits in a leaf app (the dashboard, the Worker or the marketing site) or
-      # is a doc. Any
-      # other change, such as a shared package, the API, a manifest, the lockfile, the migrations or
-      # this workflow, runs every test, and so does every push to `main`.
+      # is a doc. Any other change, such as a shared package, the API, a manifest, the lockfile, the
+      # migrations or this workflow, runs every test, and so does every push to `main`.
       - name: Pick the tests
         id: pick
         env:
