@@ -33,7 +33,7 @@ function WorkspaceStatsPage() {
     <StatsView
       query={query}
       search={search}
-      fallbackTitle="Stats"
+      fallbackTitle="Analytics"
       description={() => `Clicks on every domain and link in ${workspace.name}.`}
     />
   )

@@ -1,3 +1,4 @@
+import { hasRole } from "@slype/core/members"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
@@ -339,14 +340,16 @@ function LinksPage() {
     return null
   }
 
-  return <LinkList workspaceId={workspace.id} />
+  return <LinkList workspaceId={workspace.id} canAddDomain={hasRole(workspace.role, "admin")} />
 }
 
 interface LinkListProps {
   workspaceId: string
+  /** Only admins add domains, so a member's empty list asks them to find one. */
+  canAddDomain: boolean
 }
 
-function LinkList({ workspaceId }: LinkListProps) {
+function LinkList({ workspaceId, canAddDomain }: LinkListProps) {
   const linkSearch = Route.useSearch()
   const { page = 1, search, domainId, tagId, status, sort, order } = linkSearch
   const router = useRouter()
@@ -438,11 +441,13 @@ function LinkList({ workspaceId }: LinkListProps) {
             icon: <LinkIcon />,
             title: "No links yet",
             description: hasNoDomain
-              ? "Links live on a domain. Add a domain to this workspace first."
+              ? canAddDomain
+                ? "Links live on a domain. Add a domain to this workspace first."
+                : "Links live on a domain. Ask a workspace admin to add one."
               : "Create a link, then share it to start counting clicks.",
-            action: hasNoDomain && (
-              <Button size="sm" render={<Link to="/settings/domains" />}>
-                Open domain settings
+            action: hasNoDomain && canAddDomain && (
+              <Button size="sm" render={<Link to="/domains" />}>
+                View domains
               </Button>
             ),
           }}
