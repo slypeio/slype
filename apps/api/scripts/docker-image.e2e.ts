@@ -1,12 +1,16 @@
 // Builds the Docker image and tests it the way a self-hoster runs it: with only `DATABASE_URL` and
 // the app's own secrets, against an empty database. Run it with `bun run test:docker`. It creates
-// its own database on the server in `DATABASE_URL`, and removes everything it creates.
+// its own database on the server in `DATABASE_URL`, and removes everything it creates. With
+// `SLYPE_IMAGE` set, it tests that image instead of building one, and leaves it in place, so CI can
+// publish the image it tested.
 import { strict as assert } from "node:assert"
 import { connect, type Socket } from "node:net"
 import { sum } from "@underpin/utils"
 import { $, SQL } from "bun"
 
 const { DATABASE_URL } = Bun.env
+// An empty variable counts as unset, as it does for the app.
+const givenImage = Bun.env.SLYPE_IMAGE === "" ? undefined : Bun.env.SLYPE_IMAGE
 
 const API_PORT = 6771
 const DASHBOARD_HOSTNAME = "dashboard.test"
@@ -25,7 +29,7 @@ if (!DATABASE_URL) {
 }
 
 const runId = crypto.randomUUID().replaceAll("-", "").slice(0, 12)
-const image = `slype-image-test:${runId}`
+const image = givenImage ?? `slype-image-test:${runId}`
 const container = `slype-image-test-${runId}`
 const databaseName = `slype_image_test_${runId}`
 
@@ -152,11 +156,16 @@ async function checkMigrateCommands() {
   assert.match(`${resolve.stderr.toString()}${resolve.stdout.toString()}`, /P3008/)
 }
 
+/** The health check reports the commit the image was built from, and nothing when it has none. */
 async function checkHealthEndpoint() {
   const response = await request(DASHBOARD_HOSTNAME, "/api/health")
+  const environment = await inspect("{{json .Config.Env}}")
+  const revision = (JSON.parse(environment) as string[])
+    .find(variable => variable.startsWith("REVISION="))
+    ?.slice("REVISION=".length)
 
   assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), { status: "ok" })
+  assert.deepEqual(await response.json(), revision ? { status: "ok", revision } : { status: "ok" })
 }
 
 /** Loads the sign-in page the way a browser does: the page, then the script it names. */
@@ -466,10 +475,14 @@ async function checkRestart() {
 }
 
 async function runChecks() {
-  log(`building ${image}`)
-  await $`docker build --file apps/api/Dockerfile --tag ${image} .`.cwd(
-    new URL("../../..", import.meta.url).pathname,
-  )
+  if (givenImage) {
+    log(`testing ${image}`)
+  } else {
+    log(`building ${image}`)
+    await $`docker build --file apps/api/Dockerfile --tag ${image} .`.cwd(
+      new URL("../../..", import.meta.url).pathname,
+    )
+  }
 
   await server.unsafe(`CREATE DATABASE "${databaseName}"`)
 
@@ -503,7 +516,9 @@ async function runChecks() {
 
 async function removeEverything() {
   await $`docker rm --force ${container}`.quiet().nothrow()
-  await $`docker image rm --force ${image}`.quiet().nothrow()
+  if (!givenImage) {
+    await $`docker image rm --force ${image}`.quiet().nothrow()
+  }
   await database.close()
   await server.unsafe(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`)
   await server.close()
