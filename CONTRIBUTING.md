@@ -74,6 +74,10 @@ bun run test
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `fix(redirect): return 410 for a blocked link`. Git hooks check the message, then lint and format the staged files.
 
+## Contributor license agreement
+
+Before your first pull request can merge, you sign the [contributor license agreement](CLA.md). A bot comments on the pull request with the sentence to post, and the signature covers every later pull request too. You keep the copyright in your work. The agreement lets the project license it, so Slype can change its license later without asking every contributor again.
+
 ## License
 
 Slype is licensed under the [AGPLv3](LICENSE).
