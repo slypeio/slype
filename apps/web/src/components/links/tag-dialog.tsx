@@ -74,6 +74,7 @@ function TagForm({ workspaceId, tag, onClose }: TagFormProps) {
           {field => (
             <field.TextField
               label="Name"
+              isRequired
               autoComplete="off"
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- The user just opened this dialog to type here.
               autoFocus

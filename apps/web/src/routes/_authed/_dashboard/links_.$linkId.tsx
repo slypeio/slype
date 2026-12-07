@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authed/_dashboard/links_/$linkId")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(getLinkStatsQuery(workspace.id, params.linkId, deps.days))
+      void queryClient.prefetchQuery(getLinkStatsQuery(workspace, params.linkId, deps.days))
       void loadTimeSeriesChart()
     }
   },
@@ -33,7 +33,7 @@ function LinkStatsPage() {
   const search = Route.useSearch()
   const workspace = useActiveWorkspace()
   const query = useQuery({
-    ...getLinkStatsQuery(workspace.id, linkId, search.days),
+    ...getLinkStatsQuery(workspace, linkId, search.days),
     placeholderData: keepPreviousData,
   })
 

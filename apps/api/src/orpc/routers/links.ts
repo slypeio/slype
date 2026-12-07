@@ -11,8 +11,9 @@ import {
 } from "@slype/core/links"
 import { type LinkModel, LinkStatus, Prisma } from "@slype/database/client"
 import { foldCase, toKvLink } from "@slype/redirect/edge"
-import { DAY_MS, dayKey, shiftDayKey } from "@underpin/utils"
+import { DAY_MS, dayIn, shiftDayKey } from "@underpin/utils"
 import { z } from "zod"
+import { getZoneDay, getZoneDayStart } from "../../lib/zone-days"
 import {
   type Access,
   accessProcedure,
@@ -174,54 +175,60 @@ async function countLinkClicks(db: Prisma.TransactionClient, links: LinkWithRela
 }
 
 /**
- * Counts the days the chart covers, up to 30: from the UTC day of the workspace's first human
- * click on a link, because imported clicks have no dates and would draw as a fall to zero. A line
- * needs two points, so the chart keeps at least 2 days.
+ * Counts the days the chart covers, up to 30: from the day of the workspace's first human click on
+ * a link, because imported clicks have no dates and would draw as a fall to zero. A line needs two
+ * points, so the chart keeps at least 2 days. Days are in the workspace's zone.
  */
 async function countChartDays(
   db: Prisma.TransactionClient,
   { workspace, domainLimit }: Access,
   today: string,
 ) {
+  const timeZone = workspace.timezone
   const windowStart = shiftDayKey(today, 1 - DAILY_CLICK_DAYS)
 
-  // The `link` filter becomes a `linkId` subquery, which keeps the query on the `Click` index.
-  const { _min } = await db.click.aggregate({
-    _min: { clickedAt: true },
-    where: {
-      isBot: false,
-      clickedAt: { gte: new Date(windowStart), lt: new Date(shiftDayKey(today, 1)) },
-      link: { workspaceId: workspace.id, domainId: domainLimit ?? undefined },
-    },
-  })
+  // The `linkId` subquery keeps the query on the `Click` index.
+  const [row] = await db.$queryRaw<{ firstDay: string | null }[]>`
+    SELECT to_char(${getZoneDay(Prisma.sql`min(click."clickedAt")`, timeZone)}, 'YYYY-MM-DD') AS "firstDay"
+    FROM "Click" click
+    WHERE click."linkId" IN (
+        SELECT link."id" FROM "Link" link
+        WHERE link."workspaceId" = ${workspace.id}
+          AND (${domainLimit}::text IS NULL OR link."domainId" = ${domainLimit})
+      )
+      AND click."isBot" = false
+      AND click."clickedAt" >= ${getZoneDayStart(windowStart, timeZone)}
+      AND click."clickedAt" < ${getZoneDayStart(shiftDayKey(today, 1), timeZone)}
+  `
 
-  if (!_min.clickedAt) {
+  if (!row?.firstDay) {
     return DAILY_CLICK_DAYS
   }
 
-  const skipped = (Date.parse(dayKey(_min.clickedAt)) - Date.parse(windowStart)) / DAY_MS
+  const skipped = (Date.parse(row.firstDay) - Date.parse(windowStart)) / DAY_MS
 
   return DAILY_CLICK_DAYS - Math.min(skipped, DAILY_CLICK_DAYS - 2)
 }
 
 /**
- * Counts each link's human clicks per UTC day, from the workspace's first recorded click or 30 days
- * ago, whichever is later, to today. A page holds at most 100 links, so the answer holds at most
+ * Counts each link's human clicks per day in the workspace's zone, from the workspace's first
+ * recorded click or 30 days ago, whichever is later, to today. A page holds at most 100 links, so the answer holds at most
  * 3,000 rows. Starting from `linkId` keeps it on the `Click` index, and the join repeats what the
  * caller may reach.
  */
 async function countDailyClicks(db: Prisma.TransactionClient, access: Access, linkIds: string[]) {
   const { workspace, domainLimit } = access
-  const today = dayKey(Date.now())
+  const timeZone = workspace.timezone
+  const today = dayIn(Date.now(), timeZone)
   const days = await countChartDays(db, access, today)
   const firstDay = shiftDayKey(today, 1 - days)
   const rows = await db.$queryRaw<{ linkId: string; day: number; clicks: bigint }[]>`
-    SELECT click."linkId", (click."clickedAt"::date - ${firstDay}::date) AS day, count(*) AS clicks
+    SELECT click."linkId", (${getZoneDay(Prisma.sql`click."clickedAt"`, timeZone)} - ${firstDay}::date) AS day, count(*) AS clicks
     FROM "Click" click
     JOIN "Link" link ON link."id" = click."linkId"
     WHERE click."linkId" = ANY(${linkIds})
       AND click."isBot" = false
-      AND click."clickedAt" >= ${firstDay}::timestamp
+      AND click."clickedAt" >= ${getZoneDayStart(firstDay, timeZone)}
       AND link."workspaceId" = ${workspace.id}
       AND (${domainLimit}::text IS NULL OR link."domainId" = ${domainLimit})
     GROUP BY 1, 2

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
-import { DAY_MS } from "@underpin/utils"
+import { DAY_MS, dayIn } from "@underpin/utils"
 import { createTestApp } from "../../test-app"
 
 interface LinkBody {
@@ -1190,6 +1190,25 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
 
       expect(links.find(({ id }) => id === first.id)?.dailyClicks).toEqual([2, 0, 0, 0])
       expect(links.find(({ id }) => id === second.id)?.dailyClicks).toEqual([0, 0, 0, 5])
+    })
+
+    it("should split days at midnight in the workspace's zone", async () => {
+      const setup = await createSetup()
+      const link = await createLink(setup)
+      // Kiritimati runs 14 hours ahead of UTC all year, so its midnight is 10:00 UTC the day before.
+      const timeZone = "Pacific/Kiritimati"
+      const midnight = new Date(`${dayIn(Date.now(), timeZone)}T00:00:00+14:00`)
+
+      await testApp.db.workspace.update({
+        where: { id: setup.workspaceId },
+        data: { timezone: timeZone },
+      })
+      await addClicks(link, setup.domain.id, new Date(midnight.getTime() - 1), 1)
+      await addClicks(link, setup.domain.id, midnight, 1)
+
+      const [listed] = await listLinks(setup)
+
+      expect(listed?.dailyClicks).toEqual([1, 1])
     })
 
     it("should keep at least 2 days when the first click is today", async () => {

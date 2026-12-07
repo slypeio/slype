@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { timeZoneSchema } from "./time-zone"
 
 const workspaceNameSchema = z.string().trim().min(1, "Enter a name.").max(100)
 
@@ -12,9 +13,11 @@ const workspaceSlugSchema = z
 export const newWorkspaceSchema = z.object({
   name: workspaceNameSchema,
   slug: workspaceSlugSchema,
+  // The zone its stats days fall in. The dashboard sends the creator's own, and the API falls back to UTC.
+  timezone: timeZoneSchema.optional(),
 })
 
-/** A change to a workspace's name, slug or both. */
+/** A change to any of a workspace's name, slug and time zone. */
 export const workspaceUpdateSchema = newWorkspaceSchema.partial()
 
 /** The largest icon the server stores. A 128 pixel WebP or JPEG is far smaller. */

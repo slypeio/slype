@@ -68,6 +68,7 @@ const list = authedProcedure.handler(async ({ context }) => {
     id: workspace.id,
     name: workspace.name,
     slug: workspace.slug,
+    timezone: workspace.timezone,
     iconHash: workspace.icon?.hash ?? null,
     role,
     isActive: workspace.id === activeId,
@@ -102,7 +103,7 @@ const update = authedProcedure
     try {
       return await context.db.workspace.update({
         where: { id: context.workspace.id },
-        data: { name: input.name, slug: input.slug },
+        data: { name: input.name, slug: input.slug, timezone: input.timezone },
       })
     } catch (error) {
       if (isUniqueConflict(error)) {

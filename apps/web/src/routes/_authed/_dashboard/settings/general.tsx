@@ -15,6 +15,7 @@ import { toast } from "sonner"
 import { setFieldError, submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
 import { isConflict } from "~/lib/errors"
+import { getTimeZoneItems } from "~/lib/time-zones"
 import { findWorkspaceIconUrl, getScaledWorkspaceIcon } from "~/lib/workspace-icons"
 import { useActiveWorkspace, workspacesQuery } from "~/lib/workspaces"
 
@@ -32,7 +33,7 @@ function WorkspaceDetailsCard() {
   const disabledReason = canManage ? undefined : "Only admins can change the workspace."
 
   const form = useAppForm({
-    defaultValues: { name: workspace.name, slug: workspace.slug },
+    defaultValues: { name: workspace.name, slug: workspace.slug, timezone: workspace.timezone },
     validators: { onDynamic: workspaceDetailsSchema },
     onSubmit: ({ value, formApi }) => {
       return submit(formApi, async () => {
@@ -50,7 +51,13 @@ function WorkspaceDetailsCard() {
           return
         }
 
-        await queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey })
+        // Charts and sparklines group clicks by day, so a new zone puts every cached one out of date.
+        const queryKeys =
+          value.timezone === workspace.timezone
+            ? [workspacesQuery.queryKey]
+            : [workspacesQuery.queryKey, orpc.stats.key(), orpc.links.key()]
+
+        await Promise.all(queryKeys.map(queryKey => queryClient.invalidateQueries({ queryKey })))
         toast.success("Workspace saved")
       })
     },
@@ -61,7 +68,7 @@ function WorkspaceDetailsCard() {
       <FormSection
         render={<Form form={form} />}
         title="Workspace"
-        description="How this workspace appears to its members."
+        description="How this workspace appears to its members, and the time zone its stats use."
         footer={canManage && <form.SubmitButton>Save workspace</form.SubmitButton>}
       >
         <form.AppField name="name">
@@ -70,6 +77,7 @@ function WorkspaceDetailsCard() {
               layout="rows"
               label="Name"
               description="Shown in the workspace menu."
+              isRequired
               maxLength={100}
               placeholder="Acme"
               disabledReason={disabledReason}
@@ -83,8 +91,22 @@ function WorkspaceDetailsCard() {
               layout="rows"
               label="Slug"
               description="Lowercase letters, numbers and single hyphens. Unique across Slype."
+              isRequired
               maxLength={48}
               placeholder="acme"
+              disabledReason={disabledReason}
+            />
+          )}
+        </form.AppField>
+
+        <form.AppField name="timezone">
+          {field => (
+            <field.SelectField
+              layout="rows"
+              label="Time zone"
+              description="Each day in the stats starts at midnight here, for every member."
+              isRequired
+              items={getTimeZoneItems(workspace.timezone)}
               disabledReason={disabledReason}
             />
           )}
@@ -217,7 +239,7 @@ function GeneralPage() {
   return (
     <>
       {/* The key refills the form when a save or another tab changes the workspace. */}
-      <WorkspaceDetailsCard key={`${workspace.name}|${workspace.slug}`} />
+      <WorkspaceDetailsCard key={`${workspace.name}|${workspace.slug}|${workspace.timezone}`} />
 
       <WorkspaceIconCard />
 
