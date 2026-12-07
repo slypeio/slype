@@ -64,7 +64,7 @@ export function PrivacySection() {
               </div>
               <p
                 aria-hidden="true"
-                className="truncate rounded-[10px] bg-fill-subtle px-3 py-2 font-mono text-xs text-ink-muted"
+                className="truncate rounded-[10px] bg-fill-subtle px-4 py-2 font-mono text-xs text-ink-muted"
               >
                 {trace}
               </p>
