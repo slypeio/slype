@@ -20,8 +20,9 @@ interface WorkspaceFormProps {
 }
 
 /**
- * The name and slug of a new workspace, which takes the creator's time zone. The slug follows the name until the user edits it. Creating
- * the workspace also makes it the active one on the server, so home opens on it.
+ * The name and slug of a new workspace, which takes the creator's time zone. The slug follows the
+ * name until the user edits it. Creating the workspace also makes it the active one on the server,
+ * so home opens on it.
  */
 export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormProps) {
   const queryClient = useQueryClient()

@@ -10,7 +10,7 @@ export default defineConfig({
       binary: true,
     },
     // Every figure and date goes through `lib/dates.ts` or `lib/stats.ts`. `time-zone.ts` prints
-    // nothing: it checks zone names and finds the day an instant falls on.
+    // nothing: it only checks zone names.
     intl: {
       paths: ["apps/api/src", "apps/api/scripts", "apps/web/src", "packages/*/src/**"],
       exclude: [

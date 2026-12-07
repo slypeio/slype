@@ -1,6 +1,5 @@
 import type { InferRouterOutputs } from "@orpc/server"
-import { getZoneDayKey } from "@slype/core/time-zone"
-import { formatCount, formatDate, formatNumber, shiftDayKey, ucFirst } from "@underpin/utils"
+import { dayIn, formatCount, formatDate, formatNumber, shiftDayKey, ucFirst } from "@underpin/utils"
 import type { AppRouter } from "api/orpc"
 import { DISPLAY_LOCALE } from "~/lib/dates"
 
@@ -39,7 +38,7 @@ export function parseStatsSearch(search: Record<string, unknown>): StatsSearch {
 
 /** The days of a range that ends today in the workspace's zone, both inclusive. */
 export function getDayRange(timeZone: string, days = DEFAULT_RANGE_DAYS, now = new Date()) {
-  const to = getZoneDayKey(now, timeZone)
+  const to = dayIn(now, timeZone)
 
   return { from: shiftDayKey(to, 1 - days), to }
 }
@@ -53,7 +52,7 @@ export function getChartPoints(
   { timeline, timeZone }: Pick<Stats, "timeline" | "timeZone">,
   now = new Date(),
 ) {
-  const today = getZoneDayKey(now, timeZone)
+  const today = dayIn(now, timeZone)
 
   return timeline.map(({ date, clicks }) => ({
     date: new Date(date),

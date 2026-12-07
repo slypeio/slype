@@ -1,7 +1,6 @@
 import { ORPCError } from "@orpc/server"
-import { getZoneDayKey } from "@slype/core/time-zone"
 import { Prisma, type PrismaClient } from "@slype/database/client"
-import { DAY_MS, shiftDayKey, sumBy } from "@underpin/utils"
+import { DAY_MS, dayIn, shiftDayKey, sumBy } from "@underpin/utils"
 import { z } from "zod"
 import { getZoneDay, getZoneDayStart } from "../../lib/zone-days"
 import { authedProcedure, requireRole, workspaceInput } from "../procedures"
@@ -43,7 +42,7 @@ function countDays({ from, to }: Pick<DayRange, "from" | "to">) {
 
 /** Resolves the days a stats query covers, both inclusive. Today is today in `timeZone`. */
 function getDayRange({ from, to }: Partial<Pick<DayRange, "from" | "to">>, timeZone: string) {
-  const lastDay = to ?? getZoneDayKey(Date.now(), timeZone)
+  const lastDay = to ?? dayIn(Date.now(), timeZone)
   const range: DayRange = {
     from: from ?? shiftDayKey(lastDay, 1 - DEFAULT_RANGE_DAYS),
     to: lastDay,

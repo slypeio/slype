@@ -9,10 +9,9 @@ import {
   type LinkSort,
   slugSchema,
 } from "@slype/core/links"
-import { getZoneDayKey } from "@slype/core/time-zone"
 import { type LinkModel, LinkStatus, Prisma } from "@slype/database/client"
 import { foldCase, toKvLink } from "@slype/redirect/edge"
-import { DAY_MS, shiftDayKey } from "@underpin/utils"
+import { DAY_MS, dayIn, shiftDayKey } from "@underpin/utils"
 import { z } from "zod"
 import { getZoneDay, getZoneDayStart } from "../../lib/zone-days"
 import {
@@ -212,15 +211,15 @@ async function countChartDays(
 }
 
 /**
- * Counts each link's human clicks per day in the workspace's zone, from the workspace's first recorded click or 30 days
- * ago, whichever is later, to today. A page holds at most 100 links, so the answer holds at most
+ * Counts each link's human clicks per day in the workspace's zone, from the workspace's first
+ * recorded click or 30 days ago, whichever is later, to today. A page holds at most 100 links, so the answer holds at most
  * 3,000 rows. Starting from `linkId` keeps it on the `Click` index, and the join repeats what the
  * caller may reach.
  */
 async function countDailyClicks(db: Prisma.TransactionClient, access: Access, linkIds: string[]) {
   const { workspace, domainLimit } = access
   const timeZone = workspace.timezone
-  const today = getZoneDayKey(Date.now(), timeZone)
+  const today = dayIn(Date.now(), timeZone)
   const days = await countChartDays(db, access, today)
   const firstDay = shiftDayKey(today, 1 - days)
   const rows = await db.$queryRaw<{ linkId: string; day: number; clicks: bigint }[]>`

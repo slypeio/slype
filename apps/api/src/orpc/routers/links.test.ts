@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
-import { getZoneDayKey } from "@slype/core/time-zone"
 import { skipWithoutPostgres } from "@slype/database/test-database"
-import { DAY_MS } from "@underpin/utils"
+import { DAY_MS, dayIn } from "@underpin/utils"
 import { createTestApp } from "../../test-app"
 
 interface LinkBody {
@@ -1198,7 +1197,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       const link = await createLink(setup)
       // Kiritimati runs 14 hours ahead of UTC all year, so its midnight is 10:00 UTC the day before.
       const timeZone = "Pacific/Kiritimati"
-      const midnight = new Date(`${getZoneDayKey(Date.now(), timeZone)}T00:00:00+14:00`)
+      const midnight = new Date(`${dayIn(Date.now(), timeZone)}T00:00:00+14:00`)
 
       await testApp.db.workspace.update({
         where: { id: setup.workspaceId },

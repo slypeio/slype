@@ -23,9 +23,7 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/general")({
   component: GeneralPage,
 })
 
-const workspaceDetailsSchema = workspaceUpdateSchema
-  .pick({ name: true, slug: true, timezone: true })
-  .required()
+const workspaceDetailsSchema = workspaceUpdateSchema.required()
 
 function WorkspaceDetailsCard() {
   const workspace = useActiveWorkspace()
@@ -54,13 +52,12 @@ function WorkspaceDetailsCard() {
         }
 
         // Charts and sparklines group clicks by day, so a new zone puts every cached one out of date.
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey }),
-          value.timezone !== workspace.timezone &&
-            queryClient.invalidateQueries({ queryKey: orpc.stats.key() }),
-          value.timezone !== workspace.timezone &&
-            queryClient.invalidateQueries({ queryKey: orpc.links.key() }),
-        ])
+        const queryKeys =
+          value.timezone === workspace.timezone
+            ? [workspacesQuery.queryKey]
+            : [workspacesQuery.queryKey, orpc.stats.key(), orpc.links.key()]
+
+        await Promise.all(queryKeys.map(queryKey => queryClient.invalidateQueries({ queryKey })))
         toast.success("Workspace saved")
       })
     },
