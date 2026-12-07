@@ -12,8 +12,8 @@ import {
 import { Form } from "@underpin/ui/form"
 import { useState } from "react"
 import { z } from "zod"
+import { DnsRecord } from "~/components/domains/dns-record"
 import { submit, useAppForm } from "~/components/form"
-import { DnsRecord } from "~/components/settings/dns-record"
 import { orpc } from "~/lib/api"
 import { invalidateDomainLists } from "~/lib/domain-queries"
 import { findTakeoverRecord } from "~/lib/errors"
@@ -48,7 +48,7 @@ function NewDomainForm({ onCreated }: NewDomainFormProps) {
           await invalidateDomainLists(queryClient, workspace.id)
           onCreated()
           await navigate({
-            to: "/settings/domains/$domainId",
+            to: "/domains/$domainId",
             params: { domainId: domain.id },
           })
         } catch (error) {

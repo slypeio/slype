@@ -171,7 +171,7 @@ export function StatsView<Data extends Stats>({
           description="It may have been deleted, or it may belong to another workspace."
           action={
             <Button variant="secondary" render={<Link to="/stats" />}>
-              Back to stats
+              Back to analytics
             </Button>
           }
         />

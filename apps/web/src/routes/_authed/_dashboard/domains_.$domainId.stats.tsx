@@ -45,7 +45,7 @@ function DomainStatsPage() {
           ? "A shared domain. These stats cover this workspace's links."
           : undefined
       }
-      back={<BackLink render={<Link to="/stats" search={search} />}>Stats</BackLink>}
+      back={<BackLink render={<Link to="/stats" search={search} />}>Analytics</BackLink>}
     />
   )
 }
