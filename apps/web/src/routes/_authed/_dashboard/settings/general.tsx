@@ -23,8 +23,9 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/general")({
   component: GeneralPage,
 })
 
-const workspaceDetailsSchema = workspaceUpdateSchema.pick({ name: true, slug: true }).required()
-const timeZoneSettingsSchema = workspaceUpdateSchema.pick({ timezone: true }).required()
+const workspaceDetailsSchema = workspaceUpdateSchema
+  .pick({ name: true, slug: true, timezone: true })
+  .required()
 
 function WorkspaceDetailsCard() {
   const workspace = useActiveWorkspace()
@@ -34,7 +35,7 @@ function WorkspaceDetailsCard() {
   const disabledReason = canManage ? undefined : "Only admins can change the workspace."
 
   const form = useAppForm({
-    defaultValues: { name: workspace.name, slug: workspace.slug },
+    defaultValues: { name: workspace.name, slug: workspace.slug, timezone: workspace.timezone },
     validators: { onDynamic: workspaceDetailsSchema },
     onSubmit: ({ value, formApi }) => {
       return submit(formApi, async () => {
@@ -52,7 +53,14 @@ function WorkspaceDetailsCard() {
           return
         }
 
-        await queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey })
+        // Charts and sparklines group clicks by day, so a new zone puts every cached one out of date.
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey }),
+          value.timezone !== workspace.timezone &&
+            queryClient.invalidateQueries({ queryKey: orpc.stats.key() }),
+          value.timezone !== workspace.timezone &&
+            queryClient.invalidateQueries({ queryKey: orpc.links.key() }),
+        ])
         toast.success("Workspace saved")
       })
     },
@@ -63,7 +71,7 @@ function WorkspaceDetailsCard() {
       <FormSection
         render={<Form form={form} />}
         title="Workspace"
-        description="How this workspace appears to its members."
+        description="How this workspace appears to its members, and the time zone its stats use."
         footer={canManage && <form.SubmitButton>Save workspace</form.SubmitButton>}
       >
         <form.AppField name="name">
@@ -72,6 +80,7 @@ function WorkspaceDetailsCard() {
               layout="rows"
               label="Name"
               description="Shown in the workspace menu."
+              isRequired
               maxLength={100}
               placeholder="Acme"
               disabledReason={disabledReason}
@@ -85,6 +94,7 @@ function WorkspaceDetailsCard() {
               layout="rows"
               label="Slug"
               description="Lowercase letters, numbers and single hyphens. Unique across Slype."
+              isRequired
               maxLength={48}
               placeholder="acme"
               disabledReason={disabledReason}
@@ -92,55 +102,15 @@ function WorkspaceDetailsCard() {
           )}
         </form.AppField>
 
-        <form.FormError className="my-4" />
-      </FormSection>
-    </Card>
-  )
-}
-
-/** Admins pick the zone whose midnight starts each day in the workspace's stats. */
-function TimeZoneCard() {
-  const workspace = useActiveWorkspace()
-  const queryClient = useQueryClient()
-  const update = useMutation(orpc.workspaces.update.mutationOptions())
-  const canManage = hasRole(workspace.role, "admin")
-
-  const form = useAppForm({
-    defaultValues: { timezone: workspace.timezone },
-    validators: { onDynamic: timeZoneSettingsSchema },
-    onSubmit: ({ value, formApi }) => {
-      return submit(formApi, async () => {
-        await update.mutateAsync({
-          workspaceId: workspace.id,
-          ...timeZoneSettingsSchema.parse(value),
-        })
-
-        // Charts and sparklines group clicks by day, so every cached one is out of date.
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey }),
-          queryClient.invalidateQueries({ queryKey: orpc.stats.key() }),
-          queryClient.invalidateQueries({ queryKey: orpc.links.key() }),
-        ])
-        toast.success("Time zone saved")
-      })
-    },
-  })
-
-  return (
-    <Card>
-      <FormSection
-        render={<Form form={form} />}
-        title="Time zone"
-        description="Each day in the stats starts at midnight in this zone, for every member."
-        footer={canManage && <form.SubmitButton>Save time zone</form.SubmitButton>}
-      >
         <form.AppField name="timezone">
           {field => (
             <field.SelectField
               layout="rows"
               label="Time zone"
+              description="Each day in the stats starts at midnight here, for every member."
+              isRequired
               items={getTimeZoneItems(workspace.timezone)}
-              disabledReason={canManage ? undefined : "Only admins can change the time zone."}
+              disabledReason={disabledReason}
             />
           )}
         </form.AppField>
@@ -272,11 +242,9 @@ function GeneralPage() {
   return (
     <>
       {/* The key refills the form when a save or another tab changes the workspace. */}
-      <WorkspaceDetailsCard key={`${workspace.name}|${workspace.slug}`} />
+      <WorkspaceDetailsCard key={`${workspace.name}|${workspace.slug}|${workspace.timezone}`} />
 
       <WorkspaceIconCard />
-
-      <TimeZoneCard key={workspace.timezone} />
 
       {hasRole(workspace.role, "owner") && <DeleteWorkspaceCard />}
     </>
