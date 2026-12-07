@@ -80,7 +80,7 @@ The image bundles the server into one file and keeps only the Prisma CLI in `nod
 
 ## Seed data
 
-`bun run db:seed` runs `scripts/seed.ts`. It fills the database with demo workspaces, domains, links and 90 days of clicks, and signs in as `demo@example.com` / `demo1234`. It replaces what it seeded, keeps the users, and refuses to run under `NODE_ENV=production`. Seeded IDs must be UUIDs, because the API refuses anything else. A redirect test uses `http://go.localhost:6771/<slug>`.
+`bun run db:seed` runs `scripts/seed.ts`. It fills the database with a made-up company, Ferrowly, with its domains, tagged links and 120 days of clicks that end with all of today, and signs in as `demo@example.com` / `demo1234`. The README and website screenshots come from this data, so keep it believable. A second workspace, Lowtide Studio, holds the edge cases: a blocked link, links with no clicks, a pending domain and links on the shared `slype.localhost`. Its random numbers come from a fixed seed, so a rerun draws the same chart. It replaces what it seeded, keeps the users but updates their names, and refuses to run under `NODE_ENV=production`. Seeded IDs must be UUIDs, because the API refuses anything else. A redirect test uses `http://slype.localhost:6771/demo-shared` or `http://lowtide.localhost:6771/<slug>`.
 
 ## Request body limits
 

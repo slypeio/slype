@@ -15,7 +15,7 @@ bun install
 cp .env.example .env
 docker compose up -d     # Postgres on 127.0.0.1:6770
 bun run db:deploy        # apply the migrations
-bun run db:seed          # optional: demo workspaces, links and 90 days of clicks
+bun run db:seed          # optional: demo workspaces, links and 120 days of clicks
 bun run dev
 ```
 
