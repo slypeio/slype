@@ -64,9 +64,12 @@ describe("createRedirectHandler", () => {
       const { clicks, clickStorage } = createRecordingStorage()
       const handleRedirect = createRedirectHandler({ linkLookup, clickStorage })
 
-      const response = await handleRedirect(new Request("https://go.acme.com/launch"))
+      const tasks: Promise<unknown>[] = []
+      const response = await handleRedirect(new Request("https://go.acme.com/launch"), task => {
+        tasks.push(task)
+      })
       const clicksAtResponse = clicks.length
-      await Bun.sleep(5)
+      await Promise.all(tasks)
 
       expect(response.status).toBe(302)
       expect(clicksAtResponse).toBe(0)
@@ -195,9 +198,12 @@ describe("createRedirectHandler", () => {
         countryLookup: { findCountry },
       })
 
-      await handleRedirect(new Request("https://go.acme.com/launch"))
+      const tasks: Promise<unknown>[] = []
+      await handleRedirect(new Request("https://go.acme.com/launch"), task => {
+        tasks.push(task)
+      })
       const callsAtResponse = findCountry.mock.calls.length
-      await Bun.sleep(5)
+      await Promise.all(tasks)
 
       expect(callsAtResponse).toBe(0)
       expect(findCountry).toHaveBeenCalledTimes(1)
@@ -253,9 +259,12 @@ describe("createRedirectHandler", () => {
       const handleRedirect = createRedirectHandler({ linkLookup, clickStorage })
       const before = Date.now()
 
-      await handleRedirect(new Request("https://go.acme.com/launch"))
+      const tasks: Promise<unknown>[] = []
+      await handleRedirect(new Request("https://go.acme.com/launch"), task => {
+        tasks.push(task)
+      })
       const after = Date.now()
-      await Bun.sleep(20)
+      await Promise.all(tasks)
 
       expect(clicks[0]?.clickedAt.getTime()).toBeGreaterThanOrEqual(before)
       expect(clicks[0]?.clickedAt.getTime()).toBeLessThanOrEqual(after)
