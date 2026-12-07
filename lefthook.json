@@ -4,5 +4,16 @@
     "node_modules/@underpin/config/configs/lefthook-oxlint.json",
     "node_modules/@underpin/config/configs/lefthook-oxfmt.json",
     "node_modules/@underpin/config/configs/lefthook-commitlint.json"
-  ]
+  ],
+  "pre-push": {
+    "parallel": true,
+    "commands": {
+      "check-types": { "run": "bun run check-types" },
+      "lint:oxlint": { "run": "bunx oxlint --deny-warnings ." },
+      "format:oxfmt": { "run": "bunx oxfmt --check ." },
+      "lint:checks": { "run": "bun run lint:checks" },
+      "lint:components": { "run": "bun run lint:components" },
+      "lint:knip": { "run": "bun run lint:knip" }
+    }
+  }
 }
