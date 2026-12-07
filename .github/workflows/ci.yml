@@ -41,6 +41,8 @@ jobs:
         bun run lint:knip
         # Wrangler bundles the cloud Worker, with no account.
         bun run --cwd apps/edge bundle
+        # The marketing site prerenders, with none of its optional settings.
+        bun run --cwd apps/www build
 
   # The tests need the base branch's history to pick the files a pull request affects, and the
   # shared workflow checks out one commit, so they run in their own job. The database tests create
@@ -78,7 +80,8 @@ jobs:
       - run: bun install --frozen-lockfile
       # `bun test --changed` follows relative and `~/` imports, but not imports of a workspace
       # package such as `@slype/redirect`. So a pull request runs only the affected test files when
-      # every file it changes sits in a leaf app (the dashboard or the Worker) or is a doc. Any
+      # every file it changes sits in a leaf app (the dashboard, the Worker or the marketing site) or
+      # is a doc. Any
       # other change, such as a shared package, the API, a manifest, the lockfile, the migrations or
       # this workflow, runs every test, and so does every push to `main`.
       - name: Pick the tests
@@ -92,12 +95,12 @@ jobs:
           fi
           base=$(git merge-base HEAD "origin/$BASE_REF")
           shared=$(git diff --name-only "$base" HEAD \
-            | awk '/^apps\/(web|edge)\/package\.json$/ || !/^apps\/(web|edge)\/|^docs\/|\.md$/')
+            | awk '/^apps\/(web|edge|www)\/package\.json$/ || !/^apps\/(web|edge|www)\/|^docs\/|\.md$/')
           if [ -n "$shared" ]; then
             echo "These changes reach every test, so every test runs:"
             echo "$shared"
           else
-            echo "Only the dashboard, the Worker or docs changed, so only the affected tests run"
+            echo "Only the dashboard, the Worker, the site or docs changed, so only the affected tests run"
             echo "args=--changed=$base --pass-with-no-tests" >> "$GITHUB_OUTPUT"
           fi
       - run: bun run test ${{ steps.pick.outputs.args }}

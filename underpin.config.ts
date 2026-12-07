@@ -22,9 +22,16 @@ export default defineConfig({
     },
     // Every colour comes from the `@underpin/ui` tokens.
     colors: {
-      paths: ["apps/api/src", "apps/web/src", "apps/web/index.html", "packages/core/src"],
-      // `app.css` defines the brand accent that the `@underpin/ui` brand tokens read.
-      exclude: ["**/*.test.ts", "**/*.gen.ts", "apps/web/src/app.css"],
+      paths: [
+        "apps/api/src",
+        "apps/web/src",
+        "apps/web/index.html",
+        "apps/www/src",
+        "packages/core/src",
+      ],
+      // `app.css` and the site's `styles.css` define the brand accent that the `@underpin/ui` brand
+      // tokens read.
+      exclude: ["**/*.test.ts", "**/*.gen.ts", "apps/web/src/app.css", "apps/www/src/styles.css"],
       binary: true,
     },
     // The dashboard loads nothing from a third-party host.

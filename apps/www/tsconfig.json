@@ -1,0 +1,11 @@
+{
+  "extends": "@slype/tsconfig/base.json",
+  "compilerOptions": {
+    "types": ["bun", "vite/client"],
+    "jsx": "react-jsx",
+    "paths": {
+      "~/*": ["./src/*"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}

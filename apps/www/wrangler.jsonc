@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The Worker behind slype.io. Add slype.io as a custom domain of this Worker in the Cloudflare
+  // dashboard, so a deploy keeps it. `www.slype.io` redirects to the apex through a Cloudflare
+  // redirect rule, so it never reaches the Worker.
+  "name": "slype-www",
+  "compatibility_date": "2026-10-06",
+  // The Chute client reads `node:net` and `node:timers/promises`.
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "./src/worker.ts",
+  // The prerendered site. A request that matches a file never starts the Worker. A path with no
+  // file gets `404.html` with a 404 status.
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page",
+    // The waitlist route is the Worker's only job.
+    "run_worker_first": ["/api/*"],
+  },
+  // Every waitlist setting is optional. Set the four below as secrets with `wrangler secret put`,
+  // and the form's site key as `VITE_TURNSTILE_SITE_KEY` at build time. Without them the page
+  // hides the form and `/api/waitlist` answers 404.
+  //   CHUTE_URL, CHUTE_API_KEY, CHUTE_WORKSPACE, TURNSTILE_SECRET_KEY
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+}

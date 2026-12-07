@@ -8,3 +8,4 @@ dist
 .generated
 *.mmdb
 !apps/api/src/services/testdata/*.mmdb
+.wrangler

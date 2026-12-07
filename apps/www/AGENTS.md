@@ -1,0 +1,41 @@
+# apps/www: agent guidelines
+
+The marketing site at `slype.io`. TanStack Start prerenders every page to a file, and a Cloudflare Worker serves the files and one route. Self-hosted installs never build or run it, and the Docker image carries none of it. Read the root [`AGENTS.md`](../../AGENTS.md) first.
+
+## File layout
+
+```
+src/routes/          One file per page. Vite regenerates `src/routeTree.gen.ts`, which is committed
+src/components/      The page's sections and the parts they share
+src/lib/             Everything that renders nothing: links, the waitlist handler
+src/assets/          The screenshots, served through Vite with a hash in the name
+src/worker.ts        The Worker: `/api/waitlist`, and the prerendered files for everything else
+wrangler.jsonc       The Worker's config, with the list of its optional secrets
+```
+
+The favicons come from `apps/web/public`, which is this app's `publicDir`. `components/logo.tsx` is a copy of the dashboard's, and `src/styles.css` repeats the brand tokens from `apps/web/src/app.css`. Both follow the "Slype · Brand" Figma file, so a change there goes to both apps.
+
+## How it is served
+
+- **The site is static.** `vite build` renders `/` and `/404` to `dist/client`. A link to a section, such as `/#cloud`, is the same page, so the prerender skips it and keeps it out of the sitemap. Server functions and loaders do nothing in production: only the Worker runs per request.
+- **The Worker runs only for `/api/*`** (`run_worker_first` in `wrangler.jsonc`). Every other request is a file, and a path with none gets `404.html` with a 404 status. `www.slype.io` redirects to the apex through a Cloudflare redirect rule, outside this repo.
+- **Every setting is optional.** The waitlist form renders only when the build has `VITE_TURNSTILE_SITE_KEY`. The Worker answers `/api/waitlist` only when `CHUTE_URL`, `CHUTE_API_KEY`, `CHUTE_WORKSPACE` and `TURNSTILE_SECRET_KEY` are all set, and 404 otherwise. Without any of them, a fork builds and serves the whole page with GitHub buttons in place of the form.
+
+## The waitlist
+
+`src/lib/waitlist.ts` checks the Turnstile token, then subscribes the address to the `cloud-waitlist` topic of Slype's Chute workspace through `@underpin/email/chute`, with double opt-in. It sends the user agent and the page as consent evidence, and never an IP address, to Chute or to Turnstile. An address that unsubscribed gets the same answer as a new one, so the form never tells whether an address is on the list. `src/lib/waitlist-path.ts` holds the path apart from the handler, so the browser bundle leaves the Chute client out.
+
+To run the form locally, put the settings in `apps/www/.env`, which both `vite dev` and `wrangler dev` read. Cloudflare's test keys pass every check: site key `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`. Point `CHUTE_URL` at a local Chute or a stub. `vite dev` answers the route with the same handler as the Worker. `bun run build`, then `bun run preview`, runs the built site in `workerd` through Wrangler.
+
+## What the page may say
+
+- **Only what `main` ships.** A feature joins the page when it merges, not when it is planned. Prices and a free trial stay off the page until cloud billing ships.
+- **Every privacy fact is a rule in the root `AGENTS.md`**, so the page stays true as the code changes. Change the rule and the fact together.
+- **Screenshots come from the seeded demo workspace** (`bun run db:seed`, Ferrowly), at 2880 by 1800, saved as WebP at full and half size, in light and dark. A screenshot that shows country data needs the DB-IP credit on the page.
+- **The Compose snippet repeats the README's quickstart.** Change both together.
+
+## Commands
+
+- `bun run --cwd apps/www dev`: the site on `WWW_PORT`, 6775 by default. `bun run dev` at the root starts it with the other apps.
+- `bun run --cwd apps/www build`: prerenders the site. CI runs it.
+- `bun run --cwd apps/www deploy`: builds and deploys the Worker. It needs a Cloudflare account, so only the maintainers run it.

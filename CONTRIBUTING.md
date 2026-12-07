@@ -19,7 +19,7 @@ bun run db:seed          # optional: demo workspaces, links and 90 days of click
 bun run dev
 ```
 
-`bun run dev` starts the API on port 6771 and the dashboard on http://localhost:6773. The dashboard proxies `/api` to the API. With the seed data, sign in as `demo@example.com` with the password `demo1234`.
+`bun run dev` starts the API on port 6771, the dashboard on http://localhost:6773 and the marketing site on http://localhost:6775. The dashboard proxies `/api` to the API. With the seed data, sign in as `demo@example.com` with the password `demo1234`.
 
 ## How the repo is laid out
 
@@ -27,6 +27,7 @@ bun run dev
 apps/api            Bun server: the API, auth and redirects. It builds the Docker image, which also serves the dashboard
 apps/web            React dashboard
 apps/edge           Cloudflare Worker, deployed only for Slype Cloud
+apps/www            The slype.io marketing site, served by a Cloudflare Worker
 packages/core       Schemas and role rules that the API and the dashboard share
 packages/database   Prisma schema, migrations and client
 packages/redirect   The redirect handler, with no Cloudflare imports
@@ -41,7 +42,7 @@ Each area has an `AGENTS.md` with its details. They're written for coding agents
 A pull request that breaks one of these won't merge, however good the rest is.
 
 - **Self-hosting is the default.** A fresh install needs only `DATABASE_URL` and the app's own secrets. A new integration's variables are optional, and a missing one turns its feature off instead of stopping the boot.
-- **Cloudflare stays in `apps/edge`.** The API, the dashboard and the redirect handler import nothing from Cloudflare.
+- **Cloudflare stays in `apps/edge` and `apps/www`.** The API, the dashboard and the redirect handler import nothing from Cloudflare, and the Docker image carries neither app.
 - **Every feature is open.** Slype Cloud sells hosting only, so no feature sits behind a cloud-only code path.
 - **Redirects use 302**, because browsers cache 301. A blocked link returns 410 and never shows its destination.
 - **Clicks never delay a redirect.** The click is recorded after the response.
@@ -57,7 +58,7 @@ CI checks all of these:
 - Every colour comes from the `@underpin/ui` tokens.
 - No unused files, exports or dependencies.
 - Comments hold no issue IDs or pull request numbers.
-- `apps/web` imports its own files through the `~/*` alias. The other packages use relative imports.
+- `apps/web` and `apps/www` import their own files through the `~/*` alias. The other packages use relative imports.
 
 ## Before you open a pull request
 

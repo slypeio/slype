@@ -7,7 +7,7 @@ A change to the scope, the data model or the redirect path starts with a GitHub 
 ## Rules that protect the product
 
 - **Self-hosting is the default.** A fresh install needs only `DATABASE_URL` and the app's own secrets. A missing Stripe, Cloudflare or Google variable turns that feature off. It is never a boot error.
-- **Cloudflare stays in `apps/edge`.** `packages/redirect`, `apps/api` and `apps/web` import nothing from Cloudflare. Cloud differences go behind three interfaces: link lookup, click storage and domain setup. `packages/redirect/AGENTS.md` describes them.
+- **Cloudflare stays in `apps/edge` and `apps/www`.** `packages/redirect`, `apps/api` and `apps/web` import nothing from Cloudflare. The Docker image carries neither app. Cloud differences go behind three interfaces: link lookup, click storage and domain setup. `packages/redirect/AGENTS.md` describes them.
 - **Every feature is open.** Cloud sells hosting only, so no feature is gated behind a cloud-only code path. Plan limits apply to cloud workspaces and never to self-hosted ones.
 - **Redirects use 302.** Browsers cache 301. Blocked links return 410 with no link to the destination.
 - **Clicks never delay a redirect.** Record the click after the response.
@@ -31,6 +31,7 @@ Turborepo and Bun workspaces (never npm), Hono, oRPC, Prisma, `better-auth`, Pos
 apps/api            Bun server: the API, auth and redirects. The Docker image, which also serves the dashboard
 apps/web            React dashboard, served by Vite in development and by apps/api in the image
 apps/edge           Cloudflare Worker, deployed only for cloud
+apps/www            The slype.io marketing site: TanStack Start, prerendered and served by a Cloudflare Worker
 packages/core       Schemas and role rules that the API and the dashboard share
 packages/database   Prisma schema, migrations and client
 packages/redirect   Shared redirect handler with no Cloudflare imports
@@ -47,6 +48,7 @@ Read the file for the area you work in.
 - [`apps/api/AGENTS.md`](apps/api/AGENTS.md): file layout, auth and workspaces, the REST API, clicks and stats, custom domains, favicons, the Dub importer and the Docker image
 - [`apps/edge/AGENTS.md`](apps/edge/AGENTS.md): the cloud Worker, its config and its Miniflare tests
 - [`apps/web/AGENTS.md`](apps/web/AGENTS.md): file layout, component rules, formatting, routes and queries, and the type check without the UI link
+- [`apps/www/AGENTS.md`](apps/www/AGENTS.md): the marketing site, its Worker, the waitlist and what may appear on the page
 - [`packages/core/AGENTS.md`](packages/core/AGENTS.md): what may live in the shared package
 - [`packages/database/AGENTS.md`](packages/database/AGENTS.md): migrations, `citext` and test databases
 - [`packages/redirect/AGENTS.md`](packages/redirect/AGENTS.md): the handler, its entry points and the adapters
@@ -54,7 +56,7 @@ Read the file for the area you work in.
 
 ## Running the app
 
-`bun run dev` runs each app's `dev` task through Turbo: `apps/api` runs Hono on `API_PORT` and `apps/web` runs Vite on `APP_PORT`, which proxies `/api` to the API. Both read the root `.env`, which sets ports 6771 and 6773. Check whether those ports already answer before you start a server, and stop only what you started. To run two checkouts at once, give the second one other ports in its `.env`.
+`bun run dev` runs each app's `dev` task through Turbo: `apps/api` runs Hono on `API_PORT`, `apps/web` runs Vite on `APP_PORT`, which proxies `/api` to the API, and `apps/www` runs the marketing site on `WWW_PORT`. All three read the root `.env`, which sets ports 6771, 6773 and 6775. Check whether those ports already answer before you start a server, and stop only what you started. To run two checkouts at once, give the second one other ports in its `.env`.
 
 Docker Compose must pin `name: slype`, so every worktree shares one Postgres. `bun run docker:down` and `docker:restart` therefore stop it for every worktree, so prefer `docker:up`, `docker:ps` and `docker:logs`. Never bind mount a path from the repo directory: deleting that worktree breaks the container.
 
@@ -69,15 +71,15 @@ Each package reads `process.env` only in its `env.ts`, through `@t3-oss/env-core
 CI checks each of these rules, so a change that breaks one fails there. `bun run lint:checks` runs the `@underpin/checks` CLI, which reads `underpin.config.ts`: it holds the names, comments, intl, hosts and colours checks.
 
 - **Names**: a `get*` function always returns a value, and a `find*` function may return `undefined` or `null`. The `names` check reads each function's return type with the TypeScript 5 compiler API. Test and `*.e2e.ts` files are skipped. It reads the `tsconfig.json` of every app and package, so a new one needs a `tsconfig.json` at its root to be checked.
-- **Colours**: every colour comes from the `@underpin/ui` tokens. The `colors` check fails on a colour literal in `apps/api/src`, `apps/web` or `packages/core/src`. The one exception is `apps/web/src/app.css`, which sets the product's brand accent through the `@underpin/ui` brand tokens.
+- **Colours**: every colour comes from the `@underpin/ui` tokens. The `colors` check fails on a colour literal in `apps/api/src`, `apps/web`, `apps/www/src` or `packages/core/src`. The exceptions are `apps/web/src/app.css` and `apps/www/src/styles.css`, which set the product's brand accent through the `@underpin/ui` brand tokens.
 - **Comments**: no issue IDs, pull request numbers or agent markers. The `comments` check fails on them.
 - **Unused code**: no unused file, export or dependency. An export that nothing else imports loses its `export`. `bun run lint:knip` checks this, and `knip.config.ts` lists each exception with its reason.
-- **Imports**: `apps/web` uses the `~/*` alias for its own files. `apps/api` and the packages use relative imports, so the dashboard can type check the router it imports.
+- **Imports**: `apps/web` and `apps/www` use the `~/*` alias for their own files. `apps/api` and the packages use relative imports, so the dashboard can type check the router it imports.
 - **Dashboard rules**: the `intl` and `hosts` checks and `lint:components` guard the dashboard. `apps/web/AGENTS.md` explains each.
 
 ## Verification checklist
 
-Run these before you open a pull request. CI runs steps 1 to 6 and step 10. On a pull request that changes only `apps/web`, `apps/edge` or docs, CI runs only the test files that import a changed file, so run the whole suite here.
+Run these before you open a pull request. CI runs steps 1 to 6 and step 10. On a pull request that changes only `apps/web`, `apps/edge`, `apps/www` or docs, CI runs only the test files that import a changed file, so run the whole suite here.
 
 1. `bun install --frozen-lockfile`
 2. `bun run check-types`
@@ -88,4 +90,4 @@ Run these before you open a pull request. CI runs steps 1 to 6 and step 10. On a
 7. `bun run dev`, then confirm both processes start.
 8. `curl http://localhost:6771/api/health` and `curl http://localhost:6773/api/health`, or the ports your `.env` sets. Both return `{"status":"ok"}`. The second request goes through the Vite proxy.
 9. Stop the server with Ctrl+C, or send `SIGTERM` to its process by its exact PID. Confirm nothing still listens on those ports.
-10. `bun run test:docker` if the change touches the image, the entrypoint or shutdown. CI runs this in its `docker` job.
+10. `bun run test:docker` if the change touches the image, the entrypoint, shutdown or what the build context lets in. CI runs this in its `docker` job.
