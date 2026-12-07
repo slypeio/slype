@@ -1,3 +1,4 @@
+import type { EmailRejectReason } from "@underpin/email"
 import {
   ChuteAddressRejectedError,
   ChuteError,
@@ -14,6 +15,15 @@ const WAITLIST_SOURCE = "slype.io"
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 const TURNSTILE_TIMEOUT_MS = 5000
 const MAX_EMAIL_LENGTH = 254
+
+/** What the form says when Chute refuses an address, for each reason Chute gives. */
+const REJECT_MESSAGES: Record<EmailRejectReason, string> = {
+  invalid_format: "Check the address for a typo.",
+  no_mail_host: "This domain cannot receive email. Check the address for a typo.",
+  disposable: "Use a permanent address, not a disposable one.",
+  blocked: "This address cannot join the waitlist.",
+  unknown: "This address cannot receive email. Try a different one.",
+}
 
 /**
  * The waitlist's settings. Every one is optional, and the route is off unless all four are set.
@@ -145,7 +155,7 @@ export async function handleWaitlist(
     })
   } catch (error) {
     if (error instanceof ChuteAddressRejectedError) {
-      return reply(422, "This address cannot receive email. Try a different one.")
+      return reply(422, REJECT_MESSAGES[error.reason])
     }
 
     if (error instanceof ChuteError && error.status === 429) {

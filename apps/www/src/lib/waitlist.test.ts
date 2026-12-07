@@ -154,15 +154,16 @@ describe("handleWaitlist", () => {
     expect(status).toBe(200)
   })
 
-  it("should say so when Chute refuses the address", async () => {
+  it("should give Chute's reason when it refuses the address", async () => {
     chuteAnswer = {
       status: 422,
       body: { code: "ADDRESS_REJECTED", data: { reason: "disposable" } },
     }
 
-    const { status } = await send(post({ email: "ada@example.com", token: "good-token" }))
+    const { status, message } = await send(post({ email: "ada@example.com", token: "good-token" }))
 
     expect(status).toBe(422)
+    expect(message).toBe("Use a permanent address, not a disposable one.")
   })
 
   it("should pass on Chute's rate limit", async () => {
