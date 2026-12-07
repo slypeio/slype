@@ -3,7 +3,7 @@ name: slype
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     container_name: slype-postgres
     restart: unless-stopped
     environment:
