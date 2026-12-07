@@ -69,11 +69,11 @@ export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormP
           },
         }}
       >
-        {field => <field.TextField label="Name" maxLength={100} placeholder="Acme" />}
+        {field => <field.TextField label="Name" isRequired maxLength={100} placeholder="Acme" />}
       </form.AppField>
 
       <form.AppField name="slug">
-        {field => <field.TextField label="Slug" maxLength={48} placeholder="acme" />}
+        {field => <field.TextField label="Slug" isRequired maxLength={48} placeholder="acme" />}
       </form.AppField>
 
       <form.FormError />
