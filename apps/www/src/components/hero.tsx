@@ -20,15 +20,15 @@ function StatsImage() {
     <picture>
       <source
         media="(prefers-color-scheme: dark)"
-        srcSet={`${statsDark} 1440w, ${statsDark2x} 2880w`}
+        srcSet={`${statsDark} 1420w, ${statsDark2x} 2840w`}
         sizes={STATS_SIZES}
       />
       <img
         src={statsLight}
-        srcSet={`${statsLight} 1440w, ${statsLight2x} 2880w`}
+        srcSet={`${statsLight} 1420w, ${statsLight2x} 2840w`}
         sizes={STATS_SIZES}
         alt={STATS_ALT}
-        width={1440}
+        width={1420}
         height={900}
         fetchPriority="high"
         className="h-auto w-full"
