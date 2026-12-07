@@ -4,15 +4,20 @@ Slype runs as one Docker container plus Postgres. No Cloudflare, Stripe or Googl
 
 ## Get the image
 
-CI publishes the image to GitHub's container registry on every push to `main`:
+Each release publishes the image to GitHub's container registry, tagged with its version, for `linux/amd64` and `linux/arm64`:
 
 ```sh
-docker pull ghcr.io/slypeio/slype:latest
+docker pull ghcr.io/slypeio/slype:0.1.0
 ```
 
-While the repository is private, so is the image. Sign in first with `docker login ghcr.io`, using a GitHub token that has the `read:packages` scope.
+| Tag | What it points at | Platforms |
+| --- | --- | --- |
+| `0.1.0` | That release, never moved | amd64, arm64 |
+| `0.1` | The newest `0.1.x` release, which only adds fixes | amd64, arm64 |
+| `latest` | The newest commit on `main` | amd64 |
+| `<sha>` | One commit on `main`, such as `ghcr.io/slypeio/slype:<sha>` | amd64 |
 
-Builds are also tagged with their full commit SHA, such as `ghcr.io/slypeio/slype:<sha>`. When several pushes land close together, CI may publish only the newest one. Pin a SHA tag to choose when you upgrade. The image is built for `linux/amd64`.
+Pin a version on a server, so you choose when to upgrade. The [releases page](https://github.com/slypeio/slype/releases) lists each version with its changes. `latest` moves on every push to `main`, and when several pushes land close together, CI may publish only the newest one.
 
 To build it yourself instead, run this from the root of the repo:
 
