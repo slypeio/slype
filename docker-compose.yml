@@ -3,7 +3,7 @@ name: slype
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     container_name: slype-postgres
     restart: unless-stopped
     environment:
@@ -15,7 +15,9 @@ services:
       # the dev ports, 6771 and 6773.
       - "127.0.0.1:${POSTGRES_PORT:-6770}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Postgres 18 keeps its data under a versioned folder in this mount. A new major version needs
+      # a new volume, because it cannot read the old one.
+      - postgres18_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-slype}"]
       interval: 10s
@@ -23,4 +25,4 @@ services:
       retries: 5
 
 volumes:
-  postgres_data:
+  postgres18_data:

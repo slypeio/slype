@@ -34,14 +34,14 @@ services:
       - "127.0.0.1:6771:6771"
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: slype
       POSTGRES_PASSWORD: change-me
       POSTGRES_DB: slype
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U slype"]
       interval: 5s

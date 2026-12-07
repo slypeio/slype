@@ -28,7 +28,7 @@ jobs:
       contents: read
     uses: underpinhq/underpin/.github/workflows/quality.yml@bb2981de02522aa44b752d78466b840caf7686c5 # @underpin/config@1.15.0
     with:
-      postgres-image: postgres:17-alpine
+      postgres-image: postgres:18-alpine
       timeout-minutes: 10
       commands: |
         bun run check-types
@@ -52,7 +52,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: slype
           POSTGRES_PASSWORD: slype
