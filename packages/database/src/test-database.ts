@@ -37,40 +37,110 @@ if (!reachable) {
 /** Passed to `describe.skipIf`, so `bun test` stays green on a machine with no Postgres. */
 export const skipWithoutPostgres = !reachable
 
+/** Any fixed number works: it only has to match across the processes that share one server. */
+const templateLockKey = 7_330_215
+
 /**
- * Creates a database with a random name on the server in `DATABASE_URL` and builds it from the
- * migrations. Each suite gets its own, because every worktree shares one Postgres.
+ * Names the template database after a hash of the migrations, so a changed migration gets a new
+ * template and every worktree on the same migrations shares one.
  */
-export async function createTestDatabase() {
+async function getTemplateName() {
+  const hasher = new Bun.CryptoHasher("sha256")
+  const glob = new Bun.Glob("prisma/migrations/**/*.sql")
+  const paths = (await Array.fromAsync(glob.scan(packageRoot))).toSorted()
+
+  for (const path of paths) {
+    hasher.update(path)
+    hasher.update(await Bun.file(`${packageRoot}${path}`).arrayBuffer())
+  }
+
+  return `slype_template_${hasher.digest("hex").slice(0, 16)}`
+}
+
+function getServerUrl() {
   if (!env.DATABASE_URL) {
     throw new Error("DATABASE_URL is not set")
   }
 
-  const name = `slype_test_${crypto.randomUUID().replaceAll("-", "")}`
-  const url = new URL(env.DATABASE_URL)
-  url.pathname = `/${name}`
-  const databaseUrl = url.toString()
+  return env.DATABASE_URL
+}
 
-  const server = new SQL(env.DATABASE_URL)
-  await server.unsafe(`CREATE DATABASE "${name}"`)
+function getDatabaseUrl(name: string) {
+  const url = new URL(getServerUrl())
+  url.pathname = `/${name}`
+  return url.toString()
+}
+
+function runPrismaOn(databaseUrl: string, command: string[]) {
+  return $`bunx prisma ${command}`.cwd(packageRoot).env(getPrismaEnv(databaseUrl)).quiet()
+}
+
+/**
+ * Builds the template from the migrations once per migration set. An advisory lock keeps two
+ * processes from building it at the same time, and the build runs under a temporary name, so a
+ * crashed build never leaves a half-migrated template behind.
+ */
+async function ensureTemplate(server: SQL) {
+  const name = await getTemplateName()
+  const connection = await server.reserve()
+
+  try {
+    await connection`SELECT pg_advisory_lock(${templateLockKey})`
+    const [existing] = await connection`SELECT 1 FROM pg_database WHERE datname = ${name}`
+
+    if (!existing) {
+      const building = `${name}_${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`
+      await connection.unsafe(`CREATE DATABASE "${building}"`)
+
+      try {
+        await runPrismaOn(getDatabaseUrl(building), ["migrate", "deploy"])
+      } catch (error) {
+        await connection.unsafe(`DROP DATABASE IF EXISTS "${building}" WITH (FORCE)`)
+        throw error
+      }
+
+      // A template copies only while nothing is connected to it, so it refuses connections.
+      await connection.unsafe(`ALTER DATABASE "${building}" RENAME TO "${name}"`)
+      await connection.unsafe(
+        `ALTER DATABASE "${name}" WITH IS_TEMPLATE true ALLOW_CONNECTIONS false`,
+      )
+    }
+  } finally {
+    await connection`SELECT pg_advisory_unlock(${templateLockKey})`
+    await connection.release()
+  }
+
+  return name
+}
+
+/**
+ * Creates a database with a random name on the server in `DATABASE_URL`, copied from a template
+ * that the migrations built. Each suite gets its own, because every worktree shares one Postgres.
+ */
+export async function createTestDatabase() {
+  const name = `slype_test_${crypto.randomUUID().replaceAll("-", "")}`
+  const databaseUrl = getDatabaseUrl(name)
+
+  const server = new SQL(getServerUrl())
+
+  try {
+    const template = await ensureTemplate(server)
+    await server.unsafe(`CREATE DATABASE "${name}" TEMPLATE "${template}"`)
+  } catch (error) {
+    await server.close()
+    throw error
+  }
 
   const db = createClient(databaseUrl)
 
   function runPrisma(command: string[]) {
-    return $`bunx prisma ${command}`.cwd(packageRoot).env(getPrismaEnv(databaseUrl)).quiet()
+    return runPrismaOn(databaseUrl, command)
   }
 
   async function drop() {
     await db.$disconnect()
     await server.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
     await server.close()
-  }
-
-  try {
-    await runPrisma(["migrate", "deploy"])
-  } catch (error) {
-    await drop()
-    throw error
   }
 
   return { db, runPrisma, drop }

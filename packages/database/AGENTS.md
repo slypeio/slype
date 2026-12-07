@@ -19,6 +19,6 @@ Slugs and hostnames use the Postgres `citext` type, so unique indexes and plain 
 
 ## Test databases
 
-Tests that need Postgres use `createTestDatabase` from `@slype/database/test-database`. It builds a database with a random name from the migrations and drops it afterwards. Those tests skip when `DATABASE_URL` is unset or Postgres is down, and they fail instead when `CI` is set.
+Tests that need Postgres use `createTestDatabase` from `@slype/database/test-database`. It copies a database with a random name from a template and drops it afterwards. The template is built from the migrations once per migration set and named after their hash, such as `slype_template_d3c2528f0e2b7028`, so a changed migration gets a fresh template. Old templates stay on the server: drop them by hand when they pile up. Those tests skip when `DATABASE_URL` is unset or Postgres is down, and they fail instead when `CI` is set.
 
 The demo seed lives in `apps/api/scripts/seed.ts`. `apps/api/AGENTS.md` describes it.
