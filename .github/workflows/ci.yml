@@ -77,7 +77,8 @@ jobs:
   # because the Worker calls the app's `/api/edge/*` routes, then the Worker when it changed. It runs
   # only after both jobs above pass on main. One job, so one release finishes before the next starts.
   release:
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    # Only this repo deploys Slype Cloud, so a fork with Actions on skips the job.
+    if: github.repository == 'slypeio/slype' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: [check, docker]
     runs-on: ubuntu-latest
     # The deploy secrets and the Dokploy application id belong in this environment, which only `main`
