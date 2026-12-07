@@ -17,7 +17,7 @@ describe("getLinkTableSearch", () => {
     expect(state).toEqual({
       page: 3,
       perPage: 25,
-      sort: undefined,
+      sort: { id: "createdAt", desc: true },
       search: "launch",
       filters: { domainId: [ID], tagId: [], status: ["archived"] },
     })
@@ -38,6 +38,23 @@ describe("getLinkTableSearch", () => {
     const params = LINK_TABLE_SEARCH.write({ filters: { domainId: [ID, OTHER_ID] } })
 
     expect(params.domainId).toBe(ID)
+  })
+
+  it("should keep the default sort out of the URL and write any other", () => {
+    expect(LINK_TABLE_SEARCH.write({ sort: { id: "createdAt", desc: true } })).toMatchObject({
+      sort: undefined,
+      order: undefined,
+    })
+    expect(LINK_TABLE_SEARCH.write({ sort: { id: "link", desc: false } })).toMatchObject({
+      sort: "link",
+      order: "asc",
+    })
+  })
+
+  it("should read a sort with no order as descending, as the API does", () => {
+    const state = LINK_TABLE_SEARCH.read(parseLinkSearch({ sort: "clicks" }))
+
+    expect(state.sort).toEqual({ id: "clicks", desc: true })
   })
 
   it("should clear a filter the reader removed", () => {

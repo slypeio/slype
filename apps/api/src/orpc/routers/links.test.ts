@@ -929,6 +929,92 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     })
   })
 
+  describe("sort", () => {
+    async function listSlugs({ key, path }: Setup, query: string) {
+      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?${query}`, { key })
+
+      return body.items.map(link => link.slug)
+    }
+
+    function recordClicks(setup: Setup, linkId: string, count: number) {
+      return testApp.db.click.createMany({
+        data: Array.from({ length: count }, () => ({ linkId, domainId: setup.domain.id })),
+      })
+    }
+
+    it("should list the newest link first by default", async () => {
+      const setup = await createSetup()
+
+      await createLink(setup, { slug: "first" })
+      await createLink(setup, { slug: "second" })
+
+      expect(await listSlugs(setup, "")).toEqual(["second", "first"])
+      expect(await listSlugs(setup, "sort=createdAt&order=asc")).toEqual(["first", "second"])
+    })
+
+    it("should sort by the short link", async () => {
+      const setup = await createSetup()
+
+      await createLink(setup, { slug: "beta" })
+      await createLink(setup, { slug: "alpha" })
+      await createLink(setup, { slug: "gamma" })
+
+      expect(await listSlugs(setup, "sort=link&order=asc")).toEqual(["alpha", "beta", "gamma"])
+      expect(await listSlugs(setup, "sort=link")).toEqual(["gamma", "beta", "alpha"])
+    })
+
+    it("should sort by clicks, counting imported clicks and leaving out bots", async () => {
+      const setup = await createSetup()
+      const imported = await createLink(setup, { slug: "imported" })
+      const clicked = await createLink(setup, { slug: "clicked" })
+      const bots = await createLink(setup, { slug: "bots" })
+
+      await testApp.db.link.update({ where: { id: imported.id }, data: { importedClicks: 2 } })
+      await recordClicks(setup, clicked.id, 3)
+      await testApp.db.click.createMany({
+        data: Array.from({ length: 5 }, () => ({
+          linkId: bots.id,
+          domainId: setup.domain.id,
+          isBot: true,
+        })),
+      })
+
+      expect(await listSlugs(setup, "sort=clicks")).toEqual(["clicked", "imported", "bots"])
+      expect(await listSlugs(setup, "sort=clicks&order=asc")).toEqual([
+        "bots",
+        "imported",
+        "clicked",
+      ])
+    })
+
+    it("should page and filter a list sorted by clicks", async () => {
+      const setup = await createSetup()
+      const links = []
+
+      for (const slug of ["one", "two", "three"]) {
+        links.push(await createLink(setup, { slug }))
+      }
+
+      for (const [index, link] of links.entries()) {
+        await recordClicks(setup, link.id, index + 1)
+      }
+
+      expect(await listSlugs(setup, "sort=clicks&page=1&perPage=2")).toEqual(["three", "two"])
+      expect(await listSlugs(setup, "sort=clicks&page=2&perPage=2")).toEqual(["one"])
+
+      await testApp.db.link.update({ where: { id: links[2]?.id }, data: { status: "archived" } })
+
+      expect(await listSlugs(setup, "sort=clicks&status=active")).toEqual(["two", "one"])
+    })
+
+    it("should refuse a column it does not sort by", async () => {
+      const { key, path } = await createSetup()
+      const { status } = await testApp.rest("GET", `${path}/links?sort=destination`, { key })
+
+      expect(status).toBe(400)
+    })
+  })
+
   describe("destination credentials", () => {
     it("should reject a URL with a username or password", async () => {
       const setup = await createSetup()

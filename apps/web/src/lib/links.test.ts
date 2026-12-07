@@ -24,6 +24,7 @@ import {
   type LinkItem,
   newLinkFormSchema,
   parseLinkSearch,
+  sortTags,
   type TagItem,
 } from "~/lib/links"
 
@@ -70,7 +71,15 @@ describe("parseLinkSearch", () => {
   })
 
   it("should ignore unknown keys", () => {
-    expect(parseLinkSearch({ sort: "clicks" })).toEqual({} as never)
+    expect(parseLinkSearch({ view: "grid" })).toEqual({} as never)
+  })
+
+  it("should read a sort the list offers and drop any other", () => {
+    expect(parseLinkSearch({ sort: "clicks", order: "asc" })).toEqual({
+      sort: "clicks",
+      order: "asc",
+    })
+    expect(parseLinkSearch({ sort: "destination", order: "up" })).toEqual({} as never)
   })
 
   it("should read a later page, from a number or the URL's text", () => {
@@ -309,6 +318,33 @@ describe("link form schemas", () => {
   it("should refuse a slug the server would refuse", () => {
     expect(newLinkFormSchema.safeParse({ ...values, slug: ".well-known/x" }).success).toBe(false)
     expect(newLinkFormSchema.safeParse({ ...values, slug: "a//b" }).success).toBe(false)
+  })
+})
+
+describe("sortTags", () => {
+  function createTag(name: string, linkCount: number, day: number) {
+    return { name, linkCount, createdAt: new Date(Date.UTC(2026, 0, day)) } as TagItem
+  }
+
+  const tags = [createTag("beta", 2, 3), createTag("alpha", 2, 1), createTag("gamma", 5, 2)]
+
+  function getNames(sort: Parameters<typeof sortTags>[1]) {
+    return sortTags(tags, sort).map(tag => tag.name)
+  }
+
+  it("should sort by name, link count or creation date", () => {
+    expect(getNames({ id: "tag", desc: false })).toEqual(["alpha", "beta", "gamma"])
+    expect(getNames({ id: "createdAt", desc: true })).toEqual(["beta", "gamma", "alpha"])
+  })
+
+  it("should break a tie by name, A to Z, in either direction", () => {
+    expect(getNames({ id: "links", desc: true })).toEqual(["gamma", "alpha", "beta"])
+    expect(getNames({ id: "links", desc: false })).toEqual(["alpha", "beta", "gamma"])
+  })
+
+  it("should keep the API's order for no sort or a column it does not know", () => {
+    expect(getNames(undefined)).toEqual(["beta", "alpha", "gamma"])
+    expect(getNames({ id: "color", desc: false })).toEqual(["beta", "alpha", "gamma"])
   })
 })
 

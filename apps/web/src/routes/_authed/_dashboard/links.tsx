@@ -84,11 +84,11 @@ export const Route = createFileRoute("/_authed/_dashboard/links")({
   },
   loaderDeps: ({ search }) => search,
   // Nothing here is awaited, so a click navigates at once and the page reads the warm cache.
-  loader: ({ context: { queryClient }, deps: { page, ...filters } }) => {
+  loader: ({ context: { queryClient }, deps: { page, sort, order, ...filters } }) => {
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      prefetchLinks(queryClient, workspace.id, filters, page ?? 1)
+      prefetchLinks(queryClient, workspace.id, filters, { sort, order }, page ?? 1)
       void queryClient.prefetchQuery(getLinkDomainsQuery(workspace.id))
       void queryClient.prefetchQuery(getTagsQuery(workspace.id))
     }
@@ -253,6 +253,7 @@ const COLUMNS = column.columns([
   column.display({
     id: "link",
     header: "Link",
+    meta: { sortable: "ascending" },
     cell: ({ row: { original: link } }) => {
       const hostname = findDestinationHostname(link.destination)
 
@@ -290,7 +291,7 @@ const COLUMNS = column.columns([
   column.display({
     id: "createdAt",
     header: "Created",
-    meta: { width: "8rem", align: "end", priority: "medium" },
+    meta: { width: "8rem", align: "end", priority: "medium", sortable: "descending" },
     cell: ({ row }) => (
       <TableDateCell className="whitespace-nowrap">
         <ShortDate date={row.original.createdAt} />
@@ -312,7 +313,7 @@ const COLUMNS = column.columns([
   column.display({
     id: "clicks",
     header: "Clicks",
-    meta: { width: "5.5rem", align: "end" },
+    meta: { width: "5.5rem", align: "end", sortable: "descending" },
     cell: ({ row: { original: link } }) => (
       <TableNumberCell title={formatCount(link.clicks, "click")}>
         {formatCompactCount(link.clicks)}
@@ -347,7 +348,7 @@ interface LinkListProps {
 
 function LinkList({ workspaceId }: LinkListProps) {
   const linkSearch = Route.useSearch()
-  const { page = 1, search, domainId, tagId, status } = linkSearch
+  const { page = 1, search, domainId, tagId, status, sort, order } = linkSearch
   const router = useRouter()
   const invalidate = useInvalidateLinks()
   const refreshStaleRows = useRefreshStaleRows()
@@ -364,7 +365,7 @@ function LinkList({ workspaceId }: LinkListProps) {
     () => getLinkTableSearch(domains.data, tags.data),
     [domains.data, tags.data],
   )
-  const links = useQuery(getLinksQuery(workspaceId, filters, page))
+  const links = useQuery(getLinksQuery(workspaceId, filters, { sort, order }, page))
   const update = useMutation(orpc.links.update.mutationOptions())
   const remove = useMutation(orpc.links.delete.mutationOptions())
 

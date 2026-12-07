@@ -3,15 +3,20 @@ import { getErrorMessage } from "@underpin/utils"
 import { toast } from "sonner"
 import { orpc } from "~/lib/api"
 import { isForbidden, isRecordMissing } from "~/lib/errors"
-import { LINKS_PER_PAGE, type LinkFilters } from "~/lib/links"
+import { LINKS_PER_PAGE, type LinkFilters, type LinkOrder } from "~/lib/links"
 
 // Long enough that a hover and the click after it share one request.
 const PREFETCH_STALE_MS = 10_000
 
 /** One page of the link list. The last page stays on screen, dimmed, while the next one loads. */
-export function getLinksQuery(workspaceId: string, filters: LinkFilters, page: number) {
+export function getLinksQuery(
+  workspaceId: string,
+  filters: LinkFilters,
+  order: LinkOrder,
+  page: number,
+) {
   return orpc.links.list.queryOptions({
-    input: { workspaceId, ...filters, page, perPage: LINKS_PER_PAGE },
+    input: { workspaceId, ...filters, ...order, page, perPage: LINKS_PER_PAGE },
     placeholderData: keepPreviousData,
     // Clicks arrive all the time, so coming back to the list always asks for fresh counts.
     staleTime: 0,
@@ -26,10 +31,11 @@ export function prefetchLinks(
   queryClient: QueryClient,
   workspaceId: string,
   filters: LinkFilters,
+  order: LinkOrder,
   page: number,
 ) {
   void queryClient.prefetchQuery({
-    ...getLinksQuery(workspaceId, filters, page),
+    ...getLinksQuery(workspaceId, filters, order, page),
     staleTime: PREFETCH_STALE_MS,
   })
 }
