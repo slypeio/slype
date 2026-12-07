@@ -111,7 +111,7 @@ export function getLinkLabel({ hostname, slug }: Pick<LinkItem, "hostname" | "sl
   return `${hostname}/${slug}`
 }
 
-/** Custom domains serve HTTPS through Caddy, so a short link always uses it. */
+/** Custom domains serve HTTPS through Caddy, so every short link uses it. */
 export function getShortUrl(link: Pick<LinkItem, "hostname" | "slug">) {
   return `https://${getLinkLabel(link)}`
 }
