@@ -7,7 +7,7 @@ The marketing site at `slype.io`. TanStack Start prerenders every page to a file
 ```
 src/routes/          One file per page. Vite regenerates `src/routeTree.gen.ts`, which is committed
 src/components/      The page's sections and the parts they share
-src/lib/             Everything that renders nothing: links, the waitlist handler
+src/lib/             Everything that renders nothing: links, `cn`, the waitlist handler
 src/assets/          The screenshots, served through Vite with a hash in the name
 src/worker.ts        The Worker: `/api/waitlist`, and the prerendered files for everything else
 wrangler.jsonc       The Worker's config, with the list of its optional secrets
@@ -19,7 +19,11 @@ The favicons come from `apps/web/public`, which is this app's `publicDir`. `comp
 
 Every text element takes one `text-site-*` class from the type scale in `src/styles.css`. Each class sets the size, line height, tracking and weight together, so a component adds no `leading-*`, `tracking-*` or `font-semibold` of its own. A role that changes size on a phone uses its `-mobile` step under `md`, as in `text-site-heading-mobile md:text-site-heading`. Pick the class by role, not by looks: `note` for small text that may wrap, `small` for one line, `body-card` inside a card.
 
-`cn` and the `@underpin/ui` components read a `text-site-*` class as a colour and drop it beside a `text-ink*` class, so these classes go on plain elements only. Buttons keep the component's own sizes, and the feature cards' mocks keep the dashboard's, since they copy its UI.
+A new size goes in `SITE_TEXT_SIZES` in `src/lib/variants.ts` too, or `cn` reads it as a colour and drops it next to a `text-ink*` class. A test fails when the two lists differ. Import `cn` and `variants` from `~/lib/variants`, never from `@underpin/ui/variants`. The feature cards' mocks keep the dashboard's sizes, since they copy its UI.
+
+## Components
+
+The site draws its own `Button`, `ButtonLink`, `Input` and `CopyButton`, sized for a landing page and set on the type scale. From `@underpin/ui` it takes only the tokens in `styles.css`, the `icon()` helper and the merge config, so a change made for the dashboard's dense controls does not move the page.
 
 ## How it is served
 

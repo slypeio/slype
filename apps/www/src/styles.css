@@ -21,8 +21,8 @@
  * for a lead and 1.0 to 1.1 for the headline. Tracking follows Inter's dynamic metrics, tighter as
  * the size grows. A `-mobile` step is the same role under `md`.
  *
- * `cn` and the `@underpin/ui` components read a `text-site-*` class as a colour and drop it next
- * to a `text-ink*` class, so these classes go on plain elements only.
+ * A new size goes in `src/lib/variants.ts` too, or `cn` reads it as a colour and drops it next to
+ * a `text-ink*` class.
  */
 @theme {
   /* The hero's headline. */
@@ -98,6 +98,16 @@
   --text-site-label--line-height: 1.25rem;
   --text-site-label--letter-spacing: -0.006em;
   --text-site-label--font-weight: 500;
+
+  /* A button's label: `button` at 40px high and under, `button-large` for a call to action. */
+  --text-site-button: 0.9375rem;
+  --text-site-button--line-height: 1.25rem;
+  --text-site-button--letter-spacing: -0.009em;
+  --text-site-button--font-weight: 500;
+  --text-site-button-large: 1rem;
+  --text-site-button-large--line-height: 1.5rem;
+  --text-site-button-large--letter-spacing: -0.011em;
+  --text-site-button-large--font-weight: 500;
 
   /* The smallest text: an eyebrow, a badge, the copyright line, a mono trace. */
   --text-site-caption: 0.75rem;

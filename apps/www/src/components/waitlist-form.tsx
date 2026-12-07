@@ -1,9 +1,9 @@
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile"
-import { Button } from "@underpin/ui/button"
-import { Input } from "@underpin/ui/input"
-import { cn } from "@underpin/ui/variants"
 import { type FormEvent, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
+import { Button } from "~/components/button"
+import { Input } from "~/components/input"
+import { cn } from "~/lib/variants"
 import { WAITLIST_PATH } from "~/lib/waitlist-path"
 
 const ERROR_CODES_URL =
@@ -93,10 +93,9 @@ export function WaitlistForm({ siteKey }: WaitlistFormProps) {
           autoComplete="email"
           placeholder="you@company.com"
           required
-          size="lg"
-          className="min-w-0 flex-1"
+          className="flex-1"
         />
-        <Button type="submit" size="lg" isPending={status.state === "pending"}>
+        <Button type="submit" variant="primary" size="md" isPending={status.state === "pending"}>
           Join the waitlist
         </Button>
       </div>

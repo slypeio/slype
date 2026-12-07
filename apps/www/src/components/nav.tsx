@@ -37,11 +37,7 @@ export function Nav() {
           >
             Sign in
           </a>
-          <ButtonLink
-            href={GITHUB_URL}
-            prefix={<GithubIcon className="size-4" />}
-            className="h-9 px-3.5 text-sm"
-          >
+          <ButtonLink href={GITHUB_URL} prefix={<GithubIcon className="size-4" />} size="sm">
             GitHub
           </ButtonLink>
         </div>

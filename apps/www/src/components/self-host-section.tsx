@@ -1,5 +1,5 @@
-import { CopyButton } from "@underpin/ui/copy-button"
 import { ButtonLink } from "~/components/button-link"
+import { CopyButton } from "~/components/copy-button"
 import { SectionHeader } from "~/components/section-header"
 import { SECTION_IDS, SELF_HOSTING_URL } from "~/lib/links"
 
@@ -83,7 +83,7 @@ export function SelfHostSection() {
         <figure className="min-w-0 overflow-hidden rounded-xl border bg-canvas">
           <figcaption className="flex items-center justify-between border-b py-1.5 pr-1.5 pl-4 font-mono text-site-caption text-ink-muted">
             compose.yaml
-            <CopyButton value={COMPOSE_FILE} label="Copy" copiedLabel="Copied" />
+            <CopyButton value={COMPOSE_FILE} />
           </figcaption>
           <pre
             // A block that scrolls sideways takes focus, so a keyboard can scroll it too.

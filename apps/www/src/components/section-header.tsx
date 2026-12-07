@@ -1,5 +1,5 @@
-import { cn } from "@underpin/ui/variants"
 import type { ReactNode } from "react"
+import { cn } from "~/lib/variants"
 
 interface SectionHeaderProps {
   eyebrow: string
