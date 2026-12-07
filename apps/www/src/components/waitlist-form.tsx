@@ -74,7 +74,7 @@ export function WaitlistForm({ siteKey }: WaitlistFormProps) {
 
   if (status.state === "done") {
     return (
-      <output className="block rounded-lg bg-success-subtle px-3 py-2.5 text-sm text-success-ink">
+      <output className="block rounded-lg bg-success-subtle px-3 py-2.5 text-site-note text-success-ink">
         {status.message}
       </output>
     )
@@ -101,7 +101,7 @@ export function WaitlistForm({ siteKey }: WaitlistFormProps) {
         </Button>
       </div>
       {status.state === "failed" && (
-        <p role="alert" className="text-sm text-danger-ink">
+        <p role="alert" className="text-site-note text-danger-ink">
           {status.message}
         </p>
       )}

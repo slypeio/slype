@@ -6,7 +6,7 @@ export function ClosingCta() {
   return (
     <section className="border-t border-edge-subtle bg-surface py-16 text-center md:py-24">
       <div className="site-container flex flex-col items-center">
-        <h2 className="font-display text-3xl font-semibold tracking-tight text-balance md:text-4xl">
+        <h2 className="font-display text-site-heading-mobile text-balance md:text-site-heading">
           <span className="block text-ink">Own your short links.</span>
           <span className="block text-ink-muted">Run Slype on your own server.</span>
         </h2>

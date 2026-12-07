@@ -19,7 +19,7 @@ export function Nav() {
         </a>
 
         <nav aria-label="Main" className="hidden md:block">
-          <ul className="flex items-center gap-5 text-sm text-ink-secondary">
+          <ul className="flex items-center gap-5 text-site-small text-ink-secondary">
             {NAV_LINKS.map(link => (
               <li key={link.label}>
                 <a href={link.href} className="transition-colors hover:text-ink">
@@ -33,7 +33,7 @@ export function Nav() {
         <div className="ml-auto flex items-center gap-4">
           <a
             href={CLOUD_URL}
-            className="hidden text-sm text-ink-secondary transition-colors hover:text-ink sm:block"
+            className="hidden text-site-small text-ink-secondary transition-colors hover:text-ink sm:block"
           >
             Sign in
           </a>

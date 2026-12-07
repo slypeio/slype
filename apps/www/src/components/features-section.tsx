@@ -79,7 +79,7 @@ function ReferrersMock() {
 
 function ApiMock() {
   return (
-    <pre className="overflow-x-auto rounded-lg border bg-surface p-3 font-mono text-2xs leading-relaxed text-ink-secondary">
+    <pre className="overflow-x-auto rounded-lg border bg-surface p-3 font-mono text-2xs/4.5 text-ink-secondary">
       {API_SAMPLE}
     </pre>
   )
@@ -135,8 +135,8 @@ export function FeaturesSection() {
               className="flex min-w-0 flex-col rounded-2xl border bg-canvas p-5 md:p-6"
             >
               <Icon className="size-5 text-brand-ink" />
-              <h3 className="mt-4 font-display text-lg font-semibold text-ink">{title}</h3>
-              <p className="mt-1.5 text-sm text-pretty text-ink-secondary">{body}</p>
+              <h3 className="mt-4 font-display text-site-title text-ink">{title}</h3>
+              <p className="mt-1.5 text-site-body-card text-ink-secondary">{body}</p>
               <div aria-hidden="true" className="mt-5 select-none">
                 {visual}
               </div>

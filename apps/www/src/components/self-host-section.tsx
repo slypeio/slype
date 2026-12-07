@@ -65,13 +65,13 @@ export function SelfHostSection() {
             title="One container and Postgres."
             subtitle="Running in a few minutes."
           />
-          <ol className="mt-8 flex flex-col gap-4 text-ink-secondary">
+          <ol className="mt-8 flex flex-col gap-4 text-site-body text-ink-secondary">
             {STEPS.map((step, index) => (
               <li key={index} className="flex gap-3">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-canvas text-xs font-medium text-ink">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-canvas text-site-caption-strong text-ink">
                   {index + 1}
                 </span>
-                <span className="text-pretty">{step}</span>
+                <span>{step}</span>
               </li>
             ))}
           </ol>
@@ -81,7 +81,7 @@ export function SelfHostSection() {
         </div>
 
         <figure className="min-w-0 overflow-hidden rounded-xl border bg-canvas">
-          <figcaption className="flex items-center justify-between border-b py-1.5 pr-1.5 pl-4 font-mono text-xs text-ink-muted">
+          <figcaption className="flex items-center justify-between border-b py-1.5 pr-1.5 pl-4 font-mono text-site-caption text-ink-muted">
             compose.yaml
             <CopyButton value={COMPOSE_FILE} label="Copy" copiedLabel="Copied" />
           </figcaption>
@@ -89,7 +89,7 @@ export function SelfHostSection() {
             // A block that scrolls sideways takes focus, so a keyboard can scroll it too.
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={0}
-            className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-ink"
+            className="overflow-x-auto p-4 font-mono text-site-code text-ink"
           >
             {COMPOSE_FILE}
           </pre>

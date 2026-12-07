@@ -14,6 +14,108 @@
   --color-brand-on: light-dark(oklch(1 0 0), var(--gray-ink));
 }
 
+/*
+ * The site's type scale. Each `text-site-*` class sets the size, line height, tracking and weight
+ * together, so a text element takes one class and no `leading-*`, `tracking-*` or `font-*` of its
+ * own. Line heights sit on a 2px grid and shrink as the size grows: about 1.6 for body text, 1.5
+ * for a lead and 1.0 to 1.1 for the headline. Tracking follows Inter's dynamic metrics, tighter as
+ * the size grows. A `-mobile` step is the same role under `md`.
+ *
+ * `cn` and the `@underpin/ui` components read a `text-site-*` class as a colour and drop it next
+ * to a `text-ink*` class, so these classes go on plain elements only.
+ */
+@theme {
+  /* The hero's headline. */
+  --text-site-display: 3.75rem;
+  --text-site-display--line-height: 3.875rem;
+  --text-site-display--letter-spacing: -0.022em;
+  --text-site-display--font-weight: 600;
+  --text-site-display-mobile: 2.375rem;
+  --text-site-display-mobile--line-height: 2.625rem;
+  --text-site-display-mobile--letter-spacing: -0.022em;
+  --text-site-display-mobile--font-weight: 600;
+
+  /* A section's title, and the closing call to action. */
+  --text-site-heading: 2.25rem;
+  --text-site-heading--line-height: 2.625rem;
+  --text-site-heading--letter-spacing: -0.022em;
+  --text-site-heading--font-weight: 600;
+  --text-site-heading-mobile: 1.75rem;
+  --text-site-heading-mobile--line-height: 2.125rem;
+  --text-site-heading-mobile--letter-spacing: -0.021em;
+  --text-site-heading-mobile--font-weight: 600;
+
+  /* A band's title, smaller than a section's. */
+  --text-site-subheading: 1.5rem;
+  --text-site-subheading--line-height: 1.875rem;
+  --text-site-subheading--letter-spacing: -0.019em;
+  --text-site-subheading--font-weight: 600;
+
+  /* A card's title: `title` in a wide card, `title-small` in a narrow one. */
+  --text-site-title: 1.125rem;
+  --text-site-title--line-height: 1.625rem;
+  --text-site-title--letter-spacing: -0.014em;
+  --text-site-title--font-weight: 600;
+  --text-site-title-small: 1rem;
+  --text-site-title-small--line-height: 1.375rem;
+  --text-site-title-small--letter-spacing: -0.011em;
+  --text-site-title-small--font-weight: 600;
+
+  /* The paragraph under a title: `lead` under the hero's, `lead-section` under a section's. */
+  --text-site-lead: 1.25rem;
+  --text-site-lead--line-height: 1.875rem;
+  --text-site-lead--letter-spacing: -0.017em;
+  --text-site-lead--font-weight: 400;
+  --text-site-lead-section: 1.125rem;
+  --text-site-lead-section--line-height: 1.75rem;
+  --text-site-lead-section--letter-spacing: -0.014em;
+  --text-site-lead-section--font-weight: 400;
+
+  /* Running text: `prose` for a lead on a phone, `body` for steps, `body-card` inside a card. */
+  --text-site-prose: 1rem;
+  --text-site-prose--line-height: 1.625rem;
+  --text-site-prose--letter-spacing: -0.011em;
+  --text-site-prose--font-weight: 400;
+  --text-site-body: 0.9375rem;
+  --text-site-body--line-height: 1.5rem;
+  --text-site-body--letter-spacing: -0.009em;
+  --text-site-body--font-weight: 400;
+  --text-site-body-card: 0.9375rem;
+  --text-site-body-card--line-height: 1.375rem;
+  --text-site-body-card--letter-spacing: -0.009em;
+  --text-site-body-card--font-weight: 400;
+
+  /* Small text: `note` when it may wrap, `small` for one line, `label` for a strong one. */
+  --text-site-note: 0.875rem;
+  --text-site-note--line-height: 1.375rem;
+  --text-site-note--letter-spacing: -0.006em;
+  --text-site-note--font-weight: 400;
+  --text-site-small: 0.875rem;
+  --text-site-small--line-height: 1.25rem;
+  --text-site-small--letter-spacing: -0.006em;
+  --text-site-small--font-weight: 400;
+  --text-site-label: 0.875rem;
+  --text-site-label--line-height: 1.25rem;
+  --text-site-label--letter-spacing: -0.006em;
+  --text-site-label--font-weight: 500;
+
+  /* The smallest text: an eyebrow, a badge, the copyright line, a mono trace. */
+  --text-site-caption: 0.75rem;
+  --text-site-caption--line-height: 1rem;
+  --text-site-caption--letter-spacing: 0;
+  --text-site-caption--font-weight: 400;
+  --text-site-caption-strong: 0.75rem;
+  --text-site-caption-strong--line-height: 1rem;
+  --text-site-caption-strong--letter-spacing: 0;
+  --text-site-caption-strong--font-weight: 500;
+
+  /* A code block. */
+  --text-site-code: 0.75rem;
+  --text-site-code--line-height: 1.25rem;
+  --text-site-code--letter-spacing: 0;
+  --text-site-code--font-weight: 400;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;

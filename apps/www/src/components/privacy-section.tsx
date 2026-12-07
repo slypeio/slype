@@ -57,14 +57,12 @@ export function PrivacySection() {
                 <span className="flex size-9 items-center justify-center rounded-lg border bg-canvas text-brand-ink">
                   <Icon className="size-4.5" />
                 </span>
-                <h3 className="mt-5 font-display text-base leading-snug font-semibold text-ink">
-                  {title}
-                </h3>
-                <p className="mt-1.5 text-sm leading-6 text-pretty text-ink-secondary">{body}</p>
+                <h3 className="mt-5 font-display text-site-title-small text-ink">{title}</h3>
+                <p className="mt-1.5 text-site-body-card text-ink-secondary">{body}</p>
               </div>
               <p
                 aria-hidden="true"
-                className="truncate rounded-[10px] bg-fill-subtle px-4 py-2 font-mono text-xs text-ink-muted"
+                className="truncate rounded-[10px] bg-fill-subtle px-4 py-2 font-mono text-site-caption text-ink-muted"
               >
                 {trace}
               </p>

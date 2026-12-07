@@ -21,10 +21,10 @@ const CLOUD_POINTS = [
 
 function Points({ points }: { points: string[] }) {
   return (
-    <ul className="mt-5 flex flex-col gap-2.5 text-sm text-ink-secondary">
+    <ul className="mt-5 flex flex-col gap-2.5 text-site-body-card text-ink-secondary">
       {points.map(point => (
         <li key={point} className="flex gap-2.5">
-          <CheckIcon className="mt-0.5 size-4 shrink-0 text-ink-muted" />
+          <CheckIcon className="mt-0.75 size-4 shrink-0 text-ink-muted" />
           {point}
         </li>
       ))}
@@ -45,8 +45,8 @@ export function HostingSection() {
         />
         <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
           <article className="flex flex-col rounded-2xl border bg-surface p-6">
-            <h3 className="font-display text-lg font-semibold text-ink">Self-hosted</h3>
-            <p className="mt-1 text-sm text-ink-muted">Free, under the AGPLv3</p>
+            <h3 className="font-display text-site-title text-ink">Self-hosted</h3>
+            <p className="mt-1 text-site-small text-ink-muted">Free, under the AGPLv3</p>
             <Points points={SELF_HOSTED_POINTS} />
             <ButtonLink href={SELF_HOSTING_URL} className="mt-auto self-start">
               Read the guide
@@ -54,13 +54,13 @@ export function HostingSection() {
           </article>
 
           <article className="flex flex-col rounded-2xl border border-brand-edge bg-surface p-6">
-            <h3 className="font-display text-lg font-semibold text-ink">Slype Cloud</h3>
-            <p className="mt-1 text-sm text-ink-muted">Invite-only for now</p>
+            <h3 className="font-display text-site-title text-ink">Slype Cloud</h3>
+            <p className="mt-1 text-site-small text-ink-muted">Invite-only for now</p>
             <Points points={CLOUD_POINTS} />
             <div className="mt-auto pt-8">
               {siteKey ? (
                 <>
-                  <p className="mb-3 text-sm text-ink-secondary">
+                  <p className="mb-3 text-site-body-card text-ink-secondary">
                     Leave your email and we'll write when the cloud opens to more people.
                   </p>
                   <WaitlistForm siteKey={siteKey} />

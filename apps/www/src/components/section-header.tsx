@@ -29,14 +29,16 @@ export function SectionHeader({
         className,
       )}
     >
-      <p className="rounded-full border bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-secondary">
+      <p className="rounded-full border bg-surface px-2.5 py-0.5 text-site-caption-strong text-ink-secondary">
         {eyebrow}
       </p>
-      <h2 className="mt-4 font-display text-3xl font-semibold tracking-tight text-balance md:text-4xl">
+      <h2 className="mt-4 font-display text-site-heading-mobile text-balance md:text-site-heading">
         <span className="block text-ink">{title}</span>
         {subtitle && <span className="block text-ink-muted">{subtitle}</span>}
       </h2>
-      {lead && <p className="mt-4 text-base text-pretty text-ink-secondary md:text-lg">{lead}</p>}
+      {lead && (
+        <p className="mt-4 text-site-prose text-ink-secondary md:text-site-lead-section">{lead}</p>
+      )}
     </div>
   )
 }

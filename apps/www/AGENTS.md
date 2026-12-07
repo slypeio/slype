@@ -15,6 +15,12 @@ wrangler.jsonc       The Worker's config, with the list of its optional secrets
 
 The favicons come from `apps/web/public`, which is this app's `publicDir`. `components/logo.tsx` is a copy of the dashboard's, and `src/styles.css` repeats the brand tokens from `apps/web/src/app.css`. Both follow the "Slype · Brand" Figma file, so a change there goes to both apps.
 
+## Type
+
+Every text element takes one `text-site-*` class from the type scale in `src/styles.css`. Each class sets the size, line height, tracking and weight together, so a component adds no `leading-*`, `tracking-*` or `font-semibold` of its own. A role that changes size on a phone uses its `-mobile` step under `md`, as in `text-site-heading-mobile md:text-site-heading`. Pick the class by role, not by looks: `note` for small text that may wrap, `small` for one line, `body-card` inside a card.
+
+`cn` and the `@underpin/ui` components read a `text-site-*` class as a colour and drop it beside a `text-ink*` class, so these classes go on plain elements only. Buttons keep the component's own sizes, and the feature cards' mocks keep the dashboard's, since they copy its UI.
+
 ## How it is served
 
 - **The site is static.** `vite build` renders `/` and `/404` to `dist/client`. A link to a section, such as `/#cloud`, is the same page, so the prerender skips it and keeps it out of the sitemap. Server functions and loaders do nothing in production: only the Worker runs per request.

@@ -43,19 +43,19 @@ export function Hero() {
       <div className="site-container flex flex-col items-center text-center">
         <a
           href={LICENSE_URL}
-          className="flex items-center gap-2 rounded-full border bg-surface py-1 pr-3 pl-1 text-sm text-ink-secondary shadow-control transition-colors hover:text-ink"
+          className="flex items-center gap-2 rounded-full border bg-surface py-1 pr-3 pl-1 text-site-small text-ink-secondary shadow-control transition-colors hover:text-ink"
         >
-          <span className="rounded-full bg-brand-subtle px-2 py-0.5 text-xs font-medium text-brand-ink">
+          <span className="rounded-full bg-brand-subtle px-2 py-0.5 text-site-caption-strong text-brand-ink">
             AGPLv3
           </span>
           Open source, every feature included
-          <ArrowRightIcon className="size-3.5" />
+          <ArrowRightIcon className="hidden size-3.5 sm:block" />
         </a>
 
-        <h1 className="mt-6 max-w-4xl font-display text-4xl font-semibold tracking-tight text-balance text-ink sm:text-5xl md:text-6xl">
+        <h1 className="mt-6 max-w-4xl font-display text-site-display-mobile text-balance text-ink md:text-site-display">
           The open source link shortener you can self-host.
         </h1>
-        <p className="mt-5 max-w-150 text-lg text-pretty text-ink-secondary md:text-xl">
+        <p className="mt-5 max-w-150 text-site-lead-section text-ink-secondary md:mt-6 md:text-site-lead">
           Short links on your own domains, with click stats, teams and an API. Slype runs as one
           Docker container plus Postgres.
         </p>
@@ -72,7 +72,7 @@ export function Hero() {
             </ButtonLink>
           )}
         </div>
-        <p className="mt-4 text-sm text-ink-muted">
+        <p className="mt-4 text-site-note text-ink-muted">
           Free to self-host. No Cloudflare, Stripe or Google account needed.
         </p>
       </div>
