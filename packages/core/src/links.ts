@@ -49,6 +49,11 @@ export const LINK_NOTES_MAX_LENGTH = 2000
 /** The last page the link list reads, which keeps its row offset inside what Postgres takes. */
 export const LINK_LIST_MAX_PAGE = 1_000_000
 
+/** The columns the link list sorts by. Without one, the newest link comes first. */
+export const LINK_SORTS = ["link", "createdAt", "clicks"] as const
+
+export type LinkSort = (typeof LINK_SORTS)[number]
+
 export const tagNameSchema = createTextSchema(50, "Enter a name.")
 
 /** The tag palette, in the order the colour picker shows it. The database enum lists the same names. */
