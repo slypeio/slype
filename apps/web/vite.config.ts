@@ -5,7 +5,7 @@ import react from "@vitejs/plugin-react"
 import { defineConfig, loadEnv } from "vite"
 
 // The API reads the root `.env` too, so a port set there moves both servers. The process
-// environment wins over the file, which is how `devport run` sets a worktree's ports.
+// environment wins over the file, so a script that runs several checkouts can set each one's ports.
 const rootEnv = loadEnv("development", fileURLToPath(new URL("../..", import.meta.url)), [
   "API_PORT",
   "APP_PORT",

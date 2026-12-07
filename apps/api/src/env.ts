@@ -40,7 +40,7 @@ export const env = createEnv({
   server: {
     // Left unconstrained, so an install that names its own stage still boots.
     NODE_ENV: z.string().default("development"),
-    // The main checkout's port. `devport run` sets another one in a worktree.
+    // The default dev port. A second checkout sets another one to run beside the first.
     API_PORT: z.coerce.number().int().positive().default(6771),
     BETTER_AUTH_SECRET: z.string({
       error: "BETTER_AUTH_SECRET is not set. Generate one with `openssl rand -base64 32`.",
