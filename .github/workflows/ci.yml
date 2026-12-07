@@ -80,7 +80,7 @@ jobs:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: [check, docker]
     runs-on: ubuntu-latest
-    # The deploy secrets and the Dokploy application id live in this environment, which only `main`
+    # The deploy secrets and the Dokploy application id belong in this environment, which only `main`
     # may deploy to, so a workflow change on another branch cannot read them.
     environment: production
     timeout-minutes: 30
