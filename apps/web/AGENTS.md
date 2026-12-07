@@ -23,7 +23,7 @@ The dashboard talks to the API only through oRPC. `src/lib/api.ts` builds the cl
 
 ## The UI package
 
-The components come from `@underpin/ui`, installed from npm. Its source lives in Highseat's `packages/ui`, so a fix to a component goes there and reaches Slype in a new release. `apps/web/tsconfig.json` covers all of `src` and `vite.config.ts`, and `check-types` runs it everywhere, CI included.
+The components come from `@underpin/ui`, installed from npm. Its source lives in [`underpinhq/underpin`](https://github.com/underpinhq/underpin), so a fix to a component goes there and reaches Slype in a new release. `apps/web/tsconfig.json` covers all of `src` and `vite.config.ts`, and `check-types` runs it everywhere, CI included.
 
 ## Code rules
 

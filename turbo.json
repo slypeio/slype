@@ -1,7 +1,7 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "tui",
-  // `devport run` puts each worktree on its own ports through these variables, and strict env
+  // A checkout can move its dev servers to other ports through these variables, and strict env
   // mode would hide them from the dev servers.
   "globalPassThroughEnv": [
     "API_PORT",

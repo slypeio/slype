@@ -52,7 +52,7 @@ Every background job runs on pg-boss, in the app's own Postgres, so self-hosting
 | `kv-sync`          | every 2 seconds   | yes                | retries from 2 seconds, doubling to 5 minutes |
 | `outbox-purge`     | hourly, at :15    | yes                | waits for the next run                        |
 
-- The app runs as one instance, as Highseat and Revinel do, so a job may keep state between runs in memory. A restart forgets it, which only delays the next reconcile or cleanup by one run. Running a second instance needs that state moved to Postgres first.
+- The app runs as one instance, so a job may keep state between runs in memory. A restart forgets it, which only delays the next reconcile or cleanup by one run. Running a second instance needs that state moved to Postgres first.
 - Each queue is `exclusive`, so at most one run of a job is queued or active. A run that outlasts its interval makes the next one skip, and while a `kv-sync` retry waits, its schedule queues nothing.
 - A job whose feature is off is `undefined` in the registry, and the runner removes its schedule at start. That covers `kv-sync` without the KV variables, and `hostname-cleanup` on Caddy.
 - A running job sends a heartbeat every 5 seconds. pg-boss checks heartbeats every 10 seconds, so after a crash the job's queue frees within about 20 seconds of the restart. A job that a shutdown cuts short fails: `kv-sync` retries after the restart, and the other jobs wait for their next run. Finished jobs, and queued jobs no worker took, are deleted after an hour, so the `pgboss` tables stay small.
@@ -136,7 +136,7 @@ Lifetime totals add `Link.importedClicks` and `Domain.importedClicks` to the rec
 
 ## Custom domains
 
-The flow and its reasons are in the design doc, and the setup steps are in [`docs/custom-domains.md`](../../docs/custom-domains.md). Domain code lives in `src/services/domains`, hostname parsing in `src/lib/hostname.ts`, the background check in `src/jobs/domain-checker.ts`, and `src/orpc/routers/domains.ts` holds the procedures.
+The setup steps are in [`docs/custom-domains.md`](../../docs/custom-domains.md). Domain code lives in `src/services/domains`, hostname parsing in `src/lib/hostname.ts`, the background check in `src/jobs/domain-checker.ts`, and `src/orpc/routers/domains.ts` holds the procedures.
 
 - Go through `markVerified` and `markPending` to change a domain's status. They clear the redirect cache and call domain setup. The one exception is `applySharedDomains`, which verifies a shared domain without domain setup, because the operator routes a shared hostname.
 - Domain setup is Caddy (`caddy-setup.ts`) unless `CLOUDFLARE_SAAS_API_TOKEN`, `CLOUDFLARE_SAAS_ZONE_ID` and `CLOUDFLARE_SAAS_CNAME_TARGET` are all set, and then it is Cloudflare for SaaS (`cloudflare-setup.ts`). `domain-setup.ts` picks one at boot. A partial set logs a warning and uses Caddy.
