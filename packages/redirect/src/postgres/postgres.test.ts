@@ -425,8 +425,11 @@ describe.skipIf(skipWithoutPostgres)("Postgres adapters", () => {
         const clickStorage = createPostgresClickStorage(database.db)
         const handleRedirect = createRedirectHandler({ linkLookup, clickStorage })
         const url = `https://${domain.hostname}/deleted-later`
-        await handleRedirect(new Request(url))
-        await Bun.sleep(5)
+        const firstTasks: Promise<unknown>[] = []
+        await handleRedirect(new Request(url), task => {
+          firstTasks.push(task)
+        })
+        await Promise.all(firstTasks)
         await clickStorage.flush()
 
         await database.db.link.delete({ where: { id: link.id } })

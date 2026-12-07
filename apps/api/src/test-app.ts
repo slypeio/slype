@@ -3,6 +3,7 @@ import { createRedirectHandler, type DomainSetup } from "@slype/redirect"
 import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
 import { createFetch } from "./lib/client-ip"
+import { createBackgroundTasks } from "./lib/shutdown"
 import type { SignUpMode } from "./lib/sign-up"
 import { createTestAnalytics } from "./services/analytics/test-analytics"
 import { createLinkLookup } from "./services/cloudflare/kv-domain-sync"
@@ -96,7 +97,12 @@ export async function createTestApp({
     analytics: tracked.analytics,
   })
   const dns = createFakeDns()
-  const linkLookup = createLinkLookup(database.db, { kvDomainSync })
+  // Collects the KV rows queued after a response, so a test can wait for them.
+  const backgroundTasks = createBackgroundTasks()
+  const linkLookup = createLinkLookup(database.db, {
+    kvDomainSync,
+    waitUntil: backgroundTasks.waitUntil,
+  })
   const domains: DomainServices = {
     resolver: dns,
     setup: domainSetup,
@@ -267,6 +273,7 @@ export async function createTestApp({
     dub,
     tracked,
     handleRedirect,
+    settleBackgroundTasks: backgroundTasks.settle,
     drop: database.drop,
     serverFetch,
     postAuth,

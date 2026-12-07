@@ -1,9 +1,11 @@
 import type { Prisma } from "@slype/database/client"
+import type { WaitUntil } from "@slype/redirect"
 import { foldCase } from "@slype/redirect/edge"
 import { createPostgresLinkLookup, type PostgresLinkLookup } from "@slype/redirect/postgres"
 
 interface LinkLookupOptions {
   kvDomainSync: boolean
+  waitUntil?: WaitUntil // Receives each queued write, so a caller can wait for it.
 }
 
 /**
@@ -14,6 +16,7 @@ interface LinkLookupOptions {
 function withKvDomainSync(
   linkLookup: PostgresLinkLookup,
   db: Prisma.TransactionClient,
+  waitUntil?: WaitUntil,
 ): PostgresLinkLookup {
   return {
     ...linkLookup,
@@ -21,11 +24,13 @@ function withKvDomainSync(
       linkLookup.invalidateDomain(hostname)
 
       // The action is unused on a domain row, which the sync resolves from the current row.
-      void db.outbox
+      const write = db.outbox
         .create({ data: { action: "upsert", hostname: foldCase(hostname), slug: null } })
         .catch((error: unknown) => {
           console.error(`Could not queue ${hostname} for KV`, error)
         })
+
+      waitUntil?.(write)
     },
   }
 }
@@ -33,9 +38,9 @@ function withKvDomainSync(
 /** The Postgres link lookup, which also queues domain changes for KV when the sync is on. */
 export function createLinkLookup(
   db: Prisma.TransactionClient,
-  { kvDomainSync }: LinkLookupOptions,
+  { kvDomainSync, waitUntil }: LinkLookupOptions,
 ) {
   const linkLookup = createPostgresLinkLookup(db)
 
-  return kvDomainSync ? withKvDomainSync(linkLookup, db) : linkLookup
+  return kvDomainSync ? withKvDomainSync(linkLookup, db, waitUntil) : linkLookup
 }
