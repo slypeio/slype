@@ -13,6 +13,7 @@ COPY package.json bun.lock ./
 COPY apps/api/package.json apps/api/
 COPY apps/edge/package.json apps/edge/
 COPY apps/web/package.json apps/web/
+COPY apps/www/package.json apps/www/
 COPY packages/core/package.json packages/core/
 COPY packages/database/package.json packages/database/prisma.config.ts packages/database/
 COPY packages/database/prisma packages/database/prisma

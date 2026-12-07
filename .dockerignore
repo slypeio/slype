@@ -11,6 +11,9 @@
 !apps/web/src
 !apps/web/tsconfig.json
 !apps/web/vite.config.ts
+# The marketing site's manifest only, which `bun install --frozen-lockfile` needs. The test in
+# `apps/api/scripts/docker-image.e2e.ts` fails if any other file of the site reaches the image.
+!apps/www/package.json
 !bun.lock
 !package.json
 !packages
