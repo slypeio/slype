@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   publish:
+    # Only this repo publishes to `ghcr.io/slypeio/slype`, so a tag in a fork skips the job.
+    if: github.repository == 'slypeio/slype'
     runs-on: ubuntu-latest
     # The arm64 half builds under emulation, which takes several times as long as amd64.
     timeout-minutes: 60
