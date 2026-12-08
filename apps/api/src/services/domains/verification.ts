@@ -12,13 +12,15 @@ export interface DomainServices {
 
 type DomainRef = Pick<DomainModel, "id" | "hostname">
 
-/** The domains that hold their hostname on the TLS server: every verified one and every shared one. */
+/** The domains that hold their hostname on the TLS server: every verified and every shared one. */
 export const CLAIMED_DOMAINS = {
   OR: [{ verificationStatus: "verified" }, { shared: true }],
 } satisfies Prisma.DomainWhereInput
 
 /** The columns of a domain that has just been verified, by its owner or as a shared domain. */
-export function getVerifiedColumns(now = new Date()) {
+export function getVerifiedColumns() {
+  const now = new Date()
+
   return {
     verificationStatus: "verified",
     verifiedAt: now,

@@ -61,7 +61,10 @@ function useWorkspaceFormContext() {
 
 interface WorkspaceFormProps {
   className?: string
-  /** Lays out `WorkspaceFormFields` and `WorkspaceFormSubmit`, one way on a page, another in a dialog. */
+  /**
+   * Lays out `WorkspaceFormFields` and `WorkspaceFormSubmit`, one way on a page, another in a
+   * dialog.
+   */
   children: ReactNode
   onCreated?: () => void
 }

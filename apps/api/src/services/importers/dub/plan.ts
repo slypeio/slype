@@ -74,7 +74,7 @@ interface SkippedDomain {
   clicks: number
 }
 
-/** A link the report names, with why: a collision, an invalid row or an archived import. */
+/** A link the report names and the reason: a collision, an invalid row or an archived import. */
 interface ReportedLink {
   shortLink: string
   clicks: number
