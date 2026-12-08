@@ -2,6 +2,8 @@
 
 Slype is an open source link shortener. Self-hosting is the first-class option: one Docker container plus Postgres, with no Cloudflare, Stripe or Google account needed.
 
+[Website](https://slype.io) · [Self-hosting](docs/self-hosting.md) · [Releases](https://github.com/slypeio/slype/releases)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
   <img alt="The Slype dashboard, showing 30 days of clicks for a workspace and its top links" src="docs/images/dashboard-light.webp">
@@ -76,7 +78,7 @@ This setup is for trying Slype on your own machine. For a server, [`deploy/`](de
 
 ## Slype Cloud
 
-Slype Cloud runs this same code at [app.slype.io](https://app.slype.io), with short links on `slype.link` or your own domains. It sells hosting only. Every feature lives in this repo under the same license, and no feature is held back for the cloud. Plan limits apply to cloud workspaces and never to a self-hosted install.
+Slype Cloud will run this same code for you, with short links on `slype.link` or your own domains. It isn't open yet: join the waitlist at [slype.io](https://slype.io). It sells hosting only. Every feature lives in this repo under the same license, and no feature is held back for the cloud. Plan limits apply to cloud workspaces and never to a self-hosted install.
 
 The cloud serves redirects from a Cloudflare Worker, which lives in `apps/edge`. A self-hosted install doesn't need it.
 
