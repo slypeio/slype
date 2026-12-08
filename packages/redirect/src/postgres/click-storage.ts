@@ -15,6 +15,11 @@ export interface PostgresClickStorage extends ClickStorage {
   close(): Promise<void>
 }
 
+/** A click with the ID it is stored under. A click from the cloud Worker brings its own. */
+interface IdentifiedClick extends ClickEvent {
+  id: string
+}
+
 interface PostgresFailure {
   meta?: { driverAdapterError?: { cause?: { originalCode?: string } } }
 }
@@ -24,11 +29,6 @@ function isDataError(error: unknown) {
   const code = (error as PostgresFailure).meta?.driverAdapterError?.cause?.originalCode
 
   return code?.startsWith("22") === true || code?.startsWith("23") === true
-}
-
-/** A click with the ID it is stored under. A click from the cloud Worker brings its own. */
-interface IdentifiedClick extends ClickEvent {
-  id: string
 }
 
 /**
