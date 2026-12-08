@@ -28,8 +28,12 @@ The site draws its own `Button`, `ButtonLink`, `Input` and `CopyButton`, sized f
 ## How it is served
 
 - **The site is static.** `vite build` renders `/` and `/404` to `dist/client`. A link to a section, such as `/#cloud`, is the same page, so the prerender skips it and keeps it out of the sitemap. Server functions and loaders do nothing in production: only the Worker runs per request.
-- **The Worker runs only for `/api/*`** (`run_worker_first` in `wrangler.jsonc`). Every other request is a file, and a path with none gets `404.html` with a 404 status. `www.slype.io` redirects to the apex through a Cloudflare redirect rule, outside this repo.
+- **The Worker runs for `/api/*`** (`run_worker_first` in `wrangler.jsonc`) **and for a path with no file.** Every other request is a file. The Worker answers the waitlist route and the Highseat proxy path, and gives every other path `404.html` with a 404 status. `www.slype.io` redirects to the apex through a Cloudflare redirect rule, outside this repo.
 - **Every setting is optional.** The waitlist form renders only when the build has `VITE_TURNSTILE_SITE_KEY`. The Worker answers `/api/waitlist` only when `CHUTE_URL`, `CHUTE_API_KEY`, `CHUTE_WORKSPACE` and `TURNSTILE_SECRET_KEY` are all set, and 404 otherwise. Without any of them, a fork builds and serves the whole page with GitHub buttons in place of the form.
+
+## Tracking
+
+The site counts visits with Highseat, through the `highseat` package, in the Highseat site that will also count the cloud dashboard. `<Highseat />` in `src/routes/__root.tsx` loads the tracker when the build has `VITE_HIGHSEAT_SITE`. With `VITE_HIGHSEAT_PATH` too, it loads from the site's own proxy path, which the Worker hands to `highseat/proxy`. The proxy reads the same path from the Worker's `HIGHSEAT_PATH` variable and the site secret from the `HIGHSEAT_SECRET` secret, set with `wrangler secret put`. Without either one the path answers 404. CI's `site` job takes the id from the `VITE_HIGHSEAT_SITE` variable of the `production` environment and the path from its `HIGHSEAT_PATH` variable, and passes the path to the build and to `wrangler deploy --var`. A fork sets none of them and loads no tracker.
 
 ## The waitlist
 

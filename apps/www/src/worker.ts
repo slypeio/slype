@@ -1,3 +1,4 @@
+import { createProxy, type ProxyHandler } from "highseat/proxy"
 import { handleWaitlist, type WaitlistEnv } from "~/lib/waitlist"
 import { WAITLIST_PATH } from "~/lib/waitlist-path"
 
@@ -6,9 +7,28 @@ interface Env extends WaitlistEnv {
   ASSETS: { fetch: (request: Request) => Promise<Response> }
 }
 
+// The prerendered `/404` route. Assets serve `404.html` at the path without its extension.
+const NOT_FOUND_PATH = "/404"
+
+let proxy: ProxyHandler | undefined
+
+/** The file at the request's path, or `404.html` with a 404 status when there is none. */
+async function fetchAsset(request: Request, env: Env) {
+  const response = await env.ASSETS.fetch(request)
+  if (response.status !== 404) {
+    return response
+  }
+
+  const page = await env.ASSETS.fetch(new Request(new URL(NOT_FOUND_PATH, request.url)))
+  return new Response(page.body, { status: 404, headers: page.headers })
+}
+
 /**
- * Runs only for `/api/*`, which `run_worker_first` in `wrangler.jsonc` sends here. Every page is
- * a prerendered file that Cloudflare serves without the Worker.
+ * Runs for `/api/*`, which `run_worker_first` in `wrangler.jsonc` sends here, and for a request no
+ * prerendered file matches. The waitlist route goes to its handler, the Highseat proxy path goes
+ * to `highseat/proxy`, and everything else gets `404.html`. The proxy reads `HIGHSEAT_PATH` and
+ * `HIGHSEAT_SECRET` from the Worker's environment, so it is created on the first request, once
+ * `process.env` holds them. Without either one the proxy is off and its path gets a 404 too.
  */
 export default {
   fetch(request: Request, env: Env) {
@@ -18,6 +38,7 @@ export default {
       return handleWaitlist(request, env)
     }
 
-    return env.ASSETS.fetch(request)
+    proxy ??= createProxy({ clientIp: "cloudflare", fallback: next => fetchAsset(next, env) })
+    return proxy(request)
   },
 }

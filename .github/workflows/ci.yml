@@ -324,7 +324,16 @@ jobs:
         working-directory: apps/www
         env:
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
-        run: bun run deploy --tag "$GITHUB_SHA" --message "CI deploy of $GITHUB_SHA"
+          VITE_HIGHSEAT_SITE: ${{ vars.VITE_HIGHSEAT_SITE }}
+          VITE_HIGHSEAT_PATH: ${{ vars.HIGHSEAT_PATH }}
+        # The build puts the proxy path in the tracker's script tag, and the Worker reads the same
+        # path to answer it. Without the variable the page loads the tracker from Highseat's host.
+        run: |
+          args=(--tag "$GITHUB_SHA" --message "CI deploy of $GITHUB_SHA")
+          if [ -n "$VITE_HIGHSEAT_PATH" ]; then
+            args+=(--var "HIGHSEAT_PATH:$VITE_HIGHSEAT_PATH")
+          fi
+          bun run deploy "${args[@]}"
       - name: Check that slype.io answers
         if: steps.site.outputs.changed == 'true'
         run: curl -fsS -o /dev/null https://slype.io/

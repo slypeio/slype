@@ -1,8 +1,10 @@
 import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router"
+import { Highseat } from "highseat/react"
 import type { ReactNode } from "react"
 import { Footer } from "~/components/footer"
 import { Nav } from "~/components/nav"
 import { NotFoundPage } from "~/components/not-found-page"
+import { env } from "~/env"
 import styles from "~/styles.css?url"
 
 const DESCRIPTION =
@@ -47,6 +49,9 @@ function RootDocument({ children }: RootDocumentProps) {
         <main className="flex flex-1 flex-col">{children}</main>
         <Footer />
         <Scripts />
+        {env.VITE_HIGHSEAT_SITE && (
+          <Highseat site={env.VITE_HIGHSEAT_SITE} src={env.VITE_HIGHSEAT_PATH} />
+        )}
       </body>
     </html>
   )
