@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite"
 import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig, loadEnv, type Plugin } from "vite"
+import { SITE_URL } from "./src/lib/links"
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 const APP_DIR = fileURLToPath(new URL(".", import.meta.url))
@@ -78,7 +79,7 @@ export default defineConfig({
       pages: [
         { path: "/404", prerender: { autoSubfolderIndex: false }, sitemap: { exclude: true } },
       ],
-      sitemap: { enabled: true, host: "https://slype.io" },
+      sitemap: { enabled: true, host: SITE_URL },
     }),
     react(),
     tailwindcss(),

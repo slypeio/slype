@@ -1,34 +1,31 @@
 import type { InferRouterOutputs } from "@orpc/server"
 import { canManageMember, getGrantableRoles, hasRole, type MemberRole } from "@slype/core/members"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { EntityAvatar } from "@underpin/ui/entity-avatar"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@underpin/ui/select"
-import {
-  Table,
-  type TableColumn,
-  TableBody,
-  TableCell,
-  TableIdentityCell,
-  TableMessage,
-  TableRow,
-  TableSkeletonRow,
-} from "@underpin/ui/table"
+import { TableCell, TableIdentityCell, TableMessage, TableRow } from "@underpin/ui/table"
 import { getErrorMessage } from "@underpin/utils"
 import type { AppRouter } from "api/orpc"
 import { useState } from "react"
 import { toast } from "sonner"
 import { PlusIcon } from "~/components/icons"
 import { InviteDialog } from "~/components/settings/invite-dialog"
+import { SettingsTable } from "~/components/settings/settings-table"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { sessionQuery } from "~/lib/auth"
 import { getRemovalNote, getRoleWithArticle, ROLE_LABELS } from "~/lib/members"
-import { findActiveWorkspace, useActiveWorkspace, workspacesQuery } from "~/lib/workspaces"
+import {
+  findActiveWorkspace,
+  useActiveWorkspace,
+  useReturnHome,
+  workspacesQuery,
+} from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/members")({
   // Not awaited, so a click navigates at once and the page reads the warm cache.
@@ -41,16 +38,6 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/members")({
   },
   component: MembersPage,
 })
-
-// The person, their role, then what the caller can do to them. The last two take their content's
-// width, so a phone keeps the most room for the name.
-const COLUMNS: TableColumn[] = [
-  { width: "minmax(0,1fr)" },
-  { width: "auto" },
-  { width: "auto", align: "end", skeleton: false },
-]
-
-const SKELETON_ROWS = 3
 
 function getMembersQuery(workspaceId: string) {
   return orpc.members.list.queryOptions({ input: { workspaceId } })
@@ -101,7 +88,7 @@ function MembersPage() {
   const options = getMembersQuery(workspace.id)
   const members = useQuery(options)
   const queryClient = useQueryClient()
-  const navigate = useNavigate()
+  const returnHome = useReturnHome()
   const [isInviteOpen, setIsInviteOpen] = useState(false)
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null)
   const [ownRoleChange, setOwnRoleChange] = useState<OwnRoleChange | null>(null)
@@ -148,10 +135,7 @@ function MembersPage() {
 
   async function handleLeave() {
     await leave.mutateAsync({ workspaceId: workspace.id })
-
-    // The route guards read the workspace list, which may have no observer by now.
-    await queryClient.invalidateQueries({ refetchType: "all" })
-    await navigate({ to: "/" })
+    await returnHome()
   }
 
   return (
@@ -169,90 +153,83 @@ function MembersPage() {
         }
       />
 
-      <Table layout="list" aria-label="Members" columns={COLUMNS}>
-        <TableBody>
-          {members.isPending &&
-            Array.from({ length: SKELETON_ROWS }, (_, index) => (
-              <TableSkeletonRow key={index} size="identity" index={index} />
-            ))}
+      <SettingsTable aria-label="Members" isPending={members.isPending} skeletonRows={3}>
+        {/* A failed refetch keeps the rows. */}
+        {members.isError && !members.data && (
+          <TableMessage
+            kind="error"
+            title="Members did not load"
+            description={getErrorMessage(members.error)}
+            onRetry={() => void members.refetch()}
+          />
+        )}
 
-          {/* A failed refetch keeps the rows. */}
-          {members.isError && !members.data && (
-            <TableMessage
-              kind="error"
-              title="Members did not load"
-              description={getErrorMessage(members.error)}
-              onRetry={() => void members.refetch()}
-            />
-          )}
+        {members.data?.map(member => {
+          const isSelf = member.userId === session?.user.id
+          const isLastOwner = member.role === "owner" && ownerCount === 1
+          const isManageable = canManageMember(workspace.role, member.role) && !isLastOwner
 
-          {members.data?.map(member => {
-            const isSelf = member.userId === session?.user.id
-            const isLastOwner = member.role === "owner" && ownerCount === 1
-            const isManageable = canManageMember(workspace.role, member.role) && !isLastOwner
+          return (
+            <TableRow key={member.userId} size="identity">
+              <TableIdentityCell
+                // The narrowest table gives the avatar's room to the name.
+                leading={
+                  <EntityAvatar size="md" name={member.name} className="size-7 @max-xs:hidden" />
+                }
+                title={
+                  <>
+                    {member.name}
+                    {isSelf && <span className="text-ink-muted"> (you)</span>}
+                  </>
+                }
+                detail={member.email}
+              />
 
-            return (
-              <TableRow key={member.userId} size="identity">
-                <TableIdentityCell
-                  // The narrowest table gives the avatar's room to the name.
-                  leading={
-                    <EntityAvatar size="md" name={member.name} className="size-7 @max-xs:hidden" />
-                  }
-                  title={
-                    <>
-                      {member.name}
-                      {isSelf && <span className="text-ink-muted"> (you)</span>}
-                    </>
-                  }
-                  detail={member.email}
-                />
+              <TableCell>
+                {isManageable ? (
+                  <RoleSelect
+                    member={member}
+                    roles={getGrantableRoles(workspace.role)}
+                    onChange={role => {
+                      if (isSelf) {
+                        setOwnRoleChange({ member, role })
+                      } else {
+                        handleRoleChange(member, role)
+                      }
+                    }}
+                  />
+                ) : (
+                  <Badge>{ROLE_LABELS[member.role]}</Badge>
+                )}
+              </TableCell>
 
-                <TableCell>
-                  {isManageable ? (
-                    <RoleSelect
-                      member={member}
-                      roles={getGrantableRoles(workspace.role)}
-                      onChange={role => {
-                        if (isSelf) {
-                          setOwnRoleChange({ member, role })
-                        } else {
-                          handleRoleChange(member, role)
-                        }
-                      }}
-                    />
-                  ) : (
-                    <Badge>{ROLE_LABELS[member.role]}</Badge>
-                  )}
-                </TableCell>
+              <TableCell align="end">
+                {isSelf && !isLastOwner && (
+                  <Button
+                    variant="secondary"
+                    tone="danger"
+                    size="sm"
+                    onClick={() => setWorkspaceToLeave(workspace)}
+                  >
+                    Leave
+                  </Button>
+                )}
 
-                <TableCell align="end">
-                  {isSelf && !isLastOwner && (
-                    <Button
-                      variant="secondary"
-                      tone="danger"
-                      size="sm"
-                      onClick={() => setWorkspaceToLeave(workspace)}
-                    >
-                      Leave
-                    </Button>
-                  )}
-
-                  {!isSelf && isManageable && (
-                    <Button
-                      variant="secondary"
-                      tone="danger"
-                      size="sm"
-                      onClick={() => setMemberToRemove(member)}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
+                {!isSelf && isManageable && (
+                  <Button
+                    variant="secondary"
+                    tone="danger"
+                    size="sm"
+                    onClick={() => setMemberToRemove(member)}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          )
+        })}
+      </SettingsTable>
 
       <InviteDialog open={isInviteOpen} onOpenChange={setIsInviteOpen} />
 

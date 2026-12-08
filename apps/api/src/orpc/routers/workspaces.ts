@@ -5,13 +5,15 @@ import {
   workspaceUpdateSchema,
 } from "@slype/core/workspace"
 import type { PrismaClient } from "@slype/database/client"
-import { foldCase } from "@slype/redirect/edge"
 import { findImageType } from "@underpin/favicon"
 import { z } from "zod"
 import type { Analytics } from "../../services/analytics/client"
 import type { EventProperties } from "../../services/analytics/events"
 import { removeFromSetup } from "../../services/domains/verification"
-import { authedProcedure, isUniqueConflict, requireRole, workspaceInput } from "../procedures"
+import { authedProcedure, requireRole, withConflictMessage, workspaceInput } from "../procedures"
+import { getDeleteOutboxData } from "./links"
+
+const SLUG_TAKEN_MESSAGE = "That workspace slug is taken."
 
 interface WorkspaceCreator {
   db: PrismaClient
@@ -26,30 +28,24 @@ export async function createOwnedWorkspace(
   input: z.infer<typeof newWorkspaceSchema>,
   source: EventProperties["workspace_created"]["source"],
 ) {
-  try {
-    // One nested write, so a workspace never exists without its owner.
-    const workspace = await db.workspace.create({
+  // One nested write, so a workspace never exists without its owner.
+  const workspace = await withConflictMessage(SLUG_TAKEN_MESSAGE, () =>
+    db.workspace.create({
       data: {
         ...input,
         memberships: { create: { userId: user.id, role: "owner" } },
         sessions: { connect: { id: session.id } },
       },
-    })
+    }),
+  )
 
-    analytics.track({
-      event: "workspace_created",
-      userId: user.id,
-      properties: { workspaceId: workspace.id, source },
-    })
+  analytics.track({
+    event: "workspace_created",
+    userId: user.id,
+    properties: { workspaceId: workspace.id, source },
+  })
 
-    return workspace
-  } catch (error) {
-    if (isUniqueConflict(error)) {
-      throw new ORPCError("CONFLICT", { message: "That workspace slug is taken." })
-    }
-
-    throw error
-  }
+  return workspace
 }
 
 const list = authedProcedure.handler(async ({ context }) => {
@@ -100,18 +96,12 @@ const update = authedProcedure
   .input(workspaceInput.extend(workspaceUpdateSchema.shape))
   .use(requireRole("admin"))
   .handler(async ({ context, input }) => {
-    try {
-      return await context.db.workspace.update({
+    return withConflictMessage(SLUG_TAKEN_MESSAGE, () =>
+      context.db.workspace.update({
         where: { id: context.workspace.id },
         data: { name: input.name, slug: input.slug, timezone: input.timezone },
-      })
-    } catch (error) {
-      if (isUniqueConflict(error)) {
-        throw new ORPCError("CONFLICT", { message: "That workspace slug is taken." })
-      }
-
-      throw error
-    }
+      }),
+    )
   })
 
 // The dashboard sends WebP, PNG or JPEG.
@@ -176,11 +166,7 @@ const remove = authedProcedure
       })
 
       await transaction.outbox.createMany({
-        data: links.map(({ slug, domain }) => ({
-          action: "delete" as const,
-          hostname: foldCase(domain.hostname),
-          slug: foldCase(slug),
-        })),
+        data: links.map(({ slug, domain }) => getDeleteOutboxData(domain.hostname, slug)),
       })
       await transaction.workspace.delete({ where: { id: workspace.id } })
 

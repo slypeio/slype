@@ -1,7 +1,7 @@
 import { hasRole } from "@slype/core/members"
 import { workspaceUpdateSchema } from "@slype/core/workspace"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { DangerRow } from "@underpin/ui/danger-row"
@@ -17,7 +17,7 @@ import { orpc } from "~/lib/api"
 import { isConflict } from "~/lib/errors"
 import { getTimeZoneItems } from "~/lib/time-zones"
 import { findWorkspaceIconUrl, getScaledWorkspaceIcon } from "~/lib/workspace-icons"
-import { useActiveWorkspace, workspacesQuery } from "~/lib/workspaces"
+import { useActiveWorkspace, useReturnHome, workspacesQuery } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/general")({
   component: GeneralPage,
@@ -203,17 +203,13 @@ function WorkspaceIconCard() {
 /** Asks for the slug, because the delete takes every link and click with it. */
 function DeleteWorkspaceCard() {
   const workspace = useActiveWorkspace()
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
+  const returnHome = useReturnHome()
   const remove = useMutation(orpc.workspaces.delete.mutationOptions())
 
   async function deleteWorkspace() {
     await remove.mutateAsync({ workspaceId: workspace.id })
-
-    // The route guards read the workspace list, which may have no observer by now.
-    await queryClient.invalidateQueries({ refetchType: "all" })
     toast.success("Workspace deleted")
-    await navigate({ to: "/" })
+    await returnHome()
   }
 
   return (

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { Form } from "@underpin/ui/form"
 import { slugify } from "@underpin/utils"
-import type { ReactNode } from "react"
+import { createContext, type ReactNode, use } from "react"
 import { setFieldError, submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
 import { READER_ZONE } from "~/lib/dates"
@@ -12,25 +12,16 @@ import { isConflict } from "~/lib/errors"
 // The form always holds a zone, so its values match the schema's input.
 const workspaceFormSchema = newWorkspaceSchema.required({ timezone: true })
 
-interface WorkspaceFormProps {
-  className?: string
-  /** Lays out the fields and the submit button, which differ between a page and a dialog. */
-  children: (fields: ReactNode, submitButton: ReactNode) => ReactNode
-  onCreated?: () => void
-}
-
 /**
- * The name and slug of a new workspace, which takes the creator's time zone. The slug follows the
- * name until the user edits it. Creating the workspace also makes it the active one on the server,
- * so home opens on it.
+ * Creating the workspace also makes it the active one on the server, so home opens on it. The zone
+ * is the creator's own, and admins change it later in Settings > General.
  */
-export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormProps) {
+function useNewWorkspaceForm(onCreated: (() => void) | undefined) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const create = useMutation(orpc.workspaces.create.mutationOptions())
 
-  const form = useAppForm({
-    // The zone is the creator's own. Admins change it later in Settings > General.
+  return useAppForm({
     defaultValues: { name: "", slug: "", timezone: READER_ZONE },
     validators: { onDynamic: workspaceFormSchema },
     onSubmit: ({ value, formApi }) => {
@@ -54,8 +45,48 @@ export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormP
       })
     },
   })
+}
 
-  const fields = (
+const WorkspaceFormContext = createContext<ReturnType<typeof useNewWorkspaceForm> | null>(null)
+
+function useWorkspaceFormContext() {
+  const form = use(WorkspaceFormContext)
+
+  if (!form) {
+    throw new Error("WorkspaceForm parts must sit inside a WorkspaceForm.")
+  }
+
+  return form
+}
+
+interface WorkspaceFormProps {
+  className?: string
+  /**
+   * Lays out `WorkspaceFormFields` and `WorkspaceFormSubmit`, one way on a page, another in a
+   * dialog.
+   */
+  children: ReactNode
+  onCreated?: () => void
+}
+
+/** A new workspace, which takes the creator's time zone. */
+export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormProps) {
+  const form = useNewWorkspaceForm(onCreated)
+
+  return (
+    <WorkspaceFormContext value={form}>
+      <Form form={form} className={className}>
+        {children}
+      </Form>
+    </WorkspaceFormContext>
+  )
+}
+
+/** The name and slug. The slug follows the name until the user edits it. */
+export function WorkspaceFormFields() {
+  const form = useWorkspaceFormContext()
+
+  return (
     <>
       <form.AppField
         name="name"
@@ -80,10 +111,10 @@ export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormP
       <form.FormError />
     </>
   )
+}
 
-  return (
-    <Form form={form} className={className}>
-      {children(fields, <form.SubmitButton>Create workspace</form.SubmitButton>)}
-    </Form>
-  )
+export function WorkspaceFormSubmit() {
+  const form = useWorkspaceFormContext()
+
+  return <form.SubmitButton>Create workspace</form.SubmitButton>
 }

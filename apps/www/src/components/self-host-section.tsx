@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { ButtonLink } from "~/components/button-link"
 import { CopyButton } from "~/components/copy-button"
 import { SectionHeader } from "~/components/section-header"
@@ -38,20 +39,27 @@ volumes:
   postgres_data:
 `
 
+interface InlineCodeProps {
+  children: ReactNode
+}
+
+function InlineCode({ children }: InlineCodeProps) {
+  return <code className="font-mono text-[0.9em]">{children}</code>
+}
+
 const STEPS = [
   <>
-    Save the file as <code className="font-mono text-[0.9em]">compose.yaml</code>.
+    Save the file as <InlineCode>compose.yaml</InlineCode>.
   </>,
   <>
-    Run <code className="font-mono text-[0.9em]">docker compose up -d</code>.
+    Run <InlineCode>docker compose up -d</InlineCode>.
   </>,
   <>
-    Open <code className="font-mono text-[0.9em]">localhost:6771</code> and sign up to create the
-    first account.
+    Open <InlineCode>localhost:6771</InlineCode> and sign up to create the first account.
   </>,
   <>
-    Moving to a server? The <code className="font-mono text-[0.9em]">deploy</code> folder adds
-    Caddy, which issues the certificates for the dashboard and every custom domain.
+    Moving to a server? The <InlineCode>deploy</InlineCode> folder adds Caddy, which issues the
+    certificates for the dashboard and every custom domain.
   </>,
 ]
 

@@ -3,7 +3,11 @@ import { AuthCard, AuthPage } from "@underpin/ui/auth-card"
 import { TextLink } from "@underpin/ui/text-link"
 import { AuthField } from "~/components/auth-field"
 import { Logo } from "~/components/logo"
-import { WorkspaceForm } from "~/components/workspace-form"
+import {
+  WorkspaceForm,
+  WorkspaceFormFields,
+  WorkspaceFormSubmit,
+} from "~/components/workspace-form"
 import { signOut } from "~/lib/auth"
 
 export const Route = createFileRoute("/_authed/onboarding")({
@@ -35,12 +39,8 @@ function OnboardingPage() {
         }
       >
         <WorkspaceForm className="flex flex-col gap-4">
-          {(fields, submitButton) => (
-            <>
-              {fields}
-              {submitButton}
-            </>
-          )}
+          <WorkspaceFormFields />
+          <WorkspaceFormSubmit />
         </WorkspaceForm>
       </AuthCard>
     </AuthPage>

@@ -6,23 +6,14 @@ import { Card } from "@underpin/ui/card"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { EmptyState } from "@underpin/ui/empty-state"
 import { SectionHeader } from "@underpin/ui/section-header"
-import {
-  Table,
-  type TableColumn,
-  TableBody,
-  TableCell,
-  TableIdentityCell,
-  TableMessage,
-  TableRow,
-  TableSkeletonRow,
-} from "@underpin/ui/table"
-import { getErrorMessage } from "@underpin/utils"
-import { formatCount } from "@underpin/utils"
+import { TableCell, TableIdentityCell, TableMessage, TableRow } from "@underpin/ui/table"
+import { formatCount, getErrorMessage } from "@underpin/utils"
 import { useState } from "react"
 import { toast } from "sonner"
 import { HintBadge } from "~/components/hint-badge"
 import { KeyIcon, PlusIcon } from "~/components/icons"
 import { NewApiKeyDialog } from "~/components/settings/new-api-key-dialog"
+import { SettingsTable } from "~/components/settings/settings-table"
 import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
@@ -43,16 +34,6 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/api-keys")({
   },
   component: ApiKeysPage,
 })
-
-// The key, its scopes, then the revoke button. The last two take their content's width, so a
-// phone keeps the most room for the name.
-const COLUMNS: TableColumn[] = [
-  { width: "minmax(0,1fr)" },
-  { width: "auto" },
-  { width: "auto", align: "end", skeleton: false },
-]
-
-const SKELETON_ROWS = 2
 
 interface KeyToRevoke {
   id: string
@@ -93,69 +74,62 @@ function ApiKeysList() {
         actions={!!apiKeys.data?.length && newKeyButton}
       />
 
-      <Table layout="list" aria-label="API keys" columns={COLUMNS}>
-        <TableBody>
-          {isPending &&
-            Array.from({ length: SKELETON_ROWS }, (_, index) => (
-              <TableSkeletonRow key={index} size="identity" index={index} />
-            ))}
+      <SettingsTable aria-label="API keys" isPending={isPending} skeletonRows={2}>
+        {error && (
+          <TableMessage
+            kind="error"
+            title="API keys did not load"
+            description={getErrorMessage(error)}
+            onRetry={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
+          />
+        )}
 
-          {error && (
-            <TableMessage
-              kind="error"
-              title="API keys did not load"
-              description={getErrorMessage(error)}
-              onRetry={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
-            />
-          )}
+        {domains.data && apiKeys.data?.length === 0 && (
+          <TableMessage
+            kind="empty"
+            icon={<KeyIcon />}
+            title="No API keys yet"
+            description="Create a key to manage links and tags from a script."
+            action={newKeyButton}
+          />
+        )}
 
-          {domains.data && apiKeys.data?.length === 0 && (
-            <TableMessage
-              kind="empty"
-              icon={<KeyIcon />}
-              title="No API keys yet"
-              description="Create a key to manage links and tags from a script."
-              action={newKeyButton}
-            />
-          )}
+        {domains.data &&
+          apiKeys.data?.map(apiKey => (
+            <TableRow key={apiKey.id} size="identity">
+              <TableIdentityCell
+                leading={<KeyIcon className="size-4 text-ink-muted" />}
+                title={apiKey.name}
+                detail={
+                  <>
+                    {getKeyLimitLabel(apiKey.domainId, domains.data)} ·{" "}
+                    <ShortDate date={apiKey.createdAt} />
+                    {apiKey.createdBy && ` · ${apiKey.createdBy.name}`}
+                  </>
+                }
+              />
 
-          {domains.data &&
-            apiKeys.data?.map(apiKey => (
-              <TableRow key={apiKey.id} size="identity">
-                <TableIdentityCell
-                  leading={<KeyIcon className="size-4 text-ink-muted" />}
-                  title={apiKey.name}
-                  detail={
-                    <>
-                      {getKeyLimitLabel(apiKey.domainId, domains.data)} ·{" "}
-                      <ShortDate date={apiKey.createdAt} />
-                      {apiKey.createdBy && ` · ${apiKey.createdBy.name}`}
-                    </>
-                  }
+              <TableCell>
+                <HintBadge
+                  label={formatCount(apiKey.scopes.length, "scope")}
+                  hint={apiKey.scopes.join(", ")}
+                  variant="outline"
                 />
+              </TableCell>
 
-                <TableCell>
-                  <HintBadge
-                    label={formatCount(apiKey.scopes.length, "scope")}
-                    hint={apiKey.scopes.join(", ")}
-                    variant="outline"
-                  />
-                </TableCell>
-
-                <TableCell align="end">
-                  <Button
-                    variant="secondary"
-                    tone="danger"
-                    size="sm"
-                    onClick={() => setKeyToRevoke(apiKey)}
-                  >
-                    Revoke
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-        </TableBody>
-      </Table>
+              <TableCell align="end">
+                <Button
+                  variant="secondary"
+                  tone="danger"
+                  size="sm"
+                  onClick={() => setKeyToRevoke(apiKey)}
+                >
+                  Revoke
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+      </SettingsTable>
 
       <NewApiKeyDialog open={isDialogOpen} onOpenChange={setIsDialogOpen} />
 

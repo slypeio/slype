@@ -3,10 +3,10 @@ import statsDark2x from "~/assets/stats-dark@2x.webp"
 import statsLight from "~/assets/stats-light.webp"
 import statsLight2x from "~/assets/stats-light@2x.webp"
 import { BrowserFrame } from "~/components/browser-frame"
-import { ButtonLink } from "~/components/button-link"
-import { ArrowRightIcon, GithubIcon } from "~/components/icons"
+import { ButtonLink, GithubButtonLink } from "~/components/button-link"
+import { ArrowRightIcon } from "~/components/icons"
 import { env } from "~/env"
-import { GITHUB_URL, LICENSE_URL, SECTION_IDS } from "~/lib/links"
+import { LICENSE_URL, SECTION_IDS } from "~/lib/links"
 
 const STATS_ALT =
   "The Slype dashboard showing 30 days of clicks for a workspace, with its busiest short links below the chart"
@@ -61,15 +61,13 @@ export function Hero() {
         </p>
 
         <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <ButtonLink href={`#${SECTION_IDS.selfHost}`} primary>
+          <ButtonLink href={`#${SECTION_IDS.selfHost}`} variant="primary">
             Self-host with Docker
           </ButtonLink>
           {env.VITE_TURNSTILE_SITE_KEY ? (
             <ButtonLink href={`#${SECTION_IDS.cloud}`}>Join the cloud waitlist</ButtonLink>
           ) : (
-            <ButtonLink href={GITHUB_URL} prefix={<GithubIcon className="size-4" />}>
-              Star on GitHub
-            </ButtonLink>
+            <GithubButtonLink>Star on GitHub</GithubButtonLink>
           )}
         </div>
         <p className="mt-4 text-site-note text-ink-muted">

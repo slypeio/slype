@@ -1,4 +1,4 @@
-import type { ComponentType } from "react"
+import type { IconComponent } from "@underpin/ui/icon"
 import { BotIcon, FastIcon, LockIcon, RedirectIcon } from "~/components/icons"
 import { SectionHeader } from "~/components/section-header"
 
@@ -7,7 +7,7 @@ interface Fact {
   body: string
   /** What the rule looks like at the wire, drawn in mono at the foot of the card. */
   trace: string
-  icon: ComponentType<{ className?: string }>
+  icon: IconComponent
 }
 
 // Each fact is a rule in the repo's `AGENTS.md`, so the page stays true as the code changes.

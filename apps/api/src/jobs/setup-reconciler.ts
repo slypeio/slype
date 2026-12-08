@@ -1,5 +1,9 @@
 import type { Prisma } from "@slype/database/client"
-import { type DomainServices, removeFromSetup } from "../services/domains/verification"
+import {
+  CLAIMED_DOMAINS,
+  type DomainServices,
+  removeFromSetup,
+} from "../services/domains/verification"
 
 interface SetupReconcilerOptions {
   db: Prisma.TransactionClient
@@ -35,10 +39,7 @@ export function createSetupReconciler({
   async function getLeftovers(hostnames: string[]) {
     // `hostname` is citext, so `in` matches in any case.
     const claimed = await db.domain.findMany({
-      where: {
-        hostname: { in: hostnames },
-        OR: [{ verificationStatus: "verified" }, { shared: true }],
-      },
+      where: { hostname: { in: hostnames }, ...CLAIMED_DOMAINS },
       select: { hostname: true },
     })
     const claimedHostnames = new Set(claimed.map(({ hostname }) => hostname.toLowerCase()))

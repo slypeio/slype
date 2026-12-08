@@ -1,4 +1,5 @@
-import type { ComponentType, ReactNode } from "react"
+import type { IconComponent } from "@underpin/ui/icon"
+import type { ReactNode } from "react"
 import { ChartIcon, CheckIcon, CodeIcon, GlobeIcon, LinkIcon } from "~/components/icons"
 import { SectionHeader } from "~/components/section-header"
 import { SECTION_IDS } from "~/lib/links"
@@ -88,7 +89,7 @@ function ApiMock() {
 interface Feature {
   title: string
   body: string
-  icon: ComponentType<{ className?: string }>
+  icon: IconComponent
   visual: ReactNode
 }
 

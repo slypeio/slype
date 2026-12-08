@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { loadTimeSeriesChart } from "@underpin/ui/time-series-chart"
 import { StatsView } from "~/components/stats/stats-view"
@@ -24,10 +24,7 @@ export const Route = createFileRoute("/_authed/_dashboard/stats")({
 function WorkspaceStatsPage() {
   const search = Route.useSearch()
   const workspace = useActiveWorkspace()
-  const query = useQuery({
-    ...getWorkspaceStatsQuery(workspace, search.days),
-    placeholderData: keepPreviousData,
-  })
+  const query = useQuery(getWorkspaceStatsQuery(workspace, search.days))
 
   return (
     <StatsView

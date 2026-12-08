@@ -35,8 +35,8 @@ const IMAGE_HEADERS = {
 const CURRENT_ICON_TTL_S = 365 * 24 * 60 * 60
 
 // No dashboard or REST call comes near 1 MB: the largest is a 64 KB workspace icon, and the Dub
-// import sends only a key. The limit applies before oRPC reads the body, so before any procedure checks
-// the caller's role.
+// import sends only a key. The limit applies before oRPC reads the body, so before any procedure
+// checks the caller's role.
 export const MAX_BODY_BYTES = 1024 * 1024
 
 // The Worker's click batches are the largest bodies the app takes. 4 MB fits the 1,000 clicks

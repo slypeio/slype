@@ -21,6 +21,11 @@ const MAX_ERROR_LENGTH = 1000
 /** A row that failed this often waits for the next reconcile, so later rows keep flowing. */
 export const MAX_ATTEMPTS = 5
 
+const PARKED_ROWS = {
+  processedAt: null,
+  attempts: { gte: MAX_ATTEMPTS },
+} satisfies Prisma.OutboxWhereInput
+
 interface KvSyncOptions {
   db: Prisma.TransactionClient
   kv: KvStore
@@ -201,9 +206,7 @@ export function createKvSync({ db, kv }: KvSyncOptions) {
 
   /** Says whether any row is parked, so the loop can reconcile without waiting for the hour. */
   async function hasParkedRows() {
-    const count = await db.outbox.count({
-      where: { processedAt: null, attempts: { gte: MAX_ATTEMPTS } },
-    })
+    const count = await db.outbox.count({ where: PARKED_ROWS })
 
     return count > 0
   }
@@ -305,7 +308,7 @@ export async function reconcileKv({ db, kv }: KvSyncOptions) {
   }
 
   await db.outbox.updateMany({
-    where: { processedAt: null, attempts: { gte: MAX_ATTEMPTS }, createdAt: { lt: startedAt } },
+    where: { ...PARKED_ROWS, createdAt: { lt: startedAt } },
     data: { processedAt: new Date() },
   })
 

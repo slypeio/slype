@@ -16,7 +16,11 @@ export interface PostgresLinkLookup extends LinkLookup {
   invalidateLink(domainId: string, slug: string): void
 }
 
-function getLinkKey(domainId: string, slug: string) {
+function getDomainCacheKey(hostname: string) {
+  return hostname.toLowerCase()
+}
+
+function getLinkCacheKey(domainId: string, slug: string) {
   return `${domainId}/${slug.toLowerCase()}`
 }
 
@@ -40,7 +44,7 @@ export function createPostgresLinkLookup(
 
   return {
     findDomain(hostname) {
-      return domains.get(hostname.toLowerCase(), async () => {
+      return domains.get(getDomainCacheKey(hostname), async () => {
         const domain = await findDomainByHostname(db, hostname)
 
         if (!domain) {
@@ -54,7 +58,7 @@ export function createPostgresLinkLookup(
     },
 
     findLink(domain, slug) {
-      return links.get(getLinkKey(domain.id, slug), async () => {
+      return links.get(getLinkCacheKey(domain.id, slug), async () => {
         const link = await findLinkBySlug(db, domain.id, slug)
 
         return link && { id: link.id, destination: link.destination, status: link.status }
@@ -62,11 +66,11 @@ export function createPostgresLinkLookup(
     },
 
     invalidateDomain(hostname) {
-      domains.invalidate(hostname.toLowerCase())
+      domains.invalidate(getDomainCacheKey(hostname))
     },
 
     invalidateLink(domainId, slug) {
-      links.invalidate(getLinkKey(domainId, slug))
+      links.invalidate(getLinkCacheKey(domainId, slug))
     },
   }
 }

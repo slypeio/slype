@@ -6,7 +6,11 @@ import {
   DialogFooter,
   DialogHeader,
 } from "@underpin/ui/dialog"
-import { WorkspaceForm } from "~/components/workspace-form"
+import {
+  WorkspaceForm,
+  WorkspaceFormFields,
+  WorkspaceFormSubmit,
+} from "~/components/workspace-form"
 
 interface WorkspaceDialogProps {
   open: boolean
@@ -19,22 +23,18 @@ export function WorkspaceDialog({ open, onOpenChange }: WorkspaceDialogProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <WorkspaceForm className="contents" onCreated={() => onOpenChange(false)}>
-          {(fields, submitButton) => (
-            <>
-              <DialogBody>
-                <DialogHeader
-                  title="New workspace"
-                  description="A separate space with its own domains, links and members."
-                />
-                {fields}
-              </DialogBody>
+          <DialogBody>
+            <DialogHeader
+              title="New workspace"
+              description="A separate space with its own domains, links and members."
+            />
+            <WorkspaceFormFields />
+          </DialogBody>
 
-              <DialogFooter>
-                <DialogClose>Cancel</DialogClose>
-                {submitButton}
-              </DialogFooter>
-            </>
-          )}
+          <DialogFooter>
+            <DialogClose>Cancel</DialogClose>
+            <WorkspaceFormSubmit />
+          </DialogFooter>
         </WorkspaceForm>
       </DialogContent>
     </Dialog>

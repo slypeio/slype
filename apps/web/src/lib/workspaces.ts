@@ -41,6 +41,21 @@ export function useActiveWorkspace() {
 }
 
 /**
+ * Opens home after the user joins, leaves or deletes a workspace. Every cached answer is refetched
+ * first, the workspace list included: the route guards read it with no observer, so a plain
+ * invalidation would skip it and they would read the old list.
+ */
+export function useReturnHome() {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+
+  return async () => {
+    await queryClient.invalidateQueries({ refetchType: "all" })
+    await navigate({ to: "/" })
+  }
+}
+
+/**
  * Switches the session to another workspace, then opens home, because the page on screen may
  * belong to the old one. Every other cached answer is refetched for the same reason.
  */

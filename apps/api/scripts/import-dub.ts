@@ -20,7 +20,7 @@ if (values.workspace && env.DUB_API_KEYS.length > 1) {
   throw new Error("--workspace compares one Dub workspace, so pass a single key.")
 }
 
-function printProblems(title: string, problems: { shortLink: string; reason: string }[]) {
+function printProblems(title: string, problems: ImportReport["invalid"]) {
   if (problems.length > 0) {
     console.log(`  ${title}:`)
   }

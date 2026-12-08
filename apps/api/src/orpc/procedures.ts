@@ -257,3 +257,16 @@ export function isUniqueConflict(error: unknown) {
 export function isForeignKeyConflict(error: unknown) {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003"
 }
+
+/** Runs a write, and answers 409 with `message` when it breaks a unique constraint. */
+export async function withConflictMessage<T>(message: string, write: () => Promise<T>) {
+  try {
+    return await write()
+  } catch (error) {
+    if (isUniqueConflict(error)) {
+      throw new ORPCError("CONFLICT", { message })
+    }
+
+    throw error
+  }
+}

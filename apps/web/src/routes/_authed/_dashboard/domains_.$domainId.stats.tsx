@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { BackLink } from "@underpin/ui/section-header"
 import { loadTimeSeriesChart } from "@underpin/ui/time-series-chart"
@@ -28,10 +28,7 @@ function DomainStatsPage() {
   const { domainId } = Route.useParams()
   const search = Route.useSearch()
   const workspace = useActiveWorkspace()
-  const query = useQuery({
-    ...getDomainStatsQuery(workspace, domainId, search.days),
-    placeholderData: keepPreviousData,
-  })
+  const query = useQuery(getDomainStatsQuery(workspace, domainId, search.days))
 
   return (
     <StatsView

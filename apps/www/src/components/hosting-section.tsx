@@ -1,9 +1,9 @@
-import { ButtonLink } from "~/components/button-link"
-import { CheckIcon, GithubIcon } from "~/components/icons"
+import { ButtonLink, GithubButtonLink } from "~/components/button-link"
+import { CheckIcon } from "~/components/icons"
 import { SectionHeader } from "~/components/section-header"
 import { WaitlistForm } from "~/components/waitlist-form"
 import { env } from "~/env"
-import { GITHUB_URL, SECTION_IDS, SELF_HOSTING_URL } from "~/lib/links"
+import { SECTION_IDS, SELF_HOSTING_URL } from "~/lib/links"
 
 const SELF_HOSTED_POINTS = [
   "Every feature, with no plan limits",
@@ -19,7 +19,11 @@ const CLOUD_POINTS = [
   "No server to run or upgrade",
 ]
 
-function Points({ points }: { points: string[] }) {
+interface PointsProps {
+  points: string[]
+}
+
+function Points({ points }: PointsProps) {
   return (
     <ul className="mt-5 flex flex-col gap-2.5 text-site-body-card text-ink-secondary">
       {points.map(point => (
@@ -66,9 +70,7 @@ export function HostingSection() {
                   <WaitlistForm siteKey={siteKey} />
                 </>
               ) : (
-                <ButtonLink href={GITHUB_URL} prefix={<GithubIcon className="size-4" />}>
-                  Follow on GitHub
-                </ButtonLink>
+                <GithubButtonLink>Follow on GitHub</GithubButtonLink>
               )}
             </div>
           </article>
