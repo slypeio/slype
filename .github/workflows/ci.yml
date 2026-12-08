@@ -271,3 +271,60 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bun run deploy --tag "$GITHUB_SHA" --message "CI deploy of $GITHUB_SHA"
+
+  # Deploys the marketing site, `apps/www`, to the `slype-www` Worker behind slype.io. It needs no
+  # image, so it runs beside `release`. The site deploys again only when it, its favicons in
+  # `apps/web/public` or the lockfile changed since the newest tagged Worker version. Its four waitlist secrets live in the Worker, and the
+  # form's site key comes from the `VITE_TURNSTILE_SITE_KEY` variable of this environment.
+  site:
+    if: github.repository == 'slypeio/slype' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: [check, test]
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    concurrency:
+      group: site
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check whether the site changed
+        id: site
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::main moved to $head, so the newer run deploys the site"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          deployed=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/slype-www/versions" \
+            | jq -r '.result.items | sort_by(.number) | map(.annotations["workers/tag"] // empty) | last // empty')
+          if [ -n "$deployed" ] && git cat-file -e "$deployed^{commit}" 2>/dev/null \
+            && git diff --quiet "$deployed" "$GITHUB_SHA" -- apps/www apps/web/public bun.lock; then
+            echo "The site has not changed since $deployed, so it stays as it is"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.site.outputs.changed == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
+      - if: steps.site.outputs.changed == 'true'
+        run: bun install --frozen-lockfile
+      - name: Deploy the site
+        if: steps.site.outputs.changed == 'true'
+        working-directory: apps/www
+        env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+        run: bun run deploy --tag "$GITHUB_SHA" --message "CI deploy of $GITHUB_SHA"
+      - name: Check that slype.io answers
+        if: steps.site.outputs.changed == 'true'
+        run: curl -fsS -o /dev/null https://slype.io/

@@ -48,4 +48,4 @@ To run the form locally, put the settings in `apps/www/.env`, which both `vite d
 
 - `bun run --cwd apps/www dev`: the site on `WWW_PORT`, 6775 by default. `bun run dev` at the root starts it with the other apps.
 - `bun run --cwd apps/www build`: prerenders the site. CI runs it.
-- `bun run --cwd apps/www deploy`: builds and deploys the Worker. It needs a Cloudflare account, so only the maintainers run it.
+- `bun run --cwd apps/www deploy`: builds and deploys the Worker. CI's `site` job runs it on every push to `main` that changes the site, so nobody needs to run it by hand. The form's site key is the `VITE_TURNSTILE_SITE_KEY` variable of the `production` environment.
