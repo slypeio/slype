@@ -1,14 +1,19 @@
 import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router"
 import { Highseat } from "highseat/react"
 import type { ReactNode } from "react"
+import ogImage from "~/assets/og.png"
 import { Footer } from "~/components/footer"
 import { Nav } from "~/components/nav"
 import { NotFoundPage } from "~/components/not-found-page"
 import { env } from "~/env"
+import { SITE_URL } from "~/lib/links"
 import styles from "~/styles.css?url"
 
 const DESCRIPTION =
   "Slype is an open source link shortener with custom domains, click stats, teams and an API. Self-host it with one Docker container plus Postgres."
+
+const OG_IMAGE_ALT =
+  "The Slype logo above the words: Short links on your own domains. Click stats, teams and an API."
 
 export const Route = createRootRoute({
   head: () => ({
@@ -20,7 +25,14 @@ export const Route = createRootRoute({
       { property: "og:title", content: "Slype" },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://slype.io" },
+      { property: "og:url", content: SITE_URL },
+      { property: "og:site_name", content: "Slype" },
+      // The home page card from the "Slype · Brand" Figma file, page 62 · Open Graph.
+      { property: "og:image", content: `${SITE_URL}${ogImage}` },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: OG_IMAGE_ALT },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       { rel: "stylesheet", href: styles },

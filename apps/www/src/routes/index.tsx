@@ -6,9 +6,10 @@ import { Hero } from "~/components/hero"
 import { HostingSection } from "~/components/hosting-section"
 import { PrivacySection } from "~/components/privacy-section"
 import { SelfHostSection } from "~/components/self-host-section"
+import { SITE_URL } from "~/lib/links"
 
 export const Route = createFileRoute("/")({
-  head: () => ({ links: [{ rel: "canonical", href: "https://slype.io" }] }),
+  head: () => ({ links: [{ rel: "canonical", href: SITE_URL }] }),
   component: HomePage,
 })
 
