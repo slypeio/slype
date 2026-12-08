@@ -5,23 +5,28 @@
   // redirect rule, so it never reaches the Worker.
   "name": "slype-www",
   "compatibility_date": "2026-10-06",
-  // The Chute client reads `node:net` and `node:timers/promises`.
+  // The Chute client reads `node:net` and `node:timers/promises`, and `highseat/proxy` reads its
+  // settings from `process.env`.
   "compatibility_flags": ["nodejs_compat"],
   "main": "./src/worker.ts",
   // The prerendered site. A request that matches a file never starts the Worker. A path with no
-  // file gets `404.html` with a 404 status.
+  // file starts it, and it answers with `404.html` and a 404 status. No `not_found_handling`
+  // here: with it, the assets answer every such path themselves, and the Highseat proxy path
+  // would never reach the Worker.
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",
     "html_handling": "drop-trailing-slash",
-    "not_found_handling": "404-page",
-    // The waitlist route is the Worker's only job.
     "run_worker_first": ["/api/*"],
   },
   // Every waitlist setting is optional. Set the four below as secrets with `wrangler secret put`,
   // and the form's site key as `VITE_TURNSTILE_SITE_KEY` at build time. Without them the page
   // hides the form and `/api/waitlist` answers 404.
   //   CHUTE_URL, CHUTE_API_KEY, CHUTE_WORKSPACE, TURNSTILE_SECRET_KEY
+  // Tracking is optional too. `VITE_HIGHSEAT_SITE` at build time loads the Highseat tracker.
+  // `VITE_HIGHSEAT_PATH` at build time, the same path as the `HIGHSEAT_PATH` variable passed to
+  // `wrangler deploy --var`, and the `HIGHSEAT_SECRET` secret load it through the site's own
+  // proxy path instead of Highseat's host.
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
