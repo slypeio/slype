@@ -6,7 +6,7 @@
 import { strict as assert } from "node:assert"
 import { connect, type Socket } from "node:net"
 import { sum } from "@underpin/utils"
-import { $, SQL } from "bun"
+import { $, Glob, SQL } from "bun"
 
 const { DATABASE_URL } = Bun.env
 // An empty variable counts as unset, as it does for the app.
@@ -138,6 +138,68 @@ function runPrisma(command: string[]) {
   return $`docker exec --workdir /app/packages/database ${container} bun run prisma ${command}`
     .quiet()
     .nothrow()
+}
+
+const REPO_ROOT = new URL("../../..", import.meta.url)
+
+interface Manifest {
+  dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
+}
+
+async function readDependencies(path: string) {
+  const { dependencies = {}, devDependencies = {} } = (await Bun.file(
+    new URL(path, REPO_ROOT),
+  ).json()) as Manifest
+
+  return [...Object.keys(dependencies), ...Object.keys(devDependencies)]
+}
+
+/**
+ * The marketing site in `apps/www` runs on Cloudflare, so the image carries none of it: no file
+ * from its folder, none of the packages only it uses, and none of its code in the server bundle.
+ * `.dockerignore` lets only its manifest into the build, for `bun install --frozen-lockfile`.
+ */
+async function checkNoMarketingSite() {
+  const otherManifests = new Glob("{apps,packages}/*/package.json")
+  const shared = new Set<string>()
+
+  for await (const path of otherManifests.scan(REPO_ROOT.pathname)) {
+    if (path === "apps/www/package.json") {
+      continue
+    }
+    for (const name of await readDependencies(path)) {
+      shared.add(name)
+    }
+  }
+
+  const siteOnly = (await readDependencies("apps/www/package.json")).filter(
+    name => !shared.has(name),
+  )
+  // Each top-level package, such as `zod` or `@underpin/ui`, and each copy in Bun's store, such
+  // as `@underpin+ui@2.23.0`.
+  const listing = await execute([
+    "sh",
+    "-c",
+    "cd /app/node_modules && ls -d * @*/* .bun/* 2>/dev/null || true",
+  ])
+  const installed = listing.split("\n").map(entry => entry.replace(/^\.bun\//, ""))
+  const found = siteOnly.filter(name =>
+    installed.some(entry => entry === name || entry.startsWith(`${name.replace("/", "+")}@`)),
+  )
+
+  assert.ok(siteOnly.length > 0, "The site's manifest names no package of its own")
+  assert.deepEqual(found, [], `The image holds the site's packages: ${found.join(", ")}`)
+
+  const siteFiles = await $`docker exec ${container} find / -xdev -path "*/apps/www*"`
+    .quiet()
+    .nothrow()
+
+  assert.equal(siteFiles.stdout.toString().trim(), "", "The image holds files from apps/www")
+
+  const bundle = await execute(["cat", "/app/server.js"])
+
+  assert.doesNotMatch(bundle, /cloud-waitlist|challenges\.cloudflare\.com/)
 }
 
 /** Operators recover with these commands, and only the boot runs `migrate deploy`. */
@@ -479,9 +541,7 @@ async function runChecks() {
     log(`testing ${image}`)
   } else {
     log(`building ${image}`)
-    await $`docker build --file apps/api/Dockerfile --tag ${image} .`.cwd(
-      new URL("../../..", import.meta.url).pathname,
-    )
+    await $`docker build --file apps/api/Dockerfile --tag ${image} .`.cwd(REPO_ROOT.pathname)
   }
 
   await server.unsafe(`CREATE DATABASE "${databaseName}"`)
@@ -489,6 +549,7 @@ async function runChecks() {
   log("starting the container against an empty database")
   await startContainer()
   await checkContainerSetup()
+  await checkNoMarketingSite()
   await checkCountryDatabase()
   await checkMigrateCommands()
   await checkHealthEndpoint()

@@ -20,7 +20,8 @@
     "EDGE_API_SECRET",
     "SHARED_DOMAINS",
     "SIGN_UP",
-    "TRUSTED_PROXIES"
+    "TRUSTED_PROXIES",
+    "WWW_PORT"
   ],
   "tasks": {
     "build": {

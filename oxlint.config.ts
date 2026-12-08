@@ -85,7 +85,7 @@ export default defineConfig({
     },
     {
       // Cloudflare runs the Worker's default export.
-      files: ["apps/edge/src/index.ts"],
+      files: ["apps/edge/src/index.ts", "apps/www/src/worker.ts"],
       rules: { "import/no-default-export": "off" },
     },
     {
