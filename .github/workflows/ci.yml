@@ -273,8 +273,8 @@ jobs:
         run: bun run deploy --tag "$GITHUB_SHA" --message "CI deploy of $GITHUB_SHA"
 
   # Deploys the marketing site, `apps/www`, to the `slype-www` Worker behind slype.io. It needs no
-  # image, so it runs beside `release`. The site deploys again only when it or the lockfile changed
-  # since the newest tagged Worker version. Its four waitlist secrets live in the Worker, and the
+  # image, so it runs beside `release`. The site deploys again only when it, its favicons in
+  # `apps/web/public` or the lockfile changed since the newest tagged Worker version. Its four waitlist secrets live in the Worker, and the
   # form's site key comes from the `VITE_TURNSTILE_SITE_KEY` variable of this environment.
   site:
     if: github.repository == 'slypeio/slype' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
