@@ -1,5 +1,5 @@
 import { findDomainByHostname, type Prisma } from "@slype/database/client"
-import type { DomainServices } from "./verification"
+import { type DomainServices, getVerifiedColumns } from "./verification"
 
 type SharedDomainServices = Pick<DomainServices, "dashboardHostname" | "invalidateDomain">
 
@@ -25,13 +25,7 @@ async function applySharedDomain(
     return false
   }
 
-  const now = new Date()
-  const verified = {
-    verificationStatus: "verified",
-    verifiedAt: now,
-    lastCheckedAt: now,
-    failedChecks: 0,
-  } as const
+  const verified = getVerifiedColumns()
 
   if (existing) {
     await db.domain.update({ where: { id: existing.id }, data: verified })

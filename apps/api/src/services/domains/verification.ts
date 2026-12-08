@@ -1,4 +1,4 @@
-import type { Prisma } from "@slype/database/client"
+import type { DomainModel, Prisma } from "@slype/database/client"
 import type { DomainSetup } from "@slype/redirect"
 import type { DnsResolver } from "./dns"
 
@@ -10,13 +10,21 @@ export interface DomainServices {
   dashboardHostname: string
 }
 
-interface DomainRef {
-  id: string
-  hostname: string
-}
+type DomainRef = Pick<DomainModel, "id" | "hostname">
 
-interface VerifiedDomainRef extends DomainRef {
-  verifiedAt: Date | null
+/** The domains that hold their hostname on the TLS server: every verified one and every shared one. */
+export const CLAIMED_DOMAINS = {
+  OR: [{ verificationStatus: "verified" }, { shared: true }],
+} satisfies Prisma.DomainWhereInput
+
+/** The columns of a domain that has just been verified, by its owner or as a shared domain. */
+export function getVerifiedColumns(now = new Date()) {
+  return {
+    verificationStatus: "verified",
+    verifiedAt: now,
+    lastCheckedAt: now,
+    failedChecks: 0,
+  } as const
 }
 
 // After this many refusals in a row, the domain screen stops promising that a retry will fix it.
@@ -94,9 +102,7 @@ export async function removeFromSetup(
   services: DomainServices,
   hostname: string,
 ) {
-  const claims = await db.domain.count({
-    where: { hostname, OR: [{ verificationStatus: "verified" }, { shared: true }] },
-  })
+  const claims = await db.domain.count({ where: { hostname, ...CLAIMED_DOMAINS } })
 
   if (claims > 0) {
     return false
@@ -151,15 +157,9 @@ export async function markVerified(
   services: DomainServices,
   { id, hostname }: DomainRef,
 ) {
-  const now = new Date()
   const { count } = await db.domain.updateMany({
     where: { id, verificationStatus: "pending" },
-    data: {
-      verificationStatus: "verified",
-      verifiedAt: now,
-      lastCheckedAt: now,
-      failedChecks: 0,
-    },
+    data: getVerifiedColumns(),
   })
 
   if (count > 0) {
@@ -177,7 +177,7 @@ export async function markVerified(
 export async function markPending(
   db: Prisma.TransactionClient,
   services: DomainServices,
-  { id, hostname, verifiedAt }: VerifiedDomainRef,
+  { id, hostname, verifiedAt }: Pick<DomainModel, "id" | "hostname" | "verifiedAt">,
 ) {
   const now = new Date()
   const { count } = await db.domain.updateMany({

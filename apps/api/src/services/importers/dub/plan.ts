@@ -1,4 +1,5 @@
 import { destinationSchema, slugSchema, tagNameSchema } from "@slype/core/links"
+import type { DomainModel, LinkModel, TagModel } from "@slype/database/client"
 import { sumBy } from "@underpin/utils"
 import { z } from "zod"
 import { parseHostname } from "../../../lib/hostname"
@@ -39,24 +40,15 @@ type UnsupportedFeature = keyof typeof UNSUPPORTED_FEATURES
 
 /** The rows in Slype that an import has to respect. */
 export interface SlypeState {
-  domains: {
-    id: string
-    workspaceId: string | null
-    hostname: string
-    shared: boolean
-    rootUrl: string | null
-    notFoundUrl: string | null
-  }[]
-  links: {
-    id: string
-    workspaceId: string
-    domainId: string
-    slug: string
-    destination: string
-    status: string
-    importedClicks: number
-  }[]
-  tags: { id: string; name: string }[]
+  domains: Pick<
+    DomainModel,
+    "id" | "workspaceId" | "hostname" | "shared" | "rootUrl" | "notFoundUrl"
+  >[]
+  links: Pick<
+    LinkModel,
+    "id" | "workspaceId" | "domainId" | "slug" | "destination" | "status" | "importedClicks"
+  >[]
+  tags: Pick<TagModel, "id" | "name">[]
 }
 
 interface PlanOptions {
@@ -82,13 +74,8 @@ interface SkippedDomain {
   clicks: number
 }
 
-interface LinkProblem {
-  shortLink: string
-  clicks: number
-  reason: string
-}
-
-interface ArchivedLink {
+/** A link the report names, with why: a collision, an invalid row or an archived import. */
+interface ReportedLink {
   shortLink: string
   clicks: number
   reason: string
@@ -102,9 +89,9 @@ export interface ImportReport {
   skippedDomains: SkippedDomain[]
   links: { create: number; updateClicks: number; unchanged: number }
   tags: { create: number; existing: number }
-  collisions: LinkProblem[]
-  invalid: LinkProblem[]
-  archived: ArchivedLink[]
+  collisions: ReportedLink[]
+  invalid: ReportedLink[]
+  archived: ReportedLink[]
   repaired: string[] // Links whose destination needed rewriting to pass validation.
   unsupported: Partial<Record<UnsupportedFeature, string[]>>
   domainsWithoutRootUrl: string[]
@@ -139,6 +126,11 @@ export interface ImportPlan {
 
 function getShortLink({ domain, key }: DubLink) {
   return `${domain}/${key}`
+}
+
+/** Identifies a link within Slype. Slugs match in any case, so the key folds the slug. */
+export function getSlugKey(domainId: string, slug: string) {
+  return `${domainId}/${slug.toLowerCase()}`
 }
 
 /** Dub sends an empty string for some empty fields, and the link endpoints refuse that. */
@@ -222,7 +214,7 @@ export function planImport(options: PlanOptions): ImportPlan {
     state.domains.map(domain => [domain.hostname.toLowerCase(), domain]),
   )
   const existingLinks = new Map(
-    state.links.map(link => [`${link.domainId}/${link.slug.toLowerCase()}`, link]),
+    state.links.map(link => [getSlugKey(link.domainId, link.slug), link]),
   )
   const existingTags = new Set(state.tags.map(tag => tag.name))
 
@@ -231,9 +223,9 @@ export function planImport(options: PlanOptions): ImportPlan {
   const domainReports = new Map<string, DomainReport>()
   const newLinks: PlannedLink[] = []
   const clickUpdates: ImportPlan["clickUpdates"] = []
-  const collisions: LinkProblem[] = []
-  const invalid: LinkProblem[] = []
-  const archived: ArchivedLink[] = []
+  const collisions: ReportedLink[] = []
+  const invalid: ReportedLink[] = []
+  const archived: ReportedLink[] = []
   const repaired: string[] = []
   const unsupported: ImportReport["unsupported"] = {}
   const domainsWithoutRootUrl: string[] = []
@@ -396,9 +388,9 @@ export function planImport(options: PlanOptions): ImportPlan {
       }
 
       const archiveReason = findArchiveReason(link)
-      const current = existing && existingLinks.get(`${existing.id}/${slugKey}`)
+      const current = existing && existingLinks.get(getSlugKey(existing.id, slugKey))
 
-      if (current && current.status === "blocked") {
+      if (current?.status === "blocked") {
         collisions.push({ shortLink, clicks, reason: "A blocked Slype link holds this slug." })
         continue
       }

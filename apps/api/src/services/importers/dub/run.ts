@@ -4,7 +4,7 @@ import { parseHostname } from "../../../lib/hostname"
 import { getUpsertOutboxData } from "../../../orpc/routers/links"
 import type { DomainServices } from "../../domains/verification"
 import type { DubSnapshot } from "./client"
-import { type ImportPlan, planImport, type SlypeState } from "./plan"
+import { getSlugKey, type ImportPlan, planImport, type SlypeState } from "./plan"
 
 // A full import is a few bulk writes, and this leaves room for a slow disk.
 const TRANSACTION_TIMEOUT_MS = 120_000
@@ -141,14 +141,12 @@ async function saveLinks(
     domainId: domainIds.get(hostname) ?? "",
   }))
   const created = await db.link.createManyAndReturn({ data: rows })
-  const createdIds = new Map(
-    created.map(link => [`${link.domainId}/${link.slug.toLowerCase()}`, link.id]),
-  )
+  const createdIds = new Map(created.map(link => [getSlugKey(link.domainId, link.slug), link.id]))
 
   await db.linkTag.createMany({
     data: plan.newLinks.flatMap(link => {
-      const domainId = domainIds.get(link.hostname)
-      const linkId = createdIds.get(`${domainId}/${link.slug.toLowerCase()}`) ?? ""
+      const domainId = domainIds.get(link.hostname) ?? ""
+      const linkId = createdIds.get(getSlugKey(domainId, link.slug)) ?? ""
 
       return link.tags.map(name => ({ linkId, tagId: tagIds.get(name) ?? "" }))
     }),

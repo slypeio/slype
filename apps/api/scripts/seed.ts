@@ -1,6 +1,6 @@
 import { db } from "@slype/database"
 import type { Prisma } from "@slype/database/client"
-import { chunk, DAY_MS, dayIn, shiftDayKey } from "@underpin/utils"
+import { chunk, DAY_MS, dayIn, HOUR_MS, MINUTE_MS, shiftDayKey, sumBy } from "@underpin/utils"
 import { hashPassword } from "better-auth/crypto"
 import { IS_PRODUCTION } from "../src/env"
 import { generateApiKey, hashApiKey } from "../src/lib/api-keys"
@@ -44,8 +44,7 @@ function random() {
 type Weighted<T extends string | null> = [T, number][]
 
 function pick<T extends string | null>(options: Weighted<T>) {
-  const total = options.reduce((sum, [, weight]) => sum + weight, 0)
-  let roll = random() * total
+  let roll = random() * sumBy(options, ([, weight]) => weight)
 
   for (const [value, weight] of options) {
     roll -= weight
@@ -197,6 +196,18 @@ interface ShowcaseLink {
   bursts?: Burst[]
   importedClicks?: number
   workspace?: "second"
+}
+
+/** What `buildClicks` reads: when traffic starts, how much and from where. */
+type TrafficPattern = Pick<
+  ShowcaseLink,
+  "createdDaysAgo" | "daily" | "audience" | "referrers" | "bursts"
+>
+
+/** Where a click lands: a link, or the domain's root when `linkId` is null. */
+interface ClickTarget {
+  domainId: string
+  linkId: string | null
 }
 
 const LAUNCH_DAYS_AGO = 20
@@ -680,9 +691,9 @@ const START_LEVEL = 0.55
 /** The instant a calendar day starts in `TIME_ZONE`, to within 15 minutes. */
 function getDayStart(day: string) {
   const midnight = Date.parse(`${day}T00:00:00Z`)
-  const step = 15 * 60_000
+  const step = 15 * MINUTE_MS
 
-  for (let time = midnight - 14 * 3_600_000; time <= midnight + 14 * 3_600_000; time += step) {
+  for (let time = midnight - 14 * HOUR_MS; time <= midnight + 14 * HOUR_MS; time += step) {
     if (dayIn(time, TIME_ZONE) === day) {
       return time
     }
@@ -692,7 +703,7 @@ function getDayStart(day: string) {
 }
 
 /** Expected clicks for a link on a day, before noise. */
-function getExpectedClicks(link: ShowcaseLink, daysAgo: number, weekday: number) {
+function getExpectedClicks(link: TrafficPattern, daysAgo: number, weekday: number) {
   const growth = 1 - (1 - START_LEVEL) * (daysAgo / DAYS)
   const steady = link.daily * growth * (WEEKDAY_FACTORS[weekday] ?? 1)
   const bursts = (link.bursts ?? []).map(burst => ({
@@ -703,22 +714,30 @@ function getExpectedClicks(link: ShowcaseLink, daysAgo: number, weekday: number)
   return { steady, bursts }
 }
 
+/** A device for a click. A phone is sometimes a tablet. */
+function pickDevice(audience: Audience) {
+  if (random() >= MOBILE_SHARE[audience]) {
+    return "desktop"
+  }
+
+  return random() < 0.9 ? "mobile" : "tablet"
+}
+
 function buildClick(
-  link: { domainId: string; linkId: string | null },
+  target: ClickTarget,
   audience: Audience,
   referrers: ReferrerMix,
   clickedAt: Date,
 ): Prisma.ClickCreateManyInput {
   // A share of the traffic is bots, which every total must leave out.
   if (random() < 0.04) {
-    return { ...link, clickedAt, isBot: true, browser: "Googlebot", device: null }
+    return { ...target, clickedAt, isBot: true, browser: "Googlebot", device: null }
   }
 
-  const phone = random() < MOBILE_SHARE[audience]
-  const device = phone ? (random() < 0.9 ? "mobile" : "tablet") : "desktop"
+  const device = pickDevice(audience)
 
   return {
-    ...link,
+    ...target,
     clickedAt,
     isBot: false,
     country: random() < 0.01 ? null : pick(COUNTRIES),
@@ -729,11 +748,7 @@ function buildClick(
 }
 
 /** Builds every click of one link, day by day, ending with all of today. */
-function buildClicks(
-  target: { domainId: string; linkId: string | null },
-  link: ShowcaseLink,
-  today: string,
-) {
+function buildClicks(target: ClickTarget, link: TrafficPattern, today: string) {
   const clicks: Prisma.ClickCreateManyInput[] = []
 
   for (let daysAgo = Math.min(link.createdDaysAgo, DAYS - 1); daysAgo >= 0; daysAgo--) {
@@ -927,7 +942,7 @@ for (const link of LINKS) {
       status: link.status ?? "active",
       importedClicks: link.importedClicks ?? 0,
       // Mid-morning on the day it was made, so the newest link is not dated later today.
-      createdAt: new Date(getDayStart(shiftDayKey(today, -link.createdDaysAgo)) + 10 * 3_600_000),
+      createdAt: new Date(getDayStart(shiftDayKey(today, -link.createdDaysAgo)) + 10 * HOUR_MS),
       tags: {
         create: (link.tags ?? []).map(name => {
           const tagId = tagIds.get(name)
@@ -949,15 +964,7 @@ for (const link of LINKS) {
 clicks.push(
   ...buildClicks(
     { domainId: domains.short.id, linkId: null },
-    {
-      slug: "",
-      destination: "",
-      domain: "short",
-      createdDaysAgo: DAYS,
-      daily: 9,
-      audience: "web",
-      referrers: "web",
-    },
+    { createdDaysAgo: DAYS, daily: 9, audience: "web", referrers: "web" },
     today,
   ),
 )

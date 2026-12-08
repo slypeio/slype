@@ -21,6 +21,8 @@ export interface DubRequestInit {
   signal: AbortSignal
 }
 
+type Query = Record<string, string | number | boolean>
+
 interface DubClientOptions {
   apiKey: string
   fetch: DubFetch
@@ -151,7 +153,7 @@ export function createDubClient({ apiKey, fetch, wait = Bun.sleep }: DubClientOp
 
   async function get<Schema extends z.ZodType>(
     path: string,
-    query: Record<string, string | number | boolean>,
+    query: Query,
     schema: Schema,
   ): Promise<z.infer<Schema>> {
     const url = new URL(path, API_URL)
@@ -192,7 +194,7 @@ export function createDubClient({ apiKey, fetch, wait = Bun.sleep }: DubClientOp
    */
   async function getAllPages<Item>(
     path: string,
-    query: Record<string, string | number | boolean>,
+    query: Query,
     itemSchema: z.ZodType<Item>,
     pageSize = PAGE_SIZE,
   ) {

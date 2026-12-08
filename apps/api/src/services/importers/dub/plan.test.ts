@@ -9,7 +9,7 @@ const DOMAIN_ID = "0195f3a0-0000-7000-8000-00000000000a"
 
 const emptyState: SlypeState = { domains: [], links: [], tags: [] }
 
-const ownDomain = {
+const ownDomain: SlypeState["domains"][number] = {
   id: DOMAIN_ID,
   workspaceId: WORKSPACE_ID,
   hostname: "go.acme.com",
@@ -18,7 +18,7 @@ const ownDomain = {
   notFoundUrl: null,
 }
 
-const existingLink = {
+const existingLink: SlypeState["links"][number] = {
   id: "0195f3a0-0000-7000-8000-0000000000b1",
   workspaceId: WORKSPACE_ID,
   domainId: DOMAIN_ID,
@@ -227,7 +227,7 @@ describe("planImport", () => {
     })
 
     it("should leave a blocked link alone", () => {
-      const state = {
+      const state: SlypeState = {
         ...emptyState,
         domains: [ownDomain],
         links: [{ ...existingLink, status: "blocked" }],
