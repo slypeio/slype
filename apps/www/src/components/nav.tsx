@@ -1,7 +1,6 @@
-import { ButtonLink } from "~/components/button-link"
-import { GithubIcon } from "~/components/icons"
+import { GithubButtonLink } from "~/components/button-link"
 import { Logo } from "~/components/logo"
-import { CLOUD_URL, GITHUB_URL, SECTION_IDS, SELF_HOSTING_URL } from "~/lib/links"
+import { CLOUD_URL, SECTION_IDS, SELF_HOSTING_URL } from "~/lib/links"
 
 const NAV_LINKS = [
   { label: "Features", href: `#${SECTION_IDS.features}` },
@@ -37,9 +36,7 @@ export function Nav() {
           >
             Sign in
           </a>
-          <ButtonLink href={GITHUB_URL} prefix={<GithubIcon className="size-4" />} size="sm">
-            GitHub
-          </ButtonLink>
+          <GithubButtonLink size="sm">GitHub</GithubButtonLink>
         </div>
       </div>
     </header>

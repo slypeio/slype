@@ -12,11 +12,15 @@ const LABELS: Record<CopyStatus, string> = {
 
 const ICONS = { idle: CopyIcon, copied: CopiedIcon, failed: CancelIcon }
 
-// How long the button shows the outcome before it reads "Copy" again.
 const RESET_MS = 2000
 
+interface CopyButtonProps {
+  value: string
+  className?: string
+}
+
 /** Copies `value` and shows the outcome for two seconds, then reads "Copy" again. */
-export function CopyButton({ value, className }: { value: string; className?: string }) {
+export function CopyButton({ value, className }: CopyButtonProps) {
   const [status, setStatus] = useState<CopyStatus>("idle")
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 

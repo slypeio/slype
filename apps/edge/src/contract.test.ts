@@ -5,7 +5,7 @@ import { createTestApp } from "api/testing"
 import { createAppClient } from "./app-client"
 import { createQueueClickStorage } from "./clicks"
 import { createKvLinkLookup, createMissCache } from "./kv-lookup"
-import { APP_URL, createTestWorker, EDGE_SECRET } from "./test-worker"
+import { APP_URL, createTestWorker, EDGE_SECRET, waitFor } from "./test-worker"
 
 /**
  * The redirect contract against the cloud adapters: the KV lookup with the app behind it, and the
@@ -72,17 +72,11 @@ describe.skipIf(skipWithoutPostgres)("cloud adapters", () => {
         await db.domain.delete({ where: { id: domain.id } })
       },
       async settleClicks() {
-        const deadline = Date.now() + 10_000
-
         await Promise.all(tasks)
-
-        while (delivery.delivered < delivery.sent) {
-          if (Date.now() > deadline) {
-            throw new Error("The queue did not deliver every click within 10 seconds")
-          }
-
-          await Bun.sleep(20)
-        }
+        await waitFor(
+          () => delivery.delivered >= delivery.sent,
+          "The queue did not deliver every click within 10 seconds",
+        )
       },
       async listClicks(domainId) {
         const clicks = await db.click.findMany({
