@@ -72,12 +72,14 @@ const domainUrlsSchema = z.object({
 
 const ADMIN_ONLY_REASON = "Only admins can change a domain."
 
+/** The domain on screen, whether the caller may change it, and the refresh after a change. */
 function useDomain() {
   const workspace = useActiveWorkspace()
   const { domainId } = Route.useParams()
   const options = getDomainQuery(workspace.id, domainId)
   const { data: domain } = useSuspenseQuery(options)
   const queryClient = useQueryClient()
+  const canManage = hasRole(workspace.role, "admin")
 
   async function refresh() {
     await Promise.all([
@@ -86,14 +88,13 @@ function useDomain() {
     ])
   }
 
-  return { domain, refresh, workspace }
+  return { domain, refresh, workspace, canManage }
 }
 
 function VerificationCard() {
-  const { domain, refresh, workspace } = useDomain()
+  const { domain, refresh, workspace, canManage } = useDomain()
   const verify = useMutation(orpc.domains.verify.mutationOptions())
   const [check, setCheck] = useState<DomainCheck>()
-  const canManage = hasRole(workspace.role, "admin")
   const isVerified = domain.verificationStatus === "verified"
   const checkMessage = check && !isVerified ? findCheckMessage(check) : undefined
 
@@ -152,9 +153,8 @@ function VerificationCard() {
 
 /** The record that sends the domain's traffic to Slype, on an instance with a fixed target. */
 function RoutingCard() {
-  const { domain, refresh, workspace } = useDomain()
+  const { domain, refresh, workspace, canManage } = useDomain()
   const verify = useMutation(orpc.domains.verify.mutationOptions())
-  const canManage = hasRole(workspace.role, "admin")
 
   if (!domain.routing) {
     return null
@@ -206,9 +206,8 @@ function RoutingCard() {
 }
 
 function RedirectsCard() {
-  const { domain, refresh, workspace } = useDomain()
+  const { domain, refresh, workspace, canManage } = useDomain()
   const update = useMutation(orpc.domains.update.mutationOptions())
-  const canManage = hasRole(workspace.role, "admin")
   const disabledReason = canManage ? undefined : ADMIN_ONLY_REASON
 
   const form = useAppForm({
@@ -328,9 +327,8 @@ function DomainPage() {
 }
 
 function DomainDetails() {
-  const { domain, workspace } = useDomain()
+  const { domain, canManage } = useDomain()
   const status = getDomainStatus(domain)
-  const canManage = hasRole(workspace.role, "admin")
   const [isDeleting, setIsDeleting] = useState(false)
 
   return (

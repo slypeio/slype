@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router"
+import { useMutation, useQuery } from "@tanstack/react-query"
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router"
 import { AuthCard, AuthCardSkeleton, AuthPage } from "@underpin/ui/auth-card"
 import { Button } from "@underpin/ui/button"
 import { Callout, CalloutText } from "@underpin/ui/callout"
@@ -10,6 +10,7 @@ import { orpc } from "~/lib/api"
 import { sessionQuery, signOut } from "~/lib/auth"
 import { getApiErrorMessage } from "~/lib/errors"
 import { getRoleWithArticle } from "~/lib/members"
+import { useReturnHome } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/invite/$token")({
   component: InvitePage,
@@ -21,20 +22,10 @@ function InvitePage() {
   const { data: session } = useQuery(sessionQuery)
   const invite = useQuery(orpc.members.getInvite.queryOptions({ input: { token } }))
   const accept = useMutation(orpc.members.acceptInvite.mutationOptions())
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
+  const returnHome = useReturnHome()
 
   function handleAccept() {
-    accept.mutate(
-      { token },
-      {
-        onSuccess: async () => {
-          // The route guards read the workspace list, which has no observer on this page.
-          await queryClient.invalidateQueries({ refetchType: "all" })
-          await navigate({ to: "/" })
-        },
-      },
-    )
+    accept.mutate({ token }, { onSuccess: returnHome })
   }
 
   const accountFooter = (

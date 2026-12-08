@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { ActionsMenu, MenuItem } from "@underpin/ui/menu"
 import { BackLink } from "@underpin/ui/section-header"
@@ -32,10 +32,7 @@ function LinkStatsPage() {
   const { linkId } = Route.useParams()
   const search = Route.useSearch()
   const workspace = useActiveWorkspace()
-  const query = useQuery({
-    ...getLinkStatsQuery(workspace, linkId, search.days),
-    placeholderData: keepPreviousData,
-  })
+  const query = useQuery(getLinkStatsQuery(workspace, linkId, search.days))
 
   return (
     <StatsView
