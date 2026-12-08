@@ -52,7 +52,7 @@ export function Hero() {
           <ArrowRightIcon className="hidden size-3.5 sm:block" />
         </a>
 
-        <h1 className="mt-6 max-w-4xl font-display text-site-display-mobile text-balance text-ink md:text-site-display">
+        <h1 className="mt-6 max-w-4xl font-display text-site-display-mobile text-balance text-ink md:text-site-display md:text-pretty">
           The open source link shortener you can self-host.
         </h1>
         <p className="mt-5 max-w-150 text-site-lead-section text-ink-secondary md:mt-6 md:text-site-lead">
