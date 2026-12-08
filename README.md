@@ -2,7 +2,12 @@
 
 Slype is an open source link shortener. Self-hosting is the first-class option: one Docker container plus Postgres, with no Cloudflare, Stripe or Google account needed.
 
-![The Slype dashboard, showing 30 days of clicks for a workspace and its top links](docs/images/dashboard.png)
+[Website](https://slype.io) · [Self-hosting](docs/self-hosting.md) · [Releases](https://github.com/slypeio/slype/releases)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
+  <img alt="The Slype dashboard, showing 30 days of clicks for a workspace and its top links" src="docs/images/dashboard-light.webp">
+</picture>
 
 ## Features
 
@@ -60,7 +65,7 @@ docker compose up -d
 
 The container applies its database migrations, then serves the dashboard at http://localhost:6771. Sign up there to create the first account.
 
-`latest` follows `main` and is built for `linux/amd64`, so on an Apple silicon Mac, add `platform: linux/amd64` under `image`. Each release also has its own tag, such as `ghcr.io/slypeio/slype:0.1.0`, built for both `amd64` and `arm64`. [Self-hosting](docs/self-hosting.md#get-the-image) lists the tags.
+`latest` is the newest release, built for `amd64` and `arm64`. Each release also has its own tag, such as `ghcr.io/slypeio/slype:0.1.0`. [Self-hosting](docs/self-hosting.md#get-the-image) lists the tags.
 
 This setup is for trying Slype on your own machine. For a server, [`deploy/`](deploy) holds a Compose file with Caddy, which gets TLS certificates for the dashboard and every custom domain. [Self-hosting](docs/self-hosting.md) walks through it and covers every setting, upgrades and the country data.
 
@@ -73,7 +78,7 @@ This setup is for trying Slype on your own machine. For a server, [`deploy/`](de
 
 ## Slype Cloud
 
-Slype Cloud runs this same code at [app.slype.io](https://app.slype.io), with short links on `slype.link` or your own domains. It sells hosting only. Every feature lives in this repo under the same license, and no feature is held back for the cloud. Plan limits apply to cloud workspaces and never to a self-hosted install.
+Slype Cloud will run this same code for you, with short links on `slype.link` or your own domains. It isn't open yet: join the waitlist at [slype.io](https://slype.io). It sells hosting only. Every feature lives in this repo under the same license, and no feature is held back for the cloud. Plan limits apply to cloud workspaces and never to a self-hosted install.
 
 The cloud serves redirects from a Cloudflare Worker, which lives in `apps/edge`. A self-hosted install doesn't need it.
 

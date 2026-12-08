@@ -2,9 +2,9 @@ name: release
 
 # Pushing a version tag such as `v0.1.0` publishes the image for amd64 and arm64 as
 # `ghcr.io/slypeio/slype:0.1.0` and `:0.1`, then creates a GitHub release with notes generated from
-# the pull requests since the previous tag. Tag a commit on `main` that CI has already passed:
-# this workflow builds and publishes, and runs no checks of its own. `latest` stays with `ci.yml`,
-# which publishes every push to `main`.
+# the pull requests since the previous tag. It also moves `latest` to this release. Tag a commit on
+# `main` that CI has already passed: this workflow builds and publishes, and runs no checks of its
+# own. `ci.yml` publishes every push to `main` as `main`.
 
 on:
   push:
@@ -59,6 +59,7 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ steps.version.outputs.full }}
             ${{ env.IMAGE }}:${{ steps.version.outputs.minor }}
+            ${{ env.IMAGE }}:latest
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

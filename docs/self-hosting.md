@@ -14,10 +14,11 @@ docker pull ghcr.io/slypeio/slype:0.1.0
 | --- | --- | --- |
 | `0.1.0` | That release, never moved | amd64, arm64 |
 | `0.1` | The newest `0.1.x` release, which only adds fixes | amd64, arm64 |
-| `latest` | The newest commit on `main` | amd64 |
+| `latest` | The newest release | amd64, arm64 |
+| `main` | The newest commit on `main` | amd64 |
 | `<sha>` | One commit on `main`, such as `ghcr.io/slypeio/slype:<sha>` | amd64 |
 
-Pin a version on a server, so you choose when to upgrade. The [releases page](https://github.com/slypeio/slype/releases) lists each version with its changes. `latest` moves on every push to `main`, and when several pushes land close together, CI may publish only the newest one.
+Pin a version on a server, so you choose when to upgrade. The [releases page](https://github.com/slypeio/slype/releases) lists each version with its changes. `latest` moves with each release. `main` moves on every push to `main`, and when several pushes land close together, CI may publish only the newest one.
 
 To build it yourself instead, run this from the root of the repo:
 

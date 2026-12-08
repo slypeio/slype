@@ -152,7 +152,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://slype:slype@127.0.0.1:5432/slype
           SLYPE_IMAGE: ${{ env.IMAGE }}:${{ github.sha }}
-      # Only this repo publishes to `ghcr.io/slypeio/slype`. The image carries no `latest` tag yet:
+      # Only this repo publishes to `ghcr.io/slypeio/slype`. The image carries no `main` tag yet:
       # `release` adds it once the `check` job has passed too.
       - name: Publish the tested image
         if: github.repository == 'slypeio/slype' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
@@ -162,7 +162,7 @@ jobs:
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE:$GITHUB_SHA"
 
-  # Tags the image the `docker` job tested and published as `latest`, then deploys Slype Cloud: the
+  # Tags the image the `docker` job tested and published as `main`, then deploys Slype Cloud: the
   # app on Dokploy first, because the Worker calls the app's `/api/edge/*` routes, then the Worker
   # when it changed. It runs only after the jobs above pass on main. One job, so one release
   # finishes before the next starts.
@@ -197,18 +197,18 @@ jobs:
           if [ "$head" = "$GITHUB_SHA" ]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::main moved to $head, so latest and the deploys stay with the newer run"
+            echo "::notice::main moved to $head, so the main tag and the deploys stay with the newer run"
           fi
-      # The registry copies the tag, so nothing is pulled or rebuilt.
-      - name: Tag the tested image as latest
+      # The registry copies the tag, so nothing is pulled or rebuilt. `latest` belongs to releases.
+      - name: Tag the tested image as main
         if: steps.head.outputs.current == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
+          docker buildx imagetools create --tag "$IMAGE:main" "$IMAGE:$GITHUB_SHA"
 
-      # Dokploy pulls `latest` and restarts the app. The trigger returns before the new container
+      # Dokploy pulls `main` and restarts the app. The trigger returns before the new container
       # runs, so the next step waits until the public health check reports this commit.
       - name: Deploy the app
         if: steps.head.outputs.current == 'true'
