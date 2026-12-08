@@ -1,13 +1,11 @@
 import { ORPCError } from "@orpc/server"
 import { TAG_COLORS, type TagColor, tagColorSchema, tagNameSchema } from "@slype/core/links"
 import { z } from "zod"
-import { accessProcedure, isUniqueConflict, requireAccess, workspaceInput } from "../procedures"
+import { accessProcedure, requireAccess, withConflictMessage, workspaceInput } from "../procedures"
 
 const tagInput = workspaceInput.extend({ tagId: z.uuid() })
 
-function createConflictError() {
-  return new ORPCError("CONFLICT", { message: "That tag already exists." })
-}
+const CONFLICT_MESSAGE = "That tag already exists."
 
 function createNotFoundError() {
   return new ORPCError("NOT_FOUND", { message: "That tag does not exist." })
@@ -46,15 +44,9 @@ const create = accessProcedure
     const color =
       input.color ?? getNextTagColor(await context.db.tag.count({ where: { workspaceId } }))
 
-    try {
-      return await context.db.tag.create({ data: { workspaceId, name: input.name, color } })
-    } catch (error) {
-      if (isUniqueConflict(error)) {
-        throw createConflictError()
-      }
-
-      throw error
-    }
+    return withConflictMessage(CONFLICT_MESSAGE, () =>
+      context.db.tag.create({ data: { workspaceId, name: input.name, color } }),
+    )
   })
 
 // A tag can sit on links in any domain, so changing or deleting one needs a key without a limit.
@@ -65,21 +57,12 @@ const update = accessProcedure
   .handler(async ({ context, input }) => {
     const where = { id: input.tagId, workspaceId: context.workspace.id }
 
-    try {
-      const { count } = await context.db.tag.updateMany({
-        where,
-        data: { name: input.name, color: input.color },
-      })
+    const { count } = await withConflictMessage(CONFLICT_MESSAGE, () =>
+      context.db.tag.updateMany({ where, data: { name: input.name, color: input.color } }),
+    )
 
-      if (count === 0) {
-        throw createNotFoundError()
-      }
-    } catch (error) {
-      if (isUniqueConflict(error)) {
-        throw createConflictError()
-      }
-
-      throw error
+    if (count === 0) {
+      throw createNotFoundError()
     }
 
     return context.db.tag.findFirstOrThrow({ where })

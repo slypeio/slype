@@ -17,12 +17,20 @@ import {
   markVerified,
   refreshSetupState,
 } from "../../services/domains/verification"
-import { authedProcedure, isUniqueConflict, requireRole, workspaceInput } from "../procedures"
+import { authedProcedure, requireRole, withConflictMessage, workspaceInput } from "../procedures"
 
 interface DomainScope {
   db: PrismaClient
   workspace: { id: string }
 }
+
+interface DomainResponseScope {
+  workspace: { id: string }
+  domains: DomainServices
+}
+
+const IN_USE_MESSAGE = "That domain is in use."
+const NOT_FOUND_MESSAGE = "That domain does not exist."
 
 const hostnameSchema = z.string().transform((value, context) => {
   const hostname = parseHostname(value)
@@ -101,7 +109,7 @@ async function refreshSetupStateOrLog(db: PrismaClient, services: DomainServices
   }
 }
 
-function toDomainResponse(domain: Domain, workspaceId: string, services: DomainServices) {
+function toDomainResponse(domain: Domain, { workspace, domains }: DomainResponseScope) {
   return {
     id: domain.id,
     hostname: domain.hostname,
@@ -113,8 +121,8 @@ function toDomainResponse(domain: Domain, workspaceId: string, services: DomainS
     isDnsLost: domain.verificationStatus === "pending" && domain.verifiedAt !== null,
     rootUrl: domain.rootUrl,
     notFoundUrl: domain.notFoundUrl,
-    record: getVerificationRecord(workspaceId, domain.hostname),
-    routing: findRouting(domain, services),
+    record: getVerificationRecord(workspace.id, domain.hostname),
+    routing: findRouting(domain, domains),
   }
 }
 
@@ -126,7 +134,7 @@ async function getWorkspaceDomain({ db, workspace }: DomainScope, domainId: stri
   })
 
   if (!domain) {
-    throw new ORPCError("NOT_FOUND", { message: "That domain does not exist." })
+    throw new ORPCError("NOT_FOUND", { message: NOT_FOUND_MESSAGE })
   }
 
   return domain
@@ -143,7 +151,7 @@ const list = authedProcedure
     })
 
     return domains.map(domain => ({
-      ...toDomainResponse(domain, context.workspace.id, context.domains),
+      ...toDomainResponse(domain, context),
       linkCount: domain._count.links,
     }))
   })
@@ -175,7 +183,7 @@ const get = authedProcedure
     const domain = await getWorkspaceDomain(context, input.domainId)
 
     return {
-      ...toDomainResponse(domain, context.workspace.id, context.domains),
+      ...toDomainResponse(domain, context),
       linkCount: domain._count.links,
     }
   })
@@ -205,24 +213,16 @@ const create = authedProcedure
     }
 
     if (existing && (existing.verificationStatus === "verified" || existing.shared)) {
-      throw new ORPCError("CONFLICT", { message: "That domain is in use." })
+      throw new ORPCError("CONFLICT", { message: IN_USE_MESSAGE })
     }
 
     if (!existing) {
-      try {
-        const domain = await db.domain.create({ data })
+      const domain = await withConflictMessage(IN_USE_MESSAGE, () => db.domain.create({ data }))
 
-        domains.invalidateDomain(hostname)
-        trackDomainAdded(context, domain.id)
+      domains.invalidateDomain(hostname)
+      trackDomainAdded(context, domain.id)
 
-        return toDomainResponse(domain, workspace.id, domains)
-      } catch (error) {
-        if (isUniqueConflict(error)) {
-          throw new ORPCError("CONFLICT", { message: "That domain is in use." })
-        }
-
-        throw error
-      }
+      return toDomainResponse(domain, context)
     }
 
     // Only a claim that never proved ownership can be taken over. A pending domain that was verified
@@ -252,7 +252,7 @@ const create = authedProcedure
       })
 
       if (count === 0) {
-        throw new ORPCError("CONFLICT", { message: "That domain is in use." })
+        throw new ORPCError("CONFLICT", { message: IN_USE_MESSAGE })
       }
 
       return transaction.domain.create({
@@ -270,7 +270,7 @@ const create = authedProcedure
     trackDomainAdded(context, domain.id)
     trackDomainVerified(context, domain.id)
 
-    return toDomainResponse(await getWorkspaceDomain(context, domain.id), workspace.id, domains)
+    return toDomainResponse(await getWorkspaceDomain(context, domain.id), context)
   })
 
 const verify = authedProcedure
@@ -286,7 +286,7 @@ const verify = authedProcedure
       const refreshed = await getWorkspaceDomain(context, input.domainId)
 
       return {
-        ...toDomainResponse(refreshed, context.workspace.id, context.domains),
+        ...toDomainResponse(refreshed, context),
         check: "found" as const,
       }
     }
@@ -295,7 +295,7 @@ const verify = authedProcedure
     const check = await checkVerificationRecord(resolver, context.workspace.id, domain.hostname)
 
     if (check !== "found") {
-      return { ...toDomainResponse(domain, context.workspace.id, context.domains), check }
+      return { ...toDomainResponse(domain, context), check }
     }
 
     const result = await markVerified(context.db, context.domains, domain)
@@ -311,7 +311,7 @@ const verify = authedProcedure
 
     const verified = await getWorkspaceDomain(context, input.domainId)
 
-    return { ...toDomainResponse(verified, context.workspace.id, context.domains), check }
+    return { ...toDomainResponse(verified, context), check }
   })
 
 const update = authedProcedure
@@ -326,10 +326,10 @@ const update = authedProcedure
 
       context.domains.invalidateDomain(domain.hostname)
 
-      return toDomainResponse(domain, context.workspace.id, context.domains)
+      return toDomainResponse(domain, context)
     } catch (error) {
       if (isRecordMissing(error)) {
-        throw new ORPCError("NOT_FOUND", { message: "That domain does not exist." })
+        throw new ORPCError("NOT_FOUND", { message: NOT_FOUND_MESSAGE })
       }
 
       throw error

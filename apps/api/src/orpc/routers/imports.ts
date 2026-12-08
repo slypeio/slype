@@ -9,8 +9,8 @@ import { applyDubImport, previewDubImport } from "../../services/importers/dub/r
 import {
   authedProcedure,
   type Context,
-  isUniqueConflict,
   requireRole,
+  withConflictMessage,
   workspaceInput,
 } from "../procedures"
 import { createOwnedWorkspace } from "./workspaces"
@@ -116,19 +116,14 @@ const dub = authedProcedure
       properties: { workspaceId: workspace.id },
     })
 
-    try {
-      const report = await applyDubImport({ ...options, linkLookup, domains })
-      trackImport(analytics, user.id, workspace.id, report)
-      return report
-    } catch (error) {
-      if (isUniqueConflict(error)) {
-        throw new ORPCError("CONFLICT", {
-          message: "A domain or link changed during the import, and nothing was saved. Try again.",
-        })
-      }
+    const report = await withConflictMessage(
+      "A domain or link changed during the import, and nothing was saved. Try again.",
+      () => applyDubImport({ ...options, linkLookup, domains }),
+    )
 
-      throw error
-    }
+    trackImport(analytics, user.id, workspace.id, report)
+
+    return report
   })
 
 export const importsRouter = { createWorkspace, dub }

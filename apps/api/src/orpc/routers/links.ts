@@ -110,8 +110,6 @@ function serializeLink({ domain, tags, ...link }: LinkWithRelations) {
   }
 }
 
-type SortOrder = "asc" | "desc"
-
 /**
  * A page of link IDs ranked by clicks: imported ones plus human ones, as each row counts them. The
  * ranking needs every matching link's count, so the IDs come first and Postgres ranks them in one
@@ -120,7 +118,7 @@ type SortOrder = "asc" | "desc"
 async function getLinkIdsByClicks(
   db: Prisma.TransactionClient,
   where: Prisma.LinkWhereInput,
-  order: SortOrder,
+  order: Prisma.SortOrder,
   skip: number,
   take: number,
 ) {
@@ -150,7 +148,7 @@ async function getLinkIdsByClicks(
 /** The order of a sort the database applies itself. The ID breaks ties, so pages never overlap. */
 function getLinkOrderBy(
   sort: Exclude<LinkSort, "clicks">,
-  order: SortOrder,
+  order: Prisma.SortOrder,
 ): Prisma.LinkOrderByWithRelationInput[] {
   if (sort === "link") {
     return [{ domain: { hostname: order } }, { slug: order }, { id: order }]
@@ -212,9 +210,9 @@ async function countChartDays(
 
 /**
  * Counts each link's human clicks per day in the workspace's zone, from the workspace's first
- * recorded click or 30 days ago, whichever is later, to today. A page holds at most 100 links, so the answer holds at most
- * 3,000 rows. Starting from `linkId` keeps it on the `Click` index, and the join repeats what the
- * caller may reach.
+ * recorded click or 30 days ago, whichever is later, to today. A page holds at most 100 links, so
+ * the answer holds at most 3,000 rows. Starting from `linkId` keeps it on the `Click` index, and
+ * the join repeats what the caller may reach.
  */
 async function countDailyClicks(db: Prisma.TransactionClient, access: Access, linkIds: string[]) {
   const { workspace, domainLimit } = access
@@ -320,14 +318,21 @@ export function getUpsertOutboxData(link: OutboxLink) {
   } satisfies Prisma.OutboxCreateManyInput
 }
 
+/** The row that removes a link's key from KV. */
+export function getDeleteOutboxData(hostname: string, slug: string) {
+  return {
+    action: "delete",
+    hostname: foldCase(hostname),
+    slug: foldCase(slug),
+  } satisfies Prisma.OutboxCreateManyInput
+}
+
 function queueUpsert(db: Prisma.TransactionClient, link: LinkWithRelations) {
   return db.outbox.create({ data: getUpsertOutboxData(link) })
 }
 
 function queueDelete(db: Prisma.TransactionClient, hostname: string, slug: string) {
-  return db.outbox.create({
-    data: { action: "delete", hostname: foldCase(hostname), slug: foldCase(slug) },
-  })
+  return db.outbox.create({ data: getDeleteOutboxData(hostname, slug) })
 }
 
 const list = accessProcedure
