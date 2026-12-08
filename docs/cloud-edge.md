@@ -50,14 +50,14 @@ The first deploy needs these once. Run the `wrangler` commands from `apps/edge`,
 
 The `release` job in `.github/workflows/ci.yml` deploys Slype Cloud on every push to `main`, after the `check` and `docker` jobs pass. It runs only in `slypeio/slype`, never in a fork, and in the `production` environment, which holds its secrets and only `main` may deploy to. A manual run of the workflow on `main` does the same. A run releases only while its commit is still the head of `main`, so a newer push takes over from an older one.
 
-1. CI's `docker` job builds the image with the commit as its `REVISION` build argument, tests it and pushes it as `ghcr.io/slypeio/slype:<sha>`. Once the `check` job has passed too, the `release` job tags that same image `latest`.
-2. It calls Dokploy's `application.deploy` for the app named by the `DOKPLOY_APPLICATION_ID` variable, with the `DOKPLOY_URL` and `DOKPLOY_API_KEY` secrets. Dokploy pulls `latest` and restarts the app.
+1. CI's `docker` job builds the image with the commit as its `REVISION` build argument, tests it and pushes it as `ghcr.io/slypeio/slype:<sha>`. Once the `check` job has passed too, the `release` job tags that same image `main`. `latest` belongs to version releases.
+2. It calls Dokploy's `application.deploy` for the app named by the `DOKPLOY_APPLICATION_ID` variable, with the `DOKPLOY_URL` and `DOKPLOY_API_KEY` secrets. Dokploy pulls `main` and restarts the app.
 3. It polls `https://app.slype.io/api/health` until `revision` is this commit, for up to 15 minutes. A failed deploy fails the job there, before the Worker deploys.
 4. It deploys the Worker with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and tags the new Worker version with the commit. The Worker deploys only when `apps/edge`, `packages/redirect` or `bun.lock` changed since the newest tagged version.
 
 The app goes first, because the Worker calls the app's `/api/edge/*` routes.
 
-To roll back the app, set the Dokploy app's image to an older `ghcr.io/slypeio/slype:<sha>` tag and deploy it. Set it back to `latest` before the next release, or CI's deploy keeps the old image running and the job times out. To roll back the Worker, run `bunx wrangler rollback` from `apps/edge`, which returns to the previous version, or pass a version ID from `bunx wrangler versions list`. The next CI deploy of the Worker replaces the rollback.
+To roll back the app, set the Dokploy app's image to an older `ghcr.io/slypeio/slype:<sha>` tag and deploy it. Set it back to `main` before the next release, or CI's deploy keeps the old image running and the job times out. To roll back the Worker, run `bunx wrangler rollback` from `apps/edge`, which returns to the previous version, or pass a version ID from `bunx wrangler versions list`. The next CI deploy of the Worker replaces the rollback.
 
 ## Routing custom hostnames
 
