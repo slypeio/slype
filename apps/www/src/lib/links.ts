@@ -1,4 +1,8 @@
 /** Where the site's links lead. Every page of the docs lives in the repo on GitHub. */
+
+/** The site's own origin, for the URLs that crawlers need in full. */
+export const SITE_URL = "https://slype.io"
+
 export const GITHUB_URL = "https://github.com/slypeio/slype"
 
 const DOCS_URL = `${GITHUB_URL}/blob/main/docs`
