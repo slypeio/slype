@@ -35,7 +35,7 @@ function DashboardLayout() {
     <Shell
       top={
         <>
-          <RailBrand logo={<Logo className="h-5" />} render={<Link to="/" />} />
+          <RailBrand logo={<Logo className="h-4.5" />} render={<Link to="/" />} />
           <RailTop aria-label="Current workspace">
             <WorkspaceMenu />
           </RailTop>
