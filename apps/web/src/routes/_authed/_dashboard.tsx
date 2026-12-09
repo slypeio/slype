@@ -1,8 +1,16 @@
-import { createFileRoute, Navigate, Outlet, redirect, useLocation } from "@tanstack/react-router"
-import { RailBottom, RailTop, Shell } from "@underpin/ui/shell"
+import {
+  createFileRoute,
+  Link,
+  Navigate,
+  Outlet,
+  redirect,
+  useLocation,
+} from "@tanstack/react-router"
+import { RailBottom, RailBrand, RailTop, Shell } from "@underpin/ui/shell"
 import { SidebarNav } from "~/components/layout/sidebar-nav"
 import { UserMenu } from "~/components/layout/user-menu"
 import { WorkspaceMenu } from "~/components/layout/workspace-menu"
+import { Logo } from "~/components/logo"
 import { useCurrentWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard")({
@@ -26,9 +34,12 @@ function DashboardLayout() {
   return (
     <Shell
       top={
-        <RailTop aria-label="Current workspace">
-          <WorkspaceMenu />
-        </RailTop>
+        <>
+          <RailBrand logo={<Logo className="h-5" />} render={<Link to="/" />} />
+          <RailTop aria-label="Current workspace">
+            <WorkspaceMenu />
+          </RailTop>
+        </>
       }
       nav={<SidebarNav />}
       footer={
