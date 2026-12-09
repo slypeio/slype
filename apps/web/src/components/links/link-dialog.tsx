@@ -1,3 +1,4 @@
+import { LINK_NOTES_MAX_LENGTH } from "@slype/core/links"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Callout, CalloutText } from "@underpin/ui/callout"
 import {
@@ -33,6 +34,7 @@ import {
   type LinkItem,
   newLinkFormSchema,
 } from "~/lib/links"
+import { formatExactCount } from "~/lib/stats"
 
 /**
  * Resolves to whether the browser put the text on the clipboard. Over plain HTTP, which a
@@ -213,7 +215,13 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
         <form.AppField name="tagIds">{() => <TagField workspaceId={workspaceId} />}</form.AppField>
 
         <form.AppField name="notes">
-          {field => <field.TextareaField label="Notes" rows={3} maxLength={2000} />}
+          {field => (
+            <field.TextareaField
+              label="Notes"
+              rows={3}
+              counter={{ limit: LINK_NOTES_MAX_LENGTH, format: formatExactCount }}
+            />
+          )}
         </form.AppField>
 
         <form.FormError />

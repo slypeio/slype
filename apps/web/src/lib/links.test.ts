@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import { LINK_NOTES_MAX_LENGTH } from "@slype/core/links"
 import {
   type DomainItem,
   editLinkFormSchema,
@@ -318,6 +319,19 @@ describe("link form schemas", () => {
   it("should refuse a slug the server would refuse", () => {
     expect(newLinkFormSchema.safeParse({ ...values, slug: ".well-known/x" }).success).toBe(false)
     expect(newLinkFormSchema.safeParse({ ...values, slug: "a//b" }).success).toBe(false)
+  })
+
+  it("should refuse notes past the limit the server keeps", () => {
+    const notes = "a".repeat(LINK_NOTES_MAX_LENGTH + 1)
+    const result = newLinkFormSchema.safeParse({ ...values, notes })
+
+    expect(result.error?.issues[0]?.message).toBe("Use at most 2,000 characters.")
+  })
+
+  it("should accept notes at the limit", () => {
+    const notes = "a".repeat(LINK_NOTES_MAX_LENGTH)
+
+    expect(newLinkFormSchema.safeParse({ ...values, notes }).success).toBe(true)
   })
 })
 
