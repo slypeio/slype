@@ -10,7 +10,7 @@ import { RailBottom, RailBrand, RailTop, Shell } from "@underpin/ui/shell"
 import { SidebarNav } from "~/components/layout/sidebar-nav"
 import { UserMenu } from "~/components/layout/user-menu"
 import { WorkspaceMenu } from "~/components/layout/workspace-menu"
-import { Logo } from "~/components/logo"
+import { LogoSymbol, LogoWordmark } from "~/components/logo"
 import { useCurrentWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard")({
@@ -35,7 +35,12 @@ function DashboardLayout() {
     <Shell
       top={
         <>
-          <RailBrand logo={<Logo className="h-4" />} render={<Link to="/" />} />
+          {/* The symbol sits in the nav icons' column and the wordmark starts where their labels do. */}
+          <RailBrand
+            logo={<LogoSymbol className="h-4" />}
+            name={<LogoWordmark className="h-4" />}
+            render={<Link to="/" />}
+          />
           <RailTop aria-label="Current workspace">
             <WorkspaceMenu />
           </RailTop>
