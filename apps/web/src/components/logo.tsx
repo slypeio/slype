@@ -1,5 +1,3 @@
-import { cn } from "@underpin/ui/variants"
-
 // Logo / Horizontal from the "Slype · Brand" Figma file. Change it there first.
 const SYMBOL_TOP = "M11.13 64.87A38 38 0 0 1 64.87 11.13Z"
 const SYMBOL_BOTTOM = "M5.13 78.87A38 38 0 0 0 58.87 25.13Z"
@@ -13,30 +11,6 @@ export function Logo() {
       <path d={SYMBOL_TOP} className="fill-brand" />
       <path d={SYMBOL_BOTTOM} />
       <path d={WORDMARK} transform="translate(106 5.77)" />
-    </svg>
-  )
-}
-
-interface LogoPartProps {
-  className?: string
-}
-
-/** The logo's symbol alone, for a slot that sets the wordmark apart, such as the sidebar's brand row. */
-export function LogoSymbol({ className }: LogoPartProps) {
-  return (
-    <svg viewBox="0 0 70 90" className={cn("w-auto", className)} fill="currentColor" aria-hidden>
-      <path d={SYMBOL_TOP} className="fill-brand" />
-      <path d={SYMBOL_BOTTOM} />
-    </svg>
-  )
-}
-
-/** The logo's wordmark alone, the name that follows `LogoSymbol`. */
-export function LogoWordmark({ className }: LogoPartProps) {
-  return (
-    <svg viewBox="0 0 247.41 90.96" className={cn("w-auto", className)} fill="currentColor">
-      <title>Slype</title>
-      <path d={WORDMARK} />
     </svg>
   )
 }
