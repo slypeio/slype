@@ -63,12 +63,7 @@ export function HostingSection() {
             <Points points={CLOUD_POINTS} />
             <div className="mt-auto pt-8">
               {siteKey ? (
-                <>
-                  <p className="mb-3 text-site-body-card text-ink-secondary">
-                    Leave your email and we'll write when the cloud opens to more people.
-                  </p>
-                  <WaitlistForm siteKey={siteKey} />
-                </>
+                <WaitlistForm siteKey={siteKey} />
               ) : (
                 <GithubButtonLink>Follow on GitHub</GithubButtonLink>
               )}

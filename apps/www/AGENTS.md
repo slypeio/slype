@@ -27,7 +27,7 @@ The site draws its own `Button`, `ButtonLink`, `Input` and `CopyButton`, sized f
 
 ## How it is served
 
-- **The site is static.** `vite build` renders `/` and `/404` to `dist/client`. A link to a section, such as `/#cloud`, is the same page, so the prerender skips it and keeps it out of the sitemap. Server functions and loaders do nothing in production: only the Worker runs per request.
+- **The site is static.** `vite build` renders `/`, `/waitlist-privacy` and `/404` to `dist/client`. A link to a section, such as `/#cloud`, is the same page, so the prerender skips it and keeps it out of the sitemap. Server functions and loaders do nothing in production: only the Worker runs per request.
 - **The Worker runs for `/api/*`** (`run_worker_first` in `wrangler.jsonc`) **and for a path with no file.** Every other request is a file. The Worker answers the waitlist route and the Highseat proxy path, and gives every other path `404.html` with a 404 status. `www.slype.io` redirects to the apex through a Cloudflare redirect rule, outside this repo.
 - **Every setting is optional.** The waitlist form renders only when the build has `VITE_TURNSTILE_SITE_KEY`. The Worker answers `/api/waitlist` only when `CHUTE_URL`, `CHUTE_API_KEY`, `CHUTE_WORKSPACE` and `TURNSTILE_SECRET_KEY` are all set, and 404 otherwise. Without any of them, a fork builds and serves the whole page with GitHub buttons in place of the form.
 
@@ -37,7 +37,7 @@ The site counts visits with Highseat, through the `highseat` package, in the Hig
 
 ## The waitlist
 
-`src/lib/waitlist.ts` checks the Turnstile token, then subscribes the address to the `cloud-waitlist` topic of Slype's Chute workspace through `@underpin/email/chute`, with double opt-in. It sends the user agent and the page as consent evidence, and never an IP address, to Chute or to Turnstile. An address that unsubscribed gets the same answer as a new one, so the form never tells whether an address is on the list. `src/lib/waitlist-path.ts` holds the path apart from the handler, so the browser bundle leaves the Chute client out.
+`src/lib/waitlist.ts` checks the Turnstile token, then subscribes the address to the `cloud-waitlist` topic of Slype's Chute workspace through `@underpin/email/chute`, with double opt-in. It sends the user agent and the page as consent evidence, and never an IP address, to Chute or to Turnstile. An address that unsubscribed gets the same answer as a new one, so the form never tells whether an address is on the list. `/waitlist-privacy` tells visitors what happens to their address, and the form and the footer link to it. A change to what the handler sends, to whom, or how long Chute keeps it changes that page too. `src/lib/waitlist-path.ts` holds the path apart from the handler, so the browser bundle leaves the Chute client out.
 
 To run the form locally, put the settings in `apps/www/.env`, which both `vite dev` and `wrangler dev` read. Cloudflare's test keys pass every check: site key `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`. Point `CHUTE_URL` at a local Chute or a stub. `vite dev` answers the route with the same handler as the Worker. `bun run build`, then `bun run preview`, runs the built site in `workerd` through Wrangler.
 

@@ -13,6 +13,12 @@ const RELEASES_URL = `${GITHUB_URL}/releases`
 const CONTRIBUTING_URL = `${GITHUB_URL}/blob/main/CONTRIBUTING.md`
 export const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`
 
+/** The notice on what happens to the waitlist's addresses, linked under the form and in the footer. */
+export const WAITLIST_PRIVACY_PATH = "/waitlist-privacy"
+
+export const CONTACT_EMAIL = "hello@slype.io"
+export const TURNSTILE_PRIVACY_URL = "https://www.cloudflare.com/turnstile-privacy-policy/"
+
 /** The Slype Cloud dashboard. */
 export const CLOUD_URL = "https://app.slype.io"
 
@@ -52,10 +58,16 @@ const FOOTER_COLUMNS: FooterColumn[] = [
       { label: "Contributing", href: CONTRIBUTING_URL },
     ],
   },
-  // Each needs its page before the cloud opens. A link without one stays hidden.
+  // Privacy, Terms and Report abuse each need their page before the cloud opens. A link without
+  // one stays hidden.
   {
     title: "Legal",
-    links: [{ label: "Privacy" }, { label: "Terms" }, { label: "Report abuse" }],
+    links: [
+      { label: "Waitlist privacy", href: WAITLIST_PRIVACY_PATH },
+      { label: "Privacy" },
+      { label: "Terms" },
+      { label: "Report abuse" },
+    ],
   },
 ]
 

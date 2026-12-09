@@ -3,6 +3,7 @@ import { type FormEvent, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { Button } from "~/components/button"
 import { Input } from "~/components/input"
+import { WAITLIST_PRIVACY_PATH } from "~/lib/links"
 import { cn } from "~/lib/variants"
 import { WAITLIST_PATH } from "~/lib/waitlist-path"
 
@@ -99,6 +100,13 @@ export function WaitlistForm({ siteKey }: WaitlistFormProps) {
           Join the waitlist
         </Button>
       </div>
+      <p className="text-site-note text-ink-muted">
+        We'll ask you to confirm your email and let you know when Slype Cloud opens to more people.{" "}
+        <a href={WAITLIST_PRIVACY_PATH} className="underline decoration-current/40 hover:text-ink">
+          See how we handle your waitlist data
+        </a>
+        .
+      </p>
       {status.state === "failed" && (
         <p role="alert" className="text-site-note text-danger-ink">
           {status.message}
