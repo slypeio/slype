@@ -417,9 +417,15 @@ describe("getLinkFormValues and getLinkUpdateInput", () => {
 })
 
 describe("getDestinationLabel", () => {
-  it("should drop the scheme, the query and the fragment", () => {
-    expect(getDestinationLabel("https://acme.com/launch?ref=1#top")).toBe("acme.com/launch")
+  it("should drop the scheme", () => {
     expect(getDestinationLabel("http://acme.com/launch")).toBe("acme.com/launch")
+  })
+
+  it("should keep the query and the fragment", () => {
+    expect(getDestinationLabel("https://acme.com/launch?ref=1#top")).toBe(
+      "acme.com/launch?ref=1#top",
+    )
+    expect(getDestinationLabel("https://acme.com/?ref=1")).toBe("acme.com/?ref=1")
   })
 
   it("should drop a leading www", () => {
