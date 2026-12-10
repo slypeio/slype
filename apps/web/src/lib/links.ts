@@ -116,7 +116,10 @@ export function getShortUrl(link: Pick<LinkItem, "hostname" | "slug">) {
   return `https://${getLinkLabel(link)}`
 }
 
-/** A destination as a row shows it: the site and path alone. `title` carries the full URL. */
+/**
+ * A destination as a row shows it: the full URL without the scheme, a leading www or a trailing
+ * slash. The query stays, since a ref or campaign tag often tells two links apart.
+ */
 export function getDestinationLabel(destination: string) {
   const url = URL.parse(destination)
 
@@ -124,7 +127,9 @@ export function getDestinationLabel(destination: string) {
     return destination
   }
 
-  return `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/$/, "")}`
+  const label = `${url.host.replace(/^www\./, "")}${url.pathname}${url.search}${url.hash}`
+
+  return label.replace(/\/$/, "")
 }
 
 export function formatLinkCount(count: number) {
