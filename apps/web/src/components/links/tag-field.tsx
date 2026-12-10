@@ -125,7 +125,8 @@ export function TagField({ workspaceId }: TagFieldProps) {
                   <ComboboxItem
                     key={option.id}
                     value={option}
-                    prefix={<TagDot color={option.color} />}
+                    // The margin centres the 8px dot in the 16px column of the create row's plus icon.
+                    prefix={<TagDot color={option.color} className="mx-1" />}
                   >
                     {option.name}
                   </ComboboxItem>

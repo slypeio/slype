@@ -260,7 +260,17 @@ const COLUMNS = column.columns([
 
       return (
         <TableIdentityCell
-          leading={hostname && <Favicon src={getFaviconUrl(hostname)} name={hostname} size="lg" />}
+          leading={
+            hostname && (
+              // A 20px icon in the 28px tile, larger than the 16px default, so logos read at a glance.
+              <Favicon
+                src={getFaviconUrl(hostname)}
+                name={hostname}
+                size="lg"
+                className="[&>img]:size-5"
+              />
+            )
+          }
           title={<DataTableRowLink>{getLinkLabel(link)}</DataTableRowLink>}
           extras={<LinkBadges link={link} />}
           detail={<LinkDestination link={link} />}
