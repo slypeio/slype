@@ -1,11 +1,15 @@
 name: ci
 
-# Runs on every pull request that is not a draft, against the merge ref, and on every push to
-# main, because two pull requests that each pass alone can still break main together.
+# Runs on every pull request that is not a draft, against the merge ref, on every merge group in
+# the merge queue, and on every push to main. Two pull requests that each pass alone can still break
+# main together, so the merge queue tests each one on top of main and the pull requests queued ahead
+# of it, with every test, before it lands. The push to main runs again to publish and deploy.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
   workflow_dispatch:
@@ -83,14 +87,15 @@ jobs:
       # package such as `@slype/redirect`. So a pull request runs only the affected test files when
       # every file it changes sits in a leaf app (the dashboard, the Worker or the marketing site) or
       # is a doc. Any other change, such as a shared package, the API, a manifest, the lockfile, the
-      # migrations or this workflow, runs every test, and so does every push to `main`.
+      # migrations or this workflow, runs every test, and so does every merge group and every push
+      # to `main`.
       - name: Pick the tests
         id: pick
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            echo "Not a pull request, so every test runs"
+            echo "$GITHUB_EVENT_NAME is not a pull request, so every test runs"
             exit 0
           fi
           base=$(git merge-base HEAD "origin/$BASE_REF")

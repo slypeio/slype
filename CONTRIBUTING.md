@@ -62,7 +62,7 @@ CI checks all of these:
 
 ## Before you open a pull request
 
-Run these from the root. CI runs the same checks.
+Run these from the root. CI runs the same checks. On a pull request that changes only the dashboard, the Worker, the site or docs, CI runs only the affected tests. Once a maintainer approves the pull request, the merge queue tests it again on top of `main` with every test, and merges it only if that passes.
 
 ```sh
 bun install --frozen-lockfile
