@@ -1,13 +1,13 @@
 import { hasRole } from "@slype/core/members"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router"
+import { Avatar } from "@underpin/ui/avatar"
 import { Button } from "@underpin/ui/button"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { CopyButton } from "@underpin/ui/copy-button"
 import { DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { DisabledReason } from "@underpin/ui/disabled-reason"
-import { Favicon } from "@underpin/ui/favicon"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
 import { RouterPagedDataTable } from "@underpin/ui/router"
@@ -262,12 +262,12 @@ const COLUMNS = column.columns([
         <TableIdentityCell
           leading={
             hostname && (
-              // A 20px icon in the 28px tile, larger than the 16px default, so logos read at a glance.
-              <Favicon
+              <Avatar
+                size="lg"
+                shape="square"
+                inset
                 src={getFaviconUrl(hostname)}
                 name={hostname}
-                size="lg"
-                className="[&>img]:size-5"
               />
             )
           }
