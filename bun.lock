@@ -8,8 +8,8 @@
         "@commitlint/cli": "^21.3.0",
         "@commitlint/config-conventional": "^21.3.0",
         "@types/bun": "^1.4.5",
-        "@underpin/checks": "^0.2.1",
-        "@underpin/config": "^1.16.1",
+        "@underpin/checks": "^0.2.2",
+        "@underpin/config": "^2.0.0",
         "knip": "^6.53.0",
         "lefthook": "^2.3.1",
         "oxfmt": "^0.81.0",
@@ -182,7 +182,7 @@
       "name": "@slype/tsconfig",
       "version": "0.0.0",
       "devDependencies": {
-        "@underpin/config": "^1.16.1",
+        "@underpin/config": "^2.0.0",
       },
     },
   },
@@ -1017,9 +1017,9 @@
 
     "@underpin/analytics-react": ["@underpin/analytics-react@0.1.2", "", { "peerDependencies": { "react": ">=19" } }, "sha512-7w95ppFDHwusWdwm5HsJ471mBAwr9MSC22fdVfZ6tYeyVzojf405RD9hFjzeHtXys2qYsmJDlNNT9SXCAxf5cw=="],
 
-    "@underpin/checks": ["@underpin/checks@0.2.1", "", { "dependencies": { "@underpin/utils": "^3.8.0", "underpin-checks-typescript": "npm:typescript@5.9.3" }, "bin": { "underpin-checks": "bin/underpin-checks.js" } }, "sha512-YwLp3ouYEjetr9uQD9Bu+hI4l5YeKBi04t+3uShyiZxpDJ5kM9LvzQQ7Wvv4DoE7FlQUMx9Yir3NlbbGlv0t0Q=="],
+    "@underpin/checks": ["@underpin/checks@0.2.2", "", { "dependencies": { "@underpin/utils": "^3.8.2", "underpin-checks-typescript": "npm:typescript@5.9.3" }, "bin": { "underpin-checks": "bin/underpin-checks.js" } }, "sha512-dKrLPRAIe2GYmkrFKTKThm/lAw/x8zntI9aBjtKvCfWP4E3Kxhz+mPW+KfaEnyrCc/T/4XU/FVJm53ZVbwyLhg=="],
 
-    "@underpin/config": ["@underpin/config@1.16.1", "", { "peerDependencies": { "@commitlint/cli": ">=21", "@commitlint/config-conventional": ">=21", "conventional-changelog-conventionalcommits": ">=10", "eslint-plugin-better-tailwindcss": ">=4", "knip": ">=6", "lefthook": ">=2", "oxfmt": ">=0.58", "oxlint": ">=1.73", "semantic-release": ">=25", "typescript": ">=5" }, "optionalPeers": ["@commitlint/cli", "@commitlint/config-conventional", "conventional-changelog-conventionalcommits", "eslint-plugin-better-tailwindcss", "knip", "lefthook", "oxfmt", "oxlint", "semantic-release", "typescript"], "bin": { "kodeks": "bin/underpin.js", "underpin": "bin/underpin.js" } }, "sha512-jxge6XZHl+43Ohk1fGDulzfusBSDy+P5oK8AiOOA8PCtjVlx5GBkNV4l9FCFPLYm6R8jAzty/Er4KeEJ06/2pg=="],
+    "@underpin/config": ["@underpin/config@2.0.0", "", { "peerDependencies": { "@commitlint/cli": ">=21", "@commitlint/config-conventional": ">=21", "conventional-changelog-conventionalcommits": ">=10", "eslint-plugin-better-tailwindcss": ">=4", "knip": ">=6", "lefthook": ">=2", "oxfmt": ">=0.58", "oxlint": ">=1.73", "semantic-release": ">=25", "typescript": ">=5" }, "optionalPeers": ["@commitlint/cli", "@commitlint/config-conventional", "conventional-changelog-conventionalcommits", "eslint-plugin-better-tailwindcss", "knip", "lefthook", "oxfmt", "oxlint", "semantic-release", "typescript"], "bin": { "kodeks": "bin/underpin.js", "underpin": "bin/underpin.js" } }, "sha512-NlfKBVeghS72AS5Qu98dnRwnFjj0GE/vU8+jsl3h4P3JGrXr74Fb/ukklv5rvTFjh8Mez3qFz5R7GC9Kkhyzgg=="],
 
     "@underpin/email": ["@underpin/email@0.16.0", "", { "dependencies": { "@aws-sdk/client-sesv2": "^3.1177.0", "@aws-sdk/client-sqs": "^3.1177.0" }, "peerDependencies": { "@prisma/client": ">=6", "pg-boss": "^12", "react": ">=18", "react-dom": ">=18", "react-email": ">=6" }, "optionalPeers": ["@prisma/client", "pg-boss", "react", "react-dom", "react-email"] }, "sha512-cNmmctyeH/o98KopcuuT6uTcqyFjVlaDq4JcAA6sl3F9qRt59SWw2IJ+HdxB5OCGYASUC1tnhdciTAH4KanZxg=="],
 
@@ -1778,6 +1778,8 @@
     "@types/node/undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
 
     "@underpin/analytics/ua-parser-js": ["ua-parser-js@1.0.41", "", { "bin": { "ua-parser-js": "script/cli.js" } }, "sha512-LbBDqdIC5s8iROCUjMbW1f5dJQTEFB1+KO9ogbvlb3nm9n4YHa5p4KTvFPWvh2Hs8gZMBuiB1/8+pdfe/tDPug=="],
+
+    "@underpin/checks/@underpin/utils": ["@underpin/utils@3.8.2", "", { "dependencies": { "@sindresorhus/slugify": "^3.0.1" } }, "sha512-/x/rnwHslDSWIFv0KY9sn2S6FQlCkx/G1cb+HgriGB3ihMD74+4m0HHIQH9dlnDLIGwQ22hfIYJEqGncS9c0EA=="],
 
     "@visx/vendor/@types/d3-shape": ["@types/d3-shape@3.1.7", "", { "dependencies": { "@types/d3-path": "*" } }, "sha512-VLvUQ33C+3J+8p+Daf+nYSOsjB4GXp19/S/aGo60m9h1v6XaxjiT82lKVWJCfzhtuZ3yD7i/TPeC/fuKLLOSmg=="],
 
