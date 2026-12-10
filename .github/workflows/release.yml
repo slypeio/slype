@@ -3,8 +3,8 @@ name: release
 # Pushing a version tag such as `v0.1.0` publishes the image for amd64 and arm64 as
 # `ghcr.io/slypeio/slype:0.1.0` and `:0.1`, then creates a GitHub release with notes generated from
 # the pull requests since the previous tag. It also moves `latest` to this release. Tag a commit on
-# `main` that CI has already passed: this workflow builds and publishes, and runs no checks of its
-# own. `ci.yml` publishes every push to `main` as `main`.
+# `main` that CI has already passed: the first step stops the release otherwise, and the workflow
+# runs no tests of its own. `ci.yml` publishes every push to `main` as `main`.
 
 on:
   push:
@@ -25,11 +25,21 @@ jobs:
     # The arm64 half builds under emulation, which takes several times as long as amd64.
     timeout-minutes: 60
     permissions:
+      checks: read
       contents: write
       packages: write
     env:
       IMAGE: ghcr.io/slypeio/slype
     steps:
+      # Stops unless the tagged commit is on `main` and passed the checks the `main` ruleset requires.
+      - name: Check that CI passed on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status | grep -qxE "identical|behind"
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" --jq '[.check_runs[]
+            | select(.name == "check / quality" or .name == "test" or .name == "docker")
+            | select(.conclusion == "success")] | length' | grep -qx 3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Read the version from the tag
         id: version
