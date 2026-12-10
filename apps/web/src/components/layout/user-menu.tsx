@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query"
+import { ChevronsUpDownIcon, LogoutIcon } from "@underpin/ui/icons"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@underpin/ui/menu"
 import { NavButton, NavButtonSkeleton, NavIdentity } from "@underpin/ui/nav-button"
 import { ThemeSelect } from "@underpin/ui/theme"
-import { ChevronsUpDownIcon, LogoutIcon } from "~/components/icons"
 import { sessionQuery, signOut } from "~/lib/auth"
 
 /** The account menu: who is signed in, the theme and sign out. */

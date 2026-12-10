@@ -1,42 +1,22 @@
-import {
-  Add01Icon,
-  Alert02Icon,
-  ArchiveArrowUpIcon,
-  ArchiveIcon as ArchiveGlyph,
-  ArrowReloadHorizontalIcon,
-  ChartColumnIcon,
-  Delete02Icon,
-  File01Icon,
-  Globe02Icon,
-  Key01Icon,
-  Link01Icon,
-  LinkSquare02Icon,
-  Logout01Icon,
-  PencilEdit02Icon,
-  Settings01Icon,
-  SquareLock01Icon,
-  Tag01Icon,
-  UnavailableIcon,
-  UnfoldMoreIcon,
-} from "@hugeicons/core-free-icons"
+import ArchiveArrowUpIcon from "@hugeicons/core-free-icons/ArchiveArrowUpIcon"
+import ArchiveGlyph from "@hugeicons/core-free-icons/ArchiveIcon"
+import ChartColumnIcon from "@hugeicons/core-free-icons/ChartColumnIcon"
+import Globe02Icon from "@hugeicons/core-free-icons/Globe02Icon"
+import Link01Icon from "@hugeicons/core-free-icons/Link01Icon"
+import LinkSquare02Icon from "@hugeicons/core-free-icons/LinkSquare02Icon"
+import PencilEdit02Icon from "@hugeicons/core-free-icons/PencilEdit02Icon"
+import SquareLock01Icon from "@hugeicons/core-free-icons/SquareLock01Icon"
+import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon"
+import UnavailableIcon from "@hugeicons/core-free-icons/UnavailableIcon"
 import { icon } from "@underpin/ui/icon"
 
-export const AlertIcon = icon(Alert02Icon, "AlertIcon")
 export const ArchiveIcon = icon(ArchiveGlyph, "ArchiveIcon")
 export const BlockedIcon = icon(UnavailableIcon, "BlockedIcon")
 export const ChartIcon = icon(ChartColumnIcon, "ChartIcon")
-export const ChevronsUpDownIcon = icon(UnfoldMoreIcon, "ChevronsUpDownIcon")
-export const DeleteIcon = icon(Delete02Icon, "DeleteIcon")
 export const EditIcon = icon(PencilEdit02Icon, "EditIcon")
 export const ExternalLinkIcon = icon(LinkSquare02Icon, "ExternalLinkIcon")
-export const FileIcon = icon(File01Icon, "FileIcon")
 export const GlobeIcon = icon(Globe02Icon, "GlobeIcon")
-export const KeyIcon = icon(Key01Icon, "KeyIcon")
 export const LinkIcon = icon(Link01Icon, "LinkIcon")
 export const LockIcon = icon(SquareLock01Icon, "LockIcon")
-export const LogoutIcon = icon(Logout01Icon, "LogoutIcon")
-export const PlusIcon = icon(Add01Icon, "PlusIcon")
-export const RefreshIcon = icon(ArrowReloadHorizontalIcon, "RefreshIcon")
 export const RestoreIcon = icon(ArchiveArrowUpIcon, "RestoreIcon")
-export const SettingsIcon = icon(Settings01Icon, "SettingsIcon")
 export const TagIcon = icon(Tag01Icon, "TagIcon")

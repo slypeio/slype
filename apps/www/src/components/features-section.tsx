@@ -1,6 +1,7 @@
 import type { IconComponent } from "@underpin/ui/icon"
+import { CheckCircleIcon } from "@underpin/ui/icons"
 import type { ReactNode } from "react"
-import { ChartIcon, CheckIcon, CodeIcon, GlobeIcon, LinkIcon } from "~/components/icons"
+import { ChartIcon, CodeIcon, GlobeIcon, LinkIcon } from "~/components/icons"
 import { SectionHeader } from "~/components/section-header"
 import { SECTION_IDS } from "~/lib/links"
 
@@ -33,7 +34,7 @@ function DomainsMock() {
           <GlobeIcon className="size-4 text-ink-muted" />
           <span className="truncate text-ink">{domain}</span>
           <span className="ml-auto flex shrink-0 items-center gap-1 rounded-sm bg-success-subtle px-1.5 py-0.5 text-xs font-medium text-success-ink">
-            <CheckIcon className="size-3" />
+            <CheckCircleIcon className="size-3" />
             Verified
           </span>
         </li>

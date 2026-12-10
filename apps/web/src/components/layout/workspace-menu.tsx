@@ -1,4 +1,5 @@
 import { Avatar } from "@underpin/ui/avatar"
+import { ChevronsUpDownIcon, PlusIcon } from "@underpin/ui/icons"
 import {
   Menu,
   MenuContent,
@@ -14,7 +15,6 @@ import { NavButton } from "@underpin/ui/nav-button"
 import { getErrorMessage } from "@underpin/utils"
 import { useState } from "react"
 import { toast } from "sonner"
-import { ChevronsUpDownIcon, PlusIcon } from "~/components/icons"
 import { WorkspaceDialog } from "~/components/layout/workspace-dialog"
 import { findWorkspaceIconUrl } from "~/lib/workspace-icons"
 import { useCurrentWorkspace, useSwitchWorkspace, useWorkspaces } from "~/lib/workspaces"

@@ -1,5 +1,5 @@
+import { CancelIcon, CheckIcon, CopyIcon } from "@underpin/ui/icons"
 import { useEffect, useRef, useState } from "react"
-import { CancelIcon, CopiedIcon, CopyIcon } from "~/components/icons"
 import { cn } from "~/lib/variants"
 
 type CopyStatus = "idle" | "copied" | "failed"
@@ -10,7 +10,7 @@ const LABELS: Record<CopyStatus, string> = {
   failed: "Copy failed",
 }
 
-const ICONS = { idle: CopyIcon, copied: CopiedIcon, failed: CancelIcon }
+const ICONS = { idle: CopyIcon, copied: CheckIcon, failed: CancelIcon }
 
 const RESET_MS = 2000
 

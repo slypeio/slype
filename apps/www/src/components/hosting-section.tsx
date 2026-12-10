@@ -1,5 +1,5 @@
+import { CheckCircleIcon } from "@underpin/ui/icons"
 import { ButtonLink, GithubButtonLink } from "~/components/button-link"
-import { CheckIcon } from "~/components/icons"
 import { SectionHeader } from "~/components/section-header"
 import { WaitlistForm } from "~/components/waitlist-form"
 import { env } from "~/env"
@@ -28,7 +28,7 @@ function Points({ points }: PointsProps) {
     <ul className="mt-5 flex flex-col gap-2.5 text-site-body-card text-ink-secondary">
       {points.map(point => (
         <li key={point} className="flex gap-2.5">
-          <CheckIcon className="mt-0.75 size-4 shrink-0 text-ink-muted" />
+          <CheckCircleIcon className="mt-0.75 size-4 shrink-0 text-ink-muted" />
           {point}
         </li>
       ))}
