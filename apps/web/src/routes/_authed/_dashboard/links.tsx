@@ -266,6 +266,7 @@ const COLUMNS = column.columns([
                 size="lg"
                 shape="square"
                 inset
+                outline={false}
                 src={getFaviconUrl(hostname)}
                 name={hostname}
               />
