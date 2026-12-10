@@ -1,4 +1,4 @@
-import { EntityAvatar } from "@underpin/ui/entity-avatar"
+import { Avatar } from "@underpin/ui/avatar"
 import {
   Menu,
   MenuContent,
@@ -49,6 +49,7 @@ export function WorkspaceMenu() {
             <NavButton
               label={current.name}
               avatar={findWorkspaceIconUrl(current)}
+              avatarShape="square"
               variant="outline"
               suffix={<ChevronsUpDownIcon className="ml-auto text-ink-muted" />}
             />
@@ -62,8 +63,10 @@ export function WorkspaceMenu() {
             <MenuRadioGroup value={current.id} onValueChange={handleSwitch}>
               {workspaces.map(workspace => (
                 <MenuRadioItem key={workspace.id} value={workspace.id} closeOnClick>
-                  <EntityAvatar
+                  <Avatar
                     size="sm"
+                    shape="square"
+                    inset
                     name={workspace.name}
                     src={findWorkspaceIconUrl(workspace)}
                   />
