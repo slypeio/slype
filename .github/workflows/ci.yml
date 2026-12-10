@@ -28,10 +28,12 @@ jobs:
     uses: underpinhq/underpin/.github/workflows/quality.yml@4bdcca886f3d9f0cc11389a2076559cbc780fcc2 # @underpin/config@2.0.0
     with:
       timeout-minutes: 10
+      # The first canary whose `bun lint` is not slow at 4 threads with a type-aware config.
+      bun-canary-version: 1.4.5-canary.20261210.1
       commands: |
         bun run check-types
         # Non-mutating. The repo's `lint` script uses --fix. The canary's `bun lint` reads the same
-        # oxlint config, and is fastest at 2 threads on the 4 vCPU runner.
+        # oxlint config. On the 4 vCPU runner, 2 threads still beat the default 4.
         bun-canary lint --no-script --max-warnings=0 --threads=2 .
         bunx oxfmt --check .
         # The comments, intl, colors, hosts and names checks, configured in underpin.config.ts.
