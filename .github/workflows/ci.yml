@@ -30,8 +30,9 @@ jobs:
       timeout-minutes: 10
       commands: |
         bun run check-types
-        # Non-mutating. The repo's `lint` script uses --fix.
-        bunx oxlint --deny-warnings .
+        # Non-mutating. The repo's `lint` script uses --fix. The canary's `bun lint` reads the same
+        # oxlint config, and is fastest at 2 threads on the 4 vCPU runner.
+        bun-canary lint --no-script --max-warnings=0 --threads=2 .
         bunx oxfmt --check .
         # The comments, intl, colors, hosts and names checks, configured in underpin.config.ts.
         bun run lint:checks
