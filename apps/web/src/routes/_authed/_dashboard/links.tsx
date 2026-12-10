@@ -43,7 +43,7 @@ import {
 import { LinkDialog } from "~/components/links/link-dialog"
 import { getLinkTableSearch } from "~/components/links/link-table"
 import { ShortDate } from "~/components/short-date"
-import { TagBadge } from "~/components/tag-badge"
+import { TagBadge, TagDot } from "~/components/tag-badge"
 import { orpc } from "~/lib/api"
 import { getLinkDomainsQuery } from "~/lib/domain-queries"
 import { findDestinationHostname, getFaviconUrl } from "~/lib/favicons"
@@ -504,7 +504,15 @@ function LinkList({ workspaceId, canAddDomain }: LinkListProps) {
                   <TableFacetFilter
                     multiple={false}
                     label="Tag"
-                    options={tags.data.map(tag => ({ value: tag.id, label: tag.name }))}
+                    options={tags.data.map(tag => ({
+                      value: tag.id,
+                      label: (
+                        <span className="inline-flex items-center gap-1.5">
+                          <TagDot color={tag.color} />
+                          {tag.name}
+                        </span>
+                      ),
+                    }))}
                     value={tableFilters.tagId}
                     onValueChange={value =>
                       setState({ filters: { ...tableFilters, tagId: value } })
