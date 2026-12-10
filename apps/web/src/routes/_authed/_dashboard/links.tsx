@@ -8,6 +8,7 @@ import { CopyButton } from "@underpin/ui/copy-button"
 import { DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { DisabledReason } from "@underpin/ui/disabled-reason"
+import { DeleteIcon, PlusIcon } from "@underpin/ui/icons"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
 import { RouterPagedDataTable } from "@underpin/ui/router"
@@ -33,12 +34,10 @@ import { HintBadge } from "~/components/hint-badge"
 import {
   ArchiveIcon,
   BlockedIcon,
-  DeleteIcon,
   EditIcon,
   ExternalLinkIcon,
   LinkIcon,
   LockIcon,
-  PlusIcon,
   RestoreIcon,
 } from "~/components/icons"
 import { LinkDialog } from "~/components/links/link-dialog"

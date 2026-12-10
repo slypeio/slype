@@ -1,7 +1,7 @@
 import { mergeProps } from "@base-ui/react"
 import { useRender } from "@base-ui/react/use-render"
+import { LoadingIcon } from "@underpin/ui/icons"
 import type { ReactNode } from "react"
-import { LoadingIcon } from "~/components/icons"
 import { cn, variants, type VariantProps } from "~/lib/variants"
 
 const buttonVariants = variants({

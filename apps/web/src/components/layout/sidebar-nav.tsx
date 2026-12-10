@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router"
+import { SettingsIcon } from "@underpin/ui/icons"
 import { Nav, NavLabel, NavLink } from "@underpin/ui/nav"
 import type { ReactNode } from "react"
-import { ChartIcon, GlobeIcon, LinkIcon, SettingsIcon, TagIcon } from "~/components/icons"
+import { ChartIcon, GlobeIcon, LinkIcon, TagIcon } from "~/components/icons"
 
 /** The rows the desktop rail and the phone drawer share. */
 export function SidebarNav() {

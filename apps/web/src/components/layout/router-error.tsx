@@ -3,9 +3,10 @@ import { type ErrorComponentProps, Link, useRouter } from "@tanstack/react-route
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { EmptyState } from "@underpin/ui/empty-state"
+import { AlertIcon, FileIcon, RefreshIcon } from "@underpin/ui/icons"
 import { NotFound } from "@underpin/ui/not-found"
 import { useEffect } from "react"
-import { AlertIcon, FileIcon, LinkIcon, RefreshIcon } from "~/components/icons"
+import { LinkIcon } from "~/components/icons"
 import { useTrackNotFound } from "~/lib/analytics"
 
 /** The page for a URL no route matches, or for a record that no longer exists. */
