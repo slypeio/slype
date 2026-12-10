@@ -2,11 +2,11 @@ import { hasRole } from "@slype/core/members"
 import { workspaceUpdateSchema } from "@slype/core/workspace"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
+import { Avatar } from "@underpin/ui/avatar"
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { DangerRow } from "@underpin/ui/danger-row"
 import { DangerZoneCard } from "@underpin/ui/danger-zone-card"
-import { EntityAvatar } from "@underpin/ui/entity-avatar"
 import { Form } from "@underpin/ui/form"
 import { FormSection } from "@underpin/ui/form-section"
 import { getErrorMessage } from "@underpin/utils"
@@ -167,7 +167,7 @@ function WorkspaceIconCard() {
         description="Shown beside the name in the workspace menu. A square image works best."
       >
         <div className="flex items-center gap-4 py-4">
-          <EntityAvatar size="lg" name={workspace.name} src={iconUrl} />
+          <Avatar size="3xl" shape="square" inset name={workspace.name} src={iconUrl} />
 
           {canManage && (
             <div className="flex flex-wrap gap-2">

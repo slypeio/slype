@@ -17,7 +17,7 @@
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.0",
     "@underpin/email": "^0.16.0",
-    "@underpin/ui": "^2.31.0",
+    "@underpin/ui": "^2.36.0",
     "cn": "^0.5.2",
     "highseat": "^0.13.0",
     "react": "^19.3.1",

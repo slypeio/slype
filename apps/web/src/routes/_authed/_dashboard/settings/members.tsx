@@ -2,10 +2,10 @@ import type { InferRouterOutputs } from "@orpc/server"
 import { canManageMember, getGrantableRoles, hasRole, type MemberRole } from "@slype/core/members"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
+import { Avatar } from "@underpin/ui/avatar"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
-import { EntityAvatar } from "@underpin/ui/entity-avatar"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@underpin/ui/select"
 import { TableCell, TableIdentityCell, TableMessage, TableRow } from "@underpin/ui/table"
@@ -173,9 +173,7 @@ function MembersPage() {
             <TableRow key={member.userId} size="identity">
               <TableIdentityCell
                 // The narrowest table gives the avatar's room to the name.
-                leading={
-                  <EntityAvatar size="md" name={member.name} className="size-7 @max-xs:hidden" />
-                }
+                leading={<Avatar size="lg" name={member.name} className="@max-xs:hidden" />}
                 title={
                   <>
                     {member.name}
