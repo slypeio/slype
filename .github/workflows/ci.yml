@@ -25,7 +25,7 @@ jobs:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     permissions:
       contents: read
-    uses: underpinhq/underpin/.github/workflows/quality.yml@bb2981de02522aa44b752d78466b840caf7686c5 # @underpin/config@1.15.0
+    uses: underpinhq/underpin/.github/workflows/quality.yml@4bdcca886f3d9f0cc11389a2076559cbc780fcc2 # @underpin/config@2.0.0
     with:
       timeout-minutes: 10
       commands: |
