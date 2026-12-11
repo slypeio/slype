@@ -14,6 +14,14 @@ A change to the scope, the data model or the redirect path starts with a GitHub 
 - **Never store raw IP addresses.** Use the IP for the country lookup, then drop it.
 - **Copy no code from Dub.** The importer only needs Dub's API format.
 
+## Code Review Rules
+
+These rules guide automated pull request reviews.
+
+- Report a change that breaks a rule above as high severity, even when the tests pass. Look for a redirect that returns 301 or sets a cache header, a click recorded before the response is sent, a raw IP address that is stored or logged, and a Cloudflare import outside `apps/edge` and `apps/www`.
+- Report a new environment variable that is required or that stops the app from booting when it is missing. Only `DATABASE_URL` and the app's own secrets may be required.
+- Skip formatting, lint, naming and unused code. CI checks those.
+
 ## Workflow
 
 - **Public docs**: `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `docs/` are for people. When a rule in this file changes, update `CONTRIBUTING.md` in the same change if it repeats that rule.
