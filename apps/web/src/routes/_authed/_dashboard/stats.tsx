@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { noop, useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { loadTimeSeriesChart } from "@underpin/ui/time-series-chart"
 import { StatsView } from "~/components/stats/stats-view"
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authed/_dashboard/stats")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(getWorkspaceStatsQuery(workspace, deps.days))
+      void queryClient.query(getWorkspaceStatsQuery(workspace, deps.days)).catch(noop)
       void loadTimeSeriesChart()
     }
   },

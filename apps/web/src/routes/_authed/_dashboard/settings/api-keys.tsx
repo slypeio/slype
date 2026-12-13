@@ -1,5 +1,5 @@
 import { hasRole } from "@slype/core/members"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { noop, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
@@ -28,8 +28,8 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/api-keys")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace && hasRole(workspace.role, "admin")) {
-      void queryClient.prefetchQuery(getApiKeysQuery(workspace.id))
-      void queryClient.prefetchQuery(getDomainsQuery(workspace.id))
+      void queryClient.query(getApiKeysQuery(workspace.id)).catch(noop)
+      void queryClient.query(getDomainsQuery(workspace.id)).catch(noop)
     }
   },
   component: ApiKeysPage,

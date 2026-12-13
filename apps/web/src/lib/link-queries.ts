@@ -1,4 +1,4 @@
-import { keepPreviousData, type QueryClient, useQueryClient } from "@tanstack/react-query"
+import { noop, keepPreviousData, type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { getErrorMessage } from "@underpin/utils"
 import { toast } from "sonner"
 import { orpc } from "~/lib/api"
@@ -34,10 +34,12 @@ export function prefetchLinks(
   order: LinkOrder,
   page: number,
 ) {
-  void queryClient.prefetchQuery({
-    ...getLinksQuery(workspaceId, filters, order, page),
-    staleTime: PREFETCH_STALE_MS,
-  })
+  void queryClient
+    .query({
+      ...getLinksQuery(workspaceId, filters, order, page),
+      staleTime: PREFETCH_STALE_MS,
+    })
+    .catch(noop)
 }
 
 export function getTagsQuery(workspaceId: string) {

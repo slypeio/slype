@@ -6,7 +6,7 @@ import { sessionQuery } from "~/lib/auth"
 
 export const Route = createFileRoute("/_public")({
   beforeLoad: async ({ context }) => {
-    const session = await context.queryClient.ensureQueryData(sessionQuery)
+    const session = await context.queryClient.query({ ...sessionQuery, staleTime: "static" })
 
     if (session) {
       throw redirect({ to: "/" })

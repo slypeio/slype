@@ -5,7 +5,7 @@ import { workspacesQuery } from "~/lib/workspaces"
 export const Route = createFileRoute("/_authed")({
   // A convenience only: every procedure checks the session cookie on the server.
   beforeLoad: async ({ context, location }) => {
-    const session = await context.queryClient.ensureQueryData(sessionQuery)
+    const session = await context.queryClient.query({ ...sessionQuery, staleTime: "static" })
 
     if (!session) {
       throw redirect({
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authed")({
       })
     }
 
-    const workspaces = await context.queryClient.ensureQueryData(workspacesQuery)
+    const workspaces = await context.queryClient.query({ ...workspacesQuery, staleTime: "static" })
 
     return { hasWorkspace: workspaces.length > 0 }
   },

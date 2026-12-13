@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { noop, useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/_authed/_dashboard/tags")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(getTagsQuery(workspace.id))
+      void queryClient.query(getTagsQuery(workspace.id)).catch(noop)
     }
   },
   component: TagsPage,

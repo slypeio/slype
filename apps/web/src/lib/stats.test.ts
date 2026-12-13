@@ -36,7 +36,8 @@ function getRouteSearch(href: string) {
     history: createMemoryHistory({ initialEntries: [href] }),
   })
 
-  const matches = router.matchRoutes(router.parseLocation(router.history.location))
+  const { pathname, search } = router.parseLocation(router.history.location)
+  const matches = router.matchRoutes(pathname, search)
 
   return matches.at(-1)?.search as Record<string, unknown>
 }
