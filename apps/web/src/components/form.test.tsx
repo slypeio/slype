@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test"
+import { describe, expect, it, mock } from "bun:test"
 import { type AnyFormApi, FieldApi } from "@tanstack/react-form"
 import { useAppForm } from "@underpin/ui/app-form"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -10,11 +10,10 @@ const schema = z.object({ name: z.string().min(1, "Enter a name.") })
 /** A form whose request runs `attempt`, with one mounted field as the dashboard has. */
 function createForm(attempt: (form: AnyFormApi) => void, name = "acme", onSubmit?: () => string) {
   const requests: string[] = []
-
-  let mounted: AnyFormApi | undefined
+  const render = mock<(form: AnyFormApi) => null>(() => null)
 
   function TestForm() {
-    mounted = useAppForm({
+    const form = useAppForm({
       defaultValues: { name },
       validators: { onDynamic: schema, onSubmit },
       onSubmit: ({ value, formApi }) => {
@@ -25,15 +24,17 @@ function createForm(attempt: (form: AnyFormApi) => void, name = "acme", onSubmit
       },
     })
 
-    return null
+    return render(form)
   }
 
   renderToStaticMarkup(<TestForm />)
-  if (!mounted) {
+
+  const call = render.mock.calls[0]
+  if (!call) {
     throw new Error("The form did not render.")
   }
 
-  const form = mounted
+  const [form] = call
   form.mount()
 
   const field = new FieldApi({ form, name: "name" })
