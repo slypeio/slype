@@ -35,7 +35,7 @@ import {
 } from "~/lib/stats"
 
 // Two lines on a phone, whichever note it holds, so the longer note never moves the page.
-const NOTE_CLASSES = "px-4 py-3 text-ink-muted text-xs/5 max-sm:min-h-16 md:px-5"
+const NOTE_CLASSES = "px-(--card-inset) py-3 text-ink-muted text-xs/5 max-sm:min-h-16"
 
 // A figure that failed to load reads as the empty-value glyph, beside the error in the chart's place.
 const MISSING_FIGURE = "\u2014"
@@ -71,11 +71,7 @@ function StatsSummary({ query, days }: StatsSummaryProps) {
           <ErrorState title="Stats failed to load" onRetry={() => void query.refetch()} />
         )
       }
-      empty={
-        emptyChart && (
-          <EmptyState icon={<ChartIcon />} className="h-64 justify-center" {...emptyChart} />
-        )
-      }
+      empty={emptyChart && <EmptyState icon={<ChartIcon />} {...emptyChart} />}
       series={[
         {
           id: "clicks",

@@ -11,7 +11,7 @@ interface BrowserFrameProps {
  */
 export function BrowserFrame({ url, children }: BrowserFrameProps) {
   return (
-    <div className="rounded-xl border bg-surface px-1.5 pb-1.5 shadow-popup md:rounded-2xl md:px-2 md:pb-2">
+    <div className="rounded-xl border bg-surface px-1.5 pb-1.5 shadow-overlay md:rounded-2xl md:px-2 md:pb-2">
       <div aria-hidden="true" className="relative flex h-7 items-center gap-1.5 px-1.5 md:h-10">
         {[0, 1, 2].map(index => (
           <span key={index} className="size-2 rounded-full bg-fill md:size-2.5" />

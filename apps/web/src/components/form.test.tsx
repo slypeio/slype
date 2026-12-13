@@ -1,27 +1,39 @@
 import { describe, expect, it } from "bun:test"
-import { type AnyFormApi, FieldApi, FormApi } from "@tanstack/react-form"
+import { type AnyFormApi, FieldApi } from "@tanstack/react-form"
+import { useAppForm } from "@underpin/ui/app-form"
+import { renderToStaticMarkup } from "react-dom/server"
 import { z } from "zod"
-import { getFormOptions, setFieldError, submit } from "~/lib/forms"
+import { setFieldError, submit } from "~/lib/forms"
 
 const schema = z.object({ name: z.string().min(1, "Enter a name.") })
 
 /** A form whose request runs `attempt`, with one mounted field as the dashboard has. */
-function createForm(attempt: (form: AnyFormApi) => void, name = "acme") {
+function createForm(attempt: (form: AnyFormApi) => void, name = "acme", onSubmit?: () => string) {
   const requests: string[] = []
 
-  const form = new FormApi(
-    getFormOptions({
+  let mounted: AnyFormApi | undefined
+
+  function TestForm() {
+    mounted = useAppForm({
       defaultValues: { name },
-      validators: { onDynamic: schema },
-      onSubmit: ({ value, formApi }: { value: { name: string }; formApi: AnyFormApi }) => {
+      validators: { onDynamic: schema, onSubmit },
+      onSubmit: ({ value, formApi }) => {
         return submit(formApi, async () => {
           requests.push(value.name)
           attempt(formApi)
         })
       },
-    }),
-  )
+    })
 
+    return null
+  }
+
+  renderToStaticMarkup(<TestForm />)
+  if (!mounted) {
+    throw new Error("The form did not render.")
+  }
+
+  const form = mounted
   form.mount()
 
   const field = new FieldApi({ form, name: "name" })
@@ -37,7 +49,22 @@ function createForm(attempt: (form: AnyFormApi) => void, name = "acme") {
   return { field, form, press, requests }
 }
 
-describe("getFormOptions", () => {
+describe("useAppForm", () => {
+  it("should validate changes only after the first submit", async () => {
+    const { field, press } = createForm(() => undefined)
+
+    field.handleChange("")
+    expect(field.state.meta.errors).toEqual([])
+
+    await press()
+    expect(field.state.meta.errors).toHaveLength(1)
+
+    field.handleChange("acme")
+    expect(field.state.meta.errors).toEqual([])
+    field.handleChange("")
+    expect(field.state.meta.errors).toHaveLength(1)
+  })
+
   it("should send the same values again after a form error", async () => {
     const { form, press, requests } = createForm(() => {
       throw new Error("Server down")
@@ -117,14 +144,17 @@ describe("getFormOptions", () => {
     expect(form.state.isValid).toBe(false)
   })
 
-  it("should keep a form's own submit validator", () => {
+  it("should keep a form's own submit validator", async () => {
     function onSubmit() {
       return "Refused"
     }
 
-    const { validators } = getFormOptions({ validators: { onSubmit } })
+    const { form, press, requests } = createForm(() => undefined, "acme", onSubmit)
 
-    expect(validators.onSubmit === onSubmit).toBe(true)
+    await press()
+
+    expect(form.state.errorMap.onSubmit).toBe("Refused")
+    expect(requests).toEqual([])
   })
 })
 

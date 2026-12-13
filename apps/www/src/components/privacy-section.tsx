@@ -51,7 +51,7 @@ export function PrivacySection() {
           {FACTS.map(({ title, body, trace, icon: Icon }) => (
             <li
               key={title}
-              className="flex min-w-0 flex-col rounded-2xl border bg-surface p-1.5 shadow-card"
+              className="flex min-w-0 flex-col rounded-2xl border bg-surface p-1.5 shadow-resting"
             >
               <div className="flex flex-1 flex-col p-4">
                 <span className="flex size-9 items-center justify-center rounded-lg border bg-canvas text-brand-ink">

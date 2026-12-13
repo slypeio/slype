@@ -1,21 +1,23 @@
 import { getGrantableRoles, MEMBER_ROLES, type MemberRole } from "@slype/core/members"
 import { useMutation } from "@tanstack/react-query"
+import { useAppForm } from "@underpin/ui/app-form"
 import { Button } from "@underpin/ui/button"
-import { Callout, CalloutText } from "@underpin/ui/callout"
+import { Callout } from "@underpin/ui/callout"
 import { CopyInput } from "@underpin/ui/copy-input"
 import {
   Dialog,
   DialogBody,
   DialogClose,
   DialogContent,
+  FormDialogBody,
   DialogFooter,
   DialogHeader,
 } from "@underpin/ui/dialog"
 import { Form } from "@underpin/ui/form"
 import { useState } from "react"
 import { z } from "zod"
-import { submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
+import { submit } from "~/lib/forms"
 import { getInviteUrl, getRoleWithArticle, ROLE_DESCRIPTIONS, ROLE_LABELS } from "~/lib/members"
 import { useActiveWorkspace } from "~/lib/workspaces"
 
@@ -56,13 +58,10 @@ function InviteFlow() {
 
           <CopyInput aria-label="Invite link" value={invite.url} className="font-mono" />
 
-          <Callout tone="warning">
-            <CalloutText>
-              Anyone who opens this link can join as {getRoleWithArticle(invite.role)}. It works
-              once and expires in 7 days. It is suspended while you can't grant this role, and works
-              again if you regain that right.
-            </CalloutText>
-          </Callout>
+          <Callout
+            tone="warning"
+            message={`Anyone who opens this link can join as ${getRoleWithArticle(invite.role)}. It works once and expires in 7 days. It is suspended while you can't grant this role, and works again if you regain that right.`}
+          />
         </DialogBody>
 
         <DialogFooter>
@@ -74,12 +73,11 @@ function InviteFlow() {
 
   return (
     <Form form={form} className="contents">
-      <DialogBody>
-        <DialogHeader
-          title="Invite a member"
-          description="Choose a role, and Slype makes a link to send to the person."
-        />
-
+      <FormDialogBody
+        title="Invite a member"
+        description="Choose a role, and Slype makes a link to send to the person."
+        submit={<form.SubmitButton>Create invite link</form.SubmitButton>}
+      >
         <form.AppField name="role">
           {field => (
             <field.RadioCardField
@@ -94,12 +92,7 @@ function InviteFlow() {
         </form.AppField>
 
         <form.FormError />
-      </DialogBody>
-
-      <DialogFooter>
-        <DialogClose>Cancel</DialogClose>
-        <form.SubmitButton>Create invite link</form.SubmitButton>
-      </DialogFooter>
+      </FormDialogBody>
     </Form>
   )
 }

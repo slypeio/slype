@@ -5,7 +5,7 @@ import { Avatar } from "@underpin/ui/avatar"
 import { Button } from "@underpin/ui/button"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { CopyButton } from "@underpin/ui/copy-button"
-import { DataTableRowLink } from "@underpin/ui/data-table"
+import { createDataTableActionsColumn, DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { DisabledReason } from "@underpin/ui/disabled-reason"
 import { DeleteIcon, PlusIcon } from "@underpin/ui/icons"
@@ -16,7 +16,6 @@ import { SearchInput } from "@underpin/ui/search-input"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { Skeleton } from "@underpin/ui/skeleton"
 import {
-  TableActionsCell,
   TableActionsMenu,
   TableCell,
   TableDateCell,
@@ -331,16 +330,7 @@ const COLUMNS = column.columns([
       </TableNumberCell>
     ),
   }),
-  column.display({
-    id: "menu",
-    header: () => <span className="sr-only">Actions</span>,
-    meta: { width: "3.5rem", skeleton: false },
-    cell: ({ row }) => (
-      <TableActionsCell>
-        <LinkMenu link={row.original} />
-      </TableActionsCell>
-    ),
-  }),
+  createDataTableActionsColumn<LinkItem>(link => <LinkMenu link={link} />),
 ])
 
 function LinksPage() {

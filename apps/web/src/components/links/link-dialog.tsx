@@ -1,21 +1,14 @@
 import { LINK_NOTES_MAX_LENGTH } from "@slype/core/links"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Callout, CalloutText } from "@underpin/ui/callout"
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  useDialogValue,
-} from "@underpin/ui/dialog"
+import { useAppForm } from "@underpin/ui/app-form"
+import { Callout } from "@underpin/ui/callout"
+import { Dialog, DialogContent, FormDialogBody, useDialogValue } from "@underpin/ui/dialog"
 import { Form } from "@underpin/ui/form"
 import { toast } from "sonner"
-import { setFieldError, submit, useAppForm } from "~/components/form"
 import { TagField } from "~/components/links/tag-field"
 import { orpc } from "~/lib/api"
 import { isConflict } from "~/lib/errors"
+import { setFieldError, submit } from "~/lib/forms"
 import { getTagsQuery, useInvalidateLinks, useRefreshStaleRows } from "~/lib/link-queries"
 import {
   type DomainChoice,
@@ -147,15 +140,15 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
 
   return (
     <Form form={form} className="contents">
-      <DialogBody>
-        <DialogHeader title={link ? "Edit link" : "New link"} />
-
+      <FormDialogBody
+        title={link ? "Edit link" : "New link"}
+        submit={<form.SubmitButton>{link ? "Save link" : "Create link"}</form.SubmitButton>}
+      >
         {statusNote && (
-          <Callout tone="warning">
-            <CalloutText>
-              This link is archived. {statusNote} Restore it to redirect again.
-            </CalloutText>
-          </Callout>
+          <Callout
+            tone="warning"
+            message={`This link is archived. ${statusNote} Restore it to redirect again.`}
+          />
         )}
 
         <form.AppField name="destination">
@@ -225,12 +218,7 @@ function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: Lin
         </form.AppField>
 
         <form.FormError />
-      </DialogBody>
-
-      <DialogFooter>
-        <DialogClose>Cancel</DialogClose>
-        <form.SubmitButton>{link ? "Save link" : "Create link"}</form.SubmitButton>
-      </DialogFooter>
+      </FormDialogBody>
     </Form>
   )
 }
