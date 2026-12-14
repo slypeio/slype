@@ -1,8 +1,6 @@
+import { type CopyStatus, useClipboard } from "@underpin/ui/clipboard"
 import { CancelIcon, CheckIcon, CopyIcon } from "@underpin/ui/icons"
-import { useEffect, useRef, useState } from "react"
 import { cn } from "~/lib/variants"
-
-type CopyStatus = "idle" | "copied" | "failed"
 
 const LABELS: Record<CopyStatus, string> = {
   idle: "Copy",
@@ -12,8 +10,6 @@ const LABELS: Record<CopyStatus, string> = {
 
 const ICONS = { idle: CopyIcon, copied: CheckIcon, failed: CancelIcon }
 
-const RESET_MS = 2000
-
 interface CopyButtonProps {
   value: string
   className?: string
@@ -21,24 +17,7 @@ interface CopyButtonProps {
 
 /** Copies `value` and shows the outcome for two seconds, then reads "Copy" again. */
 export function CopyButton({ value, className }: CopyButtonProps) {
-  const [status, setStatus] = useState<CopyStatus>("idle")
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  async function copy() {
-    let next: CopyStatus = "copied"
-    try {
-      await navigator.clipboard.writeText(value)
-    } catch {
-      next = "failed"
-    }
-
-    setStatus(next)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setStatus("idle"), RESET_MS)
-  }
-
+  const { copy, status } = useClipboard()
   const Icon = ICONS[status]
 
   return (
@@ -46,7 +25,7 @@ export function CopyButton({ value, className }: CopyButtonProps) {
       type="button"
       // The new label is read out, since the change is the only sign the copy worked.
       aria-live="polite"
-      onClick={copy}
+      onClick={() => void copy(value)}
       className={cn(
         "flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 font-sans text-site-label text-ink-secondary transition-colors hover:bg-fill-subtle hover:text-ink",
         className,

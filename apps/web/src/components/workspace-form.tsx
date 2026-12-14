@@ -1,13 +1,14 @@
 import { newWorkspaceSchema } from "@slype/core/workspace"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
+import { useAppForm } from "@underpin/ui/app-form"
 import { Form } from "@underpin/ui/form"
 import { slugify } from "@underpin/utils"
 import { createContext, type ReactNode, use } from "react"
-import { setFieldError, submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
 import { READER_ZONE } from "~/lib/dates"
 import { isConflict } from "~/lib/errors"
+import { setFieldError, submit } from "~/lib/forms"
 
 // The form always holds a zone, so its values match the schema's input.
 const workspaceFormSchema = newWorkspaceSchema.required({ timezone: true })

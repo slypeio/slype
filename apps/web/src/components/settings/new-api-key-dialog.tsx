@@ -1,23 +1,17 @@
 import { API_KEY_SCOPES, type ApiKeyScope } from "@slype/core/api-keys"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
-import { Callout, CalloutText } from "@underpin/ui/callout"
+import { useAppForm } from "@underpin/ui/app-form"
+import { Callout } from "@underpin/ui/callout"
 import { Checkbox } from "@underpin/ui/checkbox"
 import { CopySecret } from "@underpin/ui/copy-secret"
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-} from "@underpin/ui/dialog"
+import { Dialog, DialogContent, FormDialogBody } from "@underpin/ui/dialog"
 import { fieldError, Form } from "@underpin/ui/form"
 import { useId, useState } from "react"
 import { z } from "zod"
-import { submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery } from "~/lib/api-key-queries"
 import { getDomainsQuery } from "~/lib/domain-queries"
+import { submit } from "~/lib/forms"
 import { getDomainOptions } from "~/lib/links"
 import { useActiveWorkspace } from "~/lib/workspaces"
 
@@ -83,23 +77,21 @@ function NewApiKeyFlow({ revealedKey, onCreated }: NewApiKeyFlowProps) {
         label="API key"
         value={revealedKey}
       >
-        <Callout tone="warning">
-          <CalloutText>
-            Copy this key now. Slype stores only a hash of it, so nobody can show it to you again.
-          </CalloutText>
-        </Callout>
+        <Callout
+          tone="warning"
+          message="Copy this key now. Slype stores only a hash of it, so nobody can show it to you again."
+        />
       </CopySecret>
     )
   }
 
   return (
     <Form form={form} className="contents">
-      <DialogBody>
-        <DialogHeader
-          title="New API key"
-          description="A key works until someone revokes it, or until the person who created it leaves."
-        />
-
+      <FormDialogBody
+        title="New API key"
+        description="A key works until someone revokes it, or until the person who created it leaves."
+        submit={<form.SubmitButton>Create API key</form.SubmitButton>}
+      >
         <form.AppField name="name">
           {field => (
             <field.TextField label="Name" isRequired maxLength={100} placeholder="Deploy script" />
@@ -153,12 +145,7 @@ function NewApiKeyFlow({ revealedKey, onCreated }: NewApiKeyFlowProps) {
         )}
 
         <form.FormError />
-      </DialogBody>
-
-      <DialogFooter>
-        <DialogClose>Cancel</DialogClose>
-        <form.SubmitButton>Create API key</form.SubmitButton>
-      </DialogFooter>
+      </FormDialogBody>
     </Form>
   )
 }

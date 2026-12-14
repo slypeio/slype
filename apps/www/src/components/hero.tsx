@@ -43,7 +43,7 @@ export function Hero() {
       <div className="site-container flex flex-col items-center text-center">
         <a
           href={LICENSE_URL}
-          className="flex items-center gap-2 rounded-full border bg-surface py-1 pr-3 pl-1 text-site-small text-ink-secondary shadow-control transition-colors hover:text-ink"
+          className="flex items-center gap-2 rounded-full border bg-surface py-1 pr-3 pl-1 text-site-small text-ink-secondary shadow-resting transition-colors hover:text-ink"
         >
           <span className="rounded-full bg-brand-subtle px-2 py-0.5 text-site-caption-strong text-brand-ink">
             AGPLv3

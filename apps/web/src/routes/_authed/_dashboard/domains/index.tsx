@@ -3,7 +3,7 @@ import { noop, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
-import { DataTableRowLink } from "@underpin/ui/data-table"
+import { createDataTableActionsColumn, DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { PlusIcon } from "@underpin/ui/icons"
 import { MenuItem } from "@underpin/ui/menu"
@@ -12,7 +12,6 @@ import { RouterRowLink } from "@underpin/ui/router"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { DataTableDragHandle, SortableDataTable } from "@underpin/ui/sortable-data-table"
 import {
-  TableActionsCell,
   TableActionsMenu,
   TableBadgeCell,
   TableDateCell,
@@ -93,23 +92,14 @@ const COLUMNS = column.columns([
       </TableDateCell>
     ),
   }),
-  column.display({
-    id: "menu",
-    header: () => <span className="sr-only">Actions</span>,
-    meta: { width: "3.5rem", skeleton: false },
-    cell: ({ row: { original: domain } }) => (
-      <TableActionsCell>
-        <TableActionsMenu label={`Actions for ${domain.hostname}`}>
-          <MenuItem
-            render={<Link to="/domains/$domainId/stats" params={{ domainId: domain.id }} />}
-          >
-            <ChartIcon />
-            View stats
-          </MenuItem>
-        </TableActionsMenu>
-      </TableActionsCell>
-    ),
-  }),
+  createDataTableActionsColumn<DomainItem>(domain => (
+    <TableActionsMenu label={`Actions for ${domain.hostname}`}>
+      <MenuItem render={<Link to="/domains/$domainId/stats" params={{ domainId: domain.id }} />}>
+        <ChartIcon />
+        View stats
+      </MenuItem>
+    </TableActionsMenu>
+  )),
 ])
 
 function DomainsPage() {

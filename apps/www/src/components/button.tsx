@@ -16,9 +16,9 @@ const buttonVariants = variants({
   variants: {
     // Primary is the page's main action, in the brand accent. Secondary is every other one.
     variant: {
-      primary: "bg-brand text-brand-on shadow-control hover:not-disabled:bg-brand/90",
+      primary: "bg-brand text-brand-on shadow-resting hover:not-disabled:bg-brand/90",
       secondary:
-        "border border-edge-strong bg-surface text-ink shadow-control hover:not-disabled:border-edge-solid hover:not-disabled:bg-fill-subtle",
+        "border border-edge-strong bg-surface text-ink shadow-resting hover:not-disabled:border-edge-solid hover:not-disabled:bg-fill-subtle",
     },
     // `sm` (36px) in the nav bar, `md` (40px) beside a field, `lg` (44px) for a call to action.
     size: {

@@ -2,7 +2,7 @@ import { noop, useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
-import { DataTable, DataTableRowLink } from "@underpin/ui/data-table"
+import { DataTable, createDataTableActionsColumn, DataTableRowLink } from "@underpin/ui/data-table"
 import { createDataTableSearch } from "@underpin/ui/data-table-search"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { DeleteIcon, PlusIcon } from "@underpin/ui/icons"
@@ -11,7 +11,6 @@ import { Page } from "@underpin/ui/page"
 import { RouterRowLink, useDataTableRoute } from "@underpin/ui/router"
 import { SectionHeader } from "@underpin/ui/section-header"
 import {
-  TableActionsCell,
   TableActionsMenu,
   TableDateCell,
   TableIdentityCell,
@@ -110,26 +109,19 @@ function TagList({ workspaceId }: TagListProps) {
             </TableDateCell>
           ),
         }),
-        column.display({
-          id: "menu",
-          header: () => <span className="sr-only">Actions</span>,
-          meta: { width: "3.5rem", skeleton: false },
-          cell: ({ row: { original: tag } }) => (
-            <TableActionsCell>
-              <TableActionsMenu label={`Actions for ${tag.name}`}>
-                <MenuItem onClick={() => setDialog({ tag })}>
-                  <EditIcon />
-                  Edit
-                </MenuItem>
-                <MenuSeparator />
-                <MenuItem danger onClick={() => setDeleting(tag)}>
-                  <DeleteIcon />
-                  Delete
-                </MenuItem>
-              </TableActionsMenu>
-            </TableActionsCell>
-          ),
-        }),
+        createDataTableActionsColumn<TagItem>(tag => (
+          <TableActionsMenu label={`Actions for ${tag.name}`}>
+            <MenuItem onClick={() => setDialog({ tag })}>
+              <EditIcon />
+              Edit
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem danger onClick={() => setDeleting(tag)}>
+              <DeleteIcon />
+              Delete
+            </MenuItem>
+          </TableActionsMenu>
+        )),
       ]),
     [],
   )

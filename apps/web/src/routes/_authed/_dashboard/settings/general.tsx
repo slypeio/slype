@@ -2,19 +2,19 @@ import { hasRole } from "@slype/core/members"
 import { workspaceUpdateSchema } from "@slype/core/workspace"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
+import { useAppForm } from "@underpin/ui/app-form"
 import { Avatar } from "@underpin/ui/avatar"
 import { Button } from "@underpin/ui/button"
-import { Card } from "@underpin/ui/card"
 import { DangerRow } from "@underpin/ui/danger-row"
 import { DangerZoneCard } from "@underpin/ui/danger-zone-card"
 import { Form } from "@underpin/ui/form"
-import { FormSection } from "@underpin/ui/form-section"
+import { FormCard } from "@underpin/ui/form-section"
 import { getErrorMessage } from "@underpin/utils"
 import { type ChangeEvent, useRef } from "react"
 import { toast } from "sonner"
-import { setFieldError, submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
 import { isConflict } from "~/lib/errors"
+import { setFieldError, submit } from "~/lib/forms"
 import { getTimeZoneItems } from "~/lib/time-zones"
 import { findWorkspaceIconUrl, getScaledWorkspaceIcon } from "~/lib/workspace-icons"
 import { useActiveWorkspace, useReturnHome, workspacesQuery } from "~/lib/workspaces"
@@ -64,57 +64,55 @@ function WorkspaceDetailsCard() {
   })
 
   return (
-    <Card>
-      <FormSection
-        render={<Form form={form} />}
-        title="Workspace"
-        description="How this workspace appears to its members, and the time zone its stats use."
-        footer={canManage && <form.SubmitButton>Save workspace</form.SubmitButton>}
-      >
-        <form.AppField name="name">
-          {field => (
-            <field.TextField
-              layout="rows"
-              label="Name"
-              description="Shown in the workspace menu."
-              isRequired
-              maxLength={100}
-              placeholder="Acme"
-              disabledReason={disabledReason}
-            />
-          )}
-        </form.AppField>
+    <FormCard
+      render={<Form form={form} />}
+      title="Workspace"
+      description="How this workspace appears to its members, and the time zone its stats use."
+      footer={canManage && <form.SubmitButton>Save workspace</form.SubmitButton>}
+    >
+      <form.AppField name="name">
+        {field => (
+          <field.TextField
+            layout="rows"
+            label="Name"
+            description="Shown in the workspace menu."
+            isRequired
+            maxLength={100}
+            placeholder="Acme"
+            disabledReason={disabledReason}
+          />
+        )}
+      </form.AppField>
 
-        <form.AppField name="slug">
-          {field => (
-            <field.TextField
-              layout="rows"
-              label="Slug"
-              description="Lowercase letters, numbers and single hyphens. Unique across Slype."
-              isRequired
-              maxLength={48}
-              placeholder="acme"
-              disabledReason={disabledReason}
-            />
-          )}
-        </form.AppField>
+      <form.AppField name="slug">
+        {field => (
+          <field.TextField
+            layout="rows"
+            label="Slug"
+            description="Lowercase letters, numbers and single hyphens. Unique across Slype."
+            isRequired
+            maxLength={48}
+            placeholder="acme"
+            disabledReason={disabledReason}
+          />
+        )}
+      </form.AppField>
 
-        <form.AppField name="timezone">
-          {field => (
-            <field.SelectField
-              layout="rows"
-              label="Time zone"
-              description="Each day in the stats starts at midnight here, for every member."
-              isRequired
-              items={getTimeZoneItems(workspace.timezone)}
-              disabledReason={disabledReason}
-            />
-          )}
-        </form.AppField>
+      <form.AppField name="timezone">
+        {field => (
+          <field.SelectField
+            layout="rows"
+            label="Time zone"
+            description="Each day in the stats starts at midnight here, for every member."
+            isRequired
+            items={getTimeZoneItems(workspace.timezone)}
+            disabledReason={disabledReason}
+          />
+        )}
+      </form.AppField>
 
-        <form.FormError className="my-4" />
-      </FormSection>
-    </Card>
+      <form.FormError className="my-4" />
+    </FormCard>
   )
 }
 
@@ -161,42 +159,40 @@ function WorkspaceIconCard() {
   }
 
   return (
-    <Card>
-      <FormSection
-        title="Icon"
-        description="Shown beside the name in the workspace menu. A square image works best."
-      >
-        <div className="flex items-center gap-4 py-4">
-          <Avatar size="3xl" shape="square" inset name={workspace.name} src={iconUrl} />
+    <FormCard
+      title="Icon"
+      description="Shown beside the name in the workspace menu. A square image works best."
+    >
+      <div className="flex items-center gap-4 py-4">
+        <Avatar size="3xl" shape="square" inset name={workspace.name} src={iconUrl} />
 
-          {canManage && (
-            <div className="flex flex-wrap gap-2">
-              <input
-                ref={inputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleFile}
-              />
+        {canManage && (
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleFile}
+            />
 
-              <Button
-                variant="secondary"
-                isPending={setIcon.isPending}
-                onClick={() => inputRef.current?.click()}
-              >
-                {iconUrl ? "Replace icon…" : "Upload icon…"}
+            <Button
+              variant="secondary"
+              isPending={setIcon.isPending}
+              onClick={() => inputRef.current?.click()}
+            >
+              {iconUrl ? "Replace icon…" : "Upload icon…"}
+            </Button>
+
+            {iconUrl && (
+              <Button variant="ghost" isPending={removeIcon.isPending} onClick={handleRemove}>
+                Remove
               </Button>
-
-              {iconUrl && (
-                <Button variant="ghost" isPending={removeIcon.isPending} onClick={handleRemove}>
-                  Remove
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-      </FormSection>
-    </Card>
+            )}
+          </div>
+        )}
+      </div>
+    </FormCard>
   )
 }
 
@@ -213,7 +209,7 @@ function DeleteWorkspaceCard() {
   }
 
   return (
-    <DangerZoneCard>
+    <DangerZoneCard description="Actions that cannot be undone.">
       <DangerRow
         label="Delete workspace"
         description="Deletes the workspace with its domains, links, tags, API keys and clicks."

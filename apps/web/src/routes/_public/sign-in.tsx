@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
-import { AuthCard } from "@underpin/ui/auth-card"
-import { Form } from "@underpin/ui/form"
+import { useAppForm } from "@underpin/ui/app-form"
+import { AuthForm } from "@underpin/ui/auth-form"
 import { TextLink } from "@underpin/ui/text-link"
-import { submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
 import { authClient } from "~/lib/auth"
 import { authSearchSchema, signInSchema } from "~/lib/auth-schemas"
+import { submit } from "~/lib/forms"
 import { findInviteToken, getSafeRedirect } from "~/lib/safe-redirect"
 
 export const Route = createFileRoute("/_public/sign-in")({
@@ -38,7 +38,9 @@ function SignInPage() {
   })
 
   return (
-    <AuthCard
+    <AuthForm
+      form={form}
+      submitLabel="Sign in"
       title="Sign in to Slype"
       footer={
         // An invite-only instance offers sign-up only to someone who arrived from an invite link.
@@ -50,26 +52,20 @@ function SignInPage() {
         )
       }
     >
-      <Form form={form} className="flex flex-col gap-4">
-        <form.FormError />
+      <form.AppField name="email">
+        {field => <field.TextField label="Email" isRequired type="email" autoComplete="email" />}
+      </form.AppField>
 
-        <form.AppField name="email">
-          {field => <field.TextField label="Email" isRequired type="email" autoComplete="email" />}
-        </form.AppField>
-
-        <form.AppField name="password">
-          {field => (
-            <field.TextField
-              label="Password"
-              isRequired
-              type="password"
-              autoComplete="current-password"
-            />
-          )}
-        </form.AppField>
-
-        <form.SubmitButton size="lg">Sign in</form.SubmitButton>
-      </Form>
-    </AuthCard>
+      <form.AppField name="password">
+        {field => (
+          <field.TextField
+            label="Password"
+            isRequired
+            type="password"
+            autoComplete="current-password"
+          />
+        )}
+      </form.AppField>
+    </AuthForm>
   )
 }

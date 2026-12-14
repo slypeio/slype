@@ -23,7 +23,7 @@ A new size goes in `SITE_TEXT_SIZES` in `src/lib/variants.ts` too, or `cn` reads
 
 ## Components
 
-The site draws its own `Button`, `ButtonLink`, `Input` and `CopyButton`, sized for a landing page and set on the type scale. From `@underpin/ui` it takes only `tokens.css` (the theme and base rules, without the component library), the `icon()` helper and the merge config. A change made for the dashboard's dense controls does not move the page, and Tailwind generates only the classes the site uses. Importing `@underpin/ui/styles.css` or a component would bring the whole library's classes back.
+The site draws its own `Button`, `ButtonLink`, `Input` and `CopyButton`, sized for a landing page and set on the type scale. From `@underpin/ui` it takes only `tokens.css` (the theme and base rules, without the component library), icons, the `icon()` helper, the `useClipboard` hook and the merge config. A change made for the dashboard's dense controls does not move the page, and Tailwind generates only the classes the site uses. Importing `@underpin/ui/styles.css` or a component would bring the whole library's classes back.
 
 ## How it is served
 

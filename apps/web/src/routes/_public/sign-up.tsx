@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
+import { useAppForm } from "@underpin/ui/app-form"
 import { AuthCard } from "@underpin/ui/auth-card"
-import { Callout, CalloutText } from "@underpin/ui/callout"
-import { Form } from "@underpin/ui/form"
+import { AuthForm } from "@underpin/ui/auth-form"
+import { Callout } from "@underpin/ui/callout"
 import { TextLink } from "@underpin/ui/text-link"
-import { submit, useAppForm } from "~/components/form"
 import { orpc } from "~/lib/api"
 import { authClient } from "~/lib/auth"
 import { authSearchSchema, signUpSchema } from "~/lib/auth-schemas"
+import { submit } from "~/lib/forms"
 import { findInviteToken, getSafeRedirect } from "~/lib/safe-redirect"
 
 export const Route = createFileRoute("/_public/sign-up")({
@@ -54,41 +55,31 @@ function SignUpPage() {
   if (instance.data?.inviteRequired && !inviteToken) {
     return (
       <AuthCard title="Sign-up is by invite only" footer={footer}>
-        <Callout>
-          <CalloutText>
-            Ask a workspace admin for an invite link, then open it to create your account.
-          </CalloutText>
-        </Callout>
+        <Callout message="Ask a workspace admin for an invite link, then open it to create your account." />
       </AuthCard>
     )
   }
 
   return (
-    <AuthCard title="Create your account" footer={footer}>
-      <Form form={form} className="flex flex-col gap-4">
-        <form.FormError />
+    <AuthForm form={form} submitLabel="Create account" title="Create your account" footer={footer}>
+      <form.AppField name="name">
+        {field => <field.TextField label="Name" isRequired autoComplete="name" />}
+      </form.AppField>
 
-        <form.AppField name="name">
-          {field => <field.TextField label="Name" isRequired autoComplete="name" />}
-        </form.AppField>
+      <form.AppField name="email">
+        {field => <field.TextField label="Email" isRequired type="email" autoComplete="email" />}
+      </form.AppField>
 
-        <form.AppField name="email">
-          {field => <field.TextField label="Email" isRequired type="email" autoComplete="email" />}
-        </form.AppField>
-
-        <form.AppField name="password">
-          {field => (
-            <field.TextField
-              label="Password"
-              isRequired
-              type="password"
-              autoComplete="new-password"
-            />
-          )}
-        </form.AppField>
-
-        <form.SubmitButton size="lg">Create account</form.SubmitButton>
-      </Form>
-    </AuthCard>
+      <form.AppField name="password">
+        {field => (
+          <field.TextField
+            label="Password"
+            isRequired
+            type="password"
+            autoComplete="new-password"
+          />
+        )}
+      </form.AppField>
+    </AuthForm>
   )
 }

@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, useLocation } from "@tanstack/react-router"
 import { AuthCard, AuthCardSkeleton, AuthPage } from "@underpin/ui/auth-card"
 import { Button } from "@underpin/ui/button"
-import { Callout, CalloutText } from "@underpin/ui/callout"
+import { Callout } from "@underpin/ui/callout"
 import { TextLink } from "@underpin/ui/text-link"
 import { AuthField } from "~/components/auth-field"
 import { Logo } from "~/components/logo"
@@ -47,9 +47,7 @@ function InvitePage() {
 
       {invite.isError && (
         <AuthCard title="This invite can't be used" footer={accountFooter}>
-          <Callout tone="danger">
-            <CalloutText>{getApiErrorMessage(invite.error)}</CalloutText>
-          </Callout>
+          <Callout tone="danger" message={getApiErrorMessage(invite.error)} />
 
           <Button variant="secondary" size="lg" render={<Link to="/" />}>
             Go to the dashboard
@@ -72,9 +70,7 @@ function InvitePage() {
           footer={accountFooter}
         >
           {accept.isError && (
-            <Callout tone="danger" live="assertive">
-              <CalloutText>{getApiErrorMessage(accept.error)}</CalloutText>
-            </Callout>
+            <Callout tone="danger" live="assertive" message={getApiErrorMessage(accept.error)} />
           )}
 
           <Button size="lg" isPending={accept.isPending} onClick={handleAccept}>

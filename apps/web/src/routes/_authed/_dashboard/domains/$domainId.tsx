@@ -7,14 +7,15 @@ import {
   Link,
   useNavigate,
 } from "@tanstack/react-router"
+import { useAppForm } from "@underpin/ui/app-form"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
-import { Callout, CalloutText } from "@underpin/ui/callout"
+import { Callout } from "@underpin/ui/callout"
 import { Card, CardFooter, CardHeader, CardPanel } from "@underpin/ui/card"
 import { DangerRow } from "@underpin/ui/danger-row"
 import { DangerZoneCard } from "@underpin/ui/danger-zone-card"
 import { Form } from "@underpin/ui/form"
-import { FormSection } from "@underpin/ui/form-section"
+import { FormCard } from "@underpin/ui/form-section"
 import { DeleteIcon } from "@underpin/ui/icons"
 import { ActionsMenu, MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
@@ -32,7 +33,6 @@ import { Suspense, useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 import { DnsRecord } from "~/components/domains/dns-record"
-import { submit, useAppForm } from "~/components/form"
 import { ChartIcon } from "~/components/icons"
 import { NotFoundPage, RouterError } from "~/components/layout/router-error"
 import { orpc } from "~/lib/api"
@@ -45,6 +45,7 @@ import {
   getRoutingStatus,
 } from "~/lib/domains"
 import { isRecordMissing } from "~/lib/errors"
+import { submit } from "~/lib/forms"
 import { formatLinkCount } from "~/lib/links"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
@@ -114,24 +115,20 @@ function VerificationCard() {
 
   return (
     <Card>
-      <CardPanel className="flex flex-col gap-4">
-        <CardHeader
-          size="panel"
-          title={isVerified ? "DNS record" : "Prove this domain is yours"}
-          description={
-            isVerified
-              ? "Leave this record in place. If two hourly checks can't find it, the domain's links stop."
-              : "Publish this TXT record at your DNS provider, then check it. Slype also checks every hour."
-          }
-        />
+      <CardHeader
+        size="panel"
+        title={isVerified ? "DNS record" : "Prove this domain is yours"}
+        description={
+          isVerified
+            ? "Leave this record in place. If two hourly checks can't find it, the domain's links stop."
+            : "Publish this TXT record at your DNS provider, then check it. Slype also checks every hour."
+        }
+      />
 
+      <CardPanel className="flex flex-col gap-4">
         <DnsRecord record={domain.record} />
 
-        {checkMessage && (
-          <Callout tone="warning" live="polite">
-            <CalloutText>{checkMessage}</CalloutText>
-          </Callout>
-        )}
+        {checkMessage && <Callout tone="warning" live="polite" message={checkMessage} />}
 
         {!domain.routing && (
           <p className="text-copy text-ink-muted">
@@ -174,24 +171,22 @@ function RoutingCard() {
 
   return (
     <Card>
-      <CardPanel className="flex flex-col gap-4">
-        <CardHeader
-          size="panel"
-          title="Point the domain at Slype"
-          actions={<Badge tone={badge.tone}>{badge.label}</Badge>}
-          description={
-            isVerified
-              ? "Add this CNAME record at your DNS provider. Links start working once the certificate is ready."
-              : "Once the domain is verified, add this CNAME record at your DNS provider."
-          }
-        />
+      <CardHeader
+        size="panel"
+        title="Point the domain at Slype"
+        actions={<Badge tone={badge.tone}>{badge.label}</Badge>}
+        description={
+          isVerified
+            ? "Add this CNAME record at your DNS provider. Links start working once the certificate is ready."
+            : "Once the domain is verified, add this CNAME record at your DNS provider."
+        }
+      />
 
+      <CardPanel className="flex flex-col gap-4">
         <DnsRecord record={record} />
 
         {detail && status !== "verified" && (
-          <Callout tone="warning" live="polite">
-            <CalloutText>{detail}</CalloutText>
-          </Callout>
+          <Callout tone="warning" live="polite" message={detail} />
         )}
       </CardPanel>
 
@@ -229,42 +224,40 @@ function RedirectsCard() {
   })
 
   return (
-    <Card>
-      <FormSection
-        render={<Form form={form} />}
-        title="Redirects"
-        description="Where visitors go when no link answers."
-        footer={canManage && <form.SubmitButton>Save domain</form.SubmitButton>}
-      >
-        <form.AppField name="rootUrl">
-          {field => (
-            <field.TextField
-              layout="rows"
-              label="Root URL"
-              description={`Opens for ${domain.hostname} with no path.`}
-              type="url"
-              placeholder="https://acme.com"
-              disabledReason={disabledReason}
-            />
-          )}
-        </form.AppField>
+    <FormCard
+      render={<Form form={form} />}
+      title="Redirects"
+      description="Where visitors go when no link answers."
+      footer={canManage && <form.SubmitButton>Save domain</form.SubmitButton>}
+    >
+      <form.AppField name="rootUrl">
+        {field => (
+          <field.TextField
+            layout="rows"
+            label="Root URL"
+            description={`Opens for ${domain.hostname} with no path.`}
+            type="url"
+            placeholder="https://acme.com"
+            disabledReason={disabledReason}
+          />
+        )}
+      </form.AppField>
 
-        <form.AppField name="notFoundUrl">
-          {field => (
-            <field.TextField
-              layout="rows"
-              label="404 URL"
-              description="Opens for a slug that doesn't exist."
-              type="url"
-              placeholder="https://acme.com/404"
-              disabledReason={disabledReason}
-            />
-          )}
-        </form.AppField>
+      <form.AppField name="notFoundUrl">
+        {field => (
+          <field.TextField
+            layout="rows"
+            label="404 URL"
+            description="Opens for a slug that doesn't exist."
+            type="url"
+            placeholder="https://acme.com/404"
+            disabledReason={disabledReason}
+          />
+        )}
+      </form.AppField>
 
-        <form.FormError className="my-4" />
-      </FormSection>
-    </Card>
+      <form.FormError className="my-4" />
+    </FormCard>
   )
 }
 
@@ -299,7 +292,7 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
   }
 
   return (
-    <DangerZoneCard>
+    <DangerZoneCard description="Actions that cannot be undone.">
       <DangerRow
         label="Delete domain"
         description="Deletes the domain with its links and their clicks."
@@ -370,12 +363,10 @@ function DomainDetails() {
       </SectionHeader>
 
       {domain.isDnsLost && (
-        <Callout tone="danger">
-          <CalloutText>
-            Slype can no longer find this domain's TXT record, so its links have stopped. Publish
-            the record again and the domain returns with its links intact.
-          </CalloutText>
-        </Callout>
+        <Callout
+          tone="danger"
+          message="Slype can no longer find this domain's TXT record, so its links have stopped. Publish the record again and the domain returns with its links intact."
+        />
       )}
 
       <VerificationCard />

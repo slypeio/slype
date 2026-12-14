@@ -1,11 +1,4 @@
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-} from "@underpin/ui/dialog"
+import { Dialog, DialogContent, FormDialogBody } from "@underpin/ui/dialog"
 import {
   WorkspaceForm,
   WorkspaceFormFields,
@@ -23,18 +16,13 @@ export function WorkspaceDialog({ open, onOpenChange }: WorkspaceDialogProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <WorkspaceForm className="contents" onCreated={() => onOpenChange(false)}>
-          <DialogBody>
-            <DialogHeader
-              title="New workspace"
-              description="A separate space with its own domains, links and members."
-            />
+          <FormDialogBody
+            title="New workspace"
+            description="A separate space with its own domains, links and members."
+            submit={<WorkspaceFormSubmit />}
+          >
             <WorkspaceFormFields />
-          </DialogBody>
-
-          <DialogFooter>
-            <DialogClose>Cancel</DialogClose>
-            <WorkspaceFormSubmit />
-          </DialogFooter>
+          </FormDialogBody>
         </WorkspaceForm>
       </DialogContent>
     </Dialog>

@@ -1,21 +1,14 @@
 import { tagColorSchema, tagNameSchema } from "@slype/core/links"
 import { useMutation } from "@tanstack/react-query"
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  useDialogValue,
-} from "@underpin/ui/dialog"
+import { useAppForm } from "@underpin/ui/app-form"
+import { Dialog, DialogContent, FormDialogBody, useDialogValue } from "@underpin/ui/dialog"
 import { Form } from "@underpin/ui/form"
 import { toast } from "sonner"
 import { z } from "zod"
-import { setFieldError, submit, useAppForm } from "~/components/form"
 import { TagColorField } from "~/components/links/tag-color-field"
 import { orpc } from "~/lib/api"
 import { isConflict } from "~/lib/errors"
+import { setFieldError, submit } from "~/lib/forms"
 import { useInvalidateLinks, useRefreshStaleRows } from "~/lib/link-queries"
 import type { TagItem } from "~/lib/links"
 
@@ -67,9 +60,10 @@ function TagForm({ workspaceId, tag, onClose }: TagFormProps) {
 
   return (
     <Form form={form} className="contents">
-      <DialogBody>
-        <DialogHeader title={tag ? "Edit tag" : "New tag"} />
-
+      <FormDialogBody
+        title={tag ? "Edit tag" : "New tag"}
+        submit={<form.SubmitButton>{tag ? "Save tag" : "Create tag"}</form.SubmitButton>}
+      >
         <form.AppField name="name">
           {field => (
             <field.TextField
@@ -86,12 +80,7 @@ function TagForm({ workspaceId, tag, onClose }: TagFormProps) {
         <form.AppField name="color">{() => <TagColorField />}</form.AppField>
 
         <form.FormError />
-      </DialogBody>
-
-      <DialogFooter>
-        <DialogClose>Cancel</DialogClose>
-        <form.SubmitButton>{tag ? "Save tag" : "Create tag"}</form.SubmitButton>
-      </DialogFooter>
+      </FormDialogBody>
     </Form>
   )
 }
