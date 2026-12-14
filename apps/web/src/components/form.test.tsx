@@ -165,6 +165,6 @@ describe("submit", () => {
       throw new Error("Server down")
     })
 
-    expect(press()).resolves.toBeUndefined()
+    expect(await press()).toBeUndefined()
   })
 })
