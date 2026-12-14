@@ -1,10 +1,10 @@
-import type { KVNamespace, Queue } from "@cloudflare/workers-types"
-import type { ClickMessage } from "@slype/redirect/edge"
 import {
   Miniflare,
   type Request as MiniflareRequest,
-  type Response as MiniflareResponse,
+  type RequestInit,
+  Response as MiniflareResponse,
 } from "miniflare"
+import type { Env } from "./env"
 
 export const APP_URL = "https://app.slype.test"
 export const EDGE_SECRET = "edge-secret-that-is-long-enough-for-tests"
@@ -60,43 +60,53 @@ function buildScript() {
  * the Worker sends to `APP_URL` reach `app`, and nothing leaves the machine.
  */
 export async function createTestWorker({ app, country = "PL" }: TestWorkerOptions) {
-  const miniflare = new Miniflare({
-    modules: true,
-    script: await buildScript(),
-    compatibilityDate: COMPATIBILITY_DATE,
-    kvNamespaces: ["LINKS"],
-    queueProducers: { CLICKS: "slype-clicks" },
-    queueConsumers: { "slype-clicks": { maxBatchSize: 100, maxBatchTimeout: 0 } },
-    bindings: { APP_URL, EDGE_API_SECRET: EDGE_SECRET },
-    cf: { country },
-    outboundService: async (request: MiniflareRequest) => {
-      // Miniflare hands over its own `Request` class, so the app gets a copy in Bun's.
-      const body = ["GET", "HEAD"].includes(request.method)
-        ? undefined
-        : await request.arrayBuffer()
-      const response = await app(
-        new Request(request.url, { method: request.method, headers: [...request.headers], body }),
-      )
+  async function handleOutbound(request: MiniflareRequest) {
+    // Miniflare hands over its own `Request` class, so the app gets a copy in Bun's.
+    const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer()
+    const response = await app(
+      new Request(request.url, { method: request.method, headers: [...request.headers], body }),
+    )
 
-      return response as unknown as MiniflareResponse
-    },
-  })
-  const kv = (await miniflare.getKVNamespace("LINKS")) as unknown as KVNamespace
-  const queue = (await miniflare.getQueueProducer("CLICKS")) as unknown as Queue<ClickMessage>
-
-  async function visit(url: string, init: RequestInit = {}) {
-    // Under Bun, Miniflare loses the URL it was given and the Worker sees its local address. This
-    // header is how Miniflare passes the URL on, so setting it keeps the visitor's hostname.
-    const headers = new Headers(init.headers)
-    headers.set("MF-Original-URL", url)
-
-    const response = await miniflare.dispatchFetch(url, {
-      ...(init as object),
-      headers: [...headers],
-      redirect: "manual",
+    return new MiniflareResponse(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: [...response.headers],
     })
+  }
 
-    return response as unknown as Response
+  const miniflare = new Miniflare({
+    cf: { country },
+    enableDevRegistry: false,
+    workers: [
+      {
+        config: {
+          name: "slype-edge",
+          compatibilityDate: COMPATIBILITY_DATE,
+          manifest: {
+            mainModule: "index.js",
+            modules: { "index.js": { type: "esm", contents: await buildScript() } },
+          },
+          env: {
+            APP_URL: { type: "text", value: APP_URL },
+            EDGE_API_SECRET: { type: "text", value: EDGE_SECRET },
+            LINKS: { type: "kv", id: "LINKS" },
+            CLICKS: { type: "queue", name: "slype-clicks" },
+          },
+          triggers: [
+            { type: "queue", name: "slype-clicks", maxBatchSize: 100, maxBatchTimeout: 0 },
+          ],
+        },
+        dev: { outboundService: { type: "fetcher", handler: handleOutbound } },
+      },
+    ],
+  })
+  const { LINKS: kv, CLICKS: queue } = await miniflare.getBindings<Env>()
+  const worker = await miniflare.getWorker()
+
+  function visit(url: string, init: RequestInit = {}) {
+    // Bun skips the dispatcher that redirects dispatchFetch to workerd. The Worker proxy keeps
+    // the visitor's URL and sends the request to the local runtime.
+    return worker.fetch(url, { ...init, redirect: "manual" })
   }
 
   return { kv, queue, visit, dispose: () => miniflare.dispose() }
