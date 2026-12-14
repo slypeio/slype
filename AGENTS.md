@@ -64,7 +64,7 @@ Read the file for the area you work in.
 
 ## Running the app
 
-`bun run dev` runs each app's `dev` task through Turbo: `apps/api` runs Hono on `API_PORT`, `apps/web` runs Vite on `APP_PORT`, which proxies `/api` to the API, and `apps/www` runs the marketing site on `WWW_PORT`. All three read the root `.env`, which sets ports 6771, 6773 and 6775. Check whether those ports already answer before you start a server, and stop only what you started. To run two checkouts at once, give the second one other ports in its `.env`.
+`bun run dev` runs each app's `dev` task through Turbo: `apps/api` runs Hono on `API_PORT`, `apps/web` runs Vite on `WEB_PORT`, which proxies `/api` to the API, and `apps/www` runs the marketing site on `WWW_PORT`. All three read the root `.env`, which sets ports 6771, 6773 and 6775. Check whether those ports already answer before you start a server, and stop only what you started. To run two checkouts at once, give the second one other ports in its `.env`.
 
 Docker Compose must pin `name: slype`, so every worktree shares one Postgres. `bun run docker:down` and `docker:restart` therefore stop it for every worktree, so prefer `docker:up`, `docker:ps` and `docker:logs`. Never bind mount a path from the repo directory: deleting that worktree breaks the container.
 

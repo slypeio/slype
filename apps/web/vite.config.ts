@@ -8,10 +8,10 @@ import { defineConfig, loadEnv } from "vite"
 // environment wins over the file, so a script that runs several checkouts can set each one's ports.
 const rootEnv = loadEnv("development", fileURLToPath(new URL("../..", import.meta.url)), [
   "API_PORT",
-  "APP_PORT",
+  "WEB_PORT",
 ])
 const API_PORT = Number(rootEnv.API_PORT ?? 6771)
-const APP_PORT = Number(rootEnv.APP_PORT ?? 6773)
+const WEB_PORT = Number(rootEnv.WEB_PORT ?? 6773)
 
 export default defineConfig({
   plugins: [
@@ -23,7 +23,7 @@ export default defineConfig({
     alias: { "~": fileURLToPath(new URL("src", import.meta.url)) },
   },
   server: {
-    port: APP_PORT,
+    port: WEB_PORT,
     // BETTER_AUTH_URL is pinned to this port, so fail instead of picking another.
     strictPort: true,
     // `changeOrigin` stays off, so the API sees the host the browser used.
