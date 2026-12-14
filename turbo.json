@@ -5,7 +5,6 @@
   // mode would hide them from the dev servers.
   "globalPassThroughEnv": [
     "API_PORT",
-    "APP_PORT",
     "BETTER_AUTH_SECRET",
     "BETTER_AUTH_URL",
     "CLOUDFLARE_KV_ACCOUNT_ID",
@@ -21,6 +20,7 @@
     "SHARED_DOMAINS",
     "SIGN_UP",
     "TRUSTED_PROXIES",
+    "WEB_PORT",
     "WWW_PORT"
   ],
   "tasks": {
