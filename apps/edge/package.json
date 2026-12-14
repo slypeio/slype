@@ -17,7 +17,7 @@
     "@slype/tsconfig": "workspace:*",
     "@types/bun": "^1.4.5",
     "api": "workspace:*",
-    "miniflare": "^5.20261208.1",
+    "miniflare": "^4.20260730.0",
     "typescript": "^7.0.2",
     "wrangler": "^4.173.1"
   }
