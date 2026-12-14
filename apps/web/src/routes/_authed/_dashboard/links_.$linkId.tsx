@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { noop, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { ActionsMenu, MenuItem } from "@underpin/ui/menu"
 import { BackLink } from "@underpin/ui/section-header"
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authed/_dashboard/links_/$linkId")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(getLinkStatsQuery(workspace, params.linkId, deps.days))
+      void queryClient.query(getLinkStatsQuery(workspace, params.linkId, deps.days)).catch(noop)
       void loadTimeSeriesChart()
     }
   },

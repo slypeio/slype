@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { noop, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { BackLink } from "@underpin/ui/section-header"
 import { loadTimeSeriesChart } from "@underpin/ui/time-series-chart"
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authed/_dashboard/domains_/$domainId/sta
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(getDomainStatsQuery(workspace, params.domainId, deps.days))
+      void queryClient.query(getDomainStatsQuery(workspace, params.domainId, deps.days)).catch(noop)
       void loadTimeSeriesChart()
     }
   },

@@ -1,6 +1,6 @@
 import { optionalDomainUrlSchema } from "@slype/core/domain"
 import { hasRole } from "@slype/core/members"
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
+import { noop, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import {
   createFileRoute,
   type ErrorComponentProps,
@@ -54,7 +54,7 @@ export const Route = createFileRoute("/_authed/_dashboard/domains/$domainId")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(getDomainQuery(workspace.id, domainId))
+      void queryClient.query(getDomainQuery(workspace.id, domainId)).catch(noop)
     }
   },
   component: DomainPage,

@@ -1,5 +1,5 @@
 import { hasRole } from "@slype/core/members"
-import { useQuery } from "@tanstack/react-query"
+import { noop, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
 import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/_authed/_dashboard/domains/")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(getDomainsQuery(workspace.id))
+      void queryClient.query(getDomainsQuery(workspace.id)).catch(noop)
     }
   },
   component: DomainsPage,

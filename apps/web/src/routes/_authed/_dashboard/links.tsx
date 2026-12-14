@@ -1,5 +1,5 @@
 import { hasRole } from "@slype/core/members"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { noop, useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router"
 import { Avatar } from "@underpin/ui/avatar"
 import { Button } from "@underpin/ui/button"
@@ -89,8 +89,8 @@ export const Route = createFileRoute("/_authed/_dashboard/links")({
 
     if (workspace) {
       prefetchLinks(queryClient, workspace.id, filters, { sort, order }, page ?? 1)
-      void queryClient.prefetchQuery(getLinkDomainsQuery(workspace.id))
-      void queryClient.prefetchQuery(getTagsQuery(workspace.id))
+      void queryClient.query(getLinkDomainsQuery(workspace.id)).catch(noop)
+      void queryClient.query(getTagsQuery(workspace.id)).catch(noop)
     }
   },
   component: LinksPage,

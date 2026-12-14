@@ -1,6 +1,6 @@
 import type { InferRouterOutputs } from "@orpc/server"
 import { canManageMember, getGrantableRoles, hasRole, type MemberRole } from "@slype/core/members"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { noop, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Avatar } from "@underpin/ui/avatar"
 import { Badge } from "@underpin/ui/badge"
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/members")({
     const workspace = findActiveWorkspace(queryClient)
 
     if (workspace) {
-      void queryClient.prefetchQuery(getMembersQuery(workspace.id))
+      void queryClient.query(getMembersQuery(workspace.id)).catch(noop)
     }
   },
   component: MembersPage,
