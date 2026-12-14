@@ -12,12 +12,12 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@hugeicons/core-free-icons": "^4.4.0",
-    "@marsidev/react-turnstile": "^1.6.4",
+    "@hugeicons/core-free-icons": "^4.5.0",
+    "@marsidev/react-turnstile": "^1.7.0",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.0",
-    "@underpin/email": "^0.16.0",
-    "@underpin/ui": "^2.36.0",
+    "@underpin/email": "^0.17.1",
+    "@underpin/ui": "^2.38.0",
     "cn": "^0.5.2",
     "highseat": "^0.13.0",
     "react": "^19.3.1",
@@ -33,7 +33,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
-    "wrangler": "^4.171.0"
+    "vite": "^8.4.2",
+    "wrangler": "^4.173.1"
   }
 }
