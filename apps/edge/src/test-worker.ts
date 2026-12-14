@@ -1,40 +1,29 @@
-import type { KVNamespace, Queue } from "@cloudflare/workers-types"
-import type { ClickMessage } from "@slype/redirect/edge"
 import {
   Miniflare,
   type Request as MiniflareRequest,
-  type Response as MiniflareResponse,
+  type RequestInit,
+  Response as MiniflareResponse,
 } from "miniflare"
-
-export const APP_URL = "https://app.slype.test"
-export const EDGE_SECRET = "edge-secret-that-is-long-enough-for-tests"
-
-// The same date as `wrangler.jsonc`.
-const COMPATIBILITY_DATE = "2026-08-01"
+import type { Env } from "./env"
 
 type AppHandler = (request: Request) => Response | Promise<Response>
 
 interface TestWorkerOptions {
-  app: AppHandler // Answers the Worker's requests to the app.
-  country?: string // What Cloudflare reports as the visitor's country.
+  app: AppHandler
+  country?: string
 }
+
+export const APP_URL = "https://app.slype.test"
+export const EDGE_SECRET = "edge-secret-that-is-long-enough-for-tests"
+
+// Keep the compatibility date in sync with `wrangler.jsonc`.
+const COMPATIBILITY_DATE = "2026-08-01"
+const CLICKS_QUEUE = "slype-clicks"
+const MAIN_MODULE = "index.js"
 
 let script: Promise<string> | undefined
 
-/** Polls until the check passes, and fails after 10 seconds. */
-export async function waitFor(check: () => boolean | Promise<boolean>, message: string) {
-  const deadline = Date.now() + 10_000
-
-  while (!(await check())) {
-    if (Date.now() > deadline) {
-      throw new Error(message)
-    }
-
-    await Bun.sleep(20)
-  }
-}
-
-/** Bundles `src/index.ts` once per test file, the way `wrangler deploy` does. */
+/** Bundles the Worker once per test file. */
 function buildScript() {
   script ??= Bun.build({
     entrypoints: [new URL("index.ts", import.meta.url).pathname],
@@ -55,48 +44,65 @@ function buildScript() {
   return script
 }
 
-/**
- * Runs the real Worker in `workerd` through Miniflare, with a local KV namespace and queue. Requests
- * the Worker sends to `APP_URL` reach `app`, and nothing leaves the machine.
- */
+/** Polls until the check passes or 10 seconds elapse. */
+export async function waitFor(check: () => boolean | Promise<boolean>, message: string) {
+  const deadline = Date.now() + 10_000
+
+  while (!(await check())) {
+    if (Date.now() > deadline) {
+      throw new Error(message)
+    }
+
+    await Bun.sleep(20)
+  }
+}
+
+/** Runs the Worker in `workerd` with local KV and Queues. All outbound requests go to `app`. */
 export async function createTestWorker({ app, country = "PL" }: TestWorkerOptions) {
-  const miniflare = new Miniflare({
-    modules: true,
-    script: await buildScript(),
-    compatibilityDate: COMPATIBILITY_DATE,
-    kvNamespaces: ["LINKS"],
-    queueProducers: { CLICKS: "slype-clicks" },
-    queueConsumers: { "slype-clicks": { maxBatchSize: 100, maxBatchTimeout: 0 } },
-    bindings: { APP_URL, EDGE_API_SECRET: EDGE_SECRET },
-    cf: { country },
-    outboundService: async (request: MiniflareRequest) => {
-      // Miniflare hands over its own `Request` class, so the app gets a copy in Bun's.
-      const body = ["GET", "HEAD"].includes(request.method)
-        ? undefined
-        : await request.arrayBuffer()
-      const response = await app(
-        new Request(request.url, { method: request.method, headers: [...request.headers], body }),
-      )
+  async function handleOutbound(request: MiniflareRequest) {
+    // Bun and Miniflare use different Request and Response classes.
+    const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer()
+    const response = await app(
+      new Request(request.url, { method: request.method, headers: [...request.headers], body }),
+    )
 
-      return response as unknown as MiniflareResponse
-    },
-  })
-  const kv = (await miniflare.getKVNamespace("LINKS")) as unknown as KVNamespace
-  const queue = (await miniflare.getQueueProducer("CLICKS")) as unknown as Queue<ClickMessage>
-
-  async function visit(url: string, init: RequestInit = {}) {
-    // Under Bun, Miniflare loses the URL it was given and the Worker sees its local address. This
-    // header is how Miniflare passes the URL on, so setting it keeps the visitor's hostname.
-    const headers = new Headers(init.headers)
-    headers.set("MF-Original-URL", url)
-
-    const response = await miniflare.dispatchFetch(url, {
-      ...(init as object),
-      headers: [...headers],
-      redirect: "manual",
+    return new MiniflareResponse(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: [...response.headers],
     })
+  }
 
-    return response as unknown as Response
+  const miniflare = new Miniflare({
+    cf: { country },
+    enableDevRegistry: false,
+    workers: [
+      {
+        config: {
+          name: "slype-edge",
+          compatibilityDate: COMPATIBILITY_DATE,
+          manifest: {
+            mainModule: MAIN_MODULE,
+            modules: { [MAIN_MODULE]: { type: "esm", contents: await buildScript() } },
+          },
+          env: {
+            APP_URL: { type: "text", value: APP_URL },
+            EDGE_API_SECRET: { type: "text", value: EDGE_SECRET },
+            LINKS: { type: "kv", id: "LINKS" },
+            CLICKS: { type: "queue", name: CLICKS_QUEUE },
+          },
+          triggers: [{ type: "queue", name: CLICKS_QUEUE, maxBatchSize: 100, maxBatchTimeout: 0 }],
+        },
+        dev: { outboundService: { type: "fetcher", handler: handleOutbound } },
+      },
+    ],
+  })
+  const { LINKS: kv, CLICKS: queue } = await miniflare.getBindings<Env>()
+  const worker = await miniflare.getWorker()
+
+  function visit(url: string, init: RequestInit = {}) {
+    // Under Bun, dispatchFetch tries to resolve the visitor's hostname. The proxy stays local.
+    return worker.fetch(url, { ...init, redirect: "manual" })
   }
 
   return { kv, queue, visit, dispose: () => miniflare.dispose() }

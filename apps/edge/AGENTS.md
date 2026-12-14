@@ -25,6 +25,8 @@ wrangler.jsonc      The Worker's config: KV namespace, queue and consumer. No ro
 
 ## Tests
 
-The tests run the bundled Worker in `workerd` through Miniflare, under `bun test`. Under Bun, Miniflare loses the URL a test passes, so `visit` in `src/test-worker.ts` sends it in the `MF-Original-URL` header. `src/cloud.test.ts` and `src/contract.test.ts` also start the real app from `api/testing` on its own Postgres database, so they skip without `DATABASE_URL`. Nothing in the tests reaches Cloudflare.
+The tests run the bundled Worker in `workerd` through Miniflare under `bun test`. In `src/test-worker.ts`, `visit` calls `fetch` on the proxy returned by `await miniflare.getWorker()`. The proxy keeps visits local and preserves the original hostname. Under Bun, `dispatchFetch()` tries to resolve the test hostname.
+
+`src/cloud.test.ts` and `src/contract.test.ts` also start the real app from `api/testing` on its own Postgres database, so they skip without `DATABASE_URL`. Nothing in the tests reaches Cloudflare.
 
 `bun run --cwd apps/edge bundle` bundles the Worker the way `wrangler deploy` does, with no account. CI runs it. `bun run --cwd apps/edge deploy` deploys. CI deploys Slype Cloud's Worker from `main`, so contributors never run it.
