@@ -66,7 +66,7 @@ model User {
   sessions    Session[]
   accounts    Account[]
   memberships Membership[]
-  apiKeys     ApiKey[]
+  credentials Credential[]
 }
 
 model Session {
@@ -127,13 +127,14 @@ model Workspace {
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
 
-  memberships Membership[]
-  domains     Domain[]
-  links       Link[]
-  tags        Tag[]
-  apiKeys     ApiKey[]
-  sessions    Session[]
-  icon        WorkspaceIcon?
+  memberships       Membership[]
+  domains           Domain[]
+  links             Link[]
+  tags              Tag[]
+  grants            WorkspaceGrant[]
+  legacyCredentials Credential[]
+  sessions          Session[]
+  icon              WorkspaceIcon?
 }
 
 // The bytes sit in their own table, so no workspace query loads them.
@@ -180,9 +181,9 @@ model Domain {
   createdAt          DateTime                  @default(now())
   updatedAt          DateTime                  @updatedAt
 
-  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   links     Link[]
-  apiKeys   ApiKey[]
+  grants    WorkspaceGrant[]
   clicks    Click[]
 
   @@index([workspaceId])
@@ -236,25 +237,45 @@ model LinkTag {
   @@index([tagId])
 }
 
+// A personal credential belongs to a user. Keys issued before creator tracking stay with
+// their original workspace. The migration requires exactly one of these owners.
+model Credential {
+  id                String   @id @default(uuid(7))
+  ownerId           String?
+  legacyWorkspaceId String?
+  name              String
+  createdAt         DateTime @default(now())
+
+  owner           User?            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  legacyWorkspace Workspace?       @relation(fields: [legacyWorkspaceId], references: [id], onDelete: Cascade)
+  apiKey          ApiKey?
+  grants          WorkspaceGrant[]
+
+  @@index([ownerId])
+  @@index([legacyWorkspaceId])
+}
+
 model ApiKey {
-  id          String   @id @default(uuid(7))
-  workspaceId String
-  domainId    String? // Null allows every domain in the workspace.
-  createdById String? // Null on a key older than this column, which no member's removal can reach.
-  name        String
-  hashedKey   String   @unique
-  scopes      String[]
-  createdAt   DateTime @default(now())
+  id        String @id
+  hashedKey String @unique
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  // A key limited to a domain dies with it. Clearing the limit would widen the key to every domain.
-  domain    Domain?   @relation(fields: [domainId], references: [id], onDelete: Cascade)
-  // A key leaves with the person who holds it, so removing a member also ends what they copied.
-  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  credential Credential @relation(fields: [id], references: [id], onDelete: Cascade)
+}
 
+model WorkspaceGrant {
+  credentialId String
+  workspaceId  String
+  domainId     String?
+  scopes       String[]
+
+  credential Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+  workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // Removing a domain ends this grant. Clearing the limit would widen it to every domain.
+  domain     Domain?    @relation(fields: [domainId], references: [id], onDelete: Cascade)
+
+  @@id([credentialId, workspaceId])
   @@index([workspaceId])
   @@index([domainId])
-  @@index([createdById])
 }
 
 // Raw IP addresses are never stored, so this table has no IP column.

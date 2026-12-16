@@ -271,6 +271,10 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       const owner = await createWorkspace()
       const { id, hostname } = await createDomain(squatter)
       await createLink(squatter, id)
+      const key = await testApp.createKey(
+        { cookie: squatter.cookie, workspaceId: squatter.id },
+        { domainId: id },
+      )
       publishRecord(owner, hostname)
 
       const { status, body } = await testApp.call(
@@ -291,6 +295,8 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       expect(squatterDomains.body).toEqual([])
       expect(response.status).toBe(302)
       expect(squatterLink.status).toBe(404)
+      const oldAccess = await testApp.rest("GET", `/workspaces/${squatter.id}/links`, { key })
+      expect(oldAccess.status).toBe(401)
     })
 
     it("should refuse to take over a once-verified domain, even with proof", async () => {

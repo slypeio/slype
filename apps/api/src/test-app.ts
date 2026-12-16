@@ -18,6 +18,7 @@ const PASSWORD = "correct-horse-battery"
 export const TEST_AUTH_SECRET = "test-secret-that-is-long-enough-to-pass"
 
 interface TestAppOptions {
+  migrationFixture?: Parameters<typeof createTestDatabase>[0]
   signUpMode?: SignUpMode
   trustedProxies?: string[]
   rateLimitEnabled?: boolean
@@ -77,6 +78,7 @@ function getCookie(response: Response) {
 
 /** The real app on its own database, driven over HTTP the way a browser drives it. */
 export async function createTestApp({
+  migrationFixture,
   signUpMode,
   trustedProxies = [],
   rateLimitEnabled,
@@ -85,7 +87,7 @@ export async function createTestApp({
   kvDomainSync = false,
   highseatSite = null,
 }: TestAppOptions = {}) {
-  const database = await createTestDatabase()
+  const database = await createTestDatabase(migrationFixture)
   let sequence = 0
   const tracked = createTestAnalytics(highseatSite)
   const auth = createAuth({

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
 import { hashApiKey } from "../../lib/api-keys"
 import { createTestApp } from "../../test-app"
+import { addWorkspaceGrant } from "../grants"
 
 describe.skipIf(skipWithoutPostgres)("API keys", () => {
   let testApp: Awaited<ReturnType<typeof createTestApp>>
@@ -37,6 +38,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
       expect(status).toBe(200)
       expect(body.key).toStartWith("slype_")
+      expect(body).not.toContainKey("hashedKey")
       expect(stored.hashedKey).toBe(hashApiKey(body.key))
       expect(JSON.stringify(stored)).not.toContain(body.key)
     })
@@ -88,6 +90,145 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
     })
   })
 
+  describe("workspace grants", () => {
+    async function createPair() {
+      const first = await testApp.createOwner()
+      const second = await testApp.createOwner()
+      const { userId } = await testApp.db.membership.findFirstOrThrow({
+        where: { workspaceId: first.workspaceId },
+      })
+      const key = await testApp.createKey(first, { scopes: ["links:read"] })
+      const { id: credentialId } = await testApp.db.apiKey.findUniqueOrThrow({
+        where: { hashedKey: hashApiKey(key) },
+      })
+      const workspaceId = second.workspaceId
+      await testApp.db.membership.create({ data: { userId, workspaceId, role: "admin" } })
+      const domain = await testApp.createDomain(workspaceId)
+
+      function grant(actorId = userId) {
+        return testApp.db.$transaction(transaction =>
+          addWorkspaceGrant(transaction, {
+            credentialId,
+            userId: actorId,
+            workspaceId,
+            domainId: domain.id,
+            scopes: ["tags:read"],
+          }),
+        )
+      }
+
+      return { first, second, userId, key, credentialId, domain, grant }
+    }
+
+    it("should use only the selected grant for access, lists and member counts", async () => {
+      const { first, second, userId, key, domain, grant } = await createPair()
+      const firstPath = `/workspaces/${first.workspaceId}`
+      const workspaceId = second.workspaceId
+      const secondPath = `/workspaces/${workspaceId}`
+      expect((await testApp.rest("GET", `${secondPath}/tags`, { key })).status).toBe(403)
+      await grant()
+      expect((await testApp.rest("GET", `${firstPath}/links`, { key })).status).toBe(200)
+      expect((await testApp.rest("GET", `${firstPath}/tags`, { key })).status).toBe(403)
+      expect((await testApp.rest("GET", `${secondPath}/tags`, { key })).status).toBe(200)
+      expect((await testApp.rest("GET", `${secondPath}/links`, { key })).status).toBe(403)
+      const listed = await testApp.call("apiKeys/list", { workspaceId }, second.cookie)
+      expect(listed.body).toMatchObject([{ scopes: ["tags:read"], domainId: domain.id }])
+      const members = await testApp.call<{ userId: string; apiKeyCount: number }[]>(
+        "members/list",
+        { workspaceId },
+        second.cookie,
+      )
+      expect(members.body.find(member => member.userId === userId)?.apiKeyCount).toBe(1)
+    })
+
+    it("should refuse another admin's credential and a second grant for the same workspace", async () => {
+      const { second, grant } = await createPair()
+      const { userId } = await testApp.db.membership.findFirstOrThrow({
+        where: { workspaceId: second.workspaceId, role: "owner" },
+      })
+
+      expect(await grant(userId).catch((error: unknown) => error)).toMatchObject({ code: "P2025" })
+      await grant()
+      expect(await grant().catch((error: unknown) => error)).toMatchObject({ code: "P2002" })
+    })
+
+    it("should revoke one grant and delete the key with the last grant", async () => {
+      const { first, second, key, credentialId, grant } = await createPair()
+      await grant()
+      async function revoke({ workspaceId, cookie }: typeof first) {
+        const { status } = await testApp.call(
+          "apiKeys/revoke",
+          { workspaceId, apiKeyId: credentialId },
+          cookie,
+        )
+        expect(status).toBe(200)
+      }
+
+      await revoke(second)
+      expect(
+        (await testApp.rest("GET", `/workspaces/${second.workspaceId}/tags`, { key })).status,
+      ).toBe(403)
+      expect(
+        (await testApp.rest("GET", `/workspaces/${first.workspaceId}/links`, { key })).status,
+      ).toBe(200)
+
+      await revoke(first)
+      expect(await testApp.db.credential.findUnique({ where: { id: credentialId } })).toBeNull()
+      expect(
+        (await testApp.rest("GET", `/workspaces/${first.workspaceId}/links`, { key })).status,
+      ).toBe(401)
+    })
+
+    it("should delete the credential when two workspaces revoke it together", async () => {
+      const { first, second, credentialId, grant } = await createPair()
+      await grant()
+      const results = await Promise.all(
+        [first, second].map(({ workspaceId, cookie }) =>
+          testApp.call("apiKeys/revoke", { workspaceId, apiKeyId: credentialId }, cookie),
+        ),
+      )
+
+      expect(results.map(result => result.status)).toEqual([200, 200])
+      expect(await testApp.db.credential.findUnique({ where: { id: credentialId } })).toBeNull()
+    })
+
+    it("should keep other grants when a restricted domain is deleted", async () => {
+      const { first, second, key, domain, grant } = await createPair()
+      await grant()
+      await testApp.db.domain.delete({ where: { id: domain.id } })
+      expect(
+        (await testApp.rest("GET", `/workspaces/${second.workspaceId}/tags`, { key })).status,
+      ).toBe(403)
+      expect(
+        (await testApp.rest("GET", `/workspaces/${first.workspaceId}/links`, { key })).status,
+      ).toBe(200)
+    })
+
+    it("should keep other grants when a workspace is deleted", async () => {
+      const { first, second, key, grant } = await createPair()
+      await grant()
+      await testApp.db.workspace.delete({ where: { id: first.workspaceId } })
+      expect(
+        (await testApp.rest("GET", `/workspaces/${second.workspaceId}/tags`, { key })).status,
+      ).toBe(200)
+    })
+
+    it("should not restore a grant when a member rejoins", async () => {
+      const { first, second, userId, key, grant } = await createPair()
+      await grant()
+      const workspaceId = second.workspaceId
+      await testApp.call("members/remove", { workspaceId, userId }, second.cookie)
+      await testApp.db.membership.create({ data: { userId, workspaceId, role: "member" } })
+      expect((await testApp.rest("GET", `/workspaces/${workspaceId}/tags`, { key })).status).toBe(
+        403,
+      )
+      expect(
+        (await testApp.rest("GET", `/workspaces/${first.workspaceId}/links`, { key })).status,
+      ).toBe(200)
+      expect(await grant().catch((error: unknown) => error)).toMatchObject({ code: "FORBIDDEN" })
+    })
+  })
+
   describe("sad paths", () => {
     it("should answer 403 to a member and allow an admin", async () => {
       const { workspaceId } = await testApp.createOwner()
@@ -116,7 +257,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       )
 
       expect(status).toBe(403)
-      expect(await testApp.db.apiKey.count({ where: { workspaceId } })).toBe(0)
+      expect(await testApp.db.workspaceGrant.count({ where: { workspaceId } })).toBe(0)
     })
 
     it("should answer 403 when the domain limit names a shared domain", async () => {

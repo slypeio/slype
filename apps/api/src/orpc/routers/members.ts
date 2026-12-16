@@ -78,11 +78,7 @@ async function assertAnotherOwner(
   }
 }
 
-/**
- * Removes a member and the API keys they created, so a copied key stops working with them. The
- * membership goes first: `apiKeys.create` holds a lock on it, so a key made during this removal is
- * either committed before the delete below, or refused.
- */
+/** Deleting the membership also removes that user's grants in this workspace. */
 async function deleteMember(
   transaction: Prisma.TransactionClient,
   workspaceId: string,
@@ -91,7 +87,6 @@ async function deleteMember(
   await transaction.membership.delete({
     where: { workspaceId_userId: { workspaceId, userId } },
   })
-  await transaction.apiKey.deleteMany({ where: { workspaceId, createdById: userId } })
 }
 
 /** Runs an invite check, and answers 400 with its message when the link cannot be used. */
@@ -122,9 +117,9 @@ const list = authedProcedure
         include: { user: { select: { name: true, email: true } } },
         orderBy: { createdAt: "asc" },
       }),
-      db.apiKey.groupBy({
-        by: ["createdById"],
-        where: { workspaceId: workspace.id },
+      db.credential.groupBy({
+        by: ["ownerId"],
+        where: { apiKey: { isNot: null }, grants: { some: { workspaceId: workspace.id } } },
         _count: true,
       }),
     ])
@@ -135,7 +130,7 @@ const list = authedProcedure
       email: user.email,
       role,
       joinedAt: createdAt,
-      apiKeyCount: keyCounts.find(({ createdById }) => createdById === userId)?._count ?? 0,
+      apiKeyCount: keyCounts.find(({ ownerId }) => ownerId === userId)?._count ?? 0,
     }))
   })
 
