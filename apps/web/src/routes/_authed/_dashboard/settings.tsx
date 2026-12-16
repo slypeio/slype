@@ -14,22 +14,22 @@ export const Route = createFileRoute("/_authed/_dashboard/settings")({
 const SECTIONS = [
   { to: "/settings/general", label: "General" },
   { to: "/settings/members", label: "Members" },
-  { to: "/settings/api-keys", label: "API keys" },
+  { to: "/settings/integrations", label: "Integrations" },
 ] as const
 
 function SettingsLayout() {
   const workspace = useActiveWorkspace()
   const { pathname } = useLocation()
-  // Only admins reach API keys, so the row hides that section from everyone else.
+  // Only admins reach Integrations, so the row hides that section from everyone else.
   const sections = SECTIONS.filter(
-    ({ to }) => to !== "/settings/api-keys" || hasRole(workspace.role, "admin"),
+    ({ to }) => to !== "/settings/integrations" || hasRole(workspace.role, "admin"),
   )
 
   return (
     <Page width="narrow" className="mx-auto">
       <header className="flex flex-col gap-4">
         <Heading size="h4" as="h1">
-          Settings
+          Workspace settings
         </Heading>
 
         <Tabs value={sections.find(({ to }) => pathname.startsWith(to))?.to ?? null}>

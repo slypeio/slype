@@ -70,6 +70,14 @@ describe.skipIf(skipWithoutPostgres)("API key upgrade", () => {
       ])
 
       const path = `/workspaces/${workspaceId}`
+      expect((await app.rest<unknown[]>("GET", "/workspaces", legacy)).body).toEqual([
+        { id: workspaceId, name: "Acme", scopes: ["tags:read"], domainId: null },
+      ])
+      expect((await app.rest<unknown[]>("GET", "/workspaces", personal)).body).toEqual([
+        { id: workspaceId, name: "Acme", scopes: ["links:read"], domainId },
+      ])
+      expect((await app.rest("GET", `${path}/stats`, personal)).status).toBe(403)
+      expect((await app.rest("GET", `${path}/domains`, legacy)).status).toBe(403)
       const other = await app.createDomain(workspaceId)
       expect((await app.rest("GET", `${path}/links`, personal)).status).toBe(200)
       expect((await app.rest("GET", `${path}/links?domainId=${other.id}`, personal)).status).toBe(

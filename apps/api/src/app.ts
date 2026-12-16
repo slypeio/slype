@@ -7,6 +7,7 @@ import { bodyLimit } from "hono/body-limit"
 import { createEdgeRoutes } from "./edge"
 import { findSession } from "./lib/auth"
 import { appRouter, restRouter } from "./orpc/index"
+import { getOpenApiDocument } from "./orpc/openapi"
 import type { Context } from "./orpc/procedures"
 import type { DashboardFiles } from "./services/dashboard"
 import { handleTlsCheck, TLS_CHECK_PATH } from "./services/domains/tls-check"
@@ -191,6 +192,8 @@ export function createApp({
 
     return matched ? response : context.notFound()
   })
+
+  app.get("/api/v1/openapi.json", async context => context.json(await getOpenApiDocument()))
 
   app.all("/api/v1/*", async context => {
     // This API has no CSRF check, so a browser's cookie must not sign a request in.

@@ -197,20 +197,30 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       expect(await testApp.db.workspaceGrant.count({ where: { workspaceId } })).toBe(0)
     })
 
-    it("should keep an admin's keys when the admin is demoted to member", async () => {
+    it("should remove domain administration permanently on demotion and keep member scopes", async () => {
       const { cookie, workspaceId } = await createWorkspace()
       const admin = await addUser(workspaceId, "admin")
-      const key = await testApp.createKey({ cookie: admin.cookie, workspaceId })
+      const actor = { cookie: admin.cookie, workspaceId }
+      const key = await testApp.createKey(actor, { scopes: ["links:read", "domains:write"] })
+      const onlyDomains = await testApp.createKey(actor, { scopes: ["domains:write"] })
+      const change = { workspaceId, userId: admin.id }
+      const path = `/workspaces/${workspaceId}`
 
-      await testApp.call(
-        "members/updateRole",
-        { workspaceId, userId: admin.id, role: "member" },
-        cookie,
-      )
-
+      await testApp.call("members/updateRole", { ...change, role: "member" }, cookie)
       expect(await getRole(workspaceId, admin.id)).toBe("member")
-      const response = await testApp.rest("GET", `/workspaces/${workspaceId}/links`, { key })
-      expect(response.status).toBe(200)
+      expect((await testApp.rest("GET", `${path}/links`, { key })).status).toBe(200)
+      expect((await testApp.rest("GET", "/workspaces", { key: onlyDomains })).status).toBe(401)
+
+      await testApp.call("members/updateRole", { ...change, role: "admin" }, cookie)
+      expect(await getRole(workspaceId, admin.id)).toBe("admin")
+      expect((await testApp.rest("GET", "/workspaces", { key })).body).toMatchObject([
+        { scopes: ["links:read"] },
+      ])
+      const create = await testApp.rest("POST", `${path}/domains`, {
+        key,
+        body: { hostname: "go.example.com" },
+      })
+      expect(create.status).toBe(403)
     })
 
     it("should let an owner leave when another owner remains", async () => {

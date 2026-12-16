@@ -211,10 +211,10 @@ function DeleteWorkspaceCard() {
     <DangerZoneCard>
       <DangerRow
         label="Delete workspace"
-        description="Deletes the workspace with its domains, links, tags, API keys and clicks."
+        description="Deletes the workspace with its domains, links, tags and clicks."
         trigger="Delete workspace…"
         title={`Delete ${workspace.name}?`}
-        confirmDescription={`This deletes ${workspace.name} with its custom domains, links, tags, API keys and every click. Its members lose access at once.`}
+        confirmDescription={`This deletes ${workspace.name} with its custom domains, links, tags and every click. Members and API keys lose access to this workspace at once.`}
         action="Delete workspace"
         confirm={{ text: workspace.slug }}
         onConfirm={deleteWorkspace}

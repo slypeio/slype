@@ -17,7 +17,18 @@ import {
   markVerified,
   refreshSetupState,
 } from "../../services/domains/verification"
-import { authedProcedure, requireRole, withConflictMessage, workspaceInput } from "../procedures"
+import {
+  accessProcedure,
+  type Caller,
+  getCallerIdentity,
+  requireAccess,
+  requireDomainAccess,
+  authedProcedure,
+  requireRole,
+  withConflictMessage,
+  workspaceInput,
+} from "../procedures"
+import { domainSummary, domainResponse } from "../responses"
 
 interface DomainScope {
   db: PrismaClient
@@ -47,27 +58,29 @@ export const urlSchema = domainUrlSchema.nullable().optional()
 
 interface DomainActor {
   analytics: Analytics
-  user: { id: string }
+  caller: Caller
   workspace: { id: string }
 }
 
-function trackDomainAdded({ analytics, user, workspace }: DomainActor, domainId: string) {
+function trackDomainAdded({ analytics, caller, workspace }: DomainActor, domainId: string) {
   analytics.track({
     event: "domain_added",
-    userId: user.id,
+    userId: getCallerIdentity(caller).userId,
     properties: { workspaceId: workspace.id, domainId },
   })
 }
 
-function trackDomainVerified({ analytics, user, workspace }: DomainActor, domainId: string) {
+function trackDomainVerified({ analytics, caller, workspace }: DomainActor, domainId: string) {
   analytics.track({
     event: "domain_verified",
-    userId: user.id,
+    userId: getCallerIdentity(caller).userId,
     properties: { workspaceId: workspace.id, domainId, by: "user" },
   })
 }
 
-const domainInput = workspaceInput.extend({ domainId: z.uuid() })
+const domainInput = workspaceInput.extend({
+  domainId: z.uuid().describe("Domain ID returned by listDomains."),
+})
 
 /** The workspace's own order: placed domains first, then the rest by when they were added. */
 const domainOrder = [
@@ -160,12 +173,21 @@ const list = authedProcedure
  * The domains a new link can go on: the workspace's own, then each verified shared domain. Shared
  * domains stay out of `list`, because the workspace cannot verify, edit or delete them.
  */
-const listForLinks = authedProcedure
+const listForLinks = accessProcedure
+  .route({
+    method: "GET",
+    path: "/workspaces/{workspaceId}/domains",
+    operationId: "listDomains",
+    summary: "List workspace domains and verified shared domains.",
+    description: "Requires domains:read.",
+  })
   .input(workspaceInput)
-  .use(requireRole("member"))
+  .use(requireAccess({ role: "member", scope: "domains:read" }))
+  .output(z.array(domainSummary))
   .handler(({ context }) =>
     context.db.domain.findMany({
       where: {
+        id: context.domainLimit ?? undefined,
         OR: [
           { workspaceId: context.workspace.id },
           { shared: true, verificationStatus: "verified" },
@@ -176,27 +198,54 @@ const listForLinks = authedProcedure
     }),
   )
 
+async function getDomainDetails(context: DomainScope & DomainResponseScope, domainId: string) {
+  const domain = await getWorkspaceDomain(context, domainId)
+  return { ...toDomainResponse(domain, context), linkCount: domain._count.links }
+}
+
 const get = authedProcedure
   .input(domainInput)
   .use(requireRole("member"))
-  .handler(async ({ context, input }) => {
-    const domain = await getWorkspaceDomain(context, input.domainId)
+  .handler(({ context, input }) => getDomainDetails(context, input.domainId))
 
-    return {
-      ...toDomainResponse(domain, context),
-      linkCount: domain._count.links,
-    }
+export const domainSetup = accessProcedure
+  .route({
+    method: "GET",
+    path: "/workspaces/{workspaceId}/domains/{domainId}",
+    operationId: "getDomainSetup",
+    summary: "Read verification records, routing and redirects for a workspace domain.",
+    description: "Requires domains:write.",
+  })
+  .input(domainInput)
+  .use(requireAccess({ role: "admin", scope: "domains:write" }))
+  .output(domainResponse.extend({ linkCount: z.number() }))
+  .handler(({ context, input }) => {
+    requireDomainAccess(context, input.domainId)
+    return getDomainDetails(context, input.domainId)
   })
 
-const create = authedProcedure
+const redirectFields = {
+  rootUrl: urlSchema.describe("Destination for the domain root. Send null to clear it."),
+  notFoundUrl: urlSchema.describe("Destination for missing links. Send null to clear it."),
+}
+
+const create = accessProcedure
+  .route({
+    method: "POST",
+    path: "/workspaces/{workspaceId}/domains",
+    operationId: "createDomain",
+    summary: "Add a domain to the workspace.",
+    description: "Requires domains:write.",
+    successStatus: 201,
+  })
   .input(
     workspaceInput.extend({
-      hostname: hostnameSchema,
-      rootUrl: urlSchema,
-      notFoundUrl: urlSchema,
+      hostname: hostnameSchema.describe("Hostname to add, without the protocol or path."),
+      ...redirectFields,
     }),
   )
-  .use(requireRole("admin"))
+  .use(requireAccess({ role: "admin", scope: "domains:write", workspaceWide: true }))
+  .output(domainResponse)
   .handler(async ({ context, input }) => {
     const { db, domains, workspace } = context
     const { hostname, rootUrl, notFoundUrl } = input
@@ -273,10 +322,19 @@ const create = authedProcedure
     return toDomainResponse(await getWorkspaceDomain(context, domain.id), context)
   })
 
-const verify = authedProcedure
+const verify = accessProcedure
+  .route({
+    method: "POST",
+    path: "/workspaces/{workspaceId}/domains/{domainId}/verify",
+    operationId: "verifyDomain",
+    summary: "Check domain ownership and refresh routing.",
+    description: "Requires domains:write.",
+  })
   .input(domainInput)
-  .use(requireRole("admin"))
+  .use(requireAccess({ role: "admin", scope: "domains:write" }))
+  .output(domainResponse.extend({ check: z.enum(["found", "missing", "unknown"]) }))
   .handler(async ({ context, input }) => {
+    requireDomainAccess(context, input.domainId)
     const domain = await getWorkspaceDomain(context, input.domainId)
 
     // A verified domain has nothing left to prove, so a check asks the TLS server for news instead.
@@ -314,10 +372,19 @@ const verify = authedProcedure
     return { ...toDomainResponse(verified, context), check }
   })
 
-const update = authedProcedure
-  .input(domainInput.extend({ rootUrl: urlSchema, notFoundUrl: urlSchema }))
-  .use(requireRole("admin"))
+const update = accessProcedure
+  .route({
+    method: "PATCH",
+    path: "/workspaces/{workspaceId}/domains/{domainId}",
+    operationId: "updateDomain",
+    summary: "Set the root and missing link redirects.",
+    description: "Requires domains:write.",
+  })
+  .input(domainInput.extend(redirectFields))
+  .use(requireAccess({ role: "admin", scope: "domains:write" }))
+  .output(domainResponse)
   .handler(async ({ context, input }) => {
+    requireDomainAccess(context, input.domainId)
     try {
       const domain = await context.db.domain.update({
         where: { id: input.domainId, workspaceId: context.workspace.id },
@@ -336,10 +403,24 @@ const update = authedProcedure
     }
   })
 
-const remove = authedProcedure
-  .input(domainInput.extend({ confirmHostname: hostnameSchema }))
-  .use(requireRole("admin"))
+const remove = accessProcedure
+  .route({
+    method: "DELETE",
+    path: "/workspaces/{workspaceId}/domains/{domainId}",
+    operationId: "deleteDomain",
+    summary: "Delete a domain and its links and clicks.",
+    description: "Requires domains:write.",
+    successStatus: 204,
+  })
+  .input(
+    domainInput.extend({
+      confirmHostname: hostnameSchema.describe("Type the current hostname to confirm deletion."),
+    }),
+  )
+  .use(requireAccess({ role: "admin", scope: "domains:write" }))
+  .output(z.void())
   .handler(async ({ context, input }) => {
+    requireDomainAccess(context, input.domainId)
     const { hostname } = await getWorkspaceDomain(context, input.domainId)
 
     // Deleting a domain also deletes its links and clicks, so the caller must type the hostname.

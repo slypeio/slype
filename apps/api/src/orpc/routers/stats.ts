@@ -3,7 +3,8 @@ import { Prisma, type PrismaClient } from "@slype/database/client"
 import { DAY_MS, dayIn, shiftDayKey, sumBy } from "@underpin/utils"
 import { z } from "zod"
 import { getZoneDay, getZoneDayStart } from "../../lib/zone-days"
-import { authedProcedure, requireRole, workspaceInput } from "../procedures"
+import { accessProcedure, requireAccess, requireDomainAccess, workspaceInput } from "../procedures"
+import { linkStats, domainStats, workspaceStats } from "../responses"
 
 type ClickScope =
   | { type: "link"; linkId: string }
@@ -31,7 +32,16 @@ const EARLIEST_DAY = "2000-01-01"
 const LATEST_DAY = "2099-12-31"
 const BREAKDOWN_LIMIT = 10
 
-const rangeFields = { from: z.iso.date().optional(), to: z.iso.date().optional() }
+const rangeFields = {
+  from: z.iso
+    .date()
+    .optional()
+    .describe("First local day, inclusive. Defaults to 29 days before the last day."),
+  to: z.iso
+    .date()
+    .optional()
+    .describe("Last local day, inclusive. Defaults to today in the workspace time zone."),
+}
 
 // Referrers are full URLs, so counting them whole would split one site across every page.
 const REFERRER_HOST = Prisma.sql`lower(substring("referrer" from '^[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^/?#@]*@)?([^/?#:]+)'))`
@@ -226,9 +236,19 @@ async function sumLinkImports(db: PrismaClient, where: Prisma.LinkWhereInput) {
   return _sum.importedClicks ?? 0
 }
 
-const link = authedProcedure
-  .input(workspaceInput.extend({ linkId: z.uuid(), ...rangeFields }))
-  .use(requireRole("member"))
+const link = accessProcedure
+  .route({
+    method: "GET",
+    path: "/workspaces/{workspaceId}/links/{linkId}/stats",
+    operationId: "getLinkStats",
+    summary: "Read link click statistics for up to 366 days.",
+    description: "Requires stats:read.",
+  })
+  .input(
+    workspaceInput.extend({ linkId: z.uuid().describe("The link to report on."), ...rangeFields }),
+  )
+  .use(requireAccess({ role: "member", scope: "stats:read" }))
+  .output(linkStats)
   .handler(async ({ context, input }) => {
     const found = await context.db.link.findFirst({
       where: { id: input.linkId, workspaceId: context.workspace.id },
@@ -246,6 +266,7 @@ const link = authedProcedure
       throw new ORPCError("NOT_FOUND", { message: "This link does not exist." })
     }
 
+    requireDomainAccess(context, found.domainId)
     const scope = { type: "link", linkId: found.id } as const
     const stats = await getStats(
       context.db,
@@ -266,11 +287,25 @@ const link = authedProcedure
     }
   })
 
-const domain = authedProcedure
-  .input(workspaceInput.extend({ domainId: z.uuid(), ...rangeFields }))
-  .use(requireRole("member"))
+const domain = accessProcedure
+  .route({
+    method: "GET",
+    path: "/workspaces/{workspaceId}/domains/{domainId}/stats",
+    operationId: "getDomainStats",
+    summary: "Read domain click statistics for up to 366 days.",
+    description: "Requires stats:read.",
+  })
+  .input(
+    workspaceInput.extend({
+      domainId: z.uuid().describe("The domain to report on."),
+      ...rangeFields,
+    }),
+  )
+  .use(requireAccess({ role: "member", scope: "stats:read" }))
+  .output(domainStats)
   .handler(async ({ context, input }) => {
     const workspaceId = context.workspace.id
+    requireDomainAccess(context, input.domainId)
     const found = await context.db.domain.findFirst({
       where: {
         id: input.domainId,
@@ -303,15 +338,24 @@ const domain = authedProcedure
     return { ...(await getStats(context.db, scope, importedClicks, input, timeZone)), domain }
   })
 
-const workspace = authedProcedure
+const workspace = accessProcedure
+  .route({
+    method: "GET",
+    path: "/workspaces/{workspaceId}/stats",
+    operationId: "getWorkspaceStats",
+    summary: "Read workspace click statistics for up to 366 days.",
+    description: "Requires stats:read.",
+  })
   .input(workspaceInput.extend(rangeFields))
-  .use(requireRole("member"))
+  .use(requireAccess({ role: "member", scope: "stats:read" }))
+  .output(workspaceStats)
   .handler(async ({ context, input }) => {
     const workspaceId = context.workspace.id
+    const domainId = context.domainLimit ?? undefined
     const [linkImports, { _sum }] = await Promise.all([
-      sumLinkImports(context.db, { workspaceId }),
+      sumLinkImports(context.db, { workspaceId, domainId }),
       context.db.domain.aggregate({
-        where: { workspaceId, shared: false },
+        where: { workspaceId, shared: false, id: domainId },
         _sum: { importedClicks: true },
       }),
     ])
@@ -319,7 +363,7 @@ const workspace = authedProcedure
 
     return getStats(
       context.db,
-      { type: "workspace", workspaceId },
+      domainId ? { type: "domain", domainId } : { type: "workspace", workspaceId },
       importedClicks,
       input,
       context.workspace.timezone,

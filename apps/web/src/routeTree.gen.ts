@@ -21,12 +21,14 @@ import { Route as AuthedDashboardSettingsRouteImport } from "./routes/_authed/_d
 import { Route as AuthedDashboardStatsRouteImport } from "./routes/_authed/_dashboard/stats"
 import { Route as AuthedDashboardTagsRouteImport } from "./routes/_authed/_dashboard/tags"
 import { Route as AuthedInviteTokenRouteImport } from "./routes/_authed/invite.$token"
+import { Route as AuthedDashboardAccountApiKeysRouteImport } from "./routes/_authed/_dashboard/account/api-keys"
 import { Route as AuthedDashboardDomainsIndexRouteImport } from "./routes/_authed/_dashboard/domains/index"
 import { Route as AuthedDashboardDomainsDomainIdRouteImport } from "./routes/_authed/_dashboard/domains/$domainId"
 import { Route as AuthedDashboardLinksLinkIdRouteImport } from "./routes/_authed/_dashboard/links_.$linkId"
 import { Route as AuthedDashboardSettingsIndexRouteImport } from "./routes/_authed/_dashboard/settings/index"
 import { Route as AuthedDashboardSettingsApiKeysRouteImport } from "./routes/_authed/_dashboard/settings/api-keys"
 import { Route as AuthedDashboardSettingsGeneralRouteImport } from "./routes/_authed/_dashboard/settings/general"
+import { Route as AuthedDashboardSettingsIntegrationsRouteImport } from "./routes/_authed/_dashboard/settings/integrations"
 import { Route as AuthedDashboardSettingsMembersRouteImport } from "./routes/_authed/_dashboard/settings/members"
 import { Route as AuthedDashboardDomainsDomainIdStatsRouteImport } from "./routes/_authed/_dashboard/domains_.$domainId.stats"
 import { Route as AuthedDashboardSettingsDomainsIndexRouteImport } from "./routes/_authed/_dashboard/settings/domains/index"
@@ -89,6 +91,12 @@ const AuthedInviteTokenRoute = AuthedInviteTokenRouteImport.update({
   path: "/invite/$token",
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedDashboardAccountApiKeysRoute =
+  AuthedDashboardAccountApiKeysRouteImport.update({
+    id: "/account/api-keys",
+    path: "/account/api-keys",
+    getParentRoute: () => AuthedDashboardRoute,
+  } as any)
 const AuthedDashboardDomainsIndexRoute =
   AuthedDashboardDomainsIndexRouteImport.update({
     id: "/domains/",
@@ -123,6 +131,12 @@ const AuthedDashboardSettingsGeneralRoute =
   AuthedDashboardSettingsGeneralRouteImport.update({
     id: "/general",
     path: "/general",
+    getParentRoute: () => AuthedDashboardSettingsRoute,
+  } as any)
+const AuthedDashboardSettingsIntegrationsRoute =
+  AuthedDashboardSettingsIntegrationsRouteImport.update({
+    id: "/integrations",
+    path: "/integrations",
     getParentRoute: () => AuthedDashboardSettingsRoute,
   } as any)
 const AuthedDashboardSettingsMembersRoute =
@@ -160,10 +174,12 @@ export interface FileRoutesByFullPath {
   "/stats": typeof AuthedDashboardStatsRoute
   "/tags": typeof AuthedDashboardTagsRoute
   "/invite/$token": typeof AuthedInviteTokenRoute
+  "/account/api-keys": typeof AuthedDashboardAccountApiKeysRoute
   "/domains/$domainId": typeof AuthedDashboardDomainsDomainIdRoute
   "/links/$linkId": typeof AuthedDashboardLinksLinkIdRoute
   "/settings/api-keys": typeof AuthedDashboardSettingsApiKeysRoute
   "/settings/general": typeof AuthedDashboardSettingsGeneralRoute
+  "/settings/integrations": typeof AuthedDashboardSettingsIntegrationsRoute
   "/settings/members": typeof AuthedDashboardSettingsMembersRoute
   "/domains/": typeof AuthedDashboardDomainsIndexRoute
   "/settings/": typeof AuthedDashboardSettingsIndexRoute
@@ -180,10 +196,12 @@ export interface FileRoutesByTo {
   "/stats": typeof AuthedDashboardStatsRoute
   "/tags": typeof AuthedDashboardTagsRoute
   "/invite/$token": typeof AuthedInviteTokenRoute
+  "/account/api-keys": typeof AuthedDashboardAccountApiKeysRoute
   "/domains/$domainId": typeof AuthedDashboardDomainsDomainIdRoute
   "/links/$linkId": typeof AuthedDashboardLinksLinkIdRoute
   "/settings/api-keys": typeof AuthedDashboardSettingsApiKeysRoute
   "/settings/general": typeof AuthedDashboardSettingsGeneralRoute
+  "/settings/integrations": typeof AuthedDashboardSettingsIntegrationsRoute
   "/settings/members": typeof AuthedDashboardSettingsMembersRoute
   "/domains": typeof AuthedDashboardDomainsIndexRoute
   "/settings": typeof AuthedDashboardSettingsIndexRoute
@@ -205,10 +223,12 @@ export interface FileRoutesById {
   "/_authed/_dashboard/tags": typeof AuthedDashboardTagsRoute
   "/_authed/invite/$token": typeof AuthedInviteTokenRoute
   "/_authed/_dashboard/": typeof AuthedDashboardIndexRoute
+  "/_authed/_dashboard/account/api-keys": typeof AuthedDashboardAccountApiKeysRoute
   "/_authed/_dashboard/domains/$domainId": typeof AuthedDashboardDomainsDomainIdRoute
   "/_authed/_dashboard/links_/$linkId": typeof AuthedDashboardLinksLinkIdRoute
   "/_authed/_dashboard/settings/api-keys": typeof AuthedDashboardSettingsApiKeysRoute
   "/_authed/_dashboard/settings/general": typeof AuthedDashboardSettingsGeneralRoute
+  "/_authed/_dashboard/settings/integrations": typeof AuthedDashboardSettingsIntegrationsRoute
   "/_authed/_dashboard/settings/members": typeof AuthedDashboardSettingsMembersRoute
   "/_authed/_dashboard/domains/": typeof AuthedDashboardDomainsIndexRoute
   "/_authed/_dashboard/settings/": typeof AuthedDashboardSettingsIndexRoute
@@ -228,10 +248,12 @@ export interface FileRouteTypes {
     | "/stats"
     | "/tags"
     | "/invite/$token"
+    | "/account/api-keys"
     | "/domains/$domainId"
     | "/links/$linkId"
     | "/settings/api-keys"
     | "/settings/general"
+    | "/settings/integrations"
     | "/settings/members"
     | "/domains/"
     | "/settings/"
@@ -248,10 +270,12 @@ export interface FileRouteTypes {
     | "/stats"
     | "/tags"
     | "/invite/$token"
+    | "/account/api-keys"
     | "/domains/$domainId"
     | "/links/$linkId"
     | "/settings/api-keys"
     | "/settings/general"
+    | "/settings/integrations"
     | "/settings/members"
     | "/domains"
     | "/settings"
@@ -272,10 +296,12 @@ export interface FileRouteTypes {
     | "/_authed/_dashboard/tags"
     | "/_authed/invite/$token"
     | "/_authed/_dashboard/"
+    | "/_authed/_dashboard/account/api-keys"
     | "/_authed/_dashboard/domains/$domainId"
     | "/_authed/_dashboard/links_/$linkId"
     | "/_authed/_dashboard/settings/api-keys"
     | "/_authed/_dashboard/settings/general"
+    | "/_authed/_dashboard/settings/integrations"
     | "/_authed/_dashboard/settings/members"
     | "/_authed/_dashboard/domains/"
     | "/_authed/_dashboard/settings/"
@@ -375,6 +401,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AuthedInviteTokenRouteImport
       parentRoute: typeof AuthedRoute
     }
+    "/_authed/_dashboard/account/api-keys": {
+      id: "/_authed/_dashboard/account/api-keys"
+      path: "/account/api-keys"
+      fullPath: "/account/api-keys"
+      preLoaderRoute: typeof AuthedDashboardAccountApiKeysRouteImport
+      parentRoute: typeof AuthedDashboardRoute
+    }
     "/_authed/_dashboard/domains/": {
       id: "/_authed/_dashboard/domains/"
       path: "/domains"
@@ -417,6 +450,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AuthedDashboardSettingsGeneralRouteImport
       parentRoute: typeof AuthedDashboardSettingsRoute
     }
+    "/_authed/_dashboard/settings/integrations": {
+      id: "/_authed/_dashboard/settings/integrations"
+      path: "/integrations"
+      fullPath: "/settings/integrations"
+      preLoaderRoute: typeof AuthedDashboardSettingsIntegrationsRouteImport
+      parentRoute: typeof AuthedDashboardSettingsRoute
+    }
     "/_authed/_dashboard/settings/members": {
       id: "/_authed/_dashboard/settings/members"
       path: "/members"
@@ -451,6 +491,7 @@ declare module "@tanstack/react-router" {
 interface AuthedDashboardSettingsRouteChildren {
   AuthedDashboardSettingsApiKeysRoute: typeof AuthedDashboardSettingsApiKeysRoute
   AuthedDashboardSettingsGeneralRoute: typeof AuthedDashboardSettingsGeneralRoute
+  AuthedDashboardSettingsIntegrationsRoute: typeof AuthedDashboardSettingsIntegrationsRoute
   AuthedDashboardSettingsMembersRoute: typeof AuthedDashboardSettingsMembersRoute
   AuthedDashboardSettingsIndexRoute: typeof AuthedDashboardSettingsIndexRoute
   AuthedDashboardSettingsDomainsDomainIdRoute: typeof AuthedDashboardSettingsDomainsDomainIdRoute
@@ -461,6 +502,8 @@ const AuthedDashboardSettingsRouteChildren: AuthedDashboardSettingsRouteChildren
   {
     AuthedDashboardSettingsApiKeysRoute: AuthedDashboardSettingsApiKeysRoute,
     AuthedDashboardSettingsGeneralRoute: AuthedDashboardSettingsGeneralRoute,
+    AuthedDashboardSettingsIntegrationsRoute:
+      AuthedDashboardSettingsIntegrationsRoute,
     AuthedDashboardSettingsMembersRoute: AuthedDashboardSettingsMembersRoute,
     AuthedDashboardSettingsIndexRoute: AuthedDashboardSettingsIndexRoute,
     AuthedDashboardSettingsDomainsDomainIdRoute:
@@ -480,6 +523,7 @@ interface AuthedDashboardRouteChildren {
   AuthedDashboardStatsRoute: typeof AuthedDashboardStatsRoute
   AuthedDashboardTagsRoute: typeof AuthedDashboardTagsRoute
   AuthedDashboardIndexRoute: typeof AuthedDashboardIndexRoute
+  AuthedDashboardAccountApiKeysRoute: typeof AuthedDashboardAccountApiKeysRoute
   AuthedDashboardDomainsDomainIdRoute: typeof AuthedDashboardDomainsDomainIdRoute
   AuthedDashboardLinksLinkIdRoute: typeof AuthedDashboardLinksLinkIdRoute
   AuthedDashboardDomainsIndexRoute: typeof AuthedDashboardDomainsIndexRoute
@@ -492,6 +536,7 @@ const AuthedDashboardRouteChildren: AuthedDashboardRouteChildren = {
   AuthedDashboardStatsRoute: AuthedDashboardStatsRoute,
   AuthedDashboardTagsRoute: AuthedDashboardTagsRoute,
   AuthedDashboardIndexRoute: AuthedDashboardIndexRoute,
+  AuthedDashboardAccountApiKeysRoute: AuthedDashboardAccountApiKeysRoute,
   AuthedDashboardDomainsDomainIdRoute: AuthedDashboardDomainsDomainIdRoute,
   AuthedDashboardLinksLinkIdRoute: AuthedDashboardLinksLinkIdRoute,
   AuthedDashboardDomainsIndexRoute: AuthedDashboardDomainsIndexRoute,
