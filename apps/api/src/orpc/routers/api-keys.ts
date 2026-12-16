@@ -43,7 +43,6 @@ const create = authedProcedure
   .use(requireRole("admin"))
   .handler(async ({ context, input }) => {
     const { domainId, name, scopes } = input
-
     const { key, hashedKey } = generateApiKey()
     const apiKey = await context.db.$transaction(async transaction => {
       const { owner, ...credential } = await transaction.credential.create({
@@ -71,7 +70,6 @@ const create = authedProcedure
       properties: { workspaceId: context.workspace.id, domainLimited: domainId !== undefined },
     })
 
-    // The only time the key leaves the server. The database holds its hash.
     return { ...apiKey, key }
   })
 

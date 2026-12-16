@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server"
 import type { ApiKeyScope } from "@slype/core/api-keys"
 import type { Prisma } from "@slype/database/client"
+import { uniq } from "@underpin/utils"
 import { lockMembership } from "./procedures"
 
 interface GrantInput {
@@ -11,7 +12,7 @@ interface GrantInput {
   scopes: ApiKeyScope[]
 }
 
-/** Only an admin can grant their own credential access. Keep the membership until commit. */
+/** Lock the admin's membership until commit so removal cannot miss a new grant. */
 export async function addWorkspaceGrant(
   transaction: Prisma.TransactionClient,
   { userId, credentialId, workspaceId, domainId, scopes }: GrantInput,
@@ -34,7 +35,7 @@ export async function addWorkspaceGrant(
       credential: { connect: { id: credentialId, ownerId: userId } },
       workspace: { connect: { id: workspaceId } },
       domain: domainId ? { connect: { id: domainId } } : undefined,
-      scopes: [...new Set(scopes)],
+      scopes: uniq(scopes),
     },
     select: { domainId: true, scopes: true },
   })

@@ -124,13 +124,15 @@ const list = authedProcedure
       }),
     ])
 
+    const countsByOwner = new Map(keyCounts.map(({ ownerId, _count }) => [ownerId, _count]))
+
     return members.map(({ userId, role, createdAt, user }) => ({
       userId,
       name: user.name,
       email: user.email,
       role,
       joinedAt: createdAt,
-      apiKeyCount: keyCounts.find(({ ownerId }) => ownerId === userId)?._count ?? 0,
+      apiKeyCount: countsByOwner.get(userId) ?? 0,
     }))
   })
 

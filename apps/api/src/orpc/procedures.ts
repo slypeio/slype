@@ -51,7 +51,7 @@ interface CallerContext extends Context {
 
 interface AccessRule {
   role: MembershipRole // Minimum role for a session or credential owner.
-  scope: ApiKeyScope // What an API key needs.
+  scope: ApiKeyScope
   workspaceWide?: boolean // Refuses a key limited to one domain, for a change that crosses domains.
 }
 
@@ -109,10 +109,7 @@ async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promis
   return { kind: "session", ...session }
 }
 
-/**
- * Who an analytics event belongs to. A key's event goes to the member who created it, or to the
- * workspace owner for an older key that names no creator.
- */
+/** Analytics credits the workspace owner when a legacy key has no recorded creator. */
 export function getCallerIdentity(caller: Caller) {
   return caller.kind === "credential"
     ? { userId: caller.credential.ownerId, source: "api" as const }
@@ -149,7 +146,7 @@ async function getMembership(
   return membership
 }
 
-/** Resolve only the requested workspace. A credential never inherits its owner's other memberships. */
+/** A credential never inherits access to its owner's other workspaces. */
 async function getCredentialAccess(
   db: PrismaClient,
   { id: credentialId, ownerId, legacyWorkspaceId }: CredentialModel,
@@ -200,11 +197,7 @@ export function requireRole(minimumRole: MembershipRole) {
     })
 }
 
-/**
- * The same check as `requireRole` for a procedure that also takes API keys, so it follows
- * `accessProcedure`. A personal key needs the role and the granted scope. Both come out as
- * one `Access`, so a handler never asks which kind of caller it has.
- */
+/** A personal key needs both its owner's current role and a grant for the requested scope. */
 export function requireAccess(rule: AccessRule) {
   return os
     .$context<CallerContext>()

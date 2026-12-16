@@ -208,6 +208,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
         cookie,
       )
 
+      expect(await getRole(workspaceId, admin.id)).toBe("member")
       const response = await testApp.rest("GET", `/workspaces/${workspaceId}/links`, { key })
       expect(response.status).toBe(200)
     })
@@ -515,10 +516,9 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
     it("should make a removal wait for a key that is being created, then revoke it", async () => {
       const { cookie, workspaceId } = await createWorkspace()
       const admin = await addUser(workspaceId, "admin")
-      let removal: ReturnType<typeof testApp.call> | undefined
 
       // Hold the grant open until the removal is waiting on its membership lock.
-      await testApp.db.$transaction(async transaction => {
+      const { removal } = await testApp.db.$transaction(async transaction => {
         const { id: credentialId } = await transaction.credential.create({
           data: {
             ownerId: admin.id,
@@ -533,11 +533,13 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
           scopes: ["links:read"],
         })
 
-        removal = testApp.call("members/remove", { workspaceId, userId: admin.id }, cookie)
+        const removal = testApp.call("members/remove", { workspaceId, userId: admin.id }, cookie)
         await waitForBlockedQuery()
+
+        return { removal }
       })
 
-      const { status } = await (removal as ReturnType<typeof testApp.call>)
+      const { status } = await removal
 
       expect(status).toBe(200)
       expect(await testApp.db.workspaceGrant.count({ where: { workspaceId } })).toBe(0)
@@ -546,26 +548,28 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
     it("should refuse a key whose creator is being removed", async () => {
       const { workspaceId } = await createWorkspace()
       const admin = await addUser(workspaceId, "admin")
-      let creation: ReturnType<typeof testApp.call> | undefined
 
-      // This transaction stands where `members.remove` stands after it deletes the membership.
-      await testApp.db.$transaction(async transaction => {
+      // Hold the deletion open until the grant is waiting on the membership lock.
+      const { creation } = await testApp.db.$transaction(async transaction => {
         await transaction.membership.delete({
           where: { workspaceId_userId: { workspaceId, userId: admin.id } },
         })
 
-        creation = testApp.call(
+        const creation = testApp.call(
           "apiKeys/create",
           { workspaceId, name: "Deploy script", scopes: ["links:read"] },
           admin.cookie,
         )
         await waitForBlockedQuery()
+
+        return { creation }
       })
 
-      const { status } = await (creation as ReturnType<typeof testApp.call>)
+      const { status } = await creation
 
       expect(status).toBe(403)
       expect(await testApp.db.workspaceGrant.count({ where: { workspaceId } })).toBe(0)
+      expect(await testApp.db.credential.count({ where: { ownerId: admin.id } })).toBe(0)
     })
   })
 })

@@ -113,23 +113,24 @@ async function ensureTemplate(server: SQL) {
   return name
 }
 
-interface MigrationFixture {
+export interface MigrationFixture {
   before: string
   seed(sql: SQL): Promise<void>
 }
 
 /** Run the actual migrations in order, inserting old data just before the migration under test. */
 async function migrateWithFixture(databaseUrl: string, fixture: MigrationFixture) {
-  const sql = new SQL(databaseUrl, { max: 1 })
   const glob = new Bun.Glob("prisma/migrations/*/migration.sql")
   const paths = (await Array.fromAsync(glob.scan(packageRoot))).toSorted()
   const target = `prisma/migrations/${fixture.before}/migration.sql`
 
-  try {
-    if (!paths.includes(target)) {
-      throw new Error(`Unknown migration: ${fixture.before}`)
-    }
+  if (!paths.includes(target)) {
+    throw new Error(`Unknown migration: ${fixture.before}`)
+  }
 
+  const sql = new SQL(databaseUrl, { max: 1 })
+
+  try {
     for (const path of paths) {
       if (path === target) {
         await fixture.seed(sql)
@@ -143,8 +144,8 @@ async function migrateWithFixture(databaseUrl: string, fixture: MigrationFixture
 }
 
 /**
- * Creates a database with a random name on the server in `DATABASE_URL`, copied from a template
- * that the migrations built. Each suite gets its own, because every worktree shares one Postgres.
+ * Each suite gets its own database on the shared Postgres server. Upgrade tests replay the
+ * migrations around a fixture. Other tests copy a fully migrated template.
  */
 export async function createTestDatabase(fixture?: MigrationFixture) {
   const name = `slype_test_${crypto.randomUUID().replaceAll("-", "")}`
