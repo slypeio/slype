@@ -72,29 +72,29 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
         return personal
       }
 
+      async function requestAndReadKey(url: string, expectedStatus: number) {
+        expect((await testApp.rest("GET", url, { key })).status).toBe(expectedStatus)
+        await testApp.settleBackgroundTasks()
+        return getPersonalKey()
+      }
+
       const unused = await getPersonalKey()
       expect(unused).toMatchObject({ prefix: key.slice(0, 12), lastUsedAt: null })
-      expect((await testApp.rest("GET", `${path}/stats`, { key })).status).toBe(403)
-      await testApp.settleBackgroundTasks()
-      expect(await getPersonalKey()).toEqual(unused)
+      expect(await requestAndReadKey(`${path}/stats`, 403)).toEqual(unused)
 
-      expect((await testApp.rest("GET", `${path}/links`, { key })).status).toBe(200)
-      await testApp.settleBackgroundTasks()
-      const used = await getPersonalKey()
-      expect(used.lastUsedAt).toEqual(expect.any(String))
+      const firstRequest = Date.now()
+      const used = await requestAndReadKey(`${path}/links`, 200)
+      expect(Date.parse(used.lastUsedAt ?? "")).toBeGreaterThanOrEqual(firstRequest)
       expect(used.version).toBe(unused.version)
-      expect((await testApp.rest("GET", "/workspaces", { key })).status).toBe(200)
-      await testApp.settleBackgroundTasks()
-      expect(await getPersonalKey()).toEqual(used)
+      expect(await requestAndReadKey("/workspaces", 200)).toEqual(used)
 
-      const earlier = new Date("2020-01-01T00:00:00Z")
       await testApp.db.apiKey.update({
         where: { hashedKey: hashApiKey(key) },
-        data: { lastUsedAt: earlier },
+        data: { lastUsedAt: new Date("2020-01-01T00:00:00Z") },
       })
-      expect((await testApp.rest("GET", "/workspaces", { key })).status).toBe(200)
-      await testApp.settleBackgroundTasks()
-      expect((await getPersonalKey()).lastUsedAt).not.toBe(earlier.toISOString())
+      const laterRequest = Date.now()
+      const refreshed = await requestAndReadKey("/workspaces", 200)
+      expect(Date.parse(refreshed.lastUsedAt ?? "")).toBeGreaterThanOrEqual(laterRequest)
 
       const { body } = await testApp.call<unknown[]>("apiKeys/list", workspace, owner.cookie)
       expect(body).toMatchObject([{ prefix: key.slice(0, 12) }])

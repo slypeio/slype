@@ -101,7 +101,7 @@ export function ApiKeyDialog({ existing, onClose }: ApiKeyDialogProps) {
       open
       disablePointerDismissal={!!revealedKey}
       onOpenChange={(isOpen, details) => {
-        // The key can never be shown again, so only a press on a close control ends this step.
+        // Only Done can dismiss the one-time key.
         if (!isOpen && revealedKey && details.reason !== "close-press") {
           details.cancel()
           return

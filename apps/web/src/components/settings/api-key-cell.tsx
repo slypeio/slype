@@ -1,7 +1,8 @@
 import { iconTileClasses } from "@underpin/ui/classes"
 import { KeyIcon } from "@underpin/ui/icons"
-import { TableIdentityCell } from "@underpin/ui/table"
+import { TableIdentityCell, TableMessage } from "@underpin/ui/table"
 import { cn } from "@underpin/ui/variants"
+import { getErrorMessage } from "@underpin/utils"
 import type { PersonalKey } from "~/lib/api-key-queries"
 
 type KeyIdentity = Pick<PersonalKey, "name" | "prefix">
@@ -40,6 +41,34 @@ export function ApiKeyCell({ name, prefix, domain }: ApiKeyCellProps) {
           {domain && ` · ${domain}`}
         </>
       }
+    />
+  )
+}
+
+interface ApiKeyTableMessageProps {
+  error: unknown
+  onRetry: () => void
+  emptyDescription: string
+}
+
+export function ApiKeyTableMessage({ error, onRetry, emptyDescription }: ApiKeyTableMessageProps) {
+  if (error) {
+    return (
+      <TableMessage
+        kind="error"
+        title="API keys did not load"
+        description={getErrorMessage(error)}
+        onRetry={onRetry}
+      />
+    )
+  }
+
+  return (
+    <TableMessage
+      kind="empty"
+      icon={<KeyIcon />}
+      title="No API keys yet"
+      description={emptyDescription}
     />
   )
 }

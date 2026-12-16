@@ -10,12 +10,12 @@ import { EmptyState } from "@underpin/ui/empty-state"
 import { DeleteIcon, KeyIcon } from "@underpin/ui/icons"
 import { MenuItem } from "@underpin/ui/menu"
 import { SectionHeader } from "@underpin/ui/section-header"
-import { TableActionsMenu, TableCell, TableDateCell, TableMessage } from "@underpin/ui/table"
+import { TableActionsMenu, TableCell, TableDateCell } from "@underpin/ui/table"
 import { formatCount, getErrorMessage } from "@underpin/utils"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { HintBadge } from "~/components/hint-badge"
-import { ApiKeyCell, ApiKeyLabel } from "~/components/settings/api-key-cell"
+import { ApiKeyCell, ApiKeyLabel, ApiKeyTableMessage } from "~/components/settings/api-key-cell"
 import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery, invalidateApiKeys, type WorkspaceKey } from "~/lib/api-key-queries"
@@ -36,7 +36,12 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/integrations"
   component: IntegrationsPage,
 })
 
-const column = createDataTableColumnHelper<WorkspaceKey>()
+interface KeyRow extends WorkspaceKey {
+  ownerName: string
+  domainLabel: string
+}
+
+const column = createDataTableColumnHelper<KeyRow>()
 
 function ApiKeysList() {
   const workspace = useActiveWorkspace()
@@ -55,6 +60,19 @@ function ApiKeysList() {
     toast.success("Workspace access removed")
   }
 
+  const rows = useMemo(() => {
+    const domainList = domains.data
+    if (!domainList || !apiKeys.data) {
+      return []
+    }
+
+    return apiKeys.data.map(key => ({
+      ...key,
+      ownerName: key.createdBy?.name ?? "No recorded owner",
+      domainLabel: getKeyLimitLabel(key.domainId, domainList),
+    }))
+  }, [apiKeys.data, domains.data])
+
   const columns = useMemo(
     () =>
       column.columns([
@@ -64,18 +82,14 @@ function ApiKeysList() {
             <ApiKeyCell
               name={original.name}
               prefix={original.prefix}
-              domain={getKeyLimitLabel(original.domainId, domains.data ?? [])}
+              domain={original.domainLabel}
             />
           ),
         }),
-        column.accessor("createdBy", {
+        column.accessor("ownerName", {
           header: "Owner",
           meta: { width: "9rem", priority: "medium" },
-          cell: ({ getValue }) => (
-            <TableCell>
-              <span className="truncate">{getValue()?.name ?? "No recorded owner"}</span>
-            </TableCell>
-          ),
+          cell: ({ getValue }) => <TableCell>{getValue()}</TableCell>,
         }),
         column.accessor("createdAt", {
           header: "Created",
@@ -89,20 +103,17 @@ function ApiKeysList() {
         column.accessor("scopes", {
           header: "Access",
           meta: { width: "7rem" },
-          cell: ({ row: { original: key } }) => {
-            const domain = getKeyLimitLabel(key.domainId, domains.data ?? [])
-            return (
-              <TableCell>
-                <HintBadge
-                  variant="outline"
-                  label={formatCount(key.scopes.length, "scope")}
-                  hint={`${key.createdBy?.name ?? "No recorded owner"} · ${domain} · ${key.scopes.join(", ")}`}
-                />
-              </TableCell>
-            )
-          },
+          cell: ({ row: { original: key } }) => (
+            <TableCell>
+              <HintBadge
+                variant="outline"
+                label={formatCount(key.scopes.length, "scope")}
+                hint={`${key.ownerName} · ${key.domainLabel} · ${key.scopes.join(", ")}`}
+              />
+            </TableCell>
+          ),
         }),
-        createDataTableActionsColumn<WorkspaceKey>(key => (
+        createDataTableActionsColumn<KeyRow>(key => (
           <TableActionsMenu label={`Actions for ${key.name}`}>
             <MenuItem danger onClick={() => setKeyToRevoke(key)}>
               <DeleteIcon /> Remove access
@@ -110,7 +121,7 @@ function ApiKeysList() {
           </TableActionsMenu>
         )),
       ]),
-    [domains.data],
+    [],
   )
 
   return (
@@ -134,25 +145,15 @@ function ApiKeysList() {
         aria-label="API keys"
         size="identity"
         columns={columns}
-        data={domains.data ? (apiKeys.data ?? []) : []}
+        data={rows}
         getRowId={key => key.id}
         loading={isPending}
         message={
-          error ? (
-            <TableMessage
-              kind="error"
-              title="API keys did not load"
-              description={getErrorMessage(error)}
-              onRetry={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
-            />
-          ) : (
-            <TableMessage
-              kind="empty"
-              icon={<KeyIcon />}
-              title="No API keys yet"
-              description="Choose this workspace when you create or edit a personal key."
-            />
-          )
+          <ApiKeyTableMessage
+            error={error}
+            onRetry={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
+            emptyDescription="Choose this workspace when you create or edit a personal key."
+          />
         }
       />
 

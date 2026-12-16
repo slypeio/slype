@@ -5,19 +5,19 @@ import { Button } from "@underpin/ui/button"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { createDataTableActionsColumn, DataTable } from "@underpin/ui/data-table"
 import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
-import { DeleteIcon, KeyIcon, PlusIcon } from "@underpin/ui/icons"
+import { DeleteIcon, PlusIcon } from "@underpin/ui/icons"
 import { useBelowSm, useMediaQuery } from "@underpin/ui/media"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
 import { RelativeTime } from "@underpin/ui/relative-time"
 import { SectionHeader } from "@underpin/ui/section-header"
-import { TableActionsMenu, TableCell, TableDateCell, TableMessage } from "@underpin/ui/table"
+import { TableActionsMenu, TableCell, TableDateCell } from "@underpin/ui/table"
 import { formatCount, getErrorMessage, keyBy } from "@underpin/utils"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { HintBadge } from "~/components/hint-badge"
 import { BookIcon, EditIcon } from "~/components/icons"
-import { ApiKeyCell, ApiKeyLabel } from "~/components/settings/api-key-cell"
+import { ApiKeyCell, ApiKeyLabel, ApiKeyTableMessage } from "~/components/settings/api-key-cell"
 import { ApiKeyDialog } from "~/components/settings/api-key-dialog"
 import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
@@ -165,25 +165,15 @@ function PersonalKeysPage() {
         getRowId={key => key.id}
         loading={keys.isPending}
         message={
-          keys.isError && !keys.data ? (
-            <TableMessage
-              kind="error"
-              title="API keys did not load"
-              description={getErrorMessage(keys.error)}
-              onRetry={() => void keys.refetch()}
-            />
-          ) : (
-            <TableMessage
-              kind="empty"
-              icon={<KeyIcon />}
-              title="No API keys yet"
-              description={
-                canCreate
-                  ? "Use a separate key for each integration."
-                  : "Only workspace admins can create keys."
-              }
-            />
-          )
+          <ApiKeyTableMessage
+            error={keys.isError && !keys.data ? keys.error : null}
+            onRetry={() => void keys.refetch()}
+            emptyDescription={
+              canCreate
+                ? "Use a separate key for each integration."
+                : "Only workspace admins can create keys."
+            }
+          />
         }
       />
       {editor && <ApiKeyDialog existing={editor.existing} onClose={() => setEditor(null)} />}
