@@ -17,7 +17,7 @@ export interface EventProperties {
   domain_verified: { workspaceId: string; domainId: string; by: "user" | "check" }
   // An import sends one event for all its links, with their number in `count`.
   link_created: { workspaceId: string; source: LinkSource; count: number }
-  api_key_created: { workspaceId: string; domainLimited: boolean }
+  api_key_created: { workspaceCount: number; domainLimitedCount: number }
   // A dry run, which saves nothing. A user can preview many times before one real import.
   import_previewed: { workspaceId: string }
   // A real import, sent once as the save begins. `import_completed` follows when it succeeds.

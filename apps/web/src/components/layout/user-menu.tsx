@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
-import { ChevronsUpDownIcon, LogoutIcon } from "@underpin/ui/icons"
+import { Link } from "@tanstack/react-router"
+import { ChevronsUpDownIcon, KeyIcon, LogoutIcon } from "@underpin/ui/icons"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@underpin/ui/menu"
 import { NavButton, NavButtonSkeleton, NavIdentity } from "@underpin/ui/nav-button"
 import { ThemeSelect } from "@underpin/ui/theme"
@@ -29,6 +30,11 @@ export function UserMenu() {
         <NavIdentity className="gap-0.5 p-2" name={name} detail={email} />
 
         <MenuSeparator />
+
+        <MenuItem render={<Link to="/account/api-keys" />}>
+          <KeyIcon />
+          API keys
+        </MenuItem>
 
         {/* A control, not a command, so arrow keys skip it and picking a theme keeps the menu open. */}
         <div className="flex items-center justify-between gap-2 px-2 py-0.5 text-control text-ink-secondary">

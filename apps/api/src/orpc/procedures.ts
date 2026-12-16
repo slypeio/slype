@@ -43,7 +43,7 @@ interface CredentialCaller {
   credential: CredentialModel
 }
 
-type Caller = SessionCaller | CredentialCaller
+export type Caller = SessionCaller | CredentialCaller
 
 interface CallerContext extends Context {
   caller: Caller
@@ -122,7 +122,9 @@ export const accessProcedure = publicProcedure.use(async ({ context, next }) => 
 })
 
 /** The input every workspace procedure starts from. Extend it for procedures that take more. */
-export const workspaceInput = z.object({ workspaceId: z.uuid() })
+export const workspaceInput = z.object({
+  workspaceId: z.uuid().describe("Workspace ID returned by listWorkspaces."),
+})
 
 async function getMembership(
   db: PrismaClient,
@@ -154,14 +156,17 @@ async function getCredentialAccess(
   { role, scope, workspaceWide }: AccessRule,
 ): Promise<Access> {
   const grant = await db.workspaceGrant.findUnique({
-    where: { credentialId_workspaceId: { credentialId, workspaceId } },
+    where: {
+      credentialId_workspaceId: { credentialId, workspaceId },
+      OR: [{ domainId: null }, { domain: { workspaceId, shared: false } }],
+    },
   })
 
   if (!grant || (ownerId === null && legacyWorkspaceId !== workspaceId)) {
     throw new ORPCError("FORBIDDEN", { message: "You do not have access to this workspace." })
   }
 
-  if (!grant.scopes.includes(scope)) {
+  if ((ownerId === null && role !== "member") || !grant.scopes.includes(scope)) {
     throw new ORPCError("FORBIDDEN", { message: `This action needs the ${scope} scope.` })
   }
 

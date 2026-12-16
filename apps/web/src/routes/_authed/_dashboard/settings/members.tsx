@@ -17,7 +17,7 @@ import { toast } from "sonner"
 import { InviteDialog } from "~/components/settings/invite-dialog"
 import { SettingsTable } from "~/components/settings/settings-table"
 import { orpc } from "~/lib/api"
-import { getApiKeysQuery } from "~/lib/api-key-queries"
+import { invalidateApiKeys } from "~/lib/api-key-queries"
 import { sessionQuery } from "~/lib/auth"
 import { getRemovalNote, getRoleWithArticle, ROLE_LABELS } from "~/lib/members"
 import {
@@ -72,7 +72,7 @@ function RoleSelect({ member, roles, onChange }: RoleSelectProps) {
 
       <SelectContent>
         {roles.map(role => (
-          <SelectItem key={role} value={role} label={ROLE_LABELS[role]}>
+          <SelectItem key={role} value={role}>
             {ROLE_LABELS[role]}
           </SelectItem>
         ))}
@@ -103,7 +103,7 @@ function MembersPage() {
   /** Workspaces carry the caller's role, which a change to their own row alters. */
   async function refresh() {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: options.queryKey }),
+      invalidateApiKeys(queryClient),
       queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey }),
     ])
   }
@@ -125,10 +125,7 @@ function MembersPage() {
 
   async function handleRemove({ userId }: Member) {
     await remove.mutateAsync({ workspaceId: workspace.id, userId })
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: options.queryKey }),
-      queryClient.invalidateQueries({ queryKey: getApiKeysQuery(workspace.id).queryKey }),
-    ])
+    await invalidateApiKeys(queryClient)
     toast.success("Member removed")
   }
 
@@ -255,7 +252,7 @@ function MembersPage() {
         item={workspaceToLeave}
         title="Leave workspace"
         description={({ name }) =>
-          `Leave ${name}? You lose access at once, and any API keys you created stop working. You need a new invite to come back.`
+          `Leave ${name}? You lose access at once, and your API keys lose access to this workspace. You need a new invite to come back.`
         }
         action="Leave workspace"
         onClose={() => setWorkspaceToLeave(null)}

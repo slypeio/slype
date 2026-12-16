@@ -41,5 +41,5 @@ export function getRemovalNote({ apiKeyCount }: RemovalKeys) {
       ? "the API key they created stops"
       : `the ${apiKeyCount} API keys they created stop`
 
-  return `They lose access at once, and ${keys} working.`
+  return `They lose access at once, and ${keys} working in this workspace.`
 }

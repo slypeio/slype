@@ -15,6 +15,7 @@ import {
   getUsableInvite,
   InviteError,
 } from "../../lib/invites"
+import { removeDomainAdministration } from "../grants"
 import {
   authedProcedure,
   type Context,
@@ -254,6 +255,9 @@ const updateRole = authedProcedure
       }
 
       await transaction.membership.update({ where: { id: target.id }, data: { role } })
+      if (role === "member" && target.role !== "member") {
+        await removeDomainAdministration(transaction, workspace.id, userId)
+      }
     })
   })
 

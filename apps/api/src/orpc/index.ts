@@ -1,5 +1,5 @@
-import { apiKeysRouter } from "./routers/api-keys"
-import { domainsRouter } from "./routers/domains"
+import { apiKeysRouter, discoverWorkspaces } from "./routers/api-keys"
+import { domainsRouter, domainSetup } from "./routers/domains"
 import { importsRouter } from "./routers/imports"
 import { instanceRouter } from "./routers/instance"
 import { linksRouter } from "./routers/links"
@@ -20,8 +20,17 @@ export const appRouter = {
   workspaces: workspacesRouter,
 }
 
-/** The public REST API. A procedure joins it by declaring a `.route()`. */
 export const restRouter = {
+  workspaces: { list: discoverWorkspaces },
+  domains: {
+    list: domainsRouter.listForLinks,
+    get: domainSetup,
+    create: domainsRouter.create,
+    verify: domainsRouter.verify,
+    update: domainsRouter.update,
+    delete: domainsRouter.delete,
+  },
+  stats: statsRouter,
   links: linksRouter,
   tags: tagsRouter,
 }

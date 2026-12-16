@@ -16,13 +16,13 @@ describe("getRemovalNote", () => {
 
   it("should name a single key", () => {
     expect(getRemovalNote({ apiKeyCount: 1 })).toBe(
-      "They lose access at once, and the API key they created stops working.",
+      "They lose access at once, and the API key they created stops working in this workspace.",
     )
   })
 
   it("should count several keys", () => {
     expect(getRemovalNote({ apiKeyCount: 3 })).toBe(
-      "They lose access at once, and the 3 API keys they created stop working.",
+      "They lose access at once, and the 3 API keys they created stop working in this workspace.",
     )
   })
 })

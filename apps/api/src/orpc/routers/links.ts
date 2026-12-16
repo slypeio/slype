@@ -11,7 +11,7 @@ import {
 } from "@slype/core/links"
 import { type LinkModel, LinkStatus, Prisma } from "@slype/database/client"
 import { foldCase, toKvLink } from "@slype/redirect/edge"
-import { DAY_MS, dayIn, shiftDayKey } from "@underpin/utils"
+import { DAY_MS, dayIn, shiftDayKey, uniq } from "@underpin/utils"
 import { z } from "zod"
 import { getZoneDay, getZoneDayStart } from "../../lib/zone-days"
 import {
@@ -24,6 +24,7 @@ import {
   requireDomainAccess,
   workspaceInput,
 } from "../procedures"
+import { linkResponse, linkPage } from "../responses"
 
 const MAX_PAGE_SIZE = 100
 const DEFAULT_PAGE_SIZE = 25
@@ -67,9 +68,9 @@ export const notesSchema = createTextSchema(LINK_NOTES_MAX_LENGTH).nullable()
 const tagIdsSchema = z
   .array(z.uuid())
   .max(50)
-  .transform(tagIds => [...new Set(tagIds)])
+  .transform(tagIds => uniq(tagIds))
 
-const linkInput = workspaceInput.extend({ linkId: z.uuid() })
+const linkInput = workspaceInput.extend({ linkId: z.uuid().describe("Link ID from listLinks.") })
 
 /** `contains` becomes a LIKE pattern, so these characters would otherwise act as wildcards. */
 function escapeLikePattern(text: string) {
@@ -336,22 +337,38 @@ function queueDelete(db: Prisma.TransactionClient, hostname: string, slug: strin
 
 const list = accessProcedure
   .route({
+    operationId: "listLinks",
+    summary: "List links in a workspace.",
+    description: "Requires links:read.",
     method: "GET",
     path: "/workspaces/{workspaceId}/links",
   })
   .input(
     workspaceInput.extend({
-      domainId: z.uuid().optional(),
-      tagId: z.uuid().optional(),
-      status: z.enum(LinkStatus).optional(),
-      search: createTextSchema(200).optional(),
-      page: z.coerce.number().int().min(1).max(LINK_LIST_MAX_PAGE).optional(),
-      perPage: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).optional(),
-      sort: z.enum(LINK_SORTS).default("createdAt"),
-      order: z.enum(["asc", "desc"]).default("desc"),
+      domainId: z.uuid().optional().describe("Domain ID from listDomains."),
+      tagId: z.uuid().optional().describe("Tag ID from listTags."),
+      status: z.enum(LinkStatus).optional().describe("Link status."),
+      search: createTextSchema(200).optional().describe("Search by slug or destination."),
+      page: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(LINK_LIST_MAX_PAGE)
+        .optional()
+        .describe("Page number, starting at 1."),
+      perPage: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_PAGE_SIZE)
+        .optional()
+        .describe("Links per page. Defaults to 25, at most 100."),
+      sort: z.enum(LINK_SORTS).default("createdAt").describe("Field to sort by."),
+      order: z.enum(["asc", "desc"]).default("desc").describe("Sort direction."),
     }),
   )
   .use(requireAccess({ role: "member", scope: "links:read" }))
+  .output(linkPage)
   .handler(async ({ context, input }) => {
     const { domainId, search, status, tagId, sort, order } = input
 
@@ -431,25 +448,44 @@ const list = accessProcedure
   })
 
 const get = accessProcedure
-  .route({ method: "GET", path: "/workspaces/{workspaceId}/links/{linkId}" })
+  .route({
+    operationId: "getLink",
+    summary: "Get a link.",
+    description: "Requires links:read.",
+    method: "GET",
+    path: "/workspaces/{workspaceId}/links/{linkId}",
+  })
   .input(linkInput)
   .use(requireAccess({ role: "member", scope: "links:read" }))
+  .output(linkResponse)
   .handler(async ({ context, input }) => {
     return serializeLink(await getLink(context.db, context, input.linkId))
   })
 
+const linkFields = {
+  slug: slugSchema.optional().describe("Link path. Leave out on creation to generate one."),
+  notes: notesSchema.optional().describe("Private notes. Send null to clear them."),
+  tagIds: tagIdsSchema.optional().describe("Tag IDs to assign. An empty list clears the tags."),
+}
+
 const create = accessProcedure
-  .route({ method: "POST", path: "/workspaces/{workspaceId}/links", successStatus: 201 })
+  .route({
+    operationId: "createLink",
+    summary: "Create a link.",
+    description: "Requires links:write.",
+    method: "POST",
+    path: "/workspaces/{workspaceId}/links",
+    successStatus: 201,
+  })
   .input(
     workspaceInput.extend({
-      domainId: z.uuid(),
-      slug: slugSchema.optional(),
-      destination: destinationSchema,
-      notes: notesSchema.optional(),
-      tagIds: tagIdsSchema.optional(),
+      domainId: z.uuid().describe("Domain ID from listDomains."),
+      ...linkFields,
+      destination: destinationSchema.describe("Destination URL."),
     }),
   )
   .use(requireAccess({ role: "member", scope: "links:write" }))
+  .output(linkResponse)
   .handler(async ({ context, input }) => {
     const { domainId, slug, destination, notes, tagIds = [] } = input
 
@@ -513,17 +549,22 @@ const create = accessProcedure
   })
 
 const update = accessProcedure
-  .route({ method: "PATCH", path: "/workspaces/{workspaceId}/links/{linkId}" })
+  .route({
+    operationId: "updateLink",
+    summary: "Update a link.",
+    description: "Requires links:write.",
+    method: "PATCH",
+    path: "/workspaces/{workspaceId}/links/{linkId}",
+  })
   .input(
     linkInput.extend({
-      slug: slugSchema.optional(),
-      destination: destinationSchema.optional(),
-      notes: notesSchema.optional(),
-      status: z.enum(["active", "archived"]).optional(),
-      tagIds: tagIdsSchema.optional(),
+      ...linkFields,
+      destination: destinationSchema.optional().describe("Destination URL."),
+      status: z.enum(["active", "archived"]).optional().describe("Link status."),
     }),
   )
   .use(requireAccess({ role: "member", scope: "links:write" }))
+  .output(linkResponse)
   .handler(async ({ context, input }) => {
     const { linkId, slug, destination, notes, status, tagIds } = input
 
@@ -583,12 +624,16 @@ const update = accessProcedure
 
 const remove = accessProcedure
   .route({
+    operationId: "deleteLink",
+    summary: "Delete a link.",
+    description: "Requires links:write.",
     method: "DELETE",
     path: "/workspaces/{workspaceId}/links/{linkId}",
     successStatus: 204,
   })
   .input(linkInput)
   .use(requireAccess({ role: "member", scope: "links:write" }))
+  .output(z.void())
   .handler(async ({ context, input }) => {
     const link = await context.db.$transaction(async transaction => {
       const current = await getWritableLink(transaction, context, input.linkId)

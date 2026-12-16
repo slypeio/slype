@@ -36,7 +36,7 @@ import { DnsRecord } from "~/components/domains/dns-record"
 import { ChartIcon } from "~/components/icons"
 import { NotFoundPage, RouterError } from "~/components/layout/router-error"
 import { orpc } from "~/lib/api"
-import { getApiKeysQuery } from "~/lib/api-key-queries"
+import { invalidateApiKeys } from "~/lib/api-key-queries"
 import { getDomainQuery, invalidateDomainLists } from "~/lib/domain-queries"
 import {
   type DomainCheck,
@@ -282,7 +282,7 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
     // Deleting the domain revokes grants limited to it.
     await Promise.all([
       invalidateDomainLists(queryClient, workspace.id),
-      queryClient.invalidateQueries({ queryKey: getApiKeysQuery(workspace.id).queryKey }),
+      invalidateApiKeys(queryClient),
     ])
     toast.success("Domain deleted")
     await navigate({ to: "/domains" })
@@ -295,7 +295,7 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
         description="Deletes the domain with its links and their clicks."
         trigger="Delete domain…"
         title={`Delete ${domain.hostname}?`}
-        confirmDescription={`This deletes ${domain.hostname}, its ${formatLinkCount(domain.linkCount)}, all of its clicks and any API keys limited to it.`}
+        confirmDescription={`This deletes ${domain.hostname}, its ${formatLinkCount(domain.linkCount)} and all of its clicks. Keys limited to this domain lose access to the workspace.`}
         action="Delete domain"
         confirm={{ text: domain.hostname, match: "loose", onTextChange: setTypedHostname }}
         open={open}
