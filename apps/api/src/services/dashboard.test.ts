@@ -6,6 +6,7 @@ import { createClient } from "@slype/database/client"
 import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp } from "../app"
 import { createAuth } from "../lib/auth"
+import { createBackgroundTasks } from "../lib/shutdown"
 import { createTestAnalytics } from "./analytics/test-analytics"
 import { createDashboardFiles } from "./dashboard"
 import { caddyDomainSetup } from "./domains/caddy-setup"
@@ -44,6 +45,7 @@ const app = createApp({
   },
   dubFetch: async () => new Response(null, { status: 500 }),
   analytics: createTestAnalytics().analytics,
+  waitUntil: createBackgroundTasks().waitUntil,
   favicons: createFaviconService(),
   dashboard,
 })

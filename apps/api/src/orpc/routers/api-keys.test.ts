@@ -36,7 +36,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
   }
 
   describe("happy paths", () => {
-    it("should store only the hash of a new key", async () => {
+    it("should store the hash and short prefix without the full key", async () => {
       const { cookie, workspaceId } = await testApp.createOwner()
 
       const { status, body } = await testApp.call<{ id: string; key: string }>(
@@ -49,8 +49,57 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       expect(status).toBe(200)
       expect(body.key).toStartWith("slype_")
       expect(body).not.toContainKey("hashedKey")
+      expect(stored.prefix).toBe(body.key.slice(0, 12))
+      expect(stored.lastUsedAt).toBeNull()
       expect(stored.hashedKey).toBe(hashApiKey(body.key))
       expect(JSON.stringify(stored)).not.toContain(body.key)
+    })
+
+    it("should record successful use for the owner without changing the edit version", async () => {
+      const owner = await testApp.createOwner()
+      const key = await testApp.createKey(owner, { scopes: ["links:read"] })
+      const workspace = { workspaceId: owner.workspaceId }
+      const path = `/workspaces/${owner.workspaceId}`
+
+      async function getPersonalKey() {
+        const { body } = await testApp.call<
+          { version: string; lastUsedAt: string | null; prefix: string }[]
+        >("apiKeys/personal", undefined, owner.cookie)
+        const [personal] = body
+        if (!personal) {
+          throw new Error("Missing personal key")
+        }
+        return personal
+      }
+
+      const unused = await getPersonalKey()
+      expect(unused).toMatchObject({ prefix: key.slice(0, 12), lastUsedAt: null })
+      expect((await testApp.rest("GET", `${path}/stats`, { key })).status).toBe(403)
+      await testApp.settleBackgroundTasks()
+      expect(await getPersonalKey()).toEqual(unused)
+
+      expect((await testApp.rest("GET", `${path}/links`, { key })).status).toBe(200)
+      await testApp.settleBackgroundTasks()
+      const used = await getPersonalKey()
+      expect(used.lastUsedAt).toEqual(expect.any(String))
+      expect(used.version).toBe(unused.version)
+      expect((await testApp.rest("GET", "/workspaces", { key })).status).toBe(200)
+      await testApp.settleBackgroundTasks()
+      expect(await getPersonalKey()).toEqual(used)
+
+      const earlier = new Date("2020-01-01T00:00:00Z")
+      await testApp.db.apiKey.update({
+        where: { hashedKey: hashApiKey(key) },
+        data: { lastUsedAt: earlier },
+      })
+      expect((await testApp.rest("GET", "/workspaces", { key })).status).toBe(200)
+      await testApp.settleBackgroundTasks()
+      expect((await getPersonalKey()).lastUsedAt).not.toBe(earlier.toISOString())
+
+      const { body } = await testApp.call<unknown[]>("apiKeys/list", workspace, owner.cookie)
+      expect(body).toMatchObject([{ prefix: key.slice(0, 12) }])
+      expect(body[0]).not.toContainKey("lastUsedAt")
+      expect(body[0]).not.toContainKey("apiKey")
     })
 
     it("should list keys without their hashes", async () => {

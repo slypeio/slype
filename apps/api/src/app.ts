@@ -70,6 +70,7 @@ function logUnexpectedError(error: unknown) {
 
 export function createApp({
   db,
+  waitUntil,
   auth,
   linkLookup,
   domains,
@@ -98,6 +99,7 @@ export function createApp({
   ) {
     return {
       db,
+      waitUntil,
       auth,
       linkLookup,
       domains,

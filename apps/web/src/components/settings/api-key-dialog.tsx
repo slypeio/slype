@@ -1,7 +1,6 @@
 import { apiKeySchema, workspaceGrantSchema } from "@slype/core/api-keys"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useAppForm } from "@underpin/ui/app-form"
-import { Callout } from "@underpin/ui/callout"
 import { CopySecret } from "@underpin/ui/copy-secret"
 import { Dialog, DialogContent, FormDialogBody } from "@underpin/ui/dialog"
 import { fieldError, Form } from "@underpin/ui/form"
@@ -48,26 +47,19 @@ function ApiKeyForm({ existing, revealedKey, onCreated, onSaved }: ApiKeyFormPro
       <CopySecret
         replacing
         title="Copy your API key"
-        description="Use it in the Authorization header as a Bearer token."
+        description="Copy the key now. You won’t see it again."
         label="API key"
         value={revealedKey}
-      >
-        <Callout
-          tone="warning"
-          message="Copy this key now. Slype stores only a hash of it, so nobody can show it to you again."
-        />
-      </CopySecret>
+      />
     )
   }
 
   return (
     <Form form={form} className="contents">
       <FormDialogBody
-        title={existing ? "Edit API key" : "New API key"}
+        title={existing ? "Edit API key" : "New key"}
         description="Choose the workspaces this key can access. New workspaces stay private until you add them."
-        submit={
-          <form.SubmitButton>{existing ? "Save changes" : "Create API key"}</form.SubmitButton>
-        }
+        submit={<form.SubmitButton>{existing ? "Save changes" : "Create key"}</form.SubmitButton>}
       >
         <form.AppField name="name">
           {field => (
@@ -90,6 +82,10 @@ function ApiKeyForm({ existing, revealedKey, onCreated, onSaved }: ApiKeyFormPro
       </FormDialogBody>
     </Form>
   )
+}
+
+function focusCopyField(dialog: HTMLElement | null) {
+  dialog?.querySelector<HTMLInputElement>("input[readonly]")?.focus()
 }
 
 interface ApiKeyDialogProps {
@@ -116,7 +112,11 @@ export function ApiKeyDialog({ existing, onClose }: ApiKeyDialogProps) {
         }
       }}
     >
-      <DialogContent hideClose={!!revealedKey}>
+      <DialogContent
+        ref={revealedKey ? focusCopyField : undefined}
+        dismissible={!revealedKey}
+        hideClose={!!revealedKey}
+      >
         <ApiKeyForm
           existing={existing}
           onSaved={onClose}

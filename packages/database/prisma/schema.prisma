@@ -256,8 +256,10 @@ model Credential {
 }
 
 model ApiKey {
-  id        String @id
-  hashedKey String @unique
+  id         String    @id
+  hashedKey  String    @unique
+  prefix     String?
+  lastUsedAt DateTime?
 
   credential Credential @relation(fields: [id], references: [id], onDelete: Cascade)
 }

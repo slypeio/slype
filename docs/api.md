@@ -4,15 +4,19 @@ Use the origin that serves your dashboard. Each install serves its own OpenAPI d
 
 ## Create and edit a personal key
 
-Open your account menu and choose **API keys**. In Account settings, choose **New API key**. Name the script, select the workspaces it needs and choose permissions for each one. You can select workspaces where you are an owner or admin. A new workspace starts with no access for existing keys.
+Open your account menu and choose **API keys**. Choose **New key**. Name the script, select the workspaces it needs and choose permissions for each one. You can select workspaces where you are an owner or admin. A new workspace starts with no access for existing keys.
 
-Choose **All domains** or one of the workspace's own domains. Check each selection before saving. Copy the key now. Slype stores only its hash, so you cannot display it again.
+Choose **All domains** or one of the workspace's own domains. Check each selection before saving. Copy the key before choosing **Done**. Slype saves a hash and a short prefix. You can’t display the full key again.
 
-Choose **Edit** to change permissions or remove a workspace without changing the key. Choose **Revoke** to stop every script using the key in every workspace.
+**Last used** shows the last successful request across all workspaces, updated at most once a minute. **Never** means a new key hasn’t been used. Older keys show **Unknown** until the first successful request after upgrading. That request also fills in the prefix.
+
+Choose **API reference** to open your installation’s OpenAPI document.
+
+Open the key’s actions menu. Choose **Edit** to change permissions or remove a workspace without changing the key. Choose **Revoke** to stop every script using the key in every workspace.
 
 ## Review a workspace
 
-Open **Settings** under Workspace, then **Integrations**. Admins can see the owner, domain limit and permissions of each key that can access this workspace. Select the scope count to see the permissions. **Remove** ends access here immediately. The same key still works in its other workspaces.
+Open **Settings** under Workspace, then **Integrations**. Admins can see the owner, domain limit and permissions of each key that can access this workspace. Select the scope count to see the permissions. Choose **Remove access** from the key’s actions menu to end access here immediately. The same key still works in its other workspaces.
 
 Keys from older installs keep their original permissions. If a key has no recorded owner, an admin can create a personal key, switch the script to it and remove the old key here.
 

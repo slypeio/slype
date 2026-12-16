@@ -4,15 +4,18 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
+import { createDataTableActionsColumn, DataTable } from "@underpin/ui/data-table"
+import { createDataTableColumnHelper } from "@underpin/ui/data-table-state"
 import { EmptyState } from "@underpin/ui/empty-state"
-import { KeyIcon } from "@underpin/ui/icons"
+import { DeleteIcon, KeyIcon } from "@underpin/ui/icons"
+import { MenuItem } from "@underpin/ui/menu"
 import { SectionHeader } from "@underpin/ui/section-header"
-import { TableCell, TableIdentityCell, TableMessage, TableRow } from "@underpin/ui/table"
+import { TableActionsMenu, TableCell, TableDateCell, TableMessage } from "@underpin/ui/table"
 import { formatCount, getErrorMessage } from "@underpin/utils"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { HintBadge } from "~/components/hint-badge"
-import { SettingsTable } from "~/components/settings/settings-table"
+import { ApiKeyCell, ApiKeyLabel } from "~/components/settings/api-key-cell"
 import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery, invalidateApiKeys, type WorkspaceKey } from "~/lib/api-key-queries"
@@ -33,10 +36,11 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/integrations"
   component: IntegrationsPage,
 })
 
+const column = createDataTableColumnHelper<WorkspaceKey>()
+
 function ApiKeysList() {
   const workspace = useActiveWorkspace()
-  const options = getApiKeysQuery(workspace.id)
-  const apiKeys = useQuery(options)
+  const apiKeys = useQuery(getApiKeysQuery(workspace.id))
   const domains = useQuery(getDomainsQuery(workspace.id))
   // A key's row names its domain, so the rows wait for both lists. A failed refetch keeps the rows.
   const isPending = apiKeys.isPending || domains.isPending
@@ -51,10 +55,62 @@ function ApiKeysList() {
     toast.success("Workspace access removed")
   }
 
-  const accountLink = (
-    <Button variant="secondary" render={<Link to="/account/api-keys" />}>
-      My API keys
-    </Button>
+  const columns = useMemo(
+    () =>
+      column.columns([
+        column.accessor("name", {
+          header: "Name",
+          cell: ({ row: { original } }) => (
+            <ApiKeyCell
+              name={original.name}
+              prefix={original.prefix}
+              domain={getKeyLimitLabel(original.domainId, domains.data ?? [])}
+            />
+          ),
+        }),
+        column.accessor("createdBy", {
+          header: "Owner",
+          meta: { width: "9rem", priority: "medium" },
+          cell: ({ getValue }) => (
+            <TableCell>
+              <span className="truncate">{getValue()?.name ?? "No recorded owner"}</span>
+            </TableCell>
+          ),
+        }),
+        column.accessor("createdAt", {
+          header: "Created",
+          meta: { width: "8rem", priority: "medium" },
+          cell: ({ getValue }) => (
+            <TableDateCell>
+              <ShortDate date={getValue()} />
+            </TableDateCell>
+          ),
+        }),
+        column.accessor("scopes", {
+          header: "Access",
+          meta: { width: "7rem" },
+          cell: ({ row: { original: key } }) => {
+            const domain = getKeyLimitLabel(key.domainId, domains.data ?? [])
+            return (
+              <TableCell>
+                <HintBadge
+                  variant="outline"
+                  label={formatCount(key.scopes.length, "scope")}
+                  hint={`${key.createdBy?.name ?? "No recorded owner"} · ${domain} · ${key.scopes.join(", ")}`}
+                />
+              </TableCell>
+            )
+          },
+        }),
+        createDataTableActionsColumn<WorkspaceKey>(key => (
+          <TableActionsMenu label={`Actions for ${key.name}`}>
+            <MenuItem danger onClick={() => setKeyToRevoke(key)}>
+              <DeleteIcon /> Remove access
+            </MenuItem>
+          </TableActionsMenu>
+        )),
+      ]),
+    [domains.data],
   )
 
   return (
@@ -67,72 +123,48 @@ function ApiKeysList() {
             ? "To replace a key without an owner, create a personal key, update the script, then remove the old key."
             : "Removing a key here ends its access to this workspace only."
         }
-        actions={!!apiKeys.data?.length && accountLink}
+        actions={
+          <Button variant="secondary" render={<Link to="/account/api-keys" />}>
+            My API keys
+          </Button>
+        }
       />
 
-      <SettingsTable aria-label="API keys" isPending={isPending} skeletonRows={2}>
-        {error && (
-          <TableMessage
-            kind="error"
-            title="API keys did not load"
-            description={getErrorMessage(error)}
-            onRetry={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
-          />
-        )}
-
-        {domains.data && apiKeys.data?.length === 0 && (
-          <TableMessage
-            kind="empty"
-            icon={<KeyIcon />}
-            title="No API keys yet"
-            description="Choose this workspace when you create or edit a personal key."
-            action={accountLink}
-          />
-        )}
-
-        {domains.data &&
-          apiKeys.data?.map(apiKey => (
-            <TableRow key={apiKey.id} size="identity">
-              <TableIdentityCell
-                leading={<KeyIcon className="size-4 text-ink-muted" />}
-                title={apiKey.name}
-                detail={
-                  <>
-                    {getKeyLimitLabel(apiKey.domainId, domains.data)} ·{" "}
-                    <ShortDate date={apiKey.createdAt} /> ·{" "}
-                    {apiKey.createdBy?.name ?? "No recorded owner"}
-                  </>
-                }
-              />
-
-              <TableCell>
-                <HintBadge
-                  label={formatCount(apiKey.scopes.length, "scope")}
-                  hint={apiKey.scopes.join(", ")}
-                  variant="outline"
-                />
-              </TableCell>
-
-              <TableCell align="end">
-                <Button
-                  variant="secondary"
-                  tone="danger"
-                  size="sm"
-                  onClick={() => setKeyToRevoke(apiKey)}
-                >
-                  Remove
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-      </SettingsTable>
+      <DataTable
+        aria-label="API keys"
+        size="identity"
+        columns={columns}
+        data={domains.data ? (apiKeys.data ?? []) : []}
+        getRowId={key => key.id}
+        loading={isPending}
+        message={
+          error ? (
+            <TableMessage
+              kind="error"
+              title="API keys did not load"
+              description={getErrorMessage(error)}
+              onRetry={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
+            />
+          ) : (
+            <TableMessage
+              kind="empty"
+              icon={<KeyIcon />}
+              title="No API keys yet"
+              description="Choose this workspace when you create or edit a personal key."
+            />
+          )
+        }
+      />
 
       <ConfirmItemDialog
         item={keyToRevoke}
-        title="Remove workspace access"
-        description={({ name }) =>
-          `${name} loses access to ${workspace.name} immediately. Access to other workspaces stays the same.`
-        }
+        title="Remove workspace access?"
+        description={({ name, prefix }) => (
+          <>
+            <ApiKeyLabel name={name} prefix={prefix} /> will immediately lose access to{" "}
+            {workspace.name}. Access to other workspaces stays the same.
+          </>
+        )}
         action="Remove access"
         onClose={() => setKeyToRevoke(null)}
         onConfirm={handleRevoke}
