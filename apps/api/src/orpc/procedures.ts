@@ -2,7 +2,7 @@ import { ORPCError, os } from "@orpc/server"
 import type { ApiKeyScope } from "@slype/core/api-keys"
 import { hasRole } from "@slype/core/members"
 import {
-  type ApiKeyModel,
+  type CredentialModel,
   type MembershipRole,
   Prisma,
   type PrismaClient,
@@ -38,20 +38,20 @@ interface SessionCaller extends Session {
   kind: "session"
 }
 
-interface ApiKeyCaller {
-  kind: "apiKey"
-  apiKey: ApiKeyModel & { workspace: WorkspaceModel }
+interface CredentialCaller {
+  kind: "credential"
+  credential: CredentialModel
 }
 
-type Caller = SessionCaller | ApiKeyCaller
+type Caller = SessionCaller | CredentialCaller
 
 interface CallerContext extends Context {
   caller: Caller
 }
 
 interface AccessRule {
-  role: MembershipRole // What a session needs.
-  scope: ApiKeyScope // What an API key needs.
+  role: MembershipRole // Minimum role for a session or credential owner.
+  scope: ApiKeyScope
   workspaceWide?: boolean // Refuses a key limited to one domain, for a change that crosses domains.
 }
 
@@ -84,14 +84,14 @@ async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promis
       key &&
       (await db.apiKey.findUnique({
         where: { hashedKey: hashApiKey(key) },
-        include: { workspace: true },
+        select: { credential: true },
       }))
 
     if (!apiKey) {
       throw new ORPCError("UNAUTHORIZED", { message: "That API key is not valid." })
     }
 
-    return { kind: "apiKey", apiKey }
+    return { kind: "credential", credential: apiKey.credential }
   }
 
   if (apiKeyOnly) {
@@ -109,13 +109,10 @@ async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promis
   return { kind: "session", ...session }
 }
 
-/**
- * Who an analytics event belongs to. A key's event goes to the member who created it, or to the
- * workspace owner for an older key that names no creator.
- */
+/** Analytics credits the workspace owner when a legacy key has no recorded creator. */
 export function getCallerIdentity(caller: Caller) {
-  return caller.kind === "apiKey"
-    ? { userId: caller.apiKey.createdById, source: "api" as const }
+  return caller.kind === "credential"
+    ? { userId: caller.credential.ownerId, source: "api" as const }
     : { userId: caller.user.id, source: "dashboard" as const }
 }
 
@@ -149,24 +146,35 @@ async function getMembership(
   return membership
 }
 
-function getApiKeyAccess(
-  { apiKey }: ApiKeyCaller,
+/** A credential never inherits access to its owner's other workspaces. */
+async function getCredentialAccess(
+  db: PrismaClient,
+  { id: credentialId, ownerId, legacyWorkspaceId }: CredentialModel,
   workspaceId: string,
-  { scope, workspaceWide }: AccessRule,
-): Access {
-  if (apiKey.workspaceId !== workspaceId) {
+  { role, scope, workspaceWide }: AccessRule,
+): Promise<Access> {
+  const grant = await db.workspaceGrant.findUnique({
+    where: { credentialId_workspaceId: { credentialId, workspaceId } },
+  })
+
+  if (!grant || (ownerId === null && legacyWorkspaceId !== workspaceId)) {
     throw new ORPCError("FORBIDDEN", { message: "You do not have access to this workspace." })
   }
 
-  if (!apiKey.scopes.includes(scope)) {
+  if (!grant.scopes.includes(scope)) {
     throw new ORPCError("FORBIDDEN", { message: `This action needs the ${scope} scope.` })
   }
 
-  if (workspaceWide && apiKey.domainId) {
+  if (workspaceWide && grant.domainId) {
     throw new ORPCError("FORBIDDEN", { message: "This API key is limited to one domain." })
   }
 
-  return { workspace: apiKey.workspace, domainLimit: apiKey.domainId }
+  const workspace =
+    ownerId === null
+      ? await db.workspace.findUniqueOrThrow({ where: { id: workspaceId } })
+      : (await getMembership(db, workspaceId, ownerId, role)).workspace
+
+  return { workspace, domainLimit: grant.domainId }
 }
 
 /**
@@ -189,19 +197,17 @@ export function requireRole(minimumRole: MembershipRole) {
     })
 }
 
-/**
- * The same check as `requireRole` for a procedure that also takes API keys, so it follows
- * `accessProcedure`. A session needs the rule's role and a key needs its scope. Both come out as
- * one `Access`, so a handler never asks which kind of caller it has.
- */
+/** A personal key needs both its owner's current role and a grant for the requested scope. */
 export function requireAccess(rule: AccessRule) {
   return os
     .$context<CallerContext>()
     .middleware(async ({ context, next }, input: z.infer<typeof workspaceInput>) => {
       const { caller, db } = context
 
-      if (caller.kind === "apiKey") {
-        return next({ context: getApiKeyAccess(caller, input.workspaceId, rule) })
+      if (caller.kind === "credential") {
+        return next({
+          context: await getCredentialAccess(db, caller.credential, input.workspaceId, rule),
+        })
       }
 
       const { workspace } = await getMembership(db, input.workspaceId, caller.user.id, rule.role)

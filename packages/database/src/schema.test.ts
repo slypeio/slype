@@ -57,6 +57,7 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
         "Account",
         "ApiKey",
         "Click",
+        "Credential",
         "Domain",
         "Link",
         "LinkCheck",
@@ -68,6 +69,7 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
         "User",
         "Verification",
         "Workspace",
+        "WorkspaceGrant",
         "WorkspaceIcon",
       ])
     })
@@ -314,19 +316,18 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
   describe("ApiKey", () => {
     it("should delete a key limited to a domain with the domain", async () => {
       const domain = await createDomain("old.acme.com")
-      const apiKey = await database.db.apiKey.create({
+      const { id: credentialId } = await database.db.credential.create({
         data: {
-          workspaceId,
-          domainId: domain.id,
+          legacyWorkspaceId: workspaceId,
           name: "Deploy script",
-          hashedKey: "4f1c7a3be2d94c60",
-          scopes: ["links:write"],
+          apiKey: { create: { hashedKey: crypto.randomUUID() } },
+          grants: { create: { workspaceId, domainId: domain.id, scopes: ["links:write"] } },
         },
       })
 
       await database.db.domain.delete({ where: { id: domain.id } })
 
-      expect(await database.db.apiKey.findUnique({ where: { id: apiKey.id } })).toBeNull()
+      expect(await database.db.apiKey.findUnique({ where: { id: credentialId } })).toBeNull()
     })
   })
 })

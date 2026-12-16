@@ -1,11 +1,13 @@
 import { createHash, randomBytes } from "node:crypto"
 
-/** Creates a key with 256 random bits. The caller shows it once and stores only its hash. */
+/** Issue a random key for one-time display and its lookup hash for storage. */
 export function generateApiKey() {
-  return `slype_${randomBytes(32).toString("base64url")}`
+  const key = `slype_${randomBytes(32).toString("base64url")}`
+
+  return { key, hashedKey: hashApiKey(key) }
 }
 
-/** A fast hash is enough here, because a random key cannot be guessed the way a password can. */
+/** Keys have 256 random bits. Keep the SHA-256 lookup compatible with existing keys. */
 export function hashApiKey(key: string) {
   return createHash("sha256").update(key).digest("hex")
 }

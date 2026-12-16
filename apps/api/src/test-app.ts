@@ -1,4 +1,5 @@
-import { createTestDatabase } from "@slype/database/test-database"
+import { API_KEY_SCOPES } from "@slype/core/api-keys"
+import { createTestDatabase, type MigrationFixture } from "@slype/database/test-database"
 import { createRedirectHandler, type DomainSetup } from "@slype/redirect"
 import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
@@ -18,6 +19,7 @@ const PASSWORD = "correct-horse-battery"
 export const TEST_AUTH_SECRET = "test-secret-that-is-long-enough-to-pass"
 
 interface TestAppOptions {
+  migrationFixture?: MigrationFixture
   signUpMode?: SignUpMode
   trustedProxies?: string[]
   rateLimitEnabled?: boolean
@@ -77,6 +79,7 @@ function getCookie(response: Response) {
 
 /** The real app on its own database, driven over HTTP the way a browser drives it. */
 export async function createTestApp({
+  migrationFixture,
   signUpMode,
   trustedProxies = [],
   rateLimitEnabled,
@@ -85,7 +88,7 @@ export async function createTestApp({
   kvDomainSync = false,
   highseatSite = null,
 }: TestAppOptions = {}) {
-  const database = await createTestDatabase()
+  const database = await createTestDatabase(migrationFixture)
   let sequence = 0
   const tracked = createTestAnalytics(highseatSite)
   const auth = createAuth({
@@ -250,7 +253,7 @@ export async function createTestApp({
     { cookie, workspaceId }: { cookie: string; workspaceId: string },
     options: { scopes?: string[]; domainId?: string } = {},
   ) {
-    const { scopes = ["links:read", "links:write", "tags:read", "tags:write"], domainId } = options
+    const { scopes = API_KEY_SCOPES, domainId } = options
     const { body } = await call(
       "apiKeys/create",
       { workspaceId, name: "Deploy script", scopes, domainId },

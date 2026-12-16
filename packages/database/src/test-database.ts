@@ -113,11 +113,41 @@ async function ensureTemplate(server: SQL) {
   return name
 }
 
+export interface MigrationFixture {
+  before: string
+  seed(sql: SQL): Promise<void>
+}
+
+/** Run the actual migrations in order, inserting old data just before the migration under test. */
+async function migrateWithFixture(databaseUrl: string, fixture: MigrationFixture) {
+  const glob = new Bun.Glob("prisma/migrations/*/migration.sql")
+  const paths = (await Array.fromAsync(glob.scan(packageRoot))).toSorted()
+  const target = `prisma/migrations/${fixture.before}/migration.sql`
+
+  if (!paths.includes(target)) {
+    throw new Error(`Unknown migration: ${fixture.before}`)
+  }
+
+  const sql = new SQL(databaseUrl, { max: 1 })
+
+  try {
+    for (const path of paths) {
+      if (path === target) {
+        await fixture.seed(sql)
+      }
+
+      await sql.unsafe(await Bun.file(`${packageRoot}${path}`).text()).simple()
+    }
+  } finally {
+    await sql.close()
+  }
+}
+
 /**
- * Creates a database with a random name on the server in `DATABASE_URL`, copied from a template
- * that the migrations built. Each suite gets its own, because every worktree shares one Postgres.
+ * Each suite gets its own database on the shared Postgres server. Upgrade tests replay the
+ * migrations around a fixture. Other tests copy a fully migrated template.
  */
-export async function createTestDatabase() {
+export async function createTestDatabase(fixture?: MigrationFixture) {
   const name = `slype_test_${crypto.randomUUID().replaceAll("-", "")}`
   const databaseUrl = getDatabaseUrl(name)
 
@@ -126,7 +156,7 @@ export async function createTestDatabase() {
   const server = new SQL(getServerUrl(), { max: 1 })
 
   try {
-    const template = await ensureTemplate(server)
+    const template = fixture ? "template0" : await ensureTemplate(server)
     await server.unsafe(`CREATE DATABASE "${name}" TEMPLATE "${template}"`)
   } catch (error) {
     await server.close()
@@ -143,6 +173,15 @@ export async function createTestDatabase() {
     await db.$disconnect()
     await server.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
     await server.close()
+  }
+
+  if (fixture) {
+    try {
+      await migrateWithFixture(databaseUrl, fixture)
+    } catch (error) {
+      await drop()
+      throw error
+    }
   }
 
   return { db, runPrisma, drop }

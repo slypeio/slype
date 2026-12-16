@@ -10,6 +10,8 @@
 
 The `Domain_workspaceId_required` check lives only in the migration, because Prisma cannot express it. A non-shared domain must have a workspace.
 
+The migration for workspace grants adds three rules outside Prisma. `Credential_one_owner` requires either an account owner or the original workspace of a legacy key. The `revoke_member_grants` trigger removes access when a membership ends. The `delete_empty_credential` trigger locks the credential before checking for remaining grants. This also covers cascades from deleting a domain or workspace. Update a grant in place when changing its permissions. Deleting the last grant also deletes the key.
+
 ## Case-insensitive columns
 
 Slugs and hostnames use the Postgres `citext` type, so unique indexes and plain equality ignore case. The first migration enables the extension. Two Prisma behaviors still need care:
@@ -20,5 +22,7 @@ Slugs and hostnames use the Postgres `citext` type, so unique indexes and plain 
 ## Test databases
 
 Tests that need Postgres use `createTestDatabase` from `@slype/database/test-database`. It copies a database with a random name from a template and drops it afterwards. The template is built from the migrations once per migration set and named after their hash, such as `slype_template_d3c2528f0e2b7028`, so a changed migration gets a fresh template. Old templates stay on the server: drop them by hand when they pile up. Those tests skip when `DATABASE_URL` is unset or Postgres is down, and they fail instead when `CI` is set.
+
+To test an upgrade, pass `createTestDatabase` a fixture with `before` set to the migration directory name. The helper starts with an empty database and runs `seed(sql)` just before that migration.
 
 The demo seed lives in `apps/api/scripts/seed.ts`. `apps/api/AGENTS.md` describes it.

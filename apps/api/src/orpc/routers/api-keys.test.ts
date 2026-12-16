@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
+import { tryCatch } from "@underpin/utils"
 import { hashApiKey } from "../../lib/api-keys"
 import { createTestApp } from "../../test-app"
+import { addWorkspaceGrant } from "../grants"
 
 describe.skipIf(skipWithoutPostgres)("API keys", () => {
   let testApp: Awaited<ReturnType<typeof createTestApp>>
@@ -24,6 +26,15 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
     return cookie
   }
 
+  async function getKeyId(key: string) {
+    const { id } = await testApp.db.apiKey.findUniqueOrThrow({
+      where: { hashedKey: hashApiKey(key) },
+      select: { id: true },
+    })
+
+    return id
+  }
+
   describe("happy paths", () => {
     it("should store only the hash of a new key", async () => {
       const { cookie, workspaceId } = await testApp.createOwner()
@@ -37,6 +48,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
       expect(status).toBe(200)
       expect(body.key).toStartWith("slype_")
+      expect(body).not.toContainKey("hashedKey")
       expect(stored.hashedKey).toBe(hashApiKey(body.key))
       expect(JSON.stringify(stored)).not.toContain(body.key)
     })
@@ -74,9 +86,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       const { cookie, workspaceId } = await testApp.createOwner()
       const key = await testApp.createKey({ cookie, workspaceId })
       const path = `/workspaces/${workspaceId}/links`
-      const { id: apiKeyId } = await testApp.db.apiKey.findUniqueOrThrow({
-        where: { hashedKey: hashApiKey(key) },
-      })
+      const apiKeyId = await getKeyId(key)
 
       const before = await testApp.rest("GET", path, { key })
       const revoked = await testApp.call("apiKeys/revoke", { workspaceId, apiKeyId }, cookie)
@@ -85,6 +95,136 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       expect(before.status).toBe(200)
       expect(revoked.status).toBe(200)
       expect(after.status).toBe(401)
+    })
+  })
+
+  describe("workspace grants", () => {
+    async function createWorkspacePair() {
+      const first = await testApp.createOwner()
+      const second = await testApp.createOwner()
+      const { userId } = await testApp.db.membership.findFirstOrThrow({
+        where: { workspaceId: first.workspaceId },
+      })
+      const key = await testApp.createKey(first, { scopes: ["links:read"] })
+      const credentialId = await getKeyId(key)
+      const workspaceId = second.workspaceId
+      await testApp.db.membership.create({ data: { userId, workspaceId, role: "admin" } })
+      const domain = await testApp.createDomain(workspaceId)
+
+      function grant(actorId = userId) {
+        return testApp.db.$transaction(transaction =>
+          addWorkspaceGrant(transaction, {
+            credentialId,
+            userId: actorId,
+            workspaceId,
+            domainId: domain.id,
+            scopes: ["tags:read"],
+          }),
+        )
+      }
+
+      async function readStatus(workspace: typeof first, resource: "links" | "tags") {
+        const path = `/workspaces/${workspace.workspaceId}/${resource}`
+        const { status } = await testApp.rest("GET", path, { key })
+
+        return status
+      }
+
+      function revoke({ workspaceId, cookie }: typeof first) {
+        return testApp.call("apiKeys/revoke", { workspaceId, apiKeyId: credentialId }, cookie)
+      }
+
+      return { first, second, userId, credentialId, domain, grant, readStatus, revoke }
+    }
+
+    it("should use only the selected workspace's scopes", async () => {
+      const { first, second, grant, readStatus } = await createWorkspacePair()
+      expect(await readStatus(second, "tags")).toBe(403)
+
+      await grant()
+
+      expect(await readStatus(first, "links")).toBe(200)
+      expect(await readStatus(first, "tags")).toBe(403)
+      expect(await readStatus(second, "tags")).toBe(200)
+      expect(await readStatus(second, "links")).toBe(403)
+    })
+
+    it("should list and count only keys granted to the selected workspace", async () => {
+      const { first, second, userId, credentialId, domain, grant } = await createWorkspacePair()
+      await testApp.createKey(first)
+      await grant()
+
+      const { workspaceId, cookie } = second
+      const listed = await testApp.call("apiKeys/list", { workspaceId }, cookie)
+      const members = await testApp.call("members/list", { workspaceId }, cookie)
+
+      expect(listed.body).toMatchObject([
+        { id: credentialId, scopes: ["tags:read"], domainId: domain.id },
+      ])
+      expect(members.body).toContainEqual(expect.objectContaining({ userId, apiKeyCount: 1 }))
+    })
+
+    it("should refuse another admin's credential and a second grant for the same workspace", async () => {
+      const { second, grant } = await createWorkspacePair()
+      const { userId } = await testApp.db.membership.findFirstOrThrow({
+        where: { workspaceId: second.workspaceId, role: "owner" },
+      })
+
+      expect((await tryCatch(grant(userId))).error).toMatchObject({ code: "P2025" })
+      await grant()
+      expect((await tryCatch(grant())).error).toMatchObject({ code: "P2002" })
+    })
+
+    it("should revoke one grant and delete the key with the last grant", async () => {
+      const { first, second, credentialId, grant, readStatus, revoke } = await createWorkspacePair()
+      await grant()
+
+      expect((await revoke(second)).status).toBe(200)
+      expect(await readStatus(second, "tags")).toBe(403)
+      expect(await readStatus(first, "links")).toBe(200)
+
+      expect((await revoke(first)).status).toBe(200)
+      expect(await testApp.db.credential.findUnique({ where: { id: credentialId } })).toBeNull()
+      expect(await readStatus(first, "links")).toBe(401)
+    })
+
+    it("should delete the credential when two workspaces revoke it together", async () => {
+      const { first, second, credentialId, grant, revoke } = await createWorkspacePair()
+      await grant()
+      const results = await Promise.all([revoke(first), revoke(second)])
+
+      expect(results.map(result => result.status)).toEqual([200, 200])
+      expect(await testApp.db.credential.findUnique({ where: { id: credentialId } })).toBeNull()
+    })
+
+    it("should keep other grants when a restricted domain is deleted", async () => {
+      const { first, second, domain, grant, readStatus } = await createWorkspacePair()
+      await grant()
+      await testApp.db.domain.delete({ where: { id: domain.id } })
+
+      expect(await readStatus(second, "tags")).toBe(403)
+      expect(await readStatus(first, "links")).toBe(200)
+    })
+
+    it("should keep other grants when a workspace is deleted", async () => {
+      const { first, second, grant, readStatus } = await createWorkspacePair()
+      await grant()
+      await testApp.db.workspace.delete({ where: { id: first.workspaceId } })
+
+      expect(await readStatus(second, "tags")).toBe(200)
+    })
+
+    it("should not restore a grant when a member rejoins", async () => {
+      const { first, second, userId, grant, readStatus } = await createWorkspacePair()
+      await grant()
+      const { workspaceId, cookie } = second
+      const removed = await testApp.call("members/remove", { workspaceId, userId }, cookie)
+      expect(removed.status).toBe(200)
+      await testApp.db.membership.create({ data: { userId, workspaceId, role: "member" } })
+
+      expect(await readStatus(second, "tags")).toBe(403)
+      expect(await readStatus(first, "links")).toBe(200)
+      expect((await tryCatch(grant())).error).toMatchObject({ code: "FORBIDDEN" })
     })
   })
 
@@ -116,7 +256,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       )
 
       expect(status).toBe(403)
-      expect(await testApp.db.apiKey.count({ where: { workspaceId } })).toBe(0)
+      expect(await testApp.db.workspaceGrant.count({ where: { workspaceId } })).toBe(0)
     })
 
     it("should answer 403 when the domain limit names a shared domain", async () => {
@@ -136,9 +276,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       const { cookie, workspaceId } = await testApp.createOwner()
       const other = await testApp.createOwner()
       const key = await testApp.createKey(other)
-      const { id: apiKeyId } = await testApp.db.apiKey.findUniqueOrThrow({
-        where: { hashedKey: hashApiKey(key) },
-      })
+      const apiKeyId = await getKeyId(key)
 
       const { status } = await testApp.call("apiKeys/revoke", { workspaceId, apiKeyId }, cookie)
 

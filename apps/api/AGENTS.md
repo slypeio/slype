@@ -100,7 +100,7 @@ Every procedure that touches workspace data takes `workspaceInput` and uses `req
 authedProcedure.input(workspaceInput.extend({ name })).use(requireRole("admin"))
 ```
 
-A procedure that API keys may also call uses `accessProcedure` and `requireAccess` instead. A session needs the role and a key needs the scope. Both give the handler `context.workspace` and `context.domainLimit`:
+A procedure that API keys may also call uses `accessProcedure` and `requireAccess` instead. A personal key needs the scope in that workspace and its owner must still hold the required role. Both give the handler `context.workspace` and `context.domainLimit`:
 
 ```ts
 accessProcedure.input(workspaceInput).use(requireAccess({ role: "member", scope: "links:read" }))
@@ -108,9 +108,13 @@ accessProcedure.input(workspaceInput).use(requireAccess({ role: "member", scope:
 
 Call `requireDomainAccess` before any read or write of one domain's data. Pass `workspaceWide: true` for a change that crosses domains, such as renaming a tag. API key management stays session-only, so a leaked key cannot create a wider one.
 
-Member changes live in `src/orpc/routers/members.ts`, and the role rules in `@slype/core/members`, which the dashboard also reads. Each change calls `lockWorkspace` in its transaction and reads roles again, because the role from `requireRole` can be out of date. Removing a member deletes the API keys they created. `apiKeys.create` holds `lockMembership` so a removal cannot miss a new key. Invites are signed links with no table: see `src/lib/invites.ts`, and never match one on email. A used invite leaves a row in `Verification`.
+Member changes live in `src/orpc/routers/members.ts`, and the role rules in `@slype/core/members`, which the dashboard also reads. Each change calls `lockWorkspace` in its transaction and reads roles again, because the role from `requireRole` can be out of date. Invites are signed links with no table: see `src/lib/invites.ts`, and never match one on email. A used invite leaves a row in `Verification`.
 
-Check ownership of every ID in the input. The schema lets a `Link`, `ApiKey` or `LinkTag` point at another workspace's domain or tag. A `Link` on a shared domain is the one valid exception.
+`Credential` holds the account owner and name. `ApiKey` holds the hash under the same ID. Each `WorkspaceGrant` holds the scopes and optional domain limit for one workspace. A key with no recorded creator belongs to its original workspace through `legacyWorkspaceId`. It cannot gain another workspace. The dashboard lists and revokes only the selected workspace's grant.
+
+Use `addWorkspaceGrant` in the same transaction as the credential write. It locks the owner's membership and requires an admin in the target workspace. Do the same before expanding access. Removing a member or deleting a restricted domain or workspace removes only the affected grants. Postgres deletes the credential with its last grant. Demotion keeps link and tag scopes because members can still use them. A new scope that needs a higher role must also be removed on demotion.
+
+Check ownership of every ID in the input. The schema lets a `Link`, `WorkspaceGrant` or `LinkTag` point at another workspace's domain or tag. A `Link` on a shared domain is the one valid exception.
 
 Links and tags are also the public REST API under `/api/v1`, authenticated with `Authorization: Bearer slype_...`. A procedure joins it through `.route()` and an entry in `restRouter`. That API ignores cookies, because it has no CSRF check. The link list pages by offset: `page` (1-based) and `perPage` in, `{ items, total, page, perPage, pageCount }` out, so the dashboard's table can show the count and jump to any page. A page past the end returns no items and the real count. It sorts by `sort` (`link`, `createdAt` or `clicks`) and `order` (`asc` or `desc`), newest first by default. A clicks sort ranks every matching link in Postgres, imported clicks included, before it pages. The database stores only the SHA-256 hash of a key.
 

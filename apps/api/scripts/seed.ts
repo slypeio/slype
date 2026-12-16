@@ -3,7 +3,7 @@ import type { Prisma } from "@slype/database/client"
 import { chunk, DAY_MS, dayIn, HOUR_MS, MINUTE_MS, shiftDayKey, sumBy } from "@underpin/utils"
 import { hashPassword } from "better-auth/crypto"
 import { IS_PRODUCTION } from "../src/env"
-import { generateApiKey, hashApiKey } from "../src/lib/api-keys"
+import { generateApiKey } from "../src/lib/api-keys"
 
 // Seeds a made-up company, Ferrowly, with believable links and 120 days of clicks, so every
 // dashboard screen has something to show. The README and website screenshots come from it too.
@@ -973,35 +973,35 @@ for (const batch of chunk(clicks, CLICK_BATCH_SIZE)) {
   await db.click.createMany({ data: batch })
 }
 
-await db.apiKey.createMany({
-  data: [
-    {
-      workspaceId: DEMO_WORKSPACE_ID,
-      createdById: ada.id,
-      name: "Website build",
-      hashedKey: hashApiKey(generateApiKey()),
-      scopes: ["links:read", "links:write", "tags:read"],
-      createdAt: new Date(Date.now() - 96 * DAY_MS),
+for (const { scopes, domainId, ...key } of [
+  {
+    ownerId: ada.id,
+    name: "Website build",
+    scopes: ["links:read", "links:write", "tags:read"],
+    createdAt: new Date(Date.now() - 96 * DAY_MS),
+  },
+  {
+    ownerId: demo.id,
+    name: "Newsletter automation",
+    scopes: ["links:read", "links:write", "tags:read", "tags:write"],
+    createdAt: new Date(Date.now() - 58 * DAY_MS),
+  },
+  {
+    ownerId: priya.id,
+    domainId: domains.product.id,
+    name: "Docs dashboard, read only",
+    scopes: ["links:read"],
+    createdAt: new Date(Date.now() - 23 * DAY_MS),
+  },
+]) {
+  await db.credential.create({
+    data: {
+      ...key,
+      apiKey: { create: { hashedKey: generateApiKey().hashedKey } },
+      grants: { create: { workspaceId: DEMO_WORKSPACE_ID, scopes, domainId } },
     },
-    {
-      workspaceId: DEMO_WORKSPACE_ID,
-      createdById: demo.id,
-      name: "Newsletter automation",
-      hashedKey: hashApiKey(generateApiKey()),
-      scopes: ["links:read", "links:write", "tags:read", "tags:write"],
-      createdAt: new Date(Date.now() - 58 * DAY_MS),
-    },
-    {
-      workspaceId: DEMO_WORKSPACE_ID,
-      createdById: priya.id,
-      domainId: domains.product.id,
-      name: "Docs dashboard, read only",
-      hashedKey: hashApiKey(generateApiKey()),
-      scopes: ["links:read"],
-      createdAt: new Date(Date.now() - 23 * DAY_MS),
-    },
-  ],
-})
+  })
+}
 
 console.log(`Seeded ${LINKS.length} links and ${clicks.length} clicks across ${DAYS} days.`)
 console.log(`Sign in: demo@example.com / ${PASSWORD}`)
