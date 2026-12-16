@@ -10,7 +10,7 @@ export function Footer() {
   return (
     <footer className="border-t border-edge-subtle bg-surface">
       <div className="site-container py-12 md:py-16">
-        <div className="flex flex-col gap-10 md:flex-row md:justify-between">
+        <div className="flex flex-col gap-10 lg:flex-row lg:justify-between">
           <div className="flex max-w-72 flex-col gap-3">
             <Logo className="h-6 w-fit" />
             <p className="text-site-note text-ink-secondary">
@@ -22,7 +22,7 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:gap-x-14">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:gap-x-10 lg:gap-x-14">
             {columns.map(column => (
               <div key={column.title} className="flex flex-col gap-3">
                 <h2 className="text-site-label text-ink">{column.title}</h2>
