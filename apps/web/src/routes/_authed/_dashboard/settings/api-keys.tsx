@@ -22,11 +22,10 @@ import { getKeyLimitLabel } from "~/lib/domains"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/api-keys")({
-  // Not awaited, so a click navigates at once and the page reads the warm cache. A plain member
-  // has no access, and a refused prefetch would reload the workspace list for nothing.
   loader: ({ context: { queryClient } }) => {
     const workspace = findActiveWorkspace(queryClient)
 
+    // A refused prefetch for a member would reload the workspace list.
     if (workspace && hasRole(workspace.role, "admin")) {
       void queryClient.query(getApiKeysQuery(workspace.id)).catch(noop)
       void queryClient.query(getDomainsQuery(workspace.id)).catch(noop)

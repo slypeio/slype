@@ -17,7 +17,6 @@ function getSignUpInviteIdentifier(inviteId: string) {
   return `workspace-invite-sign-up:${inviteId}`
 }
 
-/** Whether a new account needs an invite: always on an `invite` instance, unless it has no users. */
 export async function isInviteRequired(db: PrismaClient, mode: SignUpMode) {
   return mode === "invite" && (await db.user.count({ take: 1 })) > 0
 }

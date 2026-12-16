@@ -90,7 +90,6 @@ interface TagDialogProps extends Omit<TagFormProps, "tag"> {
   target: { tag?: TagItem } | null
 }
 
-/** New tag and Edit tag. */
 export function TagDialog({ target, workspaceId, onClose }: TagDialogProps) {
   // The tag stays in the form through the closing animation.
   const shown = useDialogValue(target)

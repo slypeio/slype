@@ -61,17 +61,15 @@ export function getChartPoints(
   }))
 }
 
-/** A count with every digit: "182,880". */
 export function formatExactCount(value: number) {
   return formatNumber(value)
 }
 
-/** A count at a glance, to one decimal: "950", "12.3K", "1.2M". */
 export function formatCompactCount(value: number) {
   return formatNumber(value, { notation: "compact", maximumFractionDigits: 1 })
 }
 
-/** One row's part of the range's clicks. A part too small to round to a tenth still shows as one. */
+/** Show positive shares below 0.1% as `<0.1%` so they never round to zero. */
 export function formatShare(clicks: number, total: number) {
   if (total <= 0) {
     return ""
@@ -100,19 +98,16 @@ export function getChartLabel({ clicks, from, to }: Pick<Stats, "clicks" | "from
   return `Clicks per day from ${formatDate(from, options)} to ${formatDate(to, options)}, ${total} in total`
 }
 
-/** A zone's name as people read it: "America/New York". */
 export function formatTimeZone(timeZone: string) {
   return timeZone.replaceAll("_", " ")
 }
 
-/** Says what the chart leaves out, why its sum can differ from the lifetime total, and its zone. */
 export function getChartNote({ importedClicks, timeZone }: StatsTotals & Pick<Stats, "timeZone">) {
   const base = `Bots are left out, and each day starts at midnight in ${formatTimeZone(timeZone)}.`
 
   return importedClicks === 0 ? base : `Imports have no dates, so the chart skips them. ${base}`
 }
 
-/** The message that replaces the chart when the range holds no clicks, or nothing when it has some. */
 export function findEmptyChart(
   { clicks, lifetimeClicks, importedClicks }: StatsTotals,
   rangeDays: number,
@@ -181,7 +176,6 @@ export function findClicksChange({
   return previousClicks > 0 ? (clicks - previousClicks) / previousClicks : undefined
 }
 
-/** The line under the lifetime total. The lifetime total counts imports, so it names them. */
 export function getLifetimeHint({ importedClicks }: Pick<Stats, "importedClicks">) {
   return importedClicks > 0 ? `${formatExactCount(importedClicks)} imported` : "All time"
 }

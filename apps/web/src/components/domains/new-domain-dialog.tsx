@@ -21,7 +21,6 @@ interface NewDomainFormProps {
   onCreated: () => void
 }
 
-/** The form is a child of the popup, so every opening starts empty. */
 function NewDomainForm({ onCreated }: NewDomainFormProps) {
   const workspace = useActiveWorkspace()
   const queryClient = useQueryClient()

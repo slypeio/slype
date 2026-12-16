@@ -18,10 +18,8 @@ export type DomainItem = Outputs["domains"]["list"][number]
 /** A domain a link can go on: one of the workspace's own, or a shared one. */
 export type DomainChoice = Pick<DomainItem, "id" | "hostname" | "verificationStatus">
 
-/** What a link's rules need to know, so a row and a form read them the same way. */
 type LinkRules = Pick<LinkItem, "status" | "isSharedDomain">
 
-/** Rows on a page of the link list, which the table's footer counts by too. */
 export const LINKS_PER_PAGE = 25
 
 export const LINK_STATUSES = { active: "Active", archived: "Archived", blocked: "Blocked" } as const
@@ -106,12 +104,10 @@ export function hasLinkFilters({ search, domainId, tagId, status }: LinkFilters)
   return [search, domainId, tagId, status].some(Boolean)
 }
 
-/** The link as people see it, with no scheme. */
 export function getLinkLabel({ hostname, slug }: Pick<LinkItem, "hostname" | "slug">) {
   return `${hostname}/${slug}`
 }
 
-/** Custom domains serve HTTPS through Caddy, so a short link always uses it. */
 export function getShortUrl(link: Pick<LinkItem, "hostname" | "slug">) {
   return `https://${getLinkLabel(link)}`
 }
@@ -136,10 +132,7 @@ export function formatLinkCount(count: number) {
   return formatCount(count, "link")
 }
 
-/**
- * Says why each action is unavailable, with `undefined` for one that runs. A blocked link refuses
- * every write, and a link on a shared domain keeps its slug for good, so it can only be archived.
- */
+/** An undefined reason means the action is available. Shared domains never reuse slugs. */
 export function getLinkLimits({ status, isSharedDomain }: LinkRules) {
   if (status === "blocked") {
     return {
@@ -230,7 +223,6 @@ function compareTagNames(a: TagItem, b: TagItem) {
   return a.name.localeCompare(b.name)
 }
 
-/** The comparison behind each sortable column of the tag list. */
 const TAG_COMPARES: Record<string, (a: TagItem, b: TagItem) => number> = {
   tag: compareTagNames,
   links: (a, b) => a.linkCount - b.linkCount,

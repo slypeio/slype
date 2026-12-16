@@ -38,7 +38,6 @@ const UNSUPPORTED_FEATURES = {
 
 type UnsupportedFeature = keyof typeof UNSUPPORTED_FEATURES
 
-/** The rows in Slype that an import has to respect. */
 export interface SlypeState {
   domains: Pick<
     DomainModel,
@@ -146,7 +145,6 @@ function formatIssues(error: z.ZodError) {
   return error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join(" ")
 }
 
-/** Finds why a domain cannot be imported into this workspace, if anything stops it. */
 function findDomainBlock(
   hostname: string,
   existing: SlypeState["domains"][number] | undefined,

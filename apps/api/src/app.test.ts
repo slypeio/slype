@@ -8,7 +8,6 @@ import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import { createDnsResolver } from "./services/domains/dns"
 import { createFaviconService } from "./services/favicons"
 
-// None of these tests reach the database, so they run on a machine with no Postgres.
 const db = createClient("postgresql://localhost/unused")
 const auth = createAuth({
   db,

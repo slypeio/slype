@@ -14,6 +14,5 @@ export const countryEnv = createEnv({
       .default(fileURLToPath(new URL("../data/country.mmdb", import.meta.url))),
   },
   runtimeEnv: process.env,
-  // Compose passes an unset variable as an empty string, which counts as unset.
   emptyStringAsUndefined: true,
 })

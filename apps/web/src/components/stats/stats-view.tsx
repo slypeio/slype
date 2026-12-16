@@ -54,7 +54,6 @@ interface StatsSummaryProps {
   days: number
 }
 
-/** The clicks figure and its chart beside the lifetime total, in every state of the query. */
 function StatsSummary({ query, days }: StatsSummaryProps) {
   const stats = query.data
   const emptyChart = stats && findEmptyChart(stats, stats.timeline.length)
@@ -124,16 +123,13 @@ interface StatsViewProps<Data extends Stats> {
   /** The name of a page with no data to name it from, such as after a failed load. */
   fallbackTitle: string
   description?: (stats?: Data) => ReactNode
-  /** The `BackLink` over the title, to the page this one sits under. */
   back?: ReactNode
-  /** The page's actions menu once its data arrives, at the end of the title's line. */
   actions?: (stats: Data) => ReactNode
   /** What the page reports on, for the message when it does not exist. */
   subject?: string
   showLinks?: boolean
 }
 
-/** The stats of one link, domain or workspace: the range picker, totals, chart and breakdowns. */
 export function StatsView<Data extends Stats>({
   query,
   search,

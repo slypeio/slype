@@ -10,15 +10,9 @@ import {
 
 const KEYS = { query: "search" } as const
 
-/** The filters the list takes one value of each, as the API does. */
 const FILTER_KEYS = ["domainId", "tagId", "status"] as const
 
-/**
- * The link list's state in the URL. The search keeps its `?search=` name, so links shared before
- * the table took over its state still open the same list. The route reads the params with its own
- * schema, which checks each ID and caps the page at the API's last. A domain or tag this
- * workspace does not have reads as no filter, so an old `?tagId=` never reads as a filtered list.
- */
+/** Keep `?search=` for shared links. Ignore filters for domains or tags outside this workspace. */
 export function getLinkTableSearch(
   domains: DomainChoice[] | undefined,
   tags: TagItem[] | undefined,

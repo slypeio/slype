@@ -18,7 +18,6 @@ const ROLES_WITH_ARTICLE: Record<MemberRole, string> = {
   member: "a member",
 }
 
-/** A role as it reads inside a sentence. */
 export function getRoleWithArticle(role: MemberRole) {
   return ROLES_WITH_ARTICLE[role]
 }
@@ -32,7 +31,6 @@ interface RemovalKeys {
   apiKeyCount: number
 }
 
-/** What removing someone also ends, so the person confirming knows before they do. */
 export function getRemovalNote({ apiKeyCount }: RemovalKeys) {
   if (apiKeyCount === 0) {
     return "They lose access at once."

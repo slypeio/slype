@@ -10,7 +10,6 @@ interface WorkspaceDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-/** New workspace. The form is a child of the popup, so every opening starts empty. */
 export function WorkspaceDialog({ open, onOpenChange }: WorkspaceDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

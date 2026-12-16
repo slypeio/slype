@@ -28,7 +28,6 @@ export function NotFoundPage() {
   )
 }
 
-/** The fallback for a failed load or a render error, in place of a white screen. */
 export function RouterError({ error, reset }: ErrorComponentProps) {
   const router = useRouter()
   const { reset: resetQueries } = useQueryErrorResetBoundary()

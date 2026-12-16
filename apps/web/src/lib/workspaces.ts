@@ -22,7 +22,6 @@ export function useWorkspaces() {
   return useSuspenseQuery(workspacesQuery).data
 }
 
-/** The workspace on screen. Every screen passes its `id` to the procedures it calls. */
 export function useCurrentWorkspace() {
   const workspaces = useWorkspaces()
 

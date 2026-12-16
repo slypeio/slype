@@ -8,7 +8,6 @@ interface HintBadgeProps extends Omit<
   "render" | "children" | "dot" | "pulse"
 > {
   label: string
-  /** The sentence behind the badge, for anyone who asks. */
   hint: string
 }
 

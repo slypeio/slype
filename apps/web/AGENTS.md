@@ -25,6 +25,8 @@ The dashboard talks to the API only through oRPC. `src/lib/api.ts` builds the cl
 
 The components come from `@underpin/ui`, installed from npm. Its source lives in [`underpinhq/underpin`](https://github.com/underpinhq/underpin), so a fix to a component goes there and reaches Slype in a new release. `apps/web/tsconfig.json` covers all of `src` and `vite.config.ts`, and `check-types` runs it everywhere, CI included.
 
+Mount the form inside `DialogContent` so reopening the dialog resets the fields.
+
 ## Code rules
 
 CI checks each of these rules, so a change that breaks one fails there.
@@ -44,6 +46,8 @@ CI checks each of these rules, so a change that breaks one fails there.
 The dashboard uses TanStack Router and Query.
 
 Stats screens live at `/stats`, `/links/$linkId` and `/domains/$domainId/stats`, and they take an optional `days` search param. Their route files end the first segment with `_` (`links_.$linkId.tsx`), so they stay full pages whatever `links` or `domains` routes exist beside them. Link to them from any screen.
+
+The routes under `/settings/domains` redirect to `/domains` and `/domains/$domainId` to keep bookmarks working.
 
 A route's `loader` warms its page's queries and is never awaited, so a click navigates at once. The loader and the page must build the same query, so stats pages take theirs from `src/lib/stats-queries.ts`. A loader reads the workspace with `findActiveWorkspace`. Prefetch nothing the caller's role cannot read: a refused prefetch reloads the workspace list.
 

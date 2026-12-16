@@ -28,7 +28,6 @@ interface CreatedInvite {
   role: MemberRole
 }
 
-/** The role step, then the link to copy. Both are children of the popup, so each opening resets. */
 function InviteFlow() {
   const workspace = useActiveWorkspace()
   const create = useMutation(orpc.members.createInvite.mutationOptions())

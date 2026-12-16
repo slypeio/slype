@@ -27,7 +27,6 @@ afterAll(() => rm(parent, { recursive: true, force: true }))
 
 const dashboard = createDashboardFiles(root)
 
-// None of these tests reach the database, so they run on a machine with no Postgres.
 const db = createClient("postgresql://localhost/unused")
 const app = createApp({
   db,

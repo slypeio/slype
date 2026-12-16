@@ -10,7 +10,6 @@ interface ButtonLinkProps extends Pick<
   href: string
 }
 
-/** A `Button` drawn as a link. */
 export function ButtonLink({ href, ...props }: ButtonLinkProps) {
   return (
     <Button
@@ -22,7 +21,6 @@ export function ButtonLink({ href, ...props }: ButtonLinkProps) {
   )
 }
 
-/** A secondary `ButtonLink` to the repo on GitHub, with the GitHub mark before the label. */
 export function GithubButtonLink(props: Omit<ButtonLinkProps, "href" | "variant" | "prefix">) {
   return <ButtonLink href={GITHUB_URL} prefix={<GithubIcon className="size-4" />} {...props} />
 }

@@ -5,7 +5,6 @@ import { NavButton, NavButtonSkeleton, NavIdentity } from "@underpin/ui/nav-butt
 import { ThemeSelect } from "@underpin/ui/theme"
 import { sessionQuery, signOut } from "~/lib/auth"
 
-/** The account menu: who is signed in, the theme and sign out. */
 export function UserMenu() {
   const { data: session } = useQuery(sessionQuery)
 
