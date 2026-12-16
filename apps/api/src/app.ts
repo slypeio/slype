@@ -2,6 +2,7 @@ import { OpenAPIHandler } from "@orpc/openapi/fetch"
 import { onError, ORPCError } from "@orpc/server"
 import { RPCHandler } from "@orpc/server/fetch"
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
+import { IDEMPOTENCY_KEY, markReplayed } from "@underpin/idempotency/http"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
 import { createEdgeRoutes } from "./edge"
@@ -206,7 +207,7 @@ export function createApp({
     const headers = new Headers(context.req.raw.headers)
     headers.delete("cookie")
 
-    const key = headers.get("idempotency-key")
+    const key = headers.get(IDEMPOTENCY_KEY)
     const retry =
       key === null ? undefined : { key, mcp: context.env?.mcp === true, replayed: false }
     const { matched, response } = await restHandler.handle(context.req.raw, {
@@ -220,7 +221,7 @@ export function createApp({
 
     if (matched) {
       if (retry?.replayed && response.ok) {
-        response.headers.set("Idempotent-Replayed", "true")
+        markReplayed(response.headers)
       }
       return response
     }

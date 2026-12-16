@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test"
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
 import { createJobs } from "../jobs/registry"
 import { createTestApp } from "../test-app"
@@ -50,6 +50,253 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     }
   }
 
+  async function waitForBlockedRequest() {
+    const deadline = Date.now() + 3000
+    while (Date.now() < deadline) {
+      const [row] = await app.db.$queryRaw<{ waiting: boolean }[]>`
+        SELECT EXISTS (
+          SELECT FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+        ) AS waiting
+      `
+      if (row?.waiting) {
+        return
+      }
+      await Bun.sleep(10)
+    }
+    throw new Error("The retry did not wait for the lock.")
+  }
+
+  async function expectPrivateFailure(request: () => ReturnType<typeof post>, sensitive: string[]) {
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const response = await request()
+      expect(response.status).toBe(500)
+      expect(response.replayed).toBeNull()
+      const output = Bun.inspect([response.body, logged.mock.calls], { depth: 10 })
+      for (const value of sensitive) {
+        expect(output).not.toContain(value)
+      }
+    } finally {
+      logged.mockRestore()
+    }
+  }
+
+  it("replays an existing receipt with the original key, request bytes and dates", async () => {
+    const who = await setup()
+    const { workspaceId } = who
+    const { credentialId } = await app.db.workspaceGrant.findFirstOrThrow({
+      where: { workspaceId },
+    })
+    const tag = await app.db.tag.create({ data: { workspaceId, name: "Renamed", color: "red" } })
+    const saved = {
+      id: tag.id,
+      name: "Launch",
+      color: "blue",
+      workspaceId,
+      createdAt: tag.createdAt.toISOString(),
+    }
+    const body = JSON.stringify({ color: "blue", name: "Launch", workspaceId })
+    const request = `POST /api/v1/workspaces/${workspaceId}/tags\n${body}`
+    const receipt = await app.db.createReceipt.create({
+      data: {
+        credentialId,
+        workspaceId,
+        keyHash: new Bun.CryptoHasher("sha256").update("old-client").digest("hex"),
+        requestHash: new Bun.CryptoHasher("sha256").update(request).digest("hex"),
+        rowId: tag.id,
+        response: JSON.stringify(saved),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    })
+    expect(await post(who, "tags", { name: " Launch ", color: "blue" }, "old-client")).toEqual({
+      status: 201,
+      replayed: "true",
+      body: saved,
+    })
+    expect(await app.db.createReceipt.findFirst({ where: { workspaceId } })).toEqual(receipt)
+  })
+
+  it("rejects changed input racing the first request and honors only the winner on retry", async () => {
+    const who = await setup()
+    function create(notes: string) {
+      return post(who, "links", { domainId: who.domainId, destination, notes }, "race")
+    }
+    const [first, second] = await Promise.all([create("First"), create("Second")])
+    const [winner, conflict] = first.status === 201 ? [first, second] : [second, first]
+    expect(winner).toMatchObject({ status: 201, replayed: null })
+    expect(conflict).toMatchObject({ status: 409, replayed: null })
+    expect(await app.db.link.count({ where: { workspaceId: who.workspaceId } })).toBe(1)
+    expect(await create(winner === first ? "First" : "Second")).toEqual({
+      ...winner,
+      replayed: "true",
+    })
+  })
+
+  function linkEvents(workspaceId: string) {
+    return app.tracked
+      .getEvents("link_created")
+      .filter(event => event.properties.workspaceId === workspaceId)
+  }
+
+  it("rolls back the link, tag assignment and sync write when saving the receipt fails", async () => {
+    const who = await setup()
+    const { workspaceId, domainId } = who
+    const domain = await app.db.domain.findUniqueOrThrow({ where: { id: domainId } })
+    const tag = await app.db.tag.create({
+      data: { workspaceId, name: "Newsletter", color: "blue" },
+    })
+    const body = { domainId, destination, tagIds: [tag.id], notes: "Private draft" }
+    function create() {
+      return post(who, "links", body, "lost-reply")
+    }
+    await app.db
+      .$executeRaw`ALTER TABLE "CreateReceipt" ADD CONSTRAINT refuse_receipt CHECK (false) NOT VALID`
+    try {
+      await expectPrivateFailure(create, [body.notes, destination, who.key, "lost-reply"])
+    } finally {
+      await app.db.$executeRaw`ALTER TABLE "CreateReceipt" DROP CONSTRAINT refuse_receipt`
+    }
+    expect(await app.db.link.count({ where: { workspaceId } })).toBe(0)
+    expect(await app.db.linkTag.count({ where: { tagId: tag.id } })).toBe(0)
+    expect(await app.db.outbox.count({ where: { hostname: domain.hostname } })).toBe(0)
+    expect(await app.db.createReceipt.count({ where: { workspaceId } })).toBe(0)
+    expect(linkEvents(workspaceId)).toHaveLength(0)
+
+    // Discard the first successful response, as a client with a broken connection would.
+    await create()
+    const replay = await create()
+    const link = await app.db.link.findFirstOrThrow({ where: { workspaceId } })
+    expect(replay).toMatchObject({
+      status: 201,
+      replayed: "true",
+      body: { id: link.id, workspaceId, tags: [{ id: tag.id }] },
+    })
+    expect(await app.db.outbox.count({ where: { hostname: domain.hostname } })).toBe(1)
+    expect(linkEvents(workspaceId)).toHaveLength(1)
+  })
+
+  it("keeps a failed commit out of the response, logs and creation events", async () => {
+    const who = await setup()
+    const { workspaceId, domainId } = who
+    const notes = "Private launch date"
+    await app.db.$executeRaw`
+      CREATE FUNCTION reject_commit() RETURNS trigger AS $$
+      BEGIN RAISE EXCEPTION '%', NEW.response; END
+      $$ LANGUAGE plpgsql
+    `
+    await app.db.$executeRaw`
+      CREATE CONSTRAINT TRIGGER reject_commit AFTER INSERT ON "CreateReceipt"
+      DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_commit()
+    `
+    try {
+      await expectPrivateFailure(
+        () => post(who, "links", { domainId, destination, notes }, "commit"),
+        [notes, destination, who.key],
+      )
+    } finally {
+      await app.db.$executeRaw`DROP TRIGGER reject_commit ON "CreateReceipt"`
+      await app.db.$executeRaw`DROP FUNCTION reject_commit()`
+    }
+    expect(await app.db.link.count({ where: { workspaceId } })).toBe(0)
+    expect(await app.db.createReceipt.count({ where: { workspaceId } })).toBe(0)
+    expect(linkEvents(workspaceId)).toHaveLength(0)
+  })
+
+  it("keeps an unreadable receipt even when an internal caller can replace deleted items", async () => {
+    const who = await setup()
+    function create() {
+      return post(who, "tags", { name: "Private report" }, "report", true)
+    }
+    const first = await create()
+    const where = { workspaceId: who.workspaceId }
+    for (const response of [
+      '{"name":"Private report"',
+      JSON.stringify({ ...first.body, id: crypto.randomUUID() }),
+    ]) {
+      await app.db.createReceipt.updateMany({ where, data: { response } })
+      await expectPrivateFailure(create, ["Private report", who.key])
+      expect(await app.db.createReceipt.findFirst({ where })).toMatchObject({
+        response,
+        rowId: first.body.id,
+      })
+    }
+  })
+
+  it("keeps the original result when the internal check for a deleted tag fails", async () => {
+    const who = await setup()
+    function create() {
+      return post(who, "tags", { name: "Planning" }, "planning", true)
+    }
+    const first = await create()
+    await app.db.$executeRaw`ALTER TABLE "Tag" RENAME TO unavailable_tags`
+    try {
+      await expectPrivateFailure(create, [who.key, "Planning"])
+    } finally {
+      await app.db.$executeRaw`ALTER TABLE unavailable_tags RENAME TO "Tag"`
+    }
+    expect(await create()).toEqual({ ...first, replayed: "true" })
+  })
+
+  it("refuses a replay if the grant loses write access while waiting on the original lock", async () => {
+    const who = await setup()
+    const { workspaceId } = who
+    function create() {
+      return post(who, "tags", { name: "Reports" }, "reports", true)
+    }
+    const first = await create()
+    const { credentialId, keyHash } = await app.db.createReceipt.findFirstOrThrow({
+      where: { workspaceId },
+    })
+    const identity = JSON.stringify({ credentialId, workspaceId, keyHash })
+    const { pending } = await app.db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${identity}, 0))`
+      const pending = create()
+      await waitForBlockedRequest()
+      await tx.workspaceGrant.updateMany({
+        where: { workspaceId },
+        data: { scopes: ["tags:read"] },
+      })
+      return { pending }
+    })
+    expect(await pending).toMatchObject({ status: 403, replayed: null })
+    expect(await app.db.createReceipt.findFirst({ where: { workspaceId } })).toMatchObject({
+      rowId: first.body.id,
+    })
+  })
+
+  it("does not remove a newer receipt during an internal replacement", async () => {
+    const who = await setup()
+    const { workspaceId } = who
+    function create() {
+      return post(who, "tags", { name: "Draft" }, "draft", true)
+    }
+    const first = await create()
+    await app.db.tag.delete({ where: { id: first.body.id } })
+    const newer = await app.db.tag.create({ data: { workspaceId, name: "Edited", color: "red" } })
+    const response = JSON.stringify({ ...newer, name: "Draft" })
+    await expectPrivateFailure(async () => {
+      const { pending } = await app.db.$transaction(async tx => {
+        // Pause the existence check after the retry has read the old receipt.
+        await tx.$executeRaw`LOCK TABLE "Tag" IN ACCESS EXCLUSIVE MODE`
+        const pending = create()
+        await waitForBlockedRequest()
+        await tx.createReceipt.updateMany({
+          where: { workspaceId },
+          data: { rowId: newer.id, response },
+        })
+        return { pending }
+      })
+      return pending
+    }, [who.key, "Draft"])
+    expect(await app.db.tag.count({ where: { workspaceId } })).toBe(1)
+    expect(await create()).toMatchObject({
+      status: 201,
+      replayed: "true",
+      body: { id: newer.id, name: "Draft" },
+    })
+  })
+
   it("commits one generated slug, sync row and event and replays the original response", async () => {
     const who = await setup()
     const { workspaceId, domainId } = who
@@ -64,11 +311,7 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     expect(await app.db.link.count({ where: { workspaceId } })).toBe(1)
     const domain = await app.db.domain.findUniqueOrThrow({ where: { id: domainId } })
     expect(await app.db.outbox.count({ where: { hostname: domain.hostname } })).toBe(1)
-    expect(
-      app.tracked
-        .getEvents("link_created")
-        .filter(event => event.properties.workspaceId === workspaceId),
-    ).toHaveLength(1)
+    expect(linkEvents(workspaceId)).toHaveLength(1)
 
     const where = { id: first.body.id }
     await app.db.link.update({ where, data: { notes: "Private edit" } })
@@ -99,8 +342,13 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     expect((await post(who, "tags", { name: " Reports " }, "mcp:reports")).body).toEqual(first.body)
     await app.db.tag.delete({ where: { id: first.body.id } })
     expect((await create()).status).toBe(409)
+    expect(await post(who, "tags", { name: "Changed" }, "mcp:reports", true)).toMatchObject({
+      status: 409,
+      replayed: null,
+    })
     const [one, two] = await Promise.all([create(true), create(true)])
     expect([one.status, two.status]).toEqual([201, 201])
+    expect([one.replayed, two.replayed]).toEqual(expect.arrayContaining([null, "true"]))
     expect(one.body.id).not.toBe(first.body.id)
     expect(one.body).toEqual(two.body)
     expect(await app.db.tag.count({ where: { workspaceId: who.workspaceId } })).toBe(1)
