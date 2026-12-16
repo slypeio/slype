@@ -3,9 +3,9 @@ import { Logo } from "~/components/logo"
 import { CLOUD_URL, SECTION_IDS, SELF_HOSTING_URL } from "~/lib/links"
 
 const NAV_LINKS = [
-  { label: "Features", href: `#${SECTION_IDS.features}` },
+  { label: "Features", href: `/#${SECTION_IDS.features}` },
   { label: "Self-hosting", href: SELF_HOSTING_URL },
-  { label: "Cloud", href: `#${SECTION_IDS.cloud}` },
+  { label: "Cloud", href: `/#${SECTION_IDS.cloud}` },
 ]
 
 /** The bar on top of every page. Under `md` only the logo and the GitHub button stay. */
