@@ -1,5 +1,6 @@
 import ArchiveArrowUpIcon from "@hugeicons/core-free-icons/ArchiveArrowUpIcon"
 import ArchiveGlyph from "@hugeicons/core-free-icons/ArchiveIcon"
+import Book02Icon from "@hugeicons/core-free-icons/Book02Icon"
 import ChartColumnIcon from "@hugeicons/core-free-icons/ChartColumnIcon"
 import Globe02Icon from "@hugeicons/core-free-icons/Globe02Icon"
 import Link01Icon from "@hugeicons/core-free-icons/Link01Icon"
@@ -12,6 +13,7 @@ import { icon } from "@underpin/ui/icon"
 
 export const ArchiveIcon = icon(ArchiveGlyph, "ArchiveIcon")
 export const BlockedIcon = icon(UnavailableIcon, "BlockedIcon")
+export const BookIcon = icon(Book02Icon, "BookIcon")
 export const ChartIcon = icon(ChartColumnIcon, "ChartIcon")
 export const EditIcon = icon(PencilEdit02Icon, "EditIcon")
 export const ExternalLinkIcon = icon(LinkSquare02Icon, "ExternalLinkIcon")

@@ -91,11 +91,16 @@ export const discoverWorkspaces = accessProcedure
 const personal = authedProcedure.handler(async ({ context }) => {
   const keys = await context.db.credential.findMany({
     where: { ownerId: context.user.id, apiKey: { isNot: null } },
-    select: personalFields,
+    select: { ...personalFields, apiKey: { select: { prefix: true, lastUsedAt: true } } },
     orderBy: { id: "desc" },
   })
 
-  return keys.map(key => ({ ...key, version: getVersion(key) }))
+  return keys.map(({ apiKey, ...key }) => ({
+    ...key,
+    prefix: apiKey?.prefix ?? null,
+    lastUsedAt: apiKey?.lastUsedAt ?? null,
+    version: getVersion(key),
+  }))
 })
 
 const list = authedProcedure
@@ -110,6 +115,7 @@ const list = authedProcedure
         credential: {
           select: {
             ...keyFields,
+            apiKey: { select: { prefix: true } },
             owner: {
               select: {
                 name: true,
@@ -125,8 +131,9 @@ const list = authedProcedure
       orderBy: { credentialId: "desc" },
     })
 
-    return grants.map(({ credential: { owner, ...key }, domainId, scopes }) => ({
+    return grants.map(({ credential: { owner, apiKey, ...key }, domainId, scopes }) => ({
       ...key,
+      prefix: apiKey?.prefix ?? null,
       domainId,
       scopes: getEffectiveScopes(scopes, owner?.memberships[0]?.role ?? "member"),
       createdBy: owner ? { name: owner.name } : null,
@@ -149,11 +156,11 @@ const create = authedProcedure
   .input(z.union([apiKeySchema, singleKey]))
   .handler(async ({ context, input }) => {
     const { name, grants } = input
-    const { key, hashedKey } = generateApiKey()
+    const { key, hashedKey, prefix } = generateApiKey()
     const userId = context.user.id
     const apiKey = await context.db.$transaction(async transaction => {
       const credential = await transaction.credential.create({
-        data: { ownerId: userId, name, apiKey: { create: { hashedKey } } },
+        data: { ownerId: userId, name, apiKey: { create: { hashedKey, prefix } } },
         select: keyFields,
       })
       const saved = []

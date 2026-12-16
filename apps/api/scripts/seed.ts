@@ -973,7 +973,7 @@ for (const batch of chunk(clicks, CLICK_BATCH_SIZE)) {
   await db.click.createMany({ data: batch })
 }
 
-for (const { scopes, domainId, ...key } of [
+for (const { scopes, domainId, lastUsedAt, ...key } of [
   {
     ownerId: ada.id,
     name: "Website build",
@@ -983,6 +983,7 @@ for (const { scopes, domainId, ...key } of [
   {
     ownerId: demo.id,
     name: "Newsletter automation",
+    lastUsedAt: new Date(Date.now() - 3 * HOUR_MS),
     scopes: ["links:read", "links:write", "tags:read", "tags:write"],
     createdAt: new Date(Date.now() - 58 * DAY_MS),
   },
@@ -994,10 +995,11 @@ for (const { scopes, domainId, ...key } of [
     createdAt: new Date(Date.now() - 23 * DAY_MS),
   },
 ]) {
+  const { hashedKey, prefix } = generateApiKey()
   await db.credential.create({
     data: {
       ...key,
-      apiKey: { create: { hashedKey: generateApiKey().hashedKey } },
+      apiKey: { create: { hashedKey, prefix, lastUsedAt } },
       grants: { create: { workspaceId: DEMO_WORKSPACE_ID, scopes, domainId } },
     },
   })

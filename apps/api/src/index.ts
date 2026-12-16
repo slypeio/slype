@@ -54,6 +54,7 @@ const favicons = createFaviconService()
 const dashboard = env.DASHBOARD_PATH ? createDashboardFiles(env.DASHBOARD_PATH) : undefined
 const app = createApp({
   db,
+  waitUntil: backgroundTasks.waitUntil,
   auth,
   linkLookup,
   domains,

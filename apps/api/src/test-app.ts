@@ -100,7 +100,6 @@ export async function createTestApp({
     analytics: tracked.analytics,
   })
   const dns = createFakeDns()
-  // Collects the KV rows queued after a response, so a test can wait for them.
   const backgroundTasks = createBackgroundTasks()
   const linkLookup = createLinkLookup(database.db, {
     kvDomainSync,
@@ -121,6 +120,7 @@ export async function createTestApp({
   })
   const app = createApp({
     db: database.db,
+    waitUntil: backgroundTasks.waitUntil,
     auth,
     linkLookup,
     domains,
@@ -277,7 +277,10 @@ export async function createTestApp({
     tracked,
     handleRedirect,
     settleBackgroundTasks: backgroundTasks.settle,
-    drop: database.drop,
+    async drop() {
+      await backgroundTasks.settle()
+      await database.drop()
+    },
     serverFetch,
     postAuth,
     signUp,

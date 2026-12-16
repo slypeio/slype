@@ -8,9 +8,11 @@ import {
   type PrismaClient,
   type WorkspaceModel,
 } from "@slype/database/client"
+import type { WaitUntil } from "@slype/redirect"
 import type { PostgresLinkLookup } from "@slype/redirect/postgres"
+import { MINUTE_MS } from "@underpin/utils"
 import { z } from "zod"
-import { hashApiKey } from "../lib/api-keys"
+import { getKeyPrefix, hashApiKey } from "../lib/api-keys"
 import { type Auth, findSession } from "../lib/auth"
 import type { SignUpMode } from "../lib/sign-up"
 import type { Analytics } from "../services/analytics/client"
@@ -25,6 +27,7 @@ export interface Context {
   dubFetch: DubFetch
   signUpMode?: SignUpMode // Defaults to `open`.
   analytics: Analytics
+  waitUntil: WaitUntil
   keepRequestOpen(): void // Lifts the idle limit, for a slow call from an authorized caller.
   headers: Headers
   apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
@@ -41,6 +44,8 @@ interface SessionCaller extends Session {
 interface CredentialCaller {
   kind: "credential"
   credential: CredentialModel
+  prefix: string
+  lastUsedAt: Date | null
 }
 
 export type Caller = SessionCaller | CredentialCaller
@@ -84,14 +89,14 @@ async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promis
       key &&
       (await db.apiKey.findUnique({
         where: { hashedKey: hashApiKey(key) },
-        select: { credential: true },
+        select: { credential: true, lastUsedAt: true },
       }))
 
     if (!apiKey) {
       throw new ORPCError("UNAUTHORIZED", { message: "That API key is not valid." })
     }
 
-    return { kind: "credential", credential: apiKey.credential }
+    return { kind: "credential", ...apiKey, prefix: getKeyPrefix(key) }
   }
 
   if (apiKeyOnly) {
@@ -116,9 +121,36 @@ export function getCallerIdentity(caller: Caller) {
     : { userId: caller.user.id, source: "dashboard" as const }
 }
 
+function recordKeyUse(
+  { db, waitUntil }: Context,
+  { credential, lastUsedAt, prefix }: CredentialCaller,
+) {
+  const now = new Date()
+  if (lastUsedAt && now.getTime() - lastUsedAt.getTime() < MINUTE_MS) {
+    return
+  }
+
+  // Concurrent calls can read the same timestamp. Only the first needs to write.
+  waitUntil(
+    db.apiKey
+      .updateMany({
+        where: { id: credential.id, lastUsedAt },
+        data: { lastUsedAt: now, prefix },
+      })
+      .catch(() => console.warn("Could not record API key activity.")),
+  )
+}
+
 /** A procedure that answers 401 unless the caller has a valid session or API key. */
 export const accessProcedure = publicProcedure.use(async ({ context, next }) => {
-  return next({ context: { caller: await resolveCaller(context) } })
+  const caller = await resolveCaller(context)
+  const result = await next({ context: { caller } })
+
+  if (caller.kind === "credential") {
+    recordKeyUse(context, caller)
+  }
+
+  return result
 })
 
 /** The input every workspace procedure starts from. Extend it for procedures that take more. */

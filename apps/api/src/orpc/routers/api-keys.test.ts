@@ -36,7 +36,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
   }
 
   describe("happy paths", () => {
-    it("should store only the hash of a new key", async () => {
+    it("should store the hash and short prefix without the full key", async () => {
       const { cookie, workspaceId } = await testApp.createOwner()
 
       const { status, body } = await testApp.call<{ id: string; key: string }>(
@@ -49,8 +49,57 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       expect(status).toBe(200)
       expect(body.key).toStartWith("slype_")
       expect(body).not.toContainKey("hashedKey")
+      expect(stored.prefix).toBe(body.key.slice(0, 12))
+      expect(stored.lastUsedAt).toBeNull()
       expect(stored.hashedKey).toBe(hashApiKey(body.key))
       expect(JSON.stringify(stored)).not.toContain(body.key)
+    })
+
+    it("should record successful use for the owner without changing the edit version", async () => {
+      const owner = await testApp.createOwner()
+      const key = await testApp.createKey(owner, { scopes: ["links:read"] })
+      const workspace = { workspaceId: owner.workspaceId }
+      const path = `/workspaces/${owner.workspaceId}`
+
+      async function getPersonalKey() {
+        const { body } = await testApp.call<
+          { version: string; lastUsedAt: string | null; prefix: string }[]
+        >("apiKeys/personal", undefined, owner.cookie)
+        const [personal] = body
+        if (!personal) {
+          throw new Error("Missing personal key")
+        }
+        return personal
+      }
+
+      async function requestAndReadKey(url: string, expectedStatus: number) {
+        expect((await testApp.rest("GET", url, { key })).status).toBe(expectedStatus)
+        await testApp.settleBackgroundTasks()
+        return getPersonalKey()
+      }
+
+      const unused = await getPersonalKey()
+      expect(unused).toMatchObject({ prefix: key.slice(0, 12), lastUsedAt: null })
+      expect(await requestAndReadKey(`${path}/stats`, 403)).toEqual(unused)
+
+      const firstRequest = Date.now()
+      const used = await requestAndReadKey(`${path}/links`, 200)
+      expect(Date.parse(used.lastUsedAt ?? "")).toBeGreaterThanOrEqual(firstRequest)
+      expect(used.version).toBe(unused.version)
+      expect(await requestAndReadKey("/workspaces", 200)).toEqual(used)
+
+      await testApp.db.apiKey.update({
+        where: { hashedKey: hashApiKey(key) },
+        data: { lastUsedAt: new Date("2020-01-01T00:00:00Z") },
+      })
+      const laterRequest = Date.now()
+      const refreshed = await requestAndReadKey("/workspaces", 200)
+      expect(Date.parse(refreshed.lastUsedAt ?? "")).toBeGreaterThanOrEqual(laterRequest)
+
+      const { body } = await testApp.call<unknown[]>("apiKeys/list", workspace, owner.cookie)
+      expect(body).toMatchObject([{ prefix: key.slice(0, 12) }])
+      expect(body[0]).not.toContainKey("lastUsedAt")
+      expect(body[0]).not.toContainKey("apiKey")
     })
 
     it("should list keys without their hashes", async () => {

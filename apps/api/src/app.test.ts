@@ -3,6 +3,7 @@ import { createClient } from "@slype/database/client"
 import { createPostgresLinkLookup } from "@slype/redirect/postgres"
 import { createApp, MAX_BODY_BYTES, MAX_EDGE_BODY_BYTES } from "./app"
 import { createAuth } from "./lib/auth"
+import { createBackgroundTasks } from "./lib/shutdown"
 import { createTestAnalytics } from "./services/analytics/test-analytics"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import { createDnsResolver } from "./services/domains/dns"
@@ -26,6 +27,7 @@ const services = {
   },
   dubFetch: async () => new Response(null, { status: 500 }),
   analytics: createTestAnalytics().analytics,
+  waitUntil: createBackgroundTasks().waitUntil,
   favicons: createFaviconService(),
 }
 const app = createApp(services)
@@ -65,18 +67,8 @@ describe("unknown routes", () => {
 describe("POST /api/rpc/instance/get", () => {
   async function readInstance(highseatSite: string | null) {
     const instanceApp = createApp({
-      db,
-      auth,
-      linkLookup: createPostgresLinkLookup(db),
-      domains: {
-        resolver: createDnsResolver(),
-        setup: caddyDomainSetup,
-        invalidateDomain() {},
-        dashboardHostname: "localhost",
-      },
-      dubFetch: async () => new Response(null, { status: 500 }),
+      ...services,
       analytics: createTestAnalytics(highseatSite).analytics,
-      favicons: createFaviconService(),
     })
     const response = await instanceApp.request("/api/rpc/instance/get", {
       method: "POST",

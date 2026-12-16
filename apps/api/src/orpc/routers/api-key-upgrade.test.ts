@@ -55,7 +55,7 @@ describe.skipIf(skipWithoutPostgres)("API key upgrade", () => {
           ownerId: null,
           legacyWorkspaceId: workspaceId,
           createdAt,
-          apiKey: { hashedKey: legacy.hashedKey },
+          apiKey: { hashedKey: legacy.hashedKey, prefix: null, lastUsedAt: null },
           grants: [{ workspaceId, domainId: null, scopes: ["tags:read"] }],
         },
         {
@@ -85,6 +85,11 @@ describe.skipIf(skipWithoutPostgres)("API key upgrade", () => {
       )
       expect((await app.rest("GET", `${path}/tags`, legacy)).status).toBe(200)
       expect((await app.rest("GET", `${path}/links`, legacy)).status).toBe(403)
+
+      await app.settleBackgroundTasks()
+      const upgraded = await app.db.apiKey.findUniqueOrThrow({ where: { id: legacy.id } })
+      expect(upgraded.prefix).toBe(legacy.key.slice(0, 12))
+      expect(upgraded.lastUsedAt).toBeInstanceOf(Date)
 
       await app.db.user.delete({ where: { id: ownerId } })
       expect((await app.rest("GET", `${path}/links`, personal)).status).toBe(401)
