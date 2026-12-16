@@ -289,7 +289,7 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
   }
 
   return (
-    <DangerZoneCard description="Actions that cannot be undone.">
+    <DangerZoneCard>
       <DangerRow
         label="Delete domain"
         description="Deletes the domain with its links and their clicks."

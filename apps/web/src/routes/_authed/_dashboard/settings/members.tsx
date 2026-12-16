@@ -142,7 +142,6 @@ function MembersPage() {
       <SectionHeader
         size="card"
         title="Members"
-        description="Everyone who can work in this workspace."
         actions={
           canManage && (
             <Button variant="secondary" prefix={<PlusIcon />} onClick={() => setIsInviteOpen(true)}>

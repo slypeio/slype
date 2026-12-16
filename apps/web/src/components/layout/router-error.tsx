@@ -16,7 +16,6 @@ export function NotFoundPage() {
   return (
     <div className="mx-auto w-full max-w-lg p-5">
       <NotFound
-        description="This URL does not match any page."
         icon={<FileIcon />}
         action={
           <Button render={<Link to="/links" />} prefix={<LinkIcon />}>
