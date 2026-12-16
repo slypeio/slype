@@ -82,7 +82,6 @@ export const Route = createFileRoute("/_authed/_dashboard/links")({
     }
   },
   loaderDeps: ({ search }) => search,
-  // Nothing here is awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient }, deps: { page, sort, order, ...filters } }) => {
     const workspace = findActiveWorkspace(queryClient)
 
@@ -173,7 +172,6 @@ interface LinkBadgesProps {
   link: LinkItem
 }
 
-/** What sits after the name: why it no longer redirects, a permanent slug, and the copy button. */
 function LinkBadges({ link }: LinkBadgesProps) {
   const limits = getLinkLimits(link)
   const note = findLinkStatusNote(link.status)
@@ -220,7 +218,6 @@ interface LinkDestinationProps {
   link: LinkItem
 }
 
-/** Where the link goes. An active link's destination opens in a new tab, above the row link. */
 function LinkDestination({ link }: LinkDestinationProps) {
   const label = `→ ${getDestinationLabel(link.destination)}`
 
@@ -241,7 +238,6 @@ function LinkDestination({ link }: LinkDestinationProps) {
   )
 }
 
-/** A filter's choices, from the labels by value the rest of the dashboard keeps. */
 function toFacetOptions(labels: Record<string, string>) {
   return Object.entries(labels).map(([value, label]) => ({ value, label }))
 }

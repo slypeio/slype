@@ -104,7 +104,6 @@ const update = authedProcedure
     )
   })
 
-// The dashboard sends WebP, PNG or JPEG.
 const ICON_TYPES = new Set(["image/png", "image/jpeg", "image/webp"])
 
 const iconSchema = z

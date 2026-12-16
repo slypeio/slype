@@ -318,7 +318,6 @@ export function getUpsertOutboxData(link: OutboxLink) {
   } satisfies Prisma.OutboxCreateManyInput
 }
 
-/** The row that removes a link's key from KV. */
 export function getDeleteOutboxData(hostname: string, slug: string) {
   return {
     action: "delete",

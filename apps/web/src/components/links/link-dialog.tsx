@@ -80,7 +80,6 @@ interface LinkFormProps {
   onClose: () => void
 }
 
-/** The fields of a new or existing link. The form is a child of the popup, so it opens fresh. */
 function LinkForm({ workspaceId, domains, link, filteredDomainId, onClose }: LinkFormProps) {
   const invalidate = useInvalidateLinks()
   const refreshStaleRows = useRefreshStaleRows()

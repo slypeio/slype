@@ -34,7 +34,6 @@ const TAG_TABLE = createDataTableSearch({ sort: { id: "tag", desc: false } })
 
 export const Route = createFileRoute("/_authed/_dashboard/tags")({
   validateSearch: TAG_TABLE.schema.pick({ sort: true, order: true }),
-  // Not awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient } }) => {
     const workspace = findActiveWorkspace(queryClient)
 

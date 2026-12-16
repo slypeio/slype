@@ -67,7 +67,6 @@ function WorkspaceDetailsCard() {
     <FormCard
       render={<Form form={form} />}
       title="Workspace"
-      description="How this workspace appears to its members, and the time zone its stats use."
       footer={canManage && <form.SubmitButton>Save workspace</form.SubmitButton>}
     >
       <form.AppField name="name">
@@ -209,7 +208,7 @@ function DeleteWorkspaceCard() {
   }
 
   return (
-    <DangerZoneCard description="Actions that cannot be undone.">
+    <DangerZoneCard>
       <DangerRow
         label="Delete workspace"
         description="Deletes the workspace with its domains, links, tags, API keys and clicks."

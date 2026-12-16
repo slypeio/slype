@@ -40,7 +40,6 @@ interface NavGroupProps {
   children: ReactNode
 }
 
-/** A run of rows, under a muted label when it has one. */
 function NavGroup({ label, children }: NavGroupProps) {
   return (
     <div className="flex flex-col gap-0.5">

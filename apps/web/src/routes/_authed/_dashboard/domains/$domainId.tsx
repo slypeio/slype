@@ -50,7 +50,6 @@ import { formatLinkCount } from "~/lib/links"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/domains/$domainId")({
-  // Not awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient }, params: { domainId } }) => {
     const workspace = findActiveWorkspace(queryClient)
 
@@ -62,7 +61,6 @@ export const Route = createFileRoute("/_authed/_dashboard/domains/$domainId")({
   errorComponent: DomainError,
 })
 
-/** A domain that was deleted, or an ID that could never name one, is a missing page. */
 function DomainError(props: ErrorComponentProps) {
   return isRecordMissing(props.error) ? <NotFoundPage /> : <RouterError {...props} />
 }
@@ -74,7 +72,6 @@ const domainUrlsSchema = z.object({
 
 const ADMIN_ONLY_REASON = "Only admins can change a domain."
 
-/** The domain on screen, whether the caller may change it, and the refresh after a change. */
 function useDomain() {
   const workspace = useActiveWorkspace()
   const { domainId } = Route.useParams()
@@ -282,7 +279,7 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
       confirmHostname: typedHostname,
     })
 
-    // The delete also removes the API keys limited to this domain.
+    // Deleting the domain revokes grants limited to it.
     await Promise.all([
       invalidateDomainLists(queryClient, workspace.id),
       queryClient.invalidateQueries({ queryKey: getApiKeysQuery(workspace.id).queryKey }),
@@ -292,7 +289,7 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
   }
 
   return (
-    <DangerZoneCard description="Actions that cannot be undone.">
+    <DangerZoneCard>
       <DangerRow
         label="Delete domain"
         description="Deletes the domain with its links and their clicks."

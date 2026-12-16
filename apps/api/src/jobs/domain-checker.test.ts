@@ -12,12 +12,12 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
   let sequence = 0
 
   /** Checks every domain, however recently it was checked. */
-  async function checkDomains() {
+  async function checkDomains(setup = testApp.domains.setup) {
     const { db, domains } = testApp
 
     await db.domain.updateMany({ data: { lastCheckedAt: null } })
 
-    return createDomainChecker({ db, domains })()
+    return createDomainChecker({ db, domains: { ...domains, setup } })()
   }
 
   async function createDomain(verificationStatus: "pending" | "verified") {
@@ -340,15 +340,6 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
   describe("the TLS server's state", () => {
     let tls: ReturnType<typeof createFakeDomainSetup>
 
-    /** Checks every domain against the fake TLS server, however recently it was checked. */
-    async function checkWithTls() {
-      const { db, domains } = testApp
-
-      await db.domain.updateMany({ data: { lastCheckedAt: null } })
-
-      return createDomainChecker({ db, domains: { ...domains, setup: tls.setup } })()
-    }
-
     beforeEach(() => {
       tls = createFakeDomainSetup()
     })
@@ -358,7 +349,7 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
       publishRecord(domain.hostname)
       tls.states.set(domain.hostname, { status: "verified", detail: null })
 
-      await checkWithTls()
+      await checkDomains(tls.setup)
 
       expect(await reload(domain.id)).toMatchObject({ setupStatus: "verified", setupDetail: null })
     })
@@ -369,7 +360,7 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
       const detail = "custom hostname does not CNAME to this zone."
       tls.states.set(domain.hostname, { status: "pending", detail })
 
-      await checkWithTls()
+      await checkDomains(tls.setup)
 
       expect(await reload(domain.id)).toMatchObject({ setupStatus: "pending", setupDetail: detail })
     })
@@ -378,7 +369,7 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
       const domain = await createDomain("pending")
       publishRecord(domain.hostname)
 
-      await checkWithTls()
+      await checkDomains(tls.setup)
 
       expect(tls.states.get(domain.hostname)?.status).toBe("pending")
       expect(await reload(domain.id)).toMatchObject({
@@ -392,7 +383,7 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
       const domain = await createDomain("verified")
       publishRecord(domain.hostname)
 
-      await checkWithTls()
+      await checkDomains(tls.setup)
 
       expect(tls.states.has(domain.hostname)).toBe(true)
       expect(await reload(domain.id)).toMatchObject({ setupStatus: "pending" })
@@ -403,12 +394,12 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
       const domain = await createDomain("verified")
       publishRecord(domain.hostname)
       tls.states.set(domain.hostname, { status: "verified", detail: null })
-      await checkWithTls()
+      await checkDomains(tls.setup)
       testApp.dns.records.clear()
       testApp.dns.records.set(DNS_CANARY_NAME, ["v=spf1 -all"])
 
-      await checkWithTls()
-      await checkWithTls()
+      await checkDomains(tls.setup)
+      await checkDomains(tls.setup)
       warn.mockRestore()
 
       expect(tls.states.has(domain.hostname)).toBe(false)
@@ -429,7 +420,7 @@ describe.skipIf(skipWithoutPostgres)("createDomainChecker", () => {
       })
       tls.state.failure = "Cloudflare answered 500"
 
-      await checkWithTls()
+      await checkDomains(tls.setup)
       const logged = error.mock.calls.length
       error.mockRestore()
 

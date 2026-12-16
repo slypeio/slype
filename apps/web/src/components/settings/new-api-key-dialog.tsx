@@ -35,7 +35,6 @@ interface NewApiKeyFlowProps {
   onCreated: (key: string) => void
 }
 
-/** The form, then the key itself. The form is a child of the popup, so each opening resets it. */
 function NewApiKeyFlow({ revealedKey, onCreated }: NewApiKeyFlowProps) {
   const workspace = useActiveWorkspace()
   const queryClient = useQueryClient()

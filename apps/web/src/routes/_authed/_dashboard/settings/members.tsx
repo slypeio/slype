@@ -28,7 +28,6 @@ import {
 } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/members")({
-  // Not awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient } }) => {
     const workspace = findActiveWorkspace(queryClient)
 
@@ -143,7 +142,6 @@ function MembersPage() {
       <SectionHeader
         size="card"
         title="Members"
-        description="Everyone who can work in this workspace."
         actions={
           canManage && (
             <Button variant="secondary" prefix={<PlusIcon />} onClick={() => setIsInviteOpen(true)}>

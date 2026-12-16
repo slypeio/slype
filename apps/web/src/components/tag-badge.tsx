@@ -8,7 +8,6 @@ interface TagDotProps {
   className?: string
 }
 
-/** A tag's colour as a small dot, beside its name in a picker or a list. */
 export function TagDot({ color, className }: TagDotProps) {
   return (
     <span
@@ -26,7 +25,6 @@ interface TagBadgeProps extends Pick<
   color: TagColor
 }
 
-/** A tag's name on a fill tinted with its colour. */
 export function TagBadge({ color, className, ...props }: TagBadgeProps) {
   return (
     <Badge

@@ -9,7 +9,6 @@ export const env = createEnv({
     CI: z.string().optional(),
   },
   runtimeEnv: process.env,
-  // Compose passes an unset variable as an empty string, which counts as unset.
   emptyStringAsUndefined: true,
 })
 

@@ -19,7 +19,6 @@ import { WorkspaceDialog } from "~/components/layout/workspace-dialog"
 import { findWorkspaceIconUrl } from "~/lib/workspace-icons"
 import { useCurrentWorkspace, useSwitchWorkspace, useWorkspaces } from "~/lib/workspaces"
 
-/** The workspace switcher: the current workspace, the others, and the way to add one. */
 export function WorkspaceMenu() {
   const workspaces = useWorkspaces()
   const current = useCurrentWorkspace()

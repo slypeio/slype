@@ -14,7 +14,6 @@ import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 export const Route = createFileRoute("/_authed/_dashboard/links_/$linkId")({
   validateSearch: parseStatsSearch,
   loaderDeps: ({ search }) => ({ days: search.days }),
-  // Nothing here is awaited, so a click navigates at once and the page reads the warm cache.
   loader: ({ context: { queryClient }, deps, params }) => {
     const workspace = findActiveWorkspace(queryClient)
 

@@ -26,8 +26,6 @@ const LONG_LIST = { rows: 10, className: "lg:min-h-90" }
 const SHORT_LIST = { rows: 5, className: "lg:min-h-47.5" }
 const DEVICE_LIST = { rows: 3, className: SHORT_LIST.className }
 
-// The bar deepens and the text lifts, so the row answers the pointer with nothing painted over it.
-// A press does the same and sinks the bar, which is the feedback on touch.
 const LINKED_ROW_CLASSES =
   "hover:text-ink hover:[&_[data-bar]]:bg-fill-strong hover:[&_td]:text-ink active:text-ink active:[&_[data-bar]]:bg-fill-strong active:[&_[data-bar]]:shadow-well active:[&_td]:text-ink"
 

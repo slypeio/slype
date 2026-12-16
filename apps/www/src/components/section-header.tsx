@@ -2,14 +2,11 @@ import type { ReactNode } from "react"
 import { cn } from "~/lib/variants"
 
 interface SectionTitleProps {
-  /** The title's first line, in ink. */
   title: ReactNode
-  /** The title's second line, in muted ink. */
   subtitle?: ReactNode
   className?: string
 }
 
-/** A section's title of one or two lines. */
 export function SectionTitle({ title, subtitle, className }: SectionTitleProps) {
   return (
     <h2
@@ -28,7 +25,6 @@ interface SectionHeaderProps extends Omit<SectionTitleProps, "className"> {
   eyebrow: string
 }
 
-/** A section's eyebrow pill above its title. */
 export function SectionHeader({ eyebrow, ...props }: SectionHeaderProps) {
   return (
     <div className="flex max-w-160 flex-col items-start">

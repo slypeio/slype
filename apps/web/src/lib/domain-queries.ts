@@ -19,7 +19,6 @@ export function getLinkDomainsQuery(workspaceId: string) {
   return orpc.domains.listForLinks.queryOptions({ input: { workspaceId } })
 }
 
-/** Refreshes both domain lists after the workspace's domains change. */
 export function invalidateDomainLists(queryClient: QueryClient, workspaceId: string) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: getDomainsQuery(workspaceId).queryKey }),

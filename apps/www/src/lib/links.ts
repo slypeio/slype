@@ -1,5 +1,3 @@
-/** Where the site's links lead. Every page of the docs lives in the repo on GitHub. */
-
 /** The site's own origin, for the URLs that crawlers need in full. */
 export const SITE_URL = "https://slype.io"
 
@@ -14,10 +12,8 @@ const RELEASES_URL = `${GITHUB_URL}/releases`
 const CONTRIBUTING_URL = `${GITHUB_URL}/blob/main/CONTRIBUTING.md`
 export const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`
 
-/** The Slype Cloud dashboard. */
 export const CLOUD_URL = "https://app.slype.io"
 
-/** The anchors of the page's sections, which the nav and the buttons point at. */
 export const SECTION_IDS = {
   features: "features",
   selfHost: "self-host",

@@ -50,6 +50,10 @@ function createForm(attempt: (form: AnyFormApi) => void, name = "acme", onSubmit
   return { field, form, press, requests }
 }
 
+function rejectName(form: AnyFormApi) {
+  setFieldError(form, "name", "That name is taken.")
+}
+
 describe("useAppForm", () => {
   it("should validate changes only after the first submit", async () => {
     const { field, press } = createForm(() => undefined)
@@ -81,9 +85,7 @@ describe("useAppForm", () => {
   })
 
   it("should send the same values again after a field error", async () => {
-    const { press, requests } = createForm(formApi => {
-      setFieldError(formApi, "name", "That name is taken.")
-    })
+    const { press, requests } = createForm(rejectName)
 
     await press()
     await press()
@@ -92,9 +94,7 @@ describe("useAppForm", () => {
   })
 
   it("should keep a field error through a blur, so the layout holds still for the click", async () => {
-    const { field, press, requests } = createForm(formApi => {
-      setFieldError(formApi, "name", "That name is taken.")
-    })
+    const { field, press, requests } = createForm(rejectName)
 
     await press()
     field.handleBlur()
@@ -107,9 +107,7 @@ describe("useAppForm", () => {
   })
 
   it("should clear a field error when the value changes", async () => {
-    const { field, press } = createForm(formApi => {
-      setFieldError(formApi, "name", "That name is taken.")
-    })
+    const { field, press } = createForm(rejectName)
 
     await press()
     field.handleChange("other")
