@@ -372,13 +372,28 @@ async function createLink(cookie: string) {
     scopes: ["links:write"],
   })
 
-  const response = await request(DASHBOARD_HOSTNAME, `/api/v1/workspaces/${workspace.id}/links`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-    body: JSON.stringify({ domainId, slug: "docs", destination: DESTINATION }),
-  })
+  const retryKey = crypto.randomUUID()
+  function send() {
+    return request(DASHBOARD_HOSTNAME, `/api/v1/workspaces/${workspace.id}/links`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${key}`,
+        "Idempotency-Key": retryKey,
+      },
+      body: JSON.stringify({ domainId, slug: "docs", destination: DESTINATION }),
+    })
+  }
 
-  assert.equal(response.status, 201, await response.clone().text())
+  const response = await send()
+  assert.equal(response.status, 201)
+  const original = await response.text()
+  return async function checkReplay() {
+    const replay = await send()
+    assert.equal(replay.status, 201)
+    assert.equal(replay.headers.get("Idempotent-Replayed"), "true")
+    assert.equal(await replay.text(), original)
+  }
 }
 
 function followLink() {
@@ -411,7 +426,7 @@ async function checkSignInRateLimit() {
 
 /**
  * pg-boss creates its schema at start with no setup. Only the jobs a self-hosted install needs are
- * scheduled, and the purge that every start queues has run.
+ * scheduled, and both cleanup jobs run at startup.
  */
 async function checkJobRunner() {
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -420,14 +435,14 @@ async function checkJobRunner() {
     if (exists) {
       const schedules = await database`SELECT name FROM pgboss.schedule ORDER BY name`
       const [{ count }] = await database`
-        SELECT count(*)::int AS count FROM pgboss.job
-        WHERE name = 'outbox-purge' AND state = 'completed'
+        SELECT count(DISTINCT name)::int AS count FROM pgboss.job
+        WHERE name IN ('outbox-purge', 'receipt-purge') AND state = 'completed'
       `
 
-      if (count > 0) {
+      if (count === 2) {
         assert.deepEqual(
           schedules.map(({ name }: { name: string }) => name),
-          ["domain-checks", "outbox-purge"],
+          ["domain-checks", "outbox-purge", "receipt-purge"],
         )
         return
       }
@@ -436,7 +451,7 @@ async function checkJobRunner() {
     await Bun.sleep(250)
   }
 
-  assert.fail("The job runner never ran the Outbox purge")
+  assert.fail("The job runner did not complete both cleanup jobs")
 }
 
 async function countClicks() {
@@ -561,7 +576,7 @@ async function runChecks() {
 
   log("signing up, creating a link and following its redirect")
   const cookie = await signUp()
-  await createLink(cookie)
+  const checkReplay = await createLink(cookie)
   await checkRedirect()
   await checkSignInRateLimit()
 
@@ -570,6 +585,7 @@ async function runChecks() {
 
   log("restarting the container")
   await checkRestart()
+  await checkReplay()
 
   log("stopping the container with open connections")
   await checkStopWithOpenConnections()

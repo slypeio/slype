@@ -57,6 +57,7 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
         "Account",
         "ApiKey",
         "Click",
+        "CreateReceipt",
         "Credential",
         "Domain",
         "Link",

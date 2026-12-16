@@ -41,6 +41,11 @@ export function createJobs({ db, domains, analytics, kv }: JobsOptions) {
       // From 2 seconds, doubling up to 5 minutes, for about 3 hours before the schedule starts over.
       retry: { limit: 40, delaySeconds: 2, maxDelaySeconds: 300 },
     },
+    "receipt-purge": {
+      cron: "45 * * * *",
+      runAtStart: true,
+      run: () => db.createReceipt.deleteMany({ where: { expiresAt: { lte: new Date() } } }),
+    },
     "outbox-purge": {
       cron: "15 * * * *",
       runAtStart: true,

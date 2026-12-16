@@ -12,8 +12,25 @@ async function generateDocument() {
     components: { securitySchemes: { apiKey: { type: "http", scheme: "bearer" } } },
     security: [{ apiKey: [] }],
   })
-  // The generator gives void responses a JSON body. A 204 never sends one.
   for (const path of Object.values(spec.paths ?? {})) {
+    const post = path?.post
+    if (post?.operationId === "createLink" || post?.operationId === "createTag") {
+      post.parameters ??= []
+      post.parameters.push({
+        in: "header",
+        name: "Idempotency-Key",
+        required: false,
+        schema: {
+          type: "string",
+          minLength: 1,
+          maxLength: 255,
+          description:
+            "Reuse a unique key for retries within 24 hours. A replay returns Idempotent-Replayed: true.",
+        },
+      })
+    }
+
+    // The generator gives void responses a JSON body. A 204 never sends one.
     const responses = path?.delete?.responses
     if (responses?.[204]) {
       responses[204] = { description: "No content." }

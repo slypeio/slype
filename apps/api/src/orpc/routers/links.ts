@@ -14,6 +14,7 @@ import { foldCase, toKvLink } from "@slype/redirect/edge"
 import { DAY_MS, dayIn, shiftDayKey, uniq } from "@underpin/utils"
 import { z } from "zod"
 import { getZoneDay, getZoneDayStart } from "../../lib/zone-days"
+import { createOnce } from "../create-once"
 import {
   type Access,
   accessProcedure,
@@ -496,25 +497,31 @@ const create = accessProcedure
     }
 
     function save(linkSlug: string) {
-      return context.db.$transaction(async transaction => {
-        await requireWorkspaceTags(transaction, context, tagIds)
+      return createOnce(
+        context,
+        "links",
+        { domainId, destination, slug, notes: notes ?? null, tagIds },
+        linkResponse,
+        async transaction => {
+          await requireWorkspaceTags(transaction, context, tagIds)
 
-        const link = await transaction.link.create({
-          data: {
-            workspaceId: context.workspace.id,
-            domainId,
-            slug: linkSlug,
-            destination,
-            notes,
-            tags: { create: tagIds.map(tagId => ({ tagId })) },
-          },
-          include: linkInclude,
-        })
+          const link = await transaction.link.create({
+            data: {
+              workspaceId: context.workspace.id,
+              domainId,
+              slug: linkSlug,
+              destination,
+              notes,
+              tags: { create: tagIds.map(tagId => ({ tagId })) },
+            },
+            include: linkInclude,
+          })
 
-        await queueUpsert(transaction, link)
+          await queueUpsert(transaction, link)
 
-        return link
-      })
+          return serializeLink(link)
+        },
+      )
     }
 
     const attempts = slug ? 1 : GENERATED_SLUG_ATTEMPTS
@@ -522,6 +529,10 @@ const create = accessProcedure
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
         const link = await save(slug ?? generateSlug())
+
+        if (context.retry?.replayed) {
+          return link
+        }
 
         // A recent visit may have cached this slug as missing.
         context.linkLookup.invalidateLink(link.domainId, link.slug)
@@ -533,7 +544,7 @@ const create = accessProcedure
           properties: { workspaceId: context.workspace.id, source, count: 1 },
         })
 
-        return serializeLink(link)
+        return link
       } catch (error) {
         if (isForeignKeyConflict(error)) {
           throw createStaleReferenceError()
