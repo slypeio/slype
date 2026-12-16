@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { ORPCError } from "@orpc/server"
-import { apiKeySchema, getEffectiveScopes, workspaceGrantSchema } from "@slype/core/api-keys"
+import { API_KEY_SCOPES, apiKeySchema, workspaceGrantSchema } from "@slype/core/api-keys"
+import { hasRole, type MemberRole } from "@slype/core/members"
 import { Prisma } from "@slype/database/client"
 import { z } from "zod"
 import { generateApiKey } from "../../lib/api-keys"
@@ -27,6 +28,13 @@ function getVersion({
 
 function keyNotFound() {
   return new ORPCError("NOT_FOUND", { message: "That API key does not exist." })
+}
+
+/** Domain administration follows the owner's current role, even for an older key. */
+function getEffectiveScopes(scopes: string[], role: MemberRole) {
+  return API_KEY_SCOPES.filter(
+    scope => scopes.includes(scope) && (scope !== "domains:write" || hasRole(role, "admin")),
+  )
 }
 
 export const discoverWorkspaces = accessProcedure

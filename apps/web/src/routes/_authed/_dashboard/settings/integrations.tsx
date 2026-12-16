@@ -15,7 +15,7 @@ import { HintBadge } from "~/components/hint-badge"
 import { SettingsTable } from "~/components/settings/settings-table"
 import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
-import { getApiKeysQuery, invalidateApiKeys } from "~/lib/api-key-queries"
+import { getApiKeysQuery, invalidateApiKeys, type WorkspaceKey } from "~/lib/api-key-queries"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { getKeyLimitLabel } from "~/lib/domains"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
@@ -33,11 +33,6 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/integrations"
   component: IntegrationsPage,
 })
 
-interface KeyToRevoke {
-  id: string
-  name: string
-}
-
 function ApiKeysList() {
   const workspace = useActiveWorkspace()
   const options = getApiKeysQuery(workspace.id)
@@ -48,9 +43,9 @@ function ApiKeysList() {
   const error = apiKeys.data && domains.data ? null : (apiKeys.error ?? domains.error)
   const queryClient = useQueryClient()
   const revoke = useMutation(orpc.apiKeys.revoke.mutationOptions())
-  const [keyToRevoke, setKeyToRevoke] = useState<KeyToRevoke | null>(null)
+  const [keyToRevoke, setKeyToRevoke] = useState<WorkspaceKey | null>(null)
 
-  async function handleRevoke({ id }: KeyToRevoke) {
+  async function handleRevoke({ id }: WorkspaceKey) {
     await revoke.mutateAsync({ workspaceId: workspace.id, apiKeyId: id })
     await invalidateApiKeys(queryClient)
     toast.success("Workspace access removed")

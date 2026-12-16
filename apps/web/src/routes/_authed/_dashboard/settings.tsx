@@ -20,7 +20,6 @@ const SECTIONS = [
 function SettingsLayout() {
   const workspace = useActiveWorkspace()
   const { pathname } = useLocation()
-  // Only admins reach Integrations, so the row hides that section from everyone else.
   const sections = SECTIONS.filter(
     ({ to }) => to !== "/settings/integrations" || hasRole(workspace.role, "admin"),
   )

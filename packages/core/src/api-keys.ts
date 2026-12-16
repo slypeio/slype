@@ -1,6 +1,5 @@
 import { z } from "zod"
 import { createTextSchema } from "./links"
-import { hasRole, type MemberRole } from "./members"
 
 export const API_KEY_SCOPES = [
   "links:read",
@@ -32,10 +31,3 @@ export const apiKeySchema = z.object({
       "Choose each workspace only once.",
     ),
 })
-
-/** Domain administration follows the owner's current role, even for an older key. */
-export function getEffectiveScopes(scopes: string[], role: MemberRole) {
-  return API_KEY_SCOPES.filter(
-    scope => scopes.includes(scope) && (scope !== "domains:write" || hasRole(role, "admin")),
-  )
-}

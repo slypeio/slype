@@ -75,7 +75,7 @@ function Permissions({ grant, canManage, onChange }: PermissionsProps) {
         </SelectTrigger>
         <SelectContent>
           {Object.entries(options).map(([id, label]) => (
-            <SelectItem key={id} value={id} label={label}>
+            <SelectItem key={id} value={id}>
               {label}
             </SelectItem>
           ))}

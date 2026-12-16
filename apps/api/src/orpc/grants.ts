@@ -1,16 +1,15 @@
 import { ORPCError } from "@orpc/server"
-import type { ApiKeyScope, WorkspaceGrant } from "@slype/core/api-keys"
-import type { Prisma } from "@slype/database/client"
+import type { WorkspaceGrant } from "@slype/core/api-keys"
+import type { Prisma, WorkspaceGrantModel } from "@slype/database/client"
 import { uniq } from "@underpin/utils"
 import { lockMembership } from "./procedures"
 
-interface GrantInput {
+interface GrantInput extends WorkspaceGrant {
   userId: string
   credentialId: string
-  workspaceId: string
-  domainId?: string | null
-  scopes: ApiKeyScope[]
 }
+
+type StoredGrant = Pick<WorkspaceGrantModel, "workspaceId" | "domainId" | "scopes">
 
 async function checkGrant(
   transaction: Prisma.TransactionClient,
@@ -46,8 +45,6 @@ export async function addWorkspaceGrant(transaction: Prisma.TransactionClient, i
     select: { domainId: true, scopes: true },
   })
 }
-
-type StoredGrant = Omit<WorkspaceGrant, "scopes"> & { scopes: string[] }
 
 export async function replaceWorkspaceGrants(
   transaction: Prisma.TransactionClient,

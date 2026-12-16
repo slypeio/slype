@@ -11,7 +11,7 @@ import {
 } from "@slype/core/links"
 import { type LinkModel, LinkStatus, Prisma } from "@slype/database/client"
 import { foldCase, toKvLink } from "@slype/redirect/edge"
-import { DAY_MS, dayIn, shiftDayKey } from "@underpin/utils"
+import { DAY_MS, dayIn, shiftDayKey, uniq } from "@underpin/utils"
 import { z } from "zod"
 import { getZoneDay, getZoneDayStart } from "../../lib/zone-days"
 import {
@@ -68,7 +68,7 @@ export const notesSchema = createTextSchema(LINK_NOTES_MAX_LENGTH).nullable()
 const tagIdsSchema = z
   .array(z.uuid())
   .max(50)
-  .transform(tagIds => [...new Set(tagIds)])
+  .transform(tagIds => uniq(tagIds))
 
 const linkInput = workspaceInput.extend({ linkId: z.uuid().describe("Link ID from listLinks.") })
 

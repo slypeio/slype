@@ -72,7 +72,7 @@ function RoleSelect({ member, roles, onChange }: RoleSelectProps) {
 
       <SelectContent>
         {roles.map(role => (
-          <SelectItem key={role} value={role} label={ROLE_LABELS[role]}>
+          <SelectItem key={role} value={role}>
             {ROLE_LABELS[role]}
           </SelectItem>
         ))}

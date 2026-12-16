@@ -6,6 +6,7 @@ import {
   Prisma,
   type PrismaClient,
 } from "@slype/database/client"
+import { uniq } from "@underpin/utils"
 import { z } from "zod"
 import { parseHostname } from "../../lib/hostname"
 import type { Analytics } from "../../services/analytics/client"
@@ -443,7 +444,7 @@ const reorder = authedProcedure
   .input(workspaceInput.extend({ domainIds: z.array(z.uuid()).max(1000) }))
   .use(requireRole("admin"))
   .handler(async ({ context, input }) => {
-    const domainIds = [...new Set(input.domainIds)]
+    const domainIds = uniq(input.domainIds)
 
     // One transaction, so a reader never sees half of a move.
     await context.db.$transaction(

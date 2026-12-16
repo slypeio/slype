@@ -3,7 +3,9 @@ import type { QueryClient } from "@tanstack/react-query"
 import type { AppRouter } from "api/orpc"
 import { orpc } from "~/lib/api"
 
-export type PersonalKey = InferRouterOutputs<AppRouter>["apiKeys"]["personal"][number]
+type ApiKeys = InferRouterOutputs<AppRouter>["apiKeys"]
+export type PersonalKey = ApiKeys["personal"][number]
+export type WorkspaceKey = ApiKeys["list"][number]
 
 export const personalKeysQuery = orpc.apiKeys.personal.queryOptions()
 

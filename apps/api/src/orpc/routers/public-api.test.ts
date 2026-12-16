@@ -26,6 +26,7 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     interface Operation {
       operationId: string
       summary: string
+      responses: Record<string, unknown>
       parameters?: { schema: Schema }[]
       requestBody?: {
         content: { "application/json": { schema: { properties: Record<string, Schema> } } }
@@ -67,7 +68,6 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     )
     expect(body.paths["/workspaces/{workspaceId}/domains/{domainId}"]?.delete).toMatchObject({
       operationId: "deleteDomain",
-      responses: { "204": { description: "No content." } },
       parameters: [
         { name: "workspaceId", in: "path", required: true },
         { name: "domainId", in: "path", required: true },
@@ -76,6 +76,10 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
         content: { "application/json": { schema: { required: ["confirmHostname"] } } },
       },
     })
+    for (const resource of ["domains/{domainId}", "links/{linkId}", "tags/{tagId}"]) {
+      const remove = body.paths[`/workspaces/{workspaceId}/${resource}`]?.delete
+      expect(remove?.responses["204"]).toEqual({ description: "No content." })
+    }
     for (const { summary, parameters, requestBody } of operations) {
       expect(summary).toBeTruthy()
       for (const { schema } of parameters ?? []) {
@@ -257,17 +261,21 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     ])
   })
 
+  async function createVerifiedSharedDomain() {
+    const shared = await app.createDomain(null, true)
+    return app.db.domain.update({
+      where: { id: shared.id },
+      data: { verificationStatus: "verified" },
+    })
+  }
+
   it("should apply the domain limit to discovery, setup and every level of reporting", async () => {
     const { read, write, domain, issue } = await createPair()
     const { key } = await issue()
     const first = `/workspaces/${read.workspaceId}`
     const base = `/workspaces/${write.workspaceId}`
     const other = await app.createDomain(write.workspaceId)
-    const shared = await app.createDomain(null, true)
-    await app.db.domain.update({
-      where: { id: shared.id },
-      data: { verificationStatus: "verified" },
-    })
+    const shared = await createVerifiedSharedDomain()
     async function addTraffic(domainId: string, importedClicks: number) {
       const link = await app.db.link.create({
         data: {
@@ -341,12 +349,14 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     const created = await app.rest<{ id: string }>("POST", base, { key, body: { hostname } })
     expect(created.status).toBe(201)
     const path = `${base}/${created.body.id}`
-    const shared = await app.createDomain(null, true)
-    await app.db.domain.update({
-      where: { id: shared.id },
-      data: { verificationStatus: "verified" },
-    })
+    const shared = await createVerifiedSharedDomain()
     const list = await app.rest("GET", base, { key: reader })
+    expect(list.body).toContainEqual({
+      id: created.body.id,
+      hostname,
+      shared: false,
+      verificationStatus: "pending",
+    })
     expect(list.body).toContainEqual({
       id: shared.id,
       hostname: shared.hostname,

@@ -20,7 +20,6 @@ export const appRouter = {
   workspaces: workspacesRouter,
 }
 
-/** The public REST API. A procedure joins it by declaring a `.route()`. */
 export const restRouter = {
   workspaces: { list: discoverWorkspaces },
   domains: {
