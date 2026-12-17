@@ -371,7 +371,6 @@ function LinkList({ workspaceId, canAddDomain }: LinkListProps) {
     // Links has no tabs, so the filtered total covers every page and sort.
     data: total === undefined ? undefined : { total, counts: { all: total } },
     dataUpdatedAt: links.dataUpdatedAt,
-    isFetching: links.isFetching,
     isPlaceholderData: links.isPlaceholderData,
   }
   const count = useDataTableCountLabel({
