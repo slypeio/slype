@@ -94,8 +94,32 @@ describe.skipIf(skipWithoutPostgres)("API key upgrade", () => {
       await app.db.user.delete({ where: { id: ownerId } })
       expect((await app.rest("GET", `${path}/links`, personal)).status).toBe(401)
       expect((await app.rest("GET", `${path}/tags`, legacy)).status).toBe(200)
+      await app.db.workspaceGrant.update({
+        where: { credentialId_workspaceId: { credentialId: legacy.id, workspaceId } },
+        data: { scopes: ["tags:write"] },
+      })
+      function createTag() {
+        return app.app.request(`/api/v1${path}/tags`, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${legacy.key}`,
+            "content-type": "application/json",
+            "idempotency-key": "upgrade",
+          },
+          body: JSON.stringify({ name: "Launch" }),
+        })
+      }
+      const created = await createTag()
+      const replay = await createTag()
+      expect([created.status, replay.status]).toEqual([201, 201])
+      expect(replay.headers.get("Idempotent-Replayed")).toBe("true")
+      expect(await replay.json()).toEqual(await created.json())
+      expect(await app.db.tag.count()).toBe(1)
+      expect(await app.db.createReceipt.count()).toBe(1)
+
       await app.db.workspace.delete({ where: { id: workspaceId } })
       expect(await app.db.credential.count()).toBe(0)
+      expect(await app.db.createReceipt.count()).toBe(0)
     } finally {
       await app.drop()
     }

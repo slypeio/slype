@@ -30,6 +30,7 @@ export interface Context {
   waitUntil: WaitUntil
   keepRequestOpen(): void // Lifts the idle limit, for a slow call from an authorized caller.
   headers: Headers
+  retry?: { key: string; mcp: boolean; replayed: boolean }
   apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
 }
 
@@ -159,7 +160,7 @@ export const workspaceInput = z.object({
 })
 
 async function getMembership(
-  db: PrismaClient,
+  db: Prisma.TransactionClient,
   workspaceId: string,
   userId: string,
   minimumRole: MembershipRole,
@@ -181,8 +182,8 @@ async function getMembership(
 }
 
 /** A credential never inherits access to its owner's other workspaces. */
-async function getCredentialAccess(
-  db: PrismaClient,
+export async function getCredentialAccess(
+  db: Prisma.TransactionClient,
   { id: credentialId, ownerId, legacyWorkspaceId }: CredentialModel,
   workspaceId: string,
   { role, scope, workspaceWide }: AccessRule,

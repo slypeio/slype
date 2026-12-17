@@ -50,6 +50,7 @@ Every background job runs on pg-boss, in the app's own Postgres, so self-hosting
 | `domain-checks`    | every 10 minutes  | no                 | waits for the next run                        |
 | `hostname-cleanup` | hourly, at :30    | no                 | waits for the next run                        |
 | `kv-sync`          | every 2 seconds   | yes                | retries from 2 seconds, doubling to 5 minutes |
+| `receipt-purge`    | hourly, at :45    | yes                | waits for the next run                        |
 | `outbox-purge`     | hourly, at :15    | yes                | waits for the next run                        |
 
 - The app runs as one instance, so a job may keep state between runs in memory. A restart forgets it, which only delays the next reconcile or cleanup by one run. Running a second instance needs that state moved to Postgres first.

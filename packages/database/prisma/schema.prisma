@@ -275,9 +275,27 @@ model WorkspaceGrant {
   // Removing a domain ends this grant. Clearing the limit would widen it to every domain.
   domain     Domain?    @relation(fields: [domainId], references: [id], onDelete: Cascade)
 
+  receipts CreateReceipt[]
+
   @@id([credentialId, workspaceId])
   @@index([workspaceId])
   @@index([domainId])
+}
+
+// A receipt survives deletion of the created row, but never outlives the grant.
+model CreateReceipt {
+  credentialId String
+  workspaceId  String
+  keyHash      String
+  requestHash  String
+  rowId        String
+  response     String
+  expiresAt    DateTime
+
+  grant WorkspaceGrant @relation(fields: [credentialId, workspaceId], references: [credentialId, workspaceId], onDelete: Cascade)
+
+  @@id([credentialId, workspaceId, keyHash])
+  @@index([expiresAt])
 }
 
 // Raw IP addresses are never stored, so this table has no IP column.

@@ -2,6 +2,7 @@ import { OpenAPIHandler } from "@orpc/openapi/fetch"
 import { onError, ORPCError } from "@orpc/server"
 import { RPCHandler } from "@orpc/server/fetch"
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
+import { IDEMPOTENCY_KEY, markReplayed } from "@underpin/idempotency/http"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
 import { createEdgeRoutes } from "./edge"
@@ -14,10 +15,14 @@ import { handleTlsCheck, TLS_CHECK_PATH } from "./services/domains/tls-check"
 import { type FaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./services/favicons"
 
 interface RequestServer {
+  mcp?: boolean // Set only by in-process calls from the MCP server.
   timeout?(request: Request, seconds: number): void
 }
 
-interface AppServices extends Omit<Context, "headers" | "keepRequestOpen"> {
+interface AppServices extends Omit<
+  Context,
+  "headers" | "keepRequestOpen" | "retry" | "apiKeyOnly"
+> {
   favicons: FaviconService
   // The built dashboard. Without it, as in development where Vite serves the dashboard, every
   // path outside `/api` answers 404.
@@ -202,12 +207,22 @@ export function createApp({
     const headers = new Headers(context.req.raw.headers)
     headers.delete("cookie")
 
+    const key = headers.get(IDEMPOTENCY_KEY)
+    const retry =
+      key === null ? undefined : { key, mcp: context.env?.mcp === true, replayed: false }
     const { matched, response } = await restHandler.handle(context.req.raw, {
       prefix: "/api/v1",
-      context: { ...getHandlerContext(context.req.raw, context.env, headers), apiKeyOnly: true },
+      context: {
+        ...getHandlerContext(context.req.raw, context.env, headers),
+        apiKeyOnly: true,
+        retry,
+      },
     })
 
     if (matched) {
+      if (retry?.replayed && response.ok) {
+        markReplayed(response.headers)
+      }
       return response
     }
 
