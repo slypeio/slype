@@ -3,6 +3,7 @@ import { onError, ORPCError } from "@orpc/server"
 import { RPCHandler } from "@orpc/server/fetch"
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
 import { IDEMPOTENCY_KEY, markReplayed } from "@underpin/idempotency/http"
+import { mcpCors } from "@underpin/mcp/oauth"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
 import { cors } from "hono/cors"
@@ -243,7 +244,7 @@ export function createApp({
     auth.oauth.challenge,
     analytics.toolTracker,
   )
-  app.all("/mcp", context => handleMcp(context.req.raw))
+  app.all("/mcp", cors(mcpCors), context => handleMcp(context.req.raw))
 
   if (dashboard) {
     // Hono answers HEAD from this route too. A path under `/api` never falls back to the page.

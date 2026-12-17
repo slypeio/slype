@@ -2,11 +2,13 @@ import { afterAll, beforeAll, describe, expect, it, setSystemTime } from "bun:te
 import type { WorkspaceGrant } from "@slype/core/api-keys"
 import { skipWithoutPostgres } from "@slype/database/test-database"
 import { callMcp } from "@underpin/mcp/testing"
+import { startConnection } from "@underpin/mcp/testing/oauth"
 import { DAY_MS } from "@underpin/utils"
 import { decodeJwt } from "jose"
-import { startConnection } from "../../../scripts/oauth-client"
+import { z } from "zod"
 import { createJobs } from "../../jobs/registry"
-import { createTestApp } from "../../test-app"
+import { createAuth } from "../../lib/auth"
+import { createTestApp, TEST_AUTH_SECRET } from "../../test-app"
 
 const origin = "http://localhost:6773"
 const issuer = `${origin}/api/auth`
@@ -21,8 +23,8 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
   let app: Awaited<ReturnType<typeof createTestApp>>
   beforeAll(async () => {
     app = await createTestApp()
-  })
-  afterAll(() => app.drop())
+  }, 60_000)
+  afterAll(() => app?.drop())
 
   async function connect(
     cookie = "",
@@ -33,8 +35,11 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     } = {},
   ) {
     const { target, finish, registration } = await startConnection(
-      origin,
-      async (path, init) => app.app.request(origin + path, init),
+      { resource, issuer },
+      async (url, init) => {
+        expect(new URL(url).origin).toBe(origin)
+        return app.app.request(url, init)
+      },
       options.registration,
     )
     if (options.login) {
@@ -46,11 +51,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     const page = await app.app.request(target.href, { headers: { cookie, accept: "text/html" } })
     const url = new URL(page.headers.get("location") ?? "", origin)
     expect(url.pathname).toBe("/oauth/connect")
-    const clientId = target.searchParams.get("client_id")
-    if (!clientId) {
-      throw new Error("Missing registered client")
-    }
-    return { query: url.search.slice(1), finish, clientId, registration }
+    return { query: url.search.slice(1), finish, clientId: registration.client_id, registration }
   }
 
   async function approve(
@@ -76,16 +77,28 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     return { id, key: tokens.access_token, refreshToken: tokens.refresh_token, clientId }
   }
 
-  async function refresh({ refreshToken, clientId }: { refreshToken: string; clientId: string }) {
+  async function refresh(
+    { refreshToken, clientId }: { refreshToken: string; clientId: string },
+    scope?: string,
+  ) {
     return app.app.request(`${issuer}/oauth2/token`, {
       method: "POST",
       body: new URLSearchParams({
         client_id: clientId,
         grant_type: "refresh_token",
         refresh_token: refreshToken,
+        ...(scope && { scope }),
         resource,
       }),
     })
+  }
+
+  async function rotate(access: Awaited<ReturnType<typeof approve>>) {
+    const response = await refresh(access)
+    expect(response.status).toBe(200)
+    return z
+      .object({ access_token: z.string(), refresh_token: z.string() })
+      .parse(await response.json())
   }
 
   async function tool(key: string, name: string, args: Record<string, string> = {}) {
@@ -120,9 +133,14 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect(response.headers.get("www-authenticate")).toContain(origin + metadata)
     const invalid = await app.app.request("/mcp", {
       method: "POST",
-      headers: { authorization: "Bearer invalid.access.token" },
+      headers: { authorization: "Bearer invalid.access.token", origin: "https://client.example" },
     })
     expect(invalid.status).toBe(401)
+    expect(invalid.headers.get("access-control-allow-origin")).toBe("*")
+    expect(invalid.headers.get("access-control-expose-headers")?.toLowerCase()).toContain(
+      "www-authenticate",
+    )
+    expect(invalid.headers.get("www-authenticate")).toContain(origin + metadata)
     const document = await app.app.request(metadata)
     expect(document.headers.get("access-control-allow-origin")).toBe("*")
     expect(await document.json()).toMatchObject({
@@ -248,6 +266,61 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect((await app.call<unknown[]>("oauth/personal", undefined, cookie)).body).toEqual([])
   })
 
+  it("requires the dashboard audience and the account that approved the connection", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const { key } = await approve(cookie, [read(workspaceId)])
+    const auth = createAuth({ db: app.db, baseURL: origin, secret: TEST_AUTH_SECRET })
+    const claims = decodeJwt(key)
+    const { token } = await auth.api.signJWT({ body: { payload: claims } })
+    expect((await app.rest("GET", "/workspaces", { key: token })).status).toBe(200)
+    for (const change of [{ aud: origin }, { sub: undefined }, { sub: crypto.randomUUID() }]) {
+      const invalid = await auth.api.signJWT({ body: { payload: { ...claims, ...change } } })
+      expect((await app.rest("GET", "/workspaces", { key: invalid.token })).status).toBe(401)
+    }
+  })
+
+  it("recovers a lost refresh response only for a matching retry within 30 seconds", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const access = await approve(cookie, [read(workspaceId)])
+    const now = Date.now()
+    try {
+      setSystemTime(now)
+      const tokens = await rotate(access)
+      expect(tokens.refresh_token).not.toBe(access.refreshToken)
+      expect(decodeJwt(tokens.access_token).grant_id).toBe(access.id)
+      const mismatch = await refresh(access, "read")
+      expect(mismatch.status).toBe(400)
+      expect(await mismatch.json()).toMatchObject({ error: "invalid_grant" })
+      setSystemTime(now + 29_000)
+      expect(await rotate(access)).toEqual(tokens)
+      expect(await tool(tokens.access_token, "listLinks")).toMatchObject({ total: 0 })
+      setSystemTime(now + 31_000)
+      const expired = await refresh(access)
+      expect(expired.status).toBe(400)
+      expect(await expired.json()).toMatchObject({ error: "invalid_grant" })
+    } finally {
+      setSystemTime()
+    }
+  })
+
+  it("renews refresh tokens for 90 days and rejects expired ones", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const access = await approve(cookie, [read(workspaceId)])
+    const now = Date.now()
+    try {
+      setSystemTime(now + 89 * DAY_MS)
+      const tokens = await rotate(access)
+      const renewed = await app.db.oauthRefreshToken.findFirstOrThrow({
+        where: { referenceId: access.id, revoked: null },
+      })
+      expect(renewed.expiresAt.getTime() - renewed.createdAt.getTime()).toBe(90 * DAY_MS)
+      setSystemTime(now + 180 * DAY_MS)
+      expect((await refresh({ ...access, refreshToken: tokens.refresh_token })).status).toBe(400)
+    } finally {
+      setSystemTime()
+    }
+  })
+
   it("keeps a write receipt across refresh and refuses deletion", async () => {
     const { cookie, workspaceId } = await app.createOwner()
     const access = await approve(cookie, [
@@ -268,9 +341,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     const original = await create(access.key)
     expect(original.status).toBe(201)
     const text = await original.text()
-    const response = await refresh(access)
-    expect(response.status).toBe(200)
-    const { access_token: key } = (await response.json()) as { access_token: string }
+    const { access_token: key } = await rotate(access)
     const replay = await create(key)
     expect(replay.headers.get("Idempotent-Replayed")).toBe("true")
     expect(await replay.text()).toBe(text)
@@ -281,7 +352,9 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       403,
     )
     expect((await app.call("oauth/revokePersonal", { id: access.id }, cookie)).status).toBe(200)
-    expect((await app.rest("GET", "/workspaces", { key })).status).toBe(401)
+    for (const token of [access.key, key]) {
+      expect((await app.rest("GET", "/workspaces", { key: token })).status).toBe(401)
+    }
     expect(await app.db.oauthRefreshToken.count({ where: { referenceId: access.id } })).toBe(0)
   })
 
@@ -317,8 +390,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     ).toBe(403)
     expect((await app.call("members/remove", member, other.cookie)).status).toBe(200)
     await app.db.membership.create({ data: { ...member, role: "admin" } })
-    const result = await refresh(access)
-    const { access_token: key } = (await result.json()) as { access_token: string }
+    const { access_token: key } = await rotate(access)
     expect(await tool(key, "listWorkspaces")).toMatchObject([{ id: owner.workspaceId }])
     expect(await tool(key, "listLinks")).toMatchObject({ total: 0 })
     expect(await tool(key, "listLinks", { workspaceId: other.workspaceId })).toContain("FORBIDDEN")

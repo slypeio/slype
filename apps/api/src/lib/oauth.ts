@@ -1,63 +1,75 @@
 import { AsyncLocalStorage } from "node:async_hooks"
 import { cimd } from "@better-auth/cimd"
 import { fetchClientMetadataResource } from "@better-auth/cimd/node"
-import { oauthProvider, oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider"
+import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider"
 import type { PrismaClient } from "@slype/database/client"
-import { bearerChallenge, resourceMetadata } from "@underpin/mcp/oauth"
+import { createTokenVerifier, mcpOAuthProvider } from "@underpin/mcp/better-auth"
+import {
+  bearerChallenge,
+  bearerMetadata,
+  resourceMetadata,
+  withDefaultResource,
+} from "@underpin/mcp/oauth"
 import { jwt } from "better-auth/plugins"
-import { errors, importJWK, jwtVerify } from "jose"
 import type { Auth } from "./auth"
 
 const METADATA = "/.well-known/oauth-protected-resource/mcp"
 const AUTH_METADATA = "/.well-known/oauth-authorization-server/api/auth"
 const ISSUER_METADATA = "/api/auth/.well-known/oauth-authorization-server"
 const CONNECT = "/oauth/connect"
-const scopes = ["read", "offline_access"]
 
 // Better Auth asks for the reference twice during consent. Keep a choice local to that
 // one call, even when two tabs connect the same client in the same browser session.
 export const approval = new AsyncLocalStorage<string>()
 
-export function createOAuth(baseURL: string) {
+export function createOAuth(baseURL: string, db: PrismaClient) {
   const origin = new URL(baseURL).origin
   const issuer = `${origin}/api/auth`
   const resource = `${origin}/mcp`
   const resources = [resource]
+  const verify = createTokenVerifier({
+    issuer,
+    resources,
+    findKey: async id =>
+      db.jwks.findUnique({ where: { id }, select: { publicKey: true, alg: true } }),
+  })
 
   return {
     issuer,
     resource,
     challenge: bearerChallenge({ metadataUrl: origin + METADATA, scope: "read" }),
+    async findCredential(token: string) {
+      const claims = await verify(token)
+      if (!claims?.subject) {
+        return null
+      }
+      return db.credential.findUnique({
+        where: {
+          id: claims.grantId,
+          ownerId: claims.subject,
+          oauthClientId: claims.clientId,
+          oauthClient: { disabled: false },
+        },
+      })
+    },
     plugins: [
       jwt({ jwt: { issuer }, disableSettingJwtHeader: true }),
-      oauthProvider({
+      mcpOAuthProvider({
         resources,
-        clientRegistrationDefaultResources: resources,
         loginPage: CONNECT,
-        consentPage: CONNECT,
-        scopes,
-        grantTypes: ["authorization_code", "refresh_token"],
-        allowDynamicClientRegistration: true,
-        allowUnauthenticatedClientRegistration: true,
-        clientRegistrationDefaultApplicationType: "infer",
-        clientRegistrationDefaultScopes: scopes,
-        clientRegistrationAllowedScopes: scopes,
-        rateLimit: { register: { window: 3600, max: 20 } },
         postLogin: {
           page: CONNECT,
           shouldRedirect: async () => !approval.getStore(),
           consentReferenceId: async () => approval.getStore(),
         },
-        customAccessTokenClaims: ({ referenceId }) => ({ grant_id: referenceId }),
       }),
       cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
     ] as const,
   }
 }
 
-const AUTHORIZE = "/api/auth/oauth2/authorize"
 const publicEndpoints = new Set([
-  AUTHORIZE,
+  "/api/auth/oauth2/authorize",
   "/api/auth/oauth2/token",
   "/api/auth/oauth2/register",
   "/api/auth/oauth2/revoke",
@@ -79,20 +91,12 @@ export function createAuthHandler(auth: Auth) {
   const { issuer, resource } = auth.oauth
 
   return async (request: Request) => {
-    const url = new URL(request.url)
-    const path = url.pathname
+    const path = new URL(request.url).pathname
     if (path === METADATA) {
       return resourceMetadata({ resource, issuer, scopes: ["read"] })
     }
     if (path === AUTH_METADATA || path === ISSUER_METADATA) {
-      const response = await metadata(request)
-      if (!response.ok) {
-        return response
-      }
-      const document = (await response.json()) as Record<string, unknown>
-      // This resource accepts bearer tokens only.
-      delete document.dpop_signing_alg_values_supported
-      return Response.json(document)
+      return bearerMetadata(await metadata(request))
     }
 
     // Consent goes through the dashboard's signed-in workspace picker. Management
@@ -106,66 +110,6 @@ export function createAuthHandler(auth: Auth) {
       return new Response(null, { status: 404 })
     }
 
-    if (path === AUTHORIZE && request.method === "GET" && !url.searchParams.has("resource")) {
-      url.searchParams.set("resource", resource)
-      return auth.handler(new Request(url, request))
-    }
-    return auth.handler(request)
+    return auth.handler(withDefaultResource(request, resource))
   }
-}
-
-export async function findOAuthCredential(db: PrismaClient, auth: Auth, token: string) {
-  try {
-    return await verifyCredential(db, auth, token)
-  } catch (error) {
-    if (error instanceof errors.JOSEError) {
-      return null
-    }
-    throw error
-  }
-}
-
-async function verifyCredential(db: PrismaClient, auth: Auth, token: string) {
-  const { payload } = await jwtVerify(
-    token,
-    async ({ kid }) => {
-      if (typeof kid !== "string") {
-        throw new errors.JWKSNoMatchingKey()
-      }
-      const signingKey = await db.jwks.findUnique({
-        where: { id: kid },
-        select: { publicKey: true },
-      })
-      if (!signingKey) {
-        throw new errors.JWKSNoMatchingKey()
-      }
-      return importJWK(JSON.parse(signingKey.publicKey), "EdDSA")
-    },
-    {
-      issuer: auth.oauth.issuer,
-      audience: auth.oauth.resource,
-      algorithms: ["EdDSA"],
-      requiredClaims: ["exp", "sub", "azp", "grant_id"],
-    },
-  )
-
-  if (
-    payload.cnf ||
-    typeof payload.scope !== "string" ||
-    !payload.scope.split(" ").includes("read") ||
-    typeof payload.grant_id !== "string" ||
-    typeof payload.azp !== "string" ||
-    typeof payload.sub !== "string"
-  ) {
-    return null
-  }
-
-  return db.credential.findUnique({
-    where: {
-      id: payload.grant_id,
-      ownerId: payload.sub,
-      oauthClientId: payload.azp,
-      oauthClient: { disabled: false },
-    },
-  })
 }

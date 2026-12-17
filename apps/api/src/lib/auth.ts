@@ -46,7 +46,7 @@ export function createAuth({
 }: AuthOptions) {
   const signUpRule = { db, mode: signUpMode, secret }
 
-  const oauth = createOAuth(baseURL)
+  const oauth = createOAuth(baseURL, db)
   const auth = betterAuth({
     plugins: [...oauth.plugins],
     baseURL,

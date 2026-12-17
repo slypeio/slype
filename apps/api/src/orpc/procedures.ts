@@ -14,7 +14,6 @@ import { MINUTE_MS } from "@underpin/utils"
 import { z } from "zod"
 import { findBearerToken, getKeyPrefix, hashApiKey } from "../lib/api-keys"
 import { type Auth, findSession } from "../lib/auth"
-import { findOAuthCredential } from "../lib/oauth"
 import type { SignUpMode } from "../lib/sign-up"
 import type { Analytics } from "../services/analytics/client"
 import type { DomainServices } from "../services/domains/verification"
@@ -89,7 +88,7 @@ async function resolveCaller({ db, auth, headers, bearerOnly }: Context): Promis
   if (authorization) {
     const key = findBearerToken(authorization)
     if (key?.includes(".")) {
-      const credential = await findOAuthCredential(db, auth, key)
+      const credential = await auth.oauth.findCredential(key)
       if (!credential) {
         throw new ORPCError("UNAUTHORIZED", { message: "Connect to Slype again." })
       }

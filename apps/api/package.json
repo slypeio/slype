@@ -30,7 +30,7 @@
     "@underpin/analytics": "^0.4.1",
     "@underpin/favicon": "^0.1.1",
     "@underpin/idempotency": "0.1.0",
-    "@underpin/mcp": "^0.4.0",
+    "@underpin/mcp": "^0.5.0",
     "@underpin/utils": "^3.8.3",
     "better-auth": "^1.7.30",
     "highseat": "^0.13.0",

@@ -25,6 +25,8 @@ Add a remote Model Context Protocol (MCP) server in your client. Choose Streamab
 3. Review each workspace separately. Slype selects read access to links, tags, domains and click stats by default. Choose a domain to limit links and traffic reports. Tags belong to the whole workspace.
 4. Choose **Allow access** to return to your client. Choose **Deny** to cancel.
 
+Each refresh token lasts 90 days. A successful refresh starts a new 90-day period. If the response gets lost, retry the same request within 30 seconds to get the same tokens.
+
 Leave the write permissions off for reporting. If you enable them, the app can also use the public API to create and edit links or tags. An app limited to one domain can create tags but can’t rename them. Apps can’t delete links or tags, manage domains or issue keys.
 
 Open your account menu and choose **Connected apps**. Use **Remove workspace access** to remove one workspace or **Revoke connection** to remove all workspaces on that connection. Joining a workspace never adds it to an existing connection. To grant more access, connect again and approve a new selection. Revoke the old connection if you no longer need it.

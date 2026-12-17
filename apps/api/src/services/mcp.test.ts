@@ -5,6 +5,7 @@ import {
   expectAnnotationsStated,
   expectDescriptionsWithin,
   expectExposureComplete,
+  formatOpenApiSnapshot,
   measureToolsList,
 } from "@underpin/mcp/testing"
 import { getOpenApiDocument } from "../orpc/openapi"
@@ -13,6 +14,11 @@ import { getExposure } from "./mcp"
 
 const version = "2026-07-28"
 const range = { from: "2026-03-07", to: "2026-03-09" }
+
+it("should match the published OpenAPI snapshot", async () => {
+  const snapshot = Bun.file(new URL("../../openapi.json", import.meta.url))
+  expect(formatOpenApiSnapshot(await getOpenApiDocument(), "/api/v1")).toBe(await snapshot.text())
+})
 
 it("should account for every public operation", async () => {
   expectExposureComplete(await getOpenApiDocument(), getExposure([]))

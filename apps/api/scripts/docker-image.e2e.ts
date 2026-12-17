@@ -6,9 +6,9 @@
 import { strict as assert } from "node:assert"
 import { connect, type Socket } from "node:net"
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
+import { startConnection } from "@underpin/mcp/testing/oauth"
 import { sum } from "@underpin/utils"
 import { $, Glob, SQL } from "bun"
-import { startConnection } from "./oauth-client"
 
 const { DATABASE_URL } = Bun.env
 // An empty variable counts as unset, as it does for the app.
@@ -421,8 +421,13 @@ async function createLink(cookie: string) {
   await checkMcp(key, domainId)
 
   const origin = `http://${DASHBOARD_HOSTNAME}`
-  const { target, finish } = await startConnection(origin, (path, init) =>
-    request(DASHBOARD_HOSTNAME, path, init),
+  const { target, finish } = await startConnection(
+    { resource: `${origin}/mcp`, issuer: `${origin}/api/auth` },
+    (url, init) => {
+      const target = new URL(url)
+      assert.equal(target.origin, origin)
+      return request(DASHBOARD_HOSTNAME, target.pathname + target.search, init)
+    },
   )
   const page = await request(DASHBOARD_HOSTNAME, target.pathname + target.search, {
     headers: { cookie, accept: "text/html" },
