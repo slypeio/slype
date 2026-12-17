@@ -4,6 +4,13 @@ import type { Prisma, WorkspaceGrantModel } from "@slype/database/client"
 import { uniq } from "@underpin/utils"
 import { lockMembership } from "./procedures"
 
+export const credentialFields = { id: true, name: true, createdAt: true } as const
+const grantFields = { workspaceId: true, scopes: true, domainId: true } as const
+export const personalCredentialFields = {
+  ...credentialFields,
+  grants: { select: grantFields, orderBy: { workspaceId: "asc" } },
+} satisfies Prisma.CredentialSelect
+
 interface GrantInput extends WorkspaceGrant {
   userId: string
   credentialId: string

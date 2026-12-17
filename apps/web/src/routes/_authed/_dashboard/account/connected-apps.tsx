@@ -2,7 +2,7 @@ import { noop, useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Page } from "@underpin/ui/page"
 import { SectionHeader } from "@underpin/ui/section-header"
-import { keyBy } from "@underpin/utils"
+import { countBy, keyBy } from "@underpin/utils"
 import { ConnectedApps } from "~/components/settings/connected-apps"
 import { orpc } from "~/lib/api"
 import { personalAppsQuery } from "~/lib/connected-apps"
@@ -19,12 +19,14 @@ function ConnectedAppsPage() {
   const apps = useQuery(personalAppsQuery)
   const workspaces = useWorkspaces()
   const labels = keyBy(workspaces, workspace => workspace.id)
+  const nameCounts = countBy(workspaces, workspace => workspace.name)
+
   function workspaceLabel(id: string) {
     const workspace = labels[id]
     if (!workspace) {
       return id
     }
-    return workspaces.some(other => other.name === workspace.name && other.id !== id)
+    return (nameCounts[workspace.name] ?? 0) > 1
       ? `${workspace.name} (${workspace.slug})`
       : workspace.name
   }

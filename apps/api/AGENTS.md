@@ -50,6 +50,7 @@ Every background job runs on pg-boss, in the app's own Postgres, so self-hosting
 | `domain-checks`    | every 10 minutes  | no                 | waits for the next run                        |
 | `hostname-cleanup` | hourly, at :30    | no                 | waits for the next run                        |
 | `kv-sync`          | every 2 seconds   | yes                | retries from 2 seconds, doubling to 5 minutes |
+| `oauth-cleanup`    | hourly, at :05    | no                 | waits for the next run                        |
 | `receipt-purge`    | hourly, at :45    | yes                | waits for the next run                        |
 | `outbox-purge`     | hourly, at :15    | yes                | waits for the next run                        |
 
@@ -119,7 +120,7 @@ Use `addWorkspaceGrant` in the same transaction as the credential write. It lock
 
 Check ownership of every ID in the input. The schema lets a `Link`, `WorkspaceGrant` or `LinkTag` point at another workspace's domain or tag. A `Link` on a shared domain is the one valid exception.
 
-The public REST API includes workspace discovery, links, tags, domains and stats under `/api/v1`, authenticated with `Authorization: Bearer slype_...`. A procedure joins it through `.route()` and an entry in `restRouter`. Give each operation a stable `operationId`, summary, documented inputs and an output schema for `/api/v1/openapi.json`. That API ignores cookies, because it has no CSRF check. The link list pages by offset: `page` (1-based) and `perPage` in, `{ items, total, page, perPage, pageCount }` out, so the dashboard's table can show the count and jump to any page. A page past the end returns no items and the real count. It sorts by `sort` (`link`, `createdAt` or `clicks`) and `order` (`asc` or `desc`), newest first by default. A clicks sort ranks every matching link in Postgres, imported clicks included, before it pages.
+The public REST API includes workspace discovery, links, tags, domains and stats under `/api/v1`. Send a personal API key or OAuth access token in the `Authorization: Bearer` header. A procedure joins it through `.route()` and an entry in `restRouter`. Give each operation a stable `operationId`, summary, documented inputs and an output schema for `/api/v1/openapi.json`. That API ignores cookies, because it has no CSRF check. The link list pages by offset: `page` (1-based) and `perPage` in, `{ items, total, page, perPage, pageCount }` out, so the dashboard's table can show the count and jump to any page. A page past the end returns no items and the real count. It sorts by `sort` (`link`, `createdAt` or `clicks`) and `order` (`asc` or `desc`), newest first by default. A clicks sort ranks every matching link in Postgres, imported clicks included, before it pages.
 
 Every link write calls `getWritableLink` first inside its transaction. That call takes a row lock, so an overlapping block or rename cannot be overwritten. A link on a shared domain can be archived, but its slug cannot change and it cannot be deleted, because those slugs are never reused. `.well-known` is refused as a first slug segment on every domain, and shared domains also refuse the paths in `SHARED_DOMAIN_RESERVED_SLUGS`.
 

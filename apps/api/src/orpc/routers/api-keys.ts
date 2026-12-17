@@ -5,22 +5,21 @@ import { hasRole, type MemberRole } from "@slype/core/members"
 import { Prisma } from "@slype/database/client"
 import { z } from "zod"
 import { generateApiKey } from "../../lib/api-keys"
-import { addWorkspaceGrant, replaceWorkspaceGrants } from "../grants"
+import {
+  addWorkspaceGrant,
+  credentialFields,
+  personalCredentialFields,
+  replaceWorkspaceGrants,
+} from "../grants"
 import { accessProcedure, authedProcedure, requireRole, workspaceInput } from "../procedures"
 import { workspaceAccess } from "../responses"
 
 const keyInput = z.object({ apiKeyId: z.uuid() })
-const keyFields = { id: true, name: true, createdAt: true } as const
-const grantFields = { workspaceId: true, scopes: true, domainId: true } as const
-const personalFields = {
-  ...keyFields,
-  grants: { select: grantFields, orderBy: { workspaceId: "asc" } },
-} satisfies Prisma.CredentialSelect
 
 function getVersion({
   name,
   grants,
-}: Prisma.CredentialGetPayload<{ select: typeof personalFields }>) {
+}: Prisma.CredentialGetPayload<{ select: typeof personalCredentialFields }>) {
   return createHash("sha256")
     .update(JSON.stringify([name, grants]))
     .digest("hex")
@@ -91,7 +90,7 @@ export const discoverWorkspaces = accessProcedure
 const personal = authedProcedure.handler(async ({ context }) => {
   const keys = await context.db.credential.findMany({
     where: { ownerId: context.user.id, apiKey: { isNot: null } },
-    select: { ...personalFields, apiKey: { select: { prefix: true, lastUsedAt: true } } },
+    select: { ...personalCredentialFields, apiKey: { select: { prefix: true, lastUsedAt: true } } },
     orderBy: { id: "desc" },
   })
 
@@ -114,7 +113,7 @@ const list = authedProcedure
         domainId: true,
         credential: {
           select: {
-            ...keyFields,
+            ...credentialFields,
             apiKey: { select: { prefix: true } },
             owner: {
               select: {
@@ -161,7 +160,7 @@ const create = authedProcedure
     const apiKey = await context.db.$transaction(async transaction => {
       const credential = await transaction.credential.create({
         data: { ownerId: userId, name, apiKey: { create: { hashedKey, prefix } } },
-        select: keyFields,
+        select: credentialFields,
       })
       const saved = []
       for (const grant of grants) {
@@ -201,7 +200,7 @@ const update = authedProcedure
         async transaction => {
           const current = await transaction.credential.findUnique({
             where: { id, ownerId, apiKey: { isNot: null } },
-            select: personalFields,
+            select: personalCredentialFields,
           })
 
           if (!current) {

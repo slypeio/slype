@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, setSystemTime } from "bun:test"
 import type { WorkspaceGrant } from "@slype/core/api-keys"
 import { skipWithoutPostgres } from "@slype/database/test-database"
-import { callMcp } from "@underpin/mcp/testing"
 import { startConnection } from "@underpin/mcp/testing/oauth"
 import { DAY_MS } from "@underpin/utils"
 import { decodeJwt } from "jose"
@@ -101,23 +100,6 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       .parse(await response.json())
   }
 
-  async function tool(key: string, name: string, args: Record<string, string> = {}) {
-    const text = await callMcp(
-      async request => {
-        request.headers.set("authorization", `Bearer ${key}`)
-        return app.app.request(request)
-      },
-      null,
-      { version: "2026-07-28", method: "tools/call", params: { name, arguments: args } },
-    )
-    const { result, error } = JSON.parse(text)
-    if (error) {
-      return error.message
-    }
-    const content = result.content[0].text
-    return result.isError ? content : JSON.parse(content)
-  }
-
   async function workspace(cookie: string, name: string) {
     const { body } = await app.call<{ id: string }>(
       "workspaces/create",
@@ -156,14 +138,14 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       scopes_supported: ["read", "offline_access"],
     })
     expect(config).not.toContainKey("dpop_signing_alg_values_supported")
-    for (const path of [
-      "token",
-      "admin/oauth2/create-client",
-      "oauth2/consent",
-      "oauth2/continue",
-      "oauth2/get-clients",
-    ]) {
-      expect((await app.app.request(`${issuer}/${path}`)).status).toBe(404)
+    for (const [method, path] of [
+      ["GET", "token"],
+      ["POST", "admin/oauth2/create-client"],
+      ["POST", "oauth2/consent"],
+      ["POST", "oauth2/continue"],
+      ["GET", "oauth2/get-clients"],
+    ] as const) {
+      expect((await app.app.request(`${issuer}/${path}`, { method })).status).toBe(404)
     }
   })
 
@@ -180,16 +162,23 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       pending,
     )
     const fourth = await workspace(cookie, "Fourth")
-    expect(await tool(key, "listWorkspaces")).toMatchObject([{ id: workspaceId }, { id: second }])
+    expect(await app.tool(key, "listWorkspaces")).toMatchObject([
+      { id: workspaceId },
+      { id: second },
+    ])
     for (const id of [workspaceId, second]) {
-      expect(await tool(key, "getStats", { report: "workspace", workspaceId: id })).toMatchObject({
+      expect(
+        await app.tool(key, "getStats", { report: "workspace", workspaceId: id }),
+      ).toMatchObject({
         clicks: 0,
       })
     }
-    expect(await tool(key, "getStats", { report: "workspace" })).toContain("Missing workspaceId")
-    expect(await tool(key, "listLinks", { workspaceId: second })).toContain("FORBIDDEN")
+    expect(await app.tool(key, "getStats", { report: "workspace" })).toContain(
+      "Missing workspaceId",
+    )
+    expect(await app.tool(key, "listLinks", { workspaceId: second })).toContain("FORBIDDEN")
     for (const id of [third, fourth]) {
-      expect(await tool(key, "getStats", { report: "workspace", workspaceId: id })).toContain(
+      expect(await app.tool(key, "getStats", { report: "workspace", workspaceId: id })).toContain(
         "FORBIDDEN",
       )
     }
@@ -211,11 +200,11 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       approve(cookie, [read(other)], second),
     ])
     expect(one.id).not.toBe(two.id)
-    expect(await tool(two.key, "listWorkspaces")).toMatchObject([{ id: other }])
+    expect(await app.tool(two.key, "listWorkspaces")).toMatchObject([{ id: other }])
     expect(
       (await app.call("oauth/revokePersonal", { id: one.id, workspaceId: other }, cookie)).status,
     ).toBe(200)
-    expect(await tool(one.key, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
+    expect(await app.tool(one.key, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
     expect((await app.call("oauth/revokePersonal", { id: one.id }, cookie)).status).toBe(200)
     expect((await refresh(one)).status).toBe(400)
     expect((await refresh(two)).status).toBe(200)
@@ -235,7 +224,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       requiresLogin: false,
     })
     const access = await approve(fresh.cookie, [read(fresh.workspaceId)], pending)
-    expect(await tool(access.key, "listWorkspaces")).toMatchObject([{ id: fresh.workspaceId }])
+    expect(await app.tool(access.key, "listWorkspaces")).toMatchObject([{ id: fresh.workspaceId }])
   })
 
   it("rejects forged choices and lets the user deny without leaving a connection", async () => {
@@ -293,7 +282,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       expect(await mismatch.json()).toMatchObject({ error: "invalid_grant" })
       setSystemTime(now + 29_000)
       expect(await rotate(access)).toEqual(tokens)
-      expect(await tool(tokens.access_token, "listLinks")).toMatchObject({ total: 0 })
+      expect(await app.tool(tokens.access_token, "listLinks")).toMatchObject({ total: 0 })
       setSystemTime(now + 31_000)
       const expired = await refresh(access)
       expect(expired.status).toBe(400)
@@ -380,7 +369,9 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect(
       (await app.call("members/updateRole", { ...member, role: "member" }, other.cookie)).status,
     ).toBe(200)
-    expect(await tool(access.key, "listLinks", { workspaceId: other.workspaceId })).toMatchObject({
+    expect(
+      await app.tool(access.key, "listLinks", { workspaceId: other.workspaceId }),
+    ).toMatchObject({
       total: 0,
     })
     const { query } = await connect(owner.cookie)
@@ -391,9 +382,11 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect((await app.call("members/remove", member, other.cookie)).status).toBe(200)
     await app.db.membership.create({ data: { ...member, role: "admin" } })
     const { access_token: key } = await rotate(access)
-    expect(await tool(key, "listWorkspaces")).toMatchObject([{ id: owner.workspaceId }])
-    expect(await tool(key, "listLinks")).toMatchObject({ total: 0 })
-    expect(await tool(key, "listLinks", { workspaceId: other.workspaceId })).toContain("FORBIDDEN")
+    expect(await app.tool(key, "listWorkspaces")).toMatchObject([{ id: owner.workspaceId }])
+    expect(await app.tool(key, "listLinks")).toMatchObject({ total: 0 })
+    expect(await app.tool(key, "listLinks", { workspaceId: other.workspaceId })).toContain(
+      "FORBIDDEN",
+    )
   })
 
   it("revokes only local access and ends the last grant with its restricted domain", async () => {
@@ -408,8 +401,10 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect((await app.call("oauth/revoke", { workspaceId, id: access.id }, cookie)).status).toBe(
       200,
     )
-    expect(await tool(access.key, "listLinks", { domainId: outside.id })).toContain("FORBIDDEN")
-    expect(await tool(access.key, "listLinks", { domainId: domain.id })).toMatchObject({ total: 0 })
+    expect(await app.tool(access.key, "listLinks", { domainId: outside.id })).toContain("FORBIDDEN")
+    expect(await app.tool(access.key, "listLinks", { domainId: domain.id })).toMatchObject({
+      total: 0,
+    })
     await app.db.domain.delete({ where: { id: domain.id } })
     expect((await app.rest("GET", "/workspaces", { key: access.key })).status).toBe(401)
     expect((await refresh(access)).status).toBe(400)
@@ -423,7 +418,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       [read(workspaceId)],
       await connect(cookie, { omitResource: true }),
     )
-    expect(await tool(access.key, "listLinks")).toMatchObject({ total: 0 })
+    expect(await app.tool(access.key, "listLinks")).toMatchObject({ total: 0 })
     try {
       setSystemTime(new Date(Date.now() + DAY_MS * 2))
       expect((await app.rest("GET", "/workspaces", { key: access.key })).status).toBe(401)

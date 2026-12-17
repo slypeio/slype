@@ -3,12 +3,11 @@ import { ORPCError } from "@orpc/server"
 import { apiKeySchema, APP_SCOPES } from "@slype/core/api-keys"
 import { z } from "zod"
 import { approval } from "../../lib/oauth"
-import { addWorkspaceGrant } from "../grants"
+import { addWorkspaceGrant, credentialFields, personalCredentialFields } from "../grants"
 import { authedProcedure, type AuthedContext, requireRole, workspaceInput } from "../procedures"
 
 const request = z.object({ query: z.string().min(1) })
 const connection = z.object({ id: z.uuid() })
-const fields = { id: true, name: true, createdAt: true } as const
 const allowed = new Set<string>(APP_SCOPES)
 const grants = apiKeySchema.shape.grants.refine(
   items => items.every(grant => grant.scopes.every(scope => allowed.has(scope))),
@@ -102,13 +101,7 @@ const decide = authedProcedure
 const personal = authedProcedure.handler(({ context }) =>
   context.db.credential.findMany({
     where: { ownerId: context.user.id, oauthClientId: { not: null } },
-    select: {
-      ...fields,
-      grants: {
-        select: { workspaceId: true, scopes: true, domainId: true },
-        orderBy: { workspaceId: "asc" },
-      },
-    },
+    select: personalCredentialFields,
     orderBy: { id: "desc" },
   }),
 )
@@ -122,7 +115,7 @@ const list = authedProcedure
       select: {
         scopes: true,
         domainId: true,
-        credential: { select: { ...fields, owner: { select: { name: true } } } },
+        credential: { select: { ...credentialFields, owner: { select: { name: true } } } },
       },
       orderBy: { credentialId: "desc" },
     })
