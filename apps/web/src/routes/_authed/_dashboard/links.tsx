@@ -367,15 +367,18 @@ function LinkList({ workspaceId, canAddDomain }: LinkListProps) {
   )
   const links = useQuery(getLinksQuery(workspaceId, filters, { sort, order }, page))
   const total = links.data?.total
+  const countQuery = {
+    // Links has no tabs, so the filtered total covers every page and sort.
+    data: total === undefined ? undefined : { total, counts: { all: total } },
+    dataUpdatedAt: links.dataUpdatedAt,
+    isFetching: links.isFetching,
+    isPlaceholderData: links.isPlaceholderData,
+  }
   const count = useDataTableCountLabel({
     table,
     search: linkSearch,
     scope: ["links", workspaceId],
-    query: {
-      // Links has no tabs, so the filtered total covers every page and sort.
-      data: total === undefined ? undefined : { total, counts: { all: total } },
-      isPlaceholderData: links.isPlaceholderData,
-    },
+    query: countQuery,
   })
   const update = useMutation(orpc.links.update.mutationOptions())
   const remove = useMutation(orpc.links.delete.mutationOptions())
