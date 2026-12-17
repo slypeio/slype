@@ -1,5 +1,6 @@
 import { OpenAPIGenerator } from "@orpc/openapi"
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4"
+import { IDEMPOTENCY_KEY, IDEMPOTENT_REPLAYED } from "@underpin/idempotency/http"
 import { restRouter } from "./index"
 
 const generator = new OpenAPIGenerator({ schemaConverters: [new ZodToJsonSchemaConverter()] })
@@ -18,14 +19,13 @@ async function generateDocument() {
       post.parameters ??= []
       post.parameters.push({
         in: "header",
-        name: "Idempotency-Key",
+        name: IDEMPOTENCY_KEY,
         required: false,
         schema: {
           type: "string",
           minLength: 1,
           maxLength: 255,
-          description:
-            "Reuse a unique key for retries within 24 hours. A replay returns Idempotent-Replayed: true.",
+          description: `Reuse a unique key for retries within 24 hours. A replay returns ${IDEMPOTENT_REPLAYED}: true.`,
         },
       })
     }

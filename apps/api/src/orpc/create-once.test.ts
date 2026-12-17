@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
+import { z } from "zod"
 import { createJobs } from "../jobs/registry"
 import { createTestApp } from "../test-app"
 
 const destination = "https://example.com/first"
+const createdItem = z.looseObject({ id: z.uuid() })
+const failedRequest = z.looseObject({ code: z.string(), id: z.never().optional() })
 
 describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
   let app: Awaited<ReturnType<typeof createTestApp>>
@@ -43,10 +46,11 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
       { method: "POST", headers, body: JSON.stringify(body) },
       { mcp },
     )
+    const payload = await response.json()
     return {
       status: response.status,
       replayed: response.headers.get("Idempotent-Replayed"),
-      body: (await response.json()) as { id: string },
+      body: response.ok ? createdItem.parse(payload) : failedRequest.parse(payload),
     }
   }
 
@@ -312,6 +316,11 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     const domain = await app.db.domain.findUniqueOrThrow({ where: { id: domainId } })
     expect(await app.db.outbox.count({ where: { hostname: domain.hostname } })).toBe(1)
     expect(linkEvents(workspaceId)).toHaveLength(1)
+
+    const receipt = await app.db.createReceipt.findFirstOrThrow({ where: { workspaceId } })
+    const normalized = JSON.stringify({ destination, domainId, notes: null, tagIds: [] })
+    const bytes = `POST /api/v1/workspaces/${workspaceId}/links\n${normalized}`
+    expect(receipt.requestHash).toBe(new Bun.CryptoHasher("sha256").update(bytes).digest("hex"))
 
     const where = { id: first.body.id }
     await app.db.link.update({ where, data: { notes: "Private edit" } })

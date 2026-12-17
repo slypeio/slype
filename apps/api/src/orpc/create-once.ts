@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { ORPCError } from "@orpc/server"
 import type { CreateReceiptModel, Prisma } from "@slype/database/client"
-import { runOnce } from "@underpin/idempotency"
+import { runOnce, stableJson } from "@underpin/idempotency"
 import { parseIdempotencyKey, requestFingerprint } from "@underpin/idempotency/http"
 import { lockPostgres } from "@underpin/idempotency/postgres"
 import { DAY_MS } from "@underpin/utils"
@@ -51,21 +51,19 @@ export async function createOnce<T extends CreatedItem>(
     return resource === "tags" ? write(db) : db.$transaction(write)
   }
 
-  const key = parseIdempotencyKey(retry.key)
-  if (key.kind !== "valid") {
+  const parsed = parseIdempotencyKey(retry.key)
+  if (parsed.kind !== "valid") {
     throw new ORPCError("BAD_REQUEST", { message: "Use 1 to 255 characters for Idempotency-Key." })
   }
 
   const workspaceId = workspace.id
-  const keyHash = createHash("sha256").update(key.key).digest("hex")
+  const keyHash = createHash("sha256").update(parsed.key).digest("hex")
   // Older servers lock this exact JSON string, including the field order.
   const identity = { credentialId: caller.credential.id, workspaceId, keyHash }
-  // Both schemas parse flat objects. Sort their fields and preserve the order of array values.
-  const body = JSON.stringify(input, Object.keys(input).sort())
   const requestHash = requestFingerprint(
     "POST",
     `/api/v1/workspaces/${workspaceId}/${resource}`,
-    body,
+    stableJson(input),
   )
 
   const outcome = await runOnce<Prisma.TransactionClient, CreateReceiptModel, T>({
