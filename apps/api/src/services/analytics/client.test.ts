@@ -95,6 +95,27 @@ describe("createAnalytics", () => {
     ])
   })
 
+  it("records tool timing and status without the client identity or results", () => {
+    const { analytics, tracker } = createClient()
+    analytics.toolTracker?.track("mcp_tool_call", {
+      tool: "listLinks",
+      status: "ok",
+      duration_ms: 12,
+      client: "https://private.example",
+      client_version: "private",
+      client_source: "client_info",
+      results: 3,
+    })
+    expect(tracker.getEvents("mcp_tool_call")[0]?.properties).toEqual({
+      tool: "listLinks",
+      status: "ok",
+      duration_ms: 12,
+      client: "unknown",
+      client_source: "none",
+    })
+    expect(createClient({ credentials: null }).analytics.toolTracker).toBeUndefined()
+  })
+
   it("files an event with no user against the workspace owner", async () => {
     const { analytics, tracker, findWorkspaceOwnerId } = createClient()
 

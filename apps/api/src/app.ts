@@ -13,6 +13,7 @@ import type { Context } from "./orpc/procedures"
 import type { DashboardFiles } from "./services/dashboard"
 import { handleTlsCheck, TLS_CHECK_PATH } from "./services/domains/tls-check"
 import { type FaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./services/favicons"
+import { createMcpHandler } from "./services/mcp"
 
 interface RequestServer {
   mcp?: boolean // Set only by in-process calls from the MCP server.
@@ -25,7 +26,7 @@ interface AppServices extends Omit<
 > {
   favicons: FaviconService
   // The built dashboard. Without it, as in development where Vite serves the dashboard, every
-  // path outside `/api` answers 404.
+  // dashboard page answers 404.
   dashboard?: DashboardFiles
   edgeSecret?: string // Serves `/api/edge/*` for the cloud Worker. Unset, those routes answer 404.
   revision?: string // The commit the image was built from, reported by `/api/health`.
@@ -230,6 +231,9 @@ export function createApp({
 
     return context.json(error.toJSON(), 404)
   })
+
+  const handleMcp = createMcpHandler(async request => app.fetch(request), analytics.toolTracker)
+  app.all("/mcp", context => handleMcp(context.req.raw))
 
   if (dashboard) {
     // Hono answers HEAD from this route too. A path under `/api` never falls back to the page.

@@ -17,6 +17,7 @@
     "kv:backfill": "bun --env-file=../../.env scripts/kv-backfill.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
     "@orpc/openapi": "^1.17.3",
     "@orpc/server": "^1.17.3",
     "@orpc/zod": "^1.17.3",
@@ -27,6 +28,7 @@
     "@underpin/analytics": "^0.4.1",
     "@underpin/favicon": "^0.1.1",
     "@underpin/idempotency": "0.1.0",
+    "@underpin/mcp": "^0.4.0",
     "@underpin/utils": "^3.8.3",
     "better-auth": "^1.7.30",
     "highseat": "^0.13.0",
@@ -37,6 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
     "@slype/tsconfig": "workspace:*",
     "@types/bun": "^1.4.5",
     "typescript": "^7.0.2"
