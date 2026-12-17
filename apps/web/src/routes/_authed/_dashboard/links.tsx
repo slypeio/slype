@@ -366,18 +366,12 @@ function LinkList({ workspaceId, canAddDomain }: LinkListProps) {
     [domains.data, tags.data],
   )
   const links = useQuery(getLinksQuery(workspaceId, filters, { sort, order }, page))
-  const total = links.data?.total
-  const countQuery = {
-    // Links has no tabs, so the filtered total covers every page and sort.
-    data: total === undefined ? undefined : { total, counts: { all: total } },
-    dataUpdatedAt: links.dataUpdatedAt,
-    isPlaceholderData: links.isPlaceholderData,
-  }
   const count = useDataTableCountLabel({
     table,
     search: linkSearch,
+    query: links,
     scope: ["links", workspaceId],
-    query: countQuery,
+    getCount: data => data.total,
   })
   const update = useMutation(orpc.links.update.mutationOptions())
   const remove = useMutation(orpc.links.delete.mutationOptions())
@@ -389,7 +383,7 @@ function LinkList({ workspaceId, canAddDomain }: LinkListProps) {
   const domainRows = domains.data ?? []
   const isFiltered = hasLinkFilters(filters)
   // A workspace with no links has nothing to search or filter.
-  const isEmpty = total === 0 && !isFiltered
+  const isEmpty = links.data?.total === 0 && !isFiltered
   const hasNoDomain = hasNoLinkDomain(domains.data)
   const noDomainReason = hasNoDomain ? "Add a domain to this workspace first." : undefined
 
