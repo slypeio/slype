@@ -49,6 +49,7 @@ export function createAuth({
   const oauth = createOAuth(baseURL, db)
   const auth = betterAuth({
     plugins: [...oauth.plugins],
+    hooks: { before: oauth.before },
     baseURL,
     secret,
     database: prismaAdapter(db, { provider: "postgresql" }),

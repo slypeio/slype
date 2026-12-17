@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { cimd } from "@better-auth/cimd"
 import { fetchClientMetadataResource } from "@better-auth/cimd/node"
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider"
-import type { PrismaClient } from "@slype/database/client"
+import type { OauthRefreshTokenModel, PrismaClient } from "@slype/database/client"
 import { createTokenVerifier, mcpOAuthProvider } from "@underpin/mcp/better-auth"
 import {
   bearerChallenge,
@@ -10,6 +10,8 @@ import {
   resourceMetadata,
   withDefaultResource,
 } from "@underpin/mcp/oauth"
+import type { DBAdapter } from "better-auth"
+import { createAuthMiddleware } from "better-auth/api"
 import { jwt } from "better-auth/plugins"
 import type { Auth } from "./auth"
 
@@ -18,9 +20,43 @@ const AUTH_METADATA = "/.well-known/oauth-authorization-server/api/auth"
 const ISSUER_METADATA = "/api/auth/.well-known/oauth-authorization-server"
 const CONNECT = "/oauth/connect"
 
-// Better Auth asks for the reference twice during consent. Keep a choice local to that
-// one call, even when two tabs connect the same client in the same browser session.
+// Both reference lookups during consent must see this tab's approval, even with concurrent tabs.
 export const approval = new AsyncLocalStorage<string>()
+
+// Better Auth deletes a whole client and user pair on replay. Scope that operation to the
+// approval found by the provider's refresh token lookup, for this request only.
+function scopeTokenDeletes(adapter: DBAdapter, db: PrismaClient) {
+  let grantId: string | null | undefined
+  return {
+    async findOne<T>(input: Parameters<DBAdapter["findOne"]>[0]) {
+      const byToken = input.where.some(rule => rule.field === "token")
+      if (input.model !== "oauthRefreshToken" || !byToken) {
+        return adapter.findOne<T>(input)
+      }
+      const token = await adapter.findOne<T & OauthRefreshTokenModel>(input)
+      grantId = token?.referenceId
+      return token
+    },
+    async deleteMany({ model, where }) {
+      const ownerId = where.find(({ field }) => field === "userId")?.value
+      const oauthClientId = where.find(({ field }) => field === "clientId")?.value
+      const isToken = model === "oauthAccessToken" || model === "oauthRefreshToken"
+      if (!isToken || typeof ownerId !== "string" || typeof oauthClientId !== "string") {
+        return adapter.deleteMany({ model, where })
+      }
+      if (!grantId) {
+        throw new Error("Missing OAuth token family.")
+      }
+      if (model === "oauthAccessToken") {
+        const grant = { field: "referenceId", value: grantId }
+        return adapter.deleteMany({ model, where: [...where, grant] })
+      }
+      // Deleting the credential also blocks signed tokens and concurrent rotations.
+      const credential = { id: grantId, ownerId, oauthClientId }
+      return (await db.credential.deleteMany({ where: credential })).count
+    },
+  } satisfies Pick<DBAdapter, "findOne" | "deleteMany">
+}
 
 export function createOAuth(baseURL: string, db: PrismaClient) {
   const origin = new URL(baseURL).origin
@@ -52,6 +88,12 @@ export function createOAuth(baseURL: string, db: PrismaClient) {
         },
       })
     },
+    before: createAuthMiddleware(async context => {
+      if (context.path === "/oauth2/token" || context.path === "/oauth2/revoke") {
+        const adapter = scopeTokenDeletes(context.context.adapter, db)
+        return { context: { context: { adapter } } }
+      }
+    }),
     plugins: [
       jwt({ jwt: { issuer }, disableSettingJwtHeader: true }),
       mcpOAuthProvider({

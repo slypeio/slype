@@ -292,6 +292,49 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     }
   })
 
+  for (const event of ["late retry", "repeated revocation"]) {
+    it(`ends only the affected connection after a ${event}`, async () => {
+      const { cookie, workspaceId } = await app.createOwner()
+      const other = await workspace(cookie, "Other")
+      const first = await connect(cookie)
+      const second = await connect(cookie, { registration: first.registration })
+      const one = await approve(cookie, [read(workspaceId)], first)
+      const two = await approve(cookie, [read(other)], second)
+      expect(one.id).not.toBe(two.id)
+      expect(one.clientId).toBe(two.clientId)
+      const [rotated, independent] = await Promise.all([rotate(one), rotate(two)])
+      try {
+        if (event === "late retry") {
+          setSystemTime(Date.now() + 31_000)
+          expect((await refresh(one)).status).toBe(400)
+        } else {
+          for (const expected of [200, 400]) {
+            const response = await app.app.request(`${issuer}/oauth2/revoke`, {
+              method: "POST",
+              body: new URLSearchParams({
+                client_id: one.clientId,
+                token: rotated.refresh_token,
+                token_type_hint: "refresh_token",
+              }),
+            })
+            expect(response.status).toBe(expected)
+          }
+        }
+        for (const key of [one.key, rotated.access_token]) {
+          expect((await app.rest("GET", "/workspaces", { key })).status).toBe(401)
+        }
+        expect((await refresh(one)).status).toBe(400)
+        expect((await refresh({ ...one, refreshToken: rotated.refresh_token })).status).toBe(400)
+        const remaining = await rotate({ ...two, refreshToken: independent.refresh_token })
+        expect(await app.tool(remaining.access_token, "listWorkspaces")).toMatchObject([
+          { id: other },
+        ])
+      } finally {
+        setSystemTime()
+      }
+    })
+  }
+
   it("renews refresh tokens for 90 days and rejects expired ones", async () => {
     const { cookie, workspaceId } = await app.createOwner()
     const access = await approve(cookie, [read(workspaceId)])

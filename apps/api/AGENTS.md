@@ -132,6 +132,8 @@ The dashboard host serves a stateless `/mcp` endpoint before the dashboard fallb
 
 Better Auth issues tokens for the dashboard origin plus `/mcp`. Keep the discovery routes in `src/lib/oauth.ts` ahead of the dashboard fallback. The dashboard submits the original signed query to `oauth.decide`. Each approval creates a separate credential, even for the same client. Its ID stays in `grant_id` across refreshes. Use `@underpin/mcp/better-auth` to configure the provider and verify tokens. Require a subject before looking up the credential. Check the owner, client and workspace grants on every request. Only signing keys may be cached.
 
+Better Auth groups refresh tokens by user and client when it detects replay. Keep the adapter override local to each token or revocation request. Use the stored refresh token’s `referenceId` to revoke only that approval.
+
 `src/services/mcp.ts` discovers grants through `GET /api/v1/workspaces` on each request. The OpenAPI adapter sends tool calls through `app.fetch` with the same bearer token. Keep access checks in the public routes. Give each new operation a tool or a reason to hide it in `getExposure`. Check the tool list on both supported protocol versions.
 
 After an intentional change to the public API, regenerate `openapi.json` from `apps/api` and review the diff.
