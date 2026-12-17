@@ -344,9 +344,29 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     }
   })
 
-  for (const event of ["late retry", "repeated revocation"]) {
-    it(`ends only the affected connection after a ${event}`, async () => {
-      const { cookie, workspaceId } = await app.createOwner()
+  async function revoke(clientId: string, token: string) {
+    const response = await send(`${issuer}/oauth2/revoke`, {
+      method: "POST",
+      body: new URLSearchParams({ client_id: clientId, token, token_type_hint: "refresh_token" }),
+    })
+    return response.status
+  }
+
+  it("ignores a refresh revocation from a different registered client", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const access = await approve(cookie, [read(workspaceId)])
+    const other = await connect(cookie)
+    expect(other.clientId).not.toBe(access.clientId)
+    expect(await revoke(other.clientId, access.refreshToken)).toBe(200)
+    expect(await app.tool(access.key, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
+    await rotate(access)
+  })
+
+  for (const event of ["late retry", "revocation"]) {
+    it(`ends only the affected connection immediately after a ${event}`, async () => {
+      const owner = await app.createOwner()
+      const { cookie, workspaceId } = owner
+      const personal = await app.createKey(owner)
       const other = await workspace(cookie, "Other")
       const first = await connect(cookie)
       const second = await connect(cookie, { registration: first.registration })
@@ -355,28 +375,30 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       expect(one.id).not.toBe(two.id)
       expect(one.clientId).toBe(two.clientId)
       const [rotated, independent] = await Promise.all([rotate(one), rotate(two)])
+
+      async function expectDisconnected() {
+        for (const key of [one.key, rotated.access_token]) {
+          expect((await app.rest("GET", "/workspaces", { key })).status).toBe(401)
+        }
+        expect(await app.db.credential.findUnique({ where: { id: one.id } })).toBeNull()
+        expect((await refresh(one)).status).toBe(400)
+        expect((await refresh({ ...one, refreshToken: rotated.refresh_token })).status).toBe(400)
+        expect(await app.tool(independent.access_token, "listWorkspaces")).toMatchObject([
+          { id: other },
+        ])
+        expect(await app.tool(personal, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
+      }
+
       try {
         if (event === "late retry") {
           setSystemTime(Date.now() + 31_000)
           expect((await refresh(one)).status).toBe(400)
         } else {
-          for (const expected of [200, 400]) {
-            const response = await app.app.request(`${issuer}/oauth2/revoke`, {
-              method: "POST",
-              body: new URLSearchParams({
-                client_id: one.clientId,
-                token: rotated.refresh_token,
-                token_type_hint: "refresh_token",
-              }),
-            })
-            expect(response.status).toBe(expected)
-          }
+          expect(await revoke(one.clientId, rotated.refresh_token)).toBe(200)
+          await expectDisconnected()
+          expect(await revoke(one.clientId, rotated.refresh_token)).toBe(400)
         }
-        for (const key of [one.key, rotated.access_token]) {
-          expect((await app.rest("GET", "/workspaces", { key })).status).toBe(401)
-        }
-        expect((await refresh(one)).status).toBe(400)
-        expect((await refresh({ ...one, refreshToken: rotated.refresh_token })).status).toBe(400)
+        await expectDisconnected()
         const remaining = await rotate({ ...two, refreshToken: independent.refresh_token })
         expect(await app.tool(remaining.access_token, "listWorkspaces")).toMatchObject([
           { id: other },

@@ -24,8 +24,7 @@ const CONNECT = "/oauth/connect"
 // Both reference lookups during consent must see this tab's approval, even with concurrent tabs.
 export const approval = new AsyncLocalStorage<string>()
 
-// Better Auth deletes a whole client and user pair on replay. Scope that operation to the
-// approval found by the provider's refresh token lookup, for this request only.
+// Better Auth targets the whole account and client on replay. Keep the token lookup local to this request.
 function scopeTokenDeletes(adapter: DBAdapter, db: PrismaClient) {
   let grantId: string | null | undefined
   return {
@@ -39,6 +38,13 @@ function scopeTokenDeletes(adapter: DBAdapter, db: PrismaClient) {
       return token
     },
     async deleteMany({ model, where }) {
+      // Better Auth deletes by refresh ID only after validating the client and revoking the token.
+      const refreshId = where.find(rule => rule.field === "refreshId")?.value
+      if (model === "oauthAccessToken" && grantId && typeof refreshId === "string") {
+        const revoked = { id: refreshId, revoked: { not: null } }
+        const credential = { id: grantId, oauthRefreshTokens: { some: revoked } }
+        return (await db.credential.deleteMany({ where: credential })).count
+      }
       const ownerId = where.find(({ field }) => field === "userId")?.value
       const oauthClientId = where.find(({ field }) => field === "clientId")?.value
       const isToken = model === "oauthAccessToken" || model === "oauthRefreshToken"
