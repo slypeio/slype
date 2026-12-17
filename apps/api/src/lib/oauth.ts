@@ -11,13 +11,14 @@ import {
   withDefaultResource,
 } from "@underpin/mcp/oauth"
 import type { DBAdapter } from "better-auth"
-import { createAuthMiddleware } from "better-auth/api"
+import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
 import { jwt } from "better-auth/plugins"
 import type { Auth } from "./auth"
 
 const METADATA = "/.well-known/oauth-protected-resource/mcp"
 const AUTH_METADATA = "/.well-known/oauth-authorization-server/api/auth"
 const ISSUER_METADATA = "/api/auth/.well-known/oauth-authorization-server"
+const JWKS = "/api/auth/jwks"
 const CONNECT = "/oauth/connect"
 
 // Both reference lookups during consent must see this tab's approval, even with concurrent tabs.
@@ -93,6 +94,26 @@ export function createOAuth(baseURL: string, db: PrismaClient) {
         const adapter = scopeTokenDeletes(context.context.adapter, db)
         return { context: { context: { adapter } } }
       }
+      if (context.path !== "/oauth2/authorize") {
+        return
+      }
+      const source = context.method === "POST" ? "body" : "query"
+      const params = context[source]
+      const prompts = typeof params?.prompt === "string" ? params.prompt.trim().split(/\s+/) : []
+      if (prompts.includes("create") || prompts.includes("select_account")) {
+        const error = { error: "invalid_request", error_description: "Unsupported prompt." }
+        return Response.json(error, { status: 400 })
+      }
+
+      // Better Auth clears max_age after a fresh login only when it signed a login prompt.
+      const canAddLogin = !prompts.includes("none") && !prompts.includes("login")
+      if (params?.max_age !== undefined && canAddLogin) {
+        const current = await getSessionFromCtx(context, { disableRefresh: true })
+        const limit = Number(params.max_age) * 1000
+        if (!current || limit === 0 || Date.now() - current.session.createdAt.getTime() > limit) {
+          return { context: { [source]: { prompt: [...prompts, "login"].join(" ") } } }
+        }
+      }
     }),
     plugins: [
       jwt({ jwt: { issuer }, disableSettingJwtHeader: true }),
@@ -110,23 +131,11 @@ export function createOAuth(baseURL: string, db: PrismaClient) {
   }
 }
 
-const publicEndpoints = new Set([
-  "/api/auth/oauth2/authorize",
-  "/api/auth/oauth2/token",
-  "/api/auth/oauth2/register",
-  "/api/auth/oauth2/revoke",
-  "/api/auth/oauth2/introspect",
-])
-
+const OAUTH = "/api/auth/oauth2/"
+const exchanges = ["token", "register", "revoke"].map(name => `${OAUTH}${name}`)
+const publicEndpoints = new Set([...exchanges, `${OAUTH}authorize`, `${OAUTH}introspect`])
 export const discoveryPaths = [AUTH_METADATA, METADATA]
-export const corsPaths = new Set([
-  ...discoveryPaths,
-  ISSUER_METADATA,
-  "/api/auth/jwks",
-  "/api/auth/oauth2/token",
-  "/api/auth/oauth2/register",
-  "/api/auth/oauth2/revoke",
-])
+export const corsPaths = new Set([...discoveryPaths, ...exchanges, ISSUER_METADATA, JWKS])
 
 export function createAuthHandler(auth: Auth) {
   const metadata = oauthProviderAuthServerMetadata(auth)
@@ -147,7 +156,7 @@ export function createAuthHandler(auth: Auth) {
       path.startsWith("/api/auth/admin/") ||
       path.startsWith("/api/auth/.well-known/") ||
       path === "/api/auth/token" ||
-      (path.startsWith("/api/auth/oauth2/") && !publicEndpoints.has(path))
+      (path.startsWith(OAUTH) && !publicEndpoints.has(path))
     ) {
       return new Response(null, { status: 404 })
     }

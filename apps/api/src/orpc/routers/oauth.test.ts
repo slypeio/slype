@@ -25,24 +25,30 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
   }, 60_000)
   afterAll(() => app?.drop())
 
+  async function send(url: string, init?: RequestInit) {
+    expect(new URL(url).origin).toBe(origin)
+    return app.app.request(url, init)
+  }
+
   async function connect(
     cookie = "",
     options: {
       omitResource?: boolean
-      login?: boolean
+      prompt?: string
+      maxAge?: number
       registration?: Parameters<typeof startConnection>[2]
     } = {},
   ) {
     const { target, finish, registration } = await startConnection(
       { resource, issuer },
-      async (url, init) => {
-        expect(new URL(url).origin).toBe(origin)
-        return app.app.request(url, init)
-      },
+      send,
       options.registration,
     )
-    if (options.login) {
-      target.searchParams.set("prompt", "login")
+    if (options.prompt) {
+      target.searchParams.set("prompt", options.prompt)
+    }
+    if (options.maxAge !== undefined) {
+      target.searchParams.set("max_age", String(options.maxAge))
     }
     if (options.omitResource) {
       target.searchParams.delete("resource")
@@ -210,21 +216,67 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect((await refresh(two)).status).toBe(200)
   })
 
-  it("asks for a fresh session only when the client requires one", async () => {
-    const owner = await app.createOwner()
-    const pending = await connect(owner.cookie, { login: true })
-    const { query } = pending
-    expect((await app.call("oauth/client", { query }, owner.cookie)).body).toMatchObject({
-      requiresLogin: true,
+  for (const [name, options] of [
+    ["prompt=login", { prompt: "login" }],
+    ["max_age=0", { maxAge: 0 }],
+    ["an expired max_age with consent", { maxAge: 1, prompt: "consent" }],
+  ] as const) {
+    it(`requires a fresh sign-in for ${name} and accepts the original query`, async () => {
+      const email = `${crypto.randomUUID()}@example.com`
+      const { cookie } = await app.signUp(email)
+      const workspaceId = await workspace(cookie, "Reports")
+      const grants = [read(workspaceId)]
+      const now = Date.now()
+      try {
+        setSystemTime(now + 2_000)
+        const pending = await connect(cookie, options)
+        const { query } = pending
+        expect((await app.call("oauth/client", { query }, cookie)).body).toMatchObject({
+          requiresLogin: true,
+        })
+        expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(400)
+        setSystemTime(now + 3_000)
+        const fresh = await app.signIn(email)
+        setSystemTime(now + 5_000)
+        expect((await app.call("oauth/client", { query }, fresh.cookie)).body).toMatchObject({
+          requiresLogin: false,
+        })
+        const access = await approve(fresh.cookie, grants, pending)
+        expect(await app.tool(access.key, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
+      } finally {
+        setSystemTime()
+      }
     })
-    const grants = [read(owner.workspaceId)]
-    expect((await app.call("oauth/decide", { query, grants }, owner.cookie)).status).toBe(400)
-    const fresh = await app.createOwner()
-    expect((await app.call("oauth/client", { query }, fresh.cookie)).body).toMatchObject({
-      requiresLogin: false,
-    })
-    const access = await approve(fresh.cookie, [read(fresh.workspaceId)], pending)
-    expect(await app.tool(access.key, "listWorkspaces")).toMatchObject([{ id: fresh.workspaceId }])
+  }
+
+  it("accepts a recent session within max_age", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const pending = await connect(cookie, { maxAge: 300 })
+    await approve(cookie, [read(workspaceId)], pending)
+  })
+
+  it("respects prompt=none when the client needs a fresh session", async () => {
+    const { cookie } = await app.createOwner()
+    const { target } = await startConnection({ resource, issuer }, send)
+    target.searchParams.set("prompt", "none")
+    target.searchParams.set("max_age", "0")
+    const response = await send(target.href, { headers: { cookie, accept: "text/html" } })
+    const redirect = new URL(response.headers.get("location") ?? "", origin)
+    expect(redirect.searchParams.get("error")).toBe("login_required")
+  })
+
+  it("rejects unsupported prompts before opening the workspace picker", async () => {
+    const { target } = await startConnection({ resource, issuer }, send)
+    for (const prompt of ["create", "login create", "select_account"]) {
+      target.searchParams.set("prompt", prompt)
+      for (const response of [
+        await send(target.href),
+        await send(`${issuer}/oauth2/authorize`, { method: "POST", body: target.searchParams }),
+      ]) {
+        expect(response.status).toBe(400)
+        expect(await response.json()).toMatchObject({ error: "invalid_request" })
+      }
+    }
   })
 
   it("rejects forged choices and lets the user deny without leaving a connection", async () => {
