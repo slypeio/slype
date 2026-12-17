@@ -11,6 +11,7 @@ import { DisabledReason } from "@underpin/ui/disabled-reason"
 import { DeleteIcon, PlusIcon } from "@underpin/ui/icons"
 import { MenuItem, MenuSeparator } from "@underpin/ui/menu"
 import { Page } from "@underpin/ui/page"
+import { useDataTableCountLabel } from "@underpin/ui/paged-data-table"
 import { RouterPagedDataTable } from "@underpin/ui/router"
 import { SearchInput } from "@underpin/ui/search-input"
 import { SectionHeader } from "@underpin/ui/section-header"
@@ -365,6 +366,17 @@ function LinkList({ workspaceId, canAddDomain }: LinkListProps) {
     [domains.data, tags.data],
   )
   const links = useQuery(getLinksQuery(workspaceId, filters, { sort, order }, page))
+  const total = links.data?.total
+  const count = useDataTableCountLabel({
+    table,
+    search: linkSearch,
+    scope: ["links", workspaceId],
+    query: {
+      // Links has no tabs, so the filtered total covers every page and sort.
+      data: total === undefined ? undefined : { total, counts: { all: total } },
+      isPlaceholderData: links.isPlaceholderData,
+    },
+  })
   const update = useMutation(orpc.links.update.mutationOptions())
   const remove = useMutation(orpc.links.delete.mutationOptions())
 
@@ -375,7 +387,7 @@ function LinkList({ workspaceId, canAddDomain }: LinkListProps) {
   const domainRows = domains.data ?? []
   const isFiltered = hasLinkFilters(filters)
   // A workspace with no links has nothing to search or filter.
-  const isEmpty = links.data?.total === 0 && !isFiltered
+  const isEmpty = total === 0 && !isFiltered
   const hasNoDomain = hasNoLinkDomain(domains.data)
   const noDomainReason = hasNoDomain ? "Add a domain to this workspace first." : undefined
 
@@ -402,6 +414,7 @@ function LinkList({ workspaceId, canAddDomain }: LinkListProps) {
     <Page>
       <SectionHeader
         title="Links"
+        count={count}
         actions={
           <DisabledReason reason={noDomainReason}>
             <Button prefix={<PlusIcon />} onClick={() => setDialog({})}>

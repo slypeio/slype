@@ -135,6 +135,7 @@ function TagList({ workspaceId }: TagListProps) {
     <Page width="narrow" className="mx-auto">
       <SectionHeader
         title="Tags"
+        count={tags.data?.length}
         actions={
           <Button prefix={<PlusIcon />} onClick={() => setDialog({})}>
             New tag…
