@@ -32,6 +32,7 @@
         "@t3-oss/env-core": "^0.13.11",
         "@underpin/analytics": "^0.4.1",
         "@underpin/favicon": "^0.1.1",
+        "@underpin/idempotency": "0.1.0",
         "@underpin/utils": "^3.8.3",
         "better-auth": "^1.7.30",
         "highseat": "^0.13.0",
@@ -1033,6 +1034,8 @@
     "@underpin/favicon": ["@underpin/favicon@0.1.1", "", { "dependencies": { "@underpin/fetch": "^0.1.2", "@underpin/utils": "^3.8.3" } }, "sha512-mYOHxiNcJs/4Ux4VxorCLkvwQLDZaxqhTsAYGIuo1Y+0fW6Bd3f4qVVwMp1962tNNmR00ZIWh2iEiYLhWeleSg=="],
 
     "@underpin/fetch": ["@underpin/fetch@0.1.2", "", { "dependencies": { "@underpin/utils": "^3.8.3" } }, "sha512-GM+dOeEwszlaMiPACzBITXc54bqGyplltfs8SfW1P3OcABhsp+ek0VdiXmKRanasarEowTsKBgPumBeBilzyBw=="],
+
+    "@underpin/idempotency": ["@underpin/idempotency@0.1.0", "", {}, "sha512-ja9u/s+fmI+SCFARi+F0T4UONf8rw+IzSUVULBsCJgb2jqVM2aC9fZD+imno86wYY/4RAG5l02pCf2qNvrlE5w=="],
 
     "@underpin/ui": ["@underpin/ui@3.4.0", "", { "dependencies": { "@fontsource-variable/geist-mono": "^5.3.0", "@hugeicons/core-free-icons": "^4.4.0", "@hugeicons/react": "^1.1.10", "@tanstack/charts": "^1.5.0", "@underpin/utils": "^3.8.2", "d3-shape": "^3.2.1", "react-day-picker": "^10.0.2", "react-hotkeys-hook": "^5.4.0", "sonner": "^2.0.8", "tailwind-variants": "^4.1.0" }, "peerDependencies": { "@base-ui/react": "^1.9.0", "@dnd-kit/core": ">=6", "@dnd-kit/sortable": ">=10", "@dnd-kit/utilities": ">=3", "@tanstack/react-form": ">=1", "@tanstack/react-router": ">=1", "@tanstack/react-table": ">=9", "react": ">=19", "react-dom": ">=19", "tailwindcss": ">=4", "tailwindcss-animate": ">=1", "zod": ">=4" }, "optionalPeers": ["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities", "@tanstack/react-form", "@tanstack/react-router", "@tanstack/react-table", "zod"] }, "sha512-o6BqeFyiK24vr/u7aHRvi+VlubXecLalwlcMY/cWNBxldlYD7HkHk+TXYousvPXbmfeCUM/Ft2cXcCTDo6/zhg=="],
 
