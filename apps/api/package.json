@@ -17,6 +17,8 @@
     "kv:backfill": "bun --env-file=../../.env scripts/kv-backfill.ts"
   },
   "dependencies": {
+    "@better-auth/cimd": "^1.7.30",
+    "@better-auth/oauth-provider": "^1.7.30",
     "@modelcontextprotocol/server": "^2.5.0",
     "@orpc/openapi": "^1.17.3",
     "@orpc/server": "^1.17.3",
@@ -33,6 +35,7 @@
     "better-auth": "^1.7.30",
     "highseat": "^0.13.0",
     "hono": "^5.0.1",
+    "jose": "^6.2.15",
     "maxmind": "^5.1.1",
     "pg-boss": "^12.41.0",
     "tldts": "^7.6.6",

@@ -17,7 +17,7 @@ const workspaceFormSchema = newWorkspaceSchema.required({ timezone: true })
  * Creating the workspace also makes it the active one on the server, so home opens on it. The zone
  * is the creator's own, and admins change it later in Settings > General.
  */
-function useNewWorkspaceForm(onCreated: (() => void) | undefined) {
+function useNewWorkspaceForm({ onCreated, stayOnPage }: WorkspaceFormProps) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const create = useMutation(orpc.workspaces.create.mutationOptions())
@@ -42,7 +42,9 @@ function useNewWorkspaceForm(onCreated: (() => void) | undefined) {
         // empty answer cached and send the user straight back.
         await queryClient.invalidateQueries({ refetchType: "all" })
         onCreated?.()
-        await navigate({ to: "/" })
+        if (!stayOnPage) {
+          await navigate({ to: "/" })
+        }
       })
     },
   })
@@ -68,16 +70,17 @@ interface WorkspaceFormProps {
    */
   children: ReactNode
   onCreated?: () => void
+  stayOnPage?: boolean
 }
 
 /** A new workspace, which takes the creator's time zone. */
-export function WorkspaceForm({ className, children, onCreated }: WorkspaceFormProps) {
-  const form = useNewWorkspaceForm(onCreated)
+export function WorkspaceForm(props: WorkspaceFormProps) {
+  const form = useNewWorkspaceForm(props)
 
   return (
     <WorkspaceFormContext value={form}>
-      <Form form={form} className={className}>
-        {children}
+      <Form form={form} className={props.className}>
+        {props.children}
       </Form>
     </WorkspaceFormContext>
   )

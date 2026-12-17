@@ -8,13 +8,14 @@ import { connect, type Socket } from "node:net"
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
 import { sum } from "@underpin/utils"
 import { $, Glob, SQL } from "bun"
+import { startConnection } from "./oauth-client"
 
 const { DATABASE_URL } = Bun.env
 // An empty variable counts as unset, as it does for the app.
 const givenImage = Bun.env.SLYPE_IMAGE === "" ? undefined : Bun.env.SLYPE_IMAGE
 
 const API_PORT = 6771
-const DASHBOARD_HOSTNAME = "dashboard.test"
+const DASHBOARD_HOSTNAME = "dashboard.localhost"
 const SHORT_HOSTNAME = "short.test"
 const DESTINATION = "https://example.com/from-the-docker-test"
 const BROWSER_USER_AGENT =
@@ -419,6 +420,28 @@ async function createLink(cookie: string) {
   log("reading domains, links and stats through MCP")
   await checkMcp(key, domainId)
 
+  const origin = `http://${DASHBOARD_HOSTNAME}`
+  const { target, finish } = await startConnection(origin, (path, init) =>
+    request(DASHBOARD_HOSTNAME, path, init),
+  )
+  const page = await request(DASHBOARD_HOSTNAME, target.pathname + target.search, {
+    headers: { cookie, accept: "text/html" },
+  })
+  const connect = new URL(page.headers.get("location") ?? "", origin)
+  assert.equal(connect.pathname, "/oauth/connect")
+  const { redirect } = await callRpc<{ redirect: string }>(cookie, "oauth/decide", {
+    query: connect.search.slice(1),
+    grants: [
+      {
+        workspaceId: workspace.id,
+        domainId: null,
+        scopes: ["links:read", "stats:read", "domains:read"],
+      },
+    ],
+  })
+  const tokens = await finish(redirect)
+  await checkMcp(tokens.access_token, domainId)
+
   return async function checkReplay() {
     const replay = await send()
     assert.equal(replay.status, 201)
@@ -457,7 +480,7 @@ async function checkSignInRateLimit() {
 
 /**
  * pg-boss creates its schema at start with no setup. Only the jobs a self-hosted install needs are
- * scheduled, and both cleanup jobs run at startup.
+ * scheduled. The outbox and receipt purges run at startup.
  */
 async function checkJobRunner() {
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -473,7 +496,7 @@ async function checkJobRunner() {
       if (count === 2) {
         assert.deepEqual(
           schedules.map(({ name }: { name: string }) => name),
-          ["domain-checks", "outbox-purge", "receipt-purge"],
+          ["domain-checks", "oauth-cleanup", "outbox-purge", "receipt-purge"],
         )
         return
       }

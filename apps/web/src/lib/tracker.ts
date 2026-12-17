@@ -8,9 +8,13 @@ const ALLOWED_PARAMS = ["days", "domainId", "page", "status", "tagId"]
 // An invite link carries a signed token in its path, and whoever holds it can join the workspace.
 const INVITE_PATH = /^\/invite\/[^/]+/
 
-function hideInviteToken(href: string) {
+function scrubUrl(href: string) {
   try {
     const url = new URL(href)
+    if (url.pathname === "/oauth/connect") {
+      return null
+    }
+
     url.pathname = url.pathname.replace(INVITE_PATH, "/invite/token")
 
     return url.href
@@ -20,18 +24,17 @@ function hideInviteToken(href: string) {
 }
 
 /**
- * Hides an invite token in each event's URL and referrer, page views on client-side navigation
- * included. The tracker has already dropped the params `ALLOWED_PARAMS` leaves out, and the hash.
- * An event whose own URL cannot be read is dropped.
+ * Omit consent URLs and hide invite tokens, including in referrers. The tracker has already
+ * dropped the params `ALLOWED_PARAMS` leaves out, and the hash.
  */
 export function scrubEvent(event: BeforeSendEvent): BeforeSendEvent | null {
-  const url = hideInviteToken(event.url)
+  const url = scrubUrl(event.url)
 
   if (!url) {
     return null
   }
 
-  const referrer = event.referrer ? (hideInviteToken(event.referrer) ?? "") : ""
+  const referrer = event.referrer ? (scrubUrl(event.referrer) ?? "") : ""
 
   return { ...event, url, referrer: referrer || undefined }
 }

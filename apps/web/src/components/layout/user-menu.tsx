@@ -4,6 +4,7 @@ import { ChevronsUpDownIcon, KeyIcon, LogoutIcon } from "@underpin/ui/icons"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@underpin/ui/menu"
 import { NavButton, NavButtonSkeleton, NavIdentity } from "@underpin/ui/nav-button"
 import { ThemeSelect } from "@underpin/ui/theme"
+import { PlugIcon } from "~/components/icons"
 import { sessionQuery, signOut } from "~/lib/auth"
 
 export function UserMenu() {
@@ -34,6 +35,11 @@ export function UserMenu() {
         <MenuItem render={<Link to="/account/api-keys" />}>
           <KeyIcon />
           API keys
+        </MenuItem>
+
+        <MenuItem render={<Link to="/account/connected-apps" />}>
+          <PlugIcon />
+          Connected apps
         </MenuItem>
 
         {/* A control, not a command, so arrow keys skip it and picking a theme keeps the menu open. */}

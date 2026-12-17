@@ -101,13 +101,13 @@ Every procedure that touches workspace data takes `workspaceInput` and uses `req
 authedProcedure.input(workspaceInput.extend({ name })).use(requireRole("admin"))
 ```
 
-A procedure that API keys may also call uses `accessProcedure` and `requireAccess` instead. A personal key needs the scope in that workspace and its owner must still hold the required role. Both give the handler `context.workspace` and `context.domainLimit`:
+A procedure that accepts API keys or OAuth tokens uses `accessProcedure` and `requireAccess` instead. An account credential needs the scope in that workspace and its owner must still hold the required role. Both give the handler `context.workspace` and `context.domainLimit`:
 
 ```ts
 accessProcedure.input(workspaceInput).use(requireAccess({ role: "member", scope: "links:read" }))
 ```
 
-Call `requireDomainAccess` before any read or write of one domain's data. Pass `workspaceWide: true` for a change that crosses domains, such as renaming a tag. API key management stays session-only, so a leaked key cannot create a wider one.
+Call `requireDomainAccess` before any read or write of one domain's data. Pass `workspaceWide: true` for a change that crosses domains, such as renaming a tag. Pass `deletion: true` for delete operations. Connected apps can never delete records. Only a dashboard session can manage keys and connections.
 
 Member changes live in `src/orpc/routers/members.ts`, and the role rules in `@slype/core/members`, which the dashboard also reads. Each change calls `lockWorkspace` in its transaction and reads roles again, because the role from `requireRole` can be out of date. Invites are signed links with no table: see `src/lib/invites.ts`, and never match one on email. A used invite leaves a row in `Verification`.
 
@@ -127,7 +127,9 @@ Scope every query in the handler to `context.workspace.id`, never to an ID from 
 
 ## Model Context Protocol
 
-The dashboard host serves a stateless `/mcp` endpoint before the dashboard fallback. Vite proxies that path in development. On a short domain, `mcp` remains a valid slug.
+The dashboard host serves a stateless `/mcp` endpoint before the dashboard fallback. Vite proxies that path and OAuth discovery in development. On a short domain, `mcp` remains a valid slug.
+
+Better Auth issues tokens for the dashboard origin plus `/mcp`. Keep the discovery routes in `src/lib/oauth.ts` ahead of the dashboard fallback. The dashboard submits the original signed query to `oauth.decide`. Each approval creates a separate credential, even for the same client. Its ID stays in `grant_id` across refreshes. Verify the signature, issuer, audience and current credential on every request. Read permissions from the workspace grants.
 
 `src/services/mcp.ts` discovers grants through `GET /api/v1/workspaces` on each request. The OpenAPI adapter sends tool calls through `app.fetch` with the same bearer token. Keep access checks in the public routes. Give each new operation a tool or a reason to hide it in `getExposure`. Check the tool list on both supported protocol versions.
 

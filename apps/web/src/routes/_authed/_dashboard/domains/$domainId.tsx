@@ -37,6 +37,7 @@ import { ChartIcon } from "~/components/icons"
 import { NotFoundPage, RouterError } from "~/components/layout/router-error"
 import { orpc } from "~/lib/api"
 import { invalidateApiKeys } from "~/lib/api-key-queries"
+import { invalidateConnectedApps } from "~/lib/connected-apps"
 import { getDomainQuery, invalidateDomainLists } from "~/lib/domain-queries"
 import {
   type DomainCheck,
@@ -283,6 +284,7 @@ function DeleteDomainCard({ open, onOpenChange }: DeleteDomainCardProps) {
     await Promise.all([
       invalidateDomainLists(queryClient, workspace.id),
       invalidateApiKeys(queryClient),
+      invalidateConnectedApps(queryClient),
     ])
     toast.success("Domain deleted")
     await navigate({ to: "/domains" })

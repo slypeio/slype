@@ -643,7 +643,7 @@ const remove = accessProcedure
     successStatus: 204,
   })
   .input(linkInput)
-  .use(requireAccess({ role: "member", scope: "links:write" }))
+  .use(requireAccess({ deletion: true, role: "member", scope: "links:write" }))
   .output(z.void())
   .handler(async ({ context, input }) => {
     const link = await context.db.$transaction(async transaction => {

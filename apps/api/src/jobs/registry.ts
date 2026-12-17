@@ -1,4 +1,5 @@
 import type { Prisma } from "@slype/database/client"
+import { DAY_MS } from "@underpin/utils"
 import type { ScheduledJobs } from "../lib/job-runner"
 import type { Analytics } from "../services/analytics/client"
 import type { KvStore } from "../services/cloudflare/kv"
@@ -40,6 +41,19 @@ export function createJobs({ db, domains, analytics, kv }: JobsOptions) {
       run: kvSync.run,
       // From 2 seconds, doubling up to 5 minutes, for about 3 hours before the schedule starts over.
       retry: { limit: 40, delaySeconds: 2, maxDelaySeconds: 300 },
+    },
+    "oauth-cleanup": {
+      cron: "5 * * * *",
+      run: () =>
+        db.oauthClient.deleteMany({
+          where: {
+            createdAt: { lt: new Date(Date.now() - DAY_MS) },
+            credentials: { none: {} },
+            consents: { none: {} },
+            refreshTokens: { none: {} },
+            accessTokens: { none: {} },
+          },
+        }),
     },
     "receipt-purge": {
       cron: "45 * * * *",

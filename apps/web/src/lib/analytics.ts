@@ -1,4 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
+import { useLocation } from "@tanstack/react-router"
 import { identify, track } from "highseat"
 import { useEffect } from "react"
 import { orpc } from "~/lib/api"
@@ -20,7 +21,13 @@ const instanceQuery = queryOptions({
  * and nothing is sent. Signing out reloads the page, and the empty session then clears the user id.
  */
 export function useAnalytics() {
-  const site = useQuery(instanceQuery).data?.highseatSite
+  const connecting = useLocation({
+    select: ({ pathname, search }) =>
+      pathname === "/oauth/connect" ||
+      (typeof search.redirect === "string" && search.redirect.startsWith("/oauth/connect?")),
+  })
+  const instance = useQuery(instanceQuery)
+  const site = connecting ? undefined : instance.data?.highseatSite
   const { data: session, isPending } = useQuery({ ...sessionQuery, enabled: !!site })
   const userId = session?.user.id
 

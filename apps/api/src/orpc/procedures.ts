@@ -14,6 +14,7 @@ import { MINUTE_MS } from "@underpin/utils"
 import { z } from "zod"
 import { findBearerToken, getKeyPrefix, hashApiKey } from "../lib/api-keys"
 import { type Auth, findSession } from "../lib/auth"
+import { findOAuthCredential } from "../lib/oauth"
 import type { SignUpMode } from "../lib/sign-up"
 import type { Analytics } from "../services/analytics/client"
 import type { DomainServices } from "../services/domains/verification"
@@ -31,12 +32,12 @@ export interface Context {
   keepRequestOpen(): void // Lifts the idle limit, for a slow call from an authorized caller.
   headers: Headers
   retry?: { key: string; mcp: boolean; replayed: boolean }
-  apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
+  bearerOnly?: boolean // Set on the REST API, which takes no sessions.
 }
 
 type Session = NonNullable<Awaited<ReturnType<Auth["api"]["getSession"]>>>
 
-interface AuthedContext extends Context, Session {}
+export interface AuthedContext extends Context, Session {}
 
 interface SessionCaller extends Session {
   kind: "session"
@@ -45,7 +46,7 @@ interface SessionCaller extends Session {
 interface CredentialCaller {
   kind: "credential"
   credential: CredentialModel
-  prefix: string
+  prefix: string | null
   lastUsedAt: Date | null
 }
 
@@ -58,6 +59,7 @@ interface CallerContext extends Context {
 interface AccessRule {
   role: MembershipRole // Minimum role for a session or credential owner.
   scope: ApiKeyScope
+  deletion?: boolean
   workspaceWide?: boolean // Refuses a key limited to one domain, for a change that crosses domains.
 }
 
@@ -81,11 +83,19 @@ export const authedProcedure = publicProcedure.use(async ({ context, next }) => 
 })
 
 /** Reads the caller from the request. A sent API key never falls back to the session. */
-async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promise<Caller> {
+async function resolveCaller({ db, auth, headers, bearerOnly }: Context): Promise<Caller> {
   const authorization = headers.get("authorization")
 
   if (authorization) {
     const key = findBearerToken(authorization)
+    if (key?.includes(".")) {
+      const credential = await findOAuthCredential(db, auth, key)
+      if (!credential) {
+        throw new ORPCError("UNAUTHORIZED", { message: "Connect to Slype again." })
+      }
+      return { kind: "credential", credential, lastUsedAt: null, prefix: null }
+    }
+
     const apiKey =
       key &&
       (await db.apiKey.findUnique({
@@ -100,9 +110,9 @@ async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promis
     return { kind: "credential", ...apiKey, prefix: getKeyPrefix(key) }
   }
 
-  if (apiKeyOnly) {
+  if (bearerOnly) {
     throw new ORPCError("UNAUTHORIZED", {
-      message: "Send an API key in the Authorization header.",
+      message: "Send an API key or OAuth token in the Authorization header.",
     })
   }
 
@@ -142,12 +152,12 @@ function recordKeyUse(
   )
 }
 
-/** A procedure that answers 401 unless the caller has a valid session or API key. */
+/** A procedure that answers 401 unless the caller has a valid session or bearer token. */
 export const accessProcedure = publicProcedure.use(async ({ context, next }) => {
   const caller = await resolveCaller(context)
   const result = await next({ context: { caller } })
 
-  if (caller.kind === "credential") {
+  if (caller.kind === "credential" && caller.prefix) {
     recordKeyUse(context, caller)
   }
 
@@ -184,10 +194,13 @@ async function getMembership(
 /** A credential never inherits access to its owner's other workspaces. */
 export async function getCredentialAccess(
   db: Prisma.TransactionClient,
-  { id: credentialId, ownerId, legacyWorkspaceId }: CredentialModel,
+  { id: credentialId, ownerId, legacyWorkspaceId, oauthClientId }: CredentialModel,
   workspaceId: string,
-  { role, scope, workspaceWide }: AccessRule,
+  { role, scope, workspaceWide, deletion }: AccessRule,
 ): Promise<Access> {
+  if (oauthClientId && (deletion || scope === "domains:write")) {
+    throw new ORPCError("FORBIDDEN", { message: "Connected apps cannot perform this action." })
+  }
   const grant = await db.workspaceGrant.findUnique({
     where: {
       credentialId_workspaceId: { credentialId, workspaceId },
@@ -204,7 +217,7 @@ export async function getCredentialAccess(
   }
 
   if (workspaceWide && grant.domainId) {
-    throw new ORPCError("FORBIDDEN", { message: "This API key is limited to one domain." })
+    throw new ORPCError("FORBIDDEN", { message: "Access is limited to one domain." })
   }
 
   const workspace =
@@ -235,7 +248,7 @@ export function requireRole(minimumRole: MembershipRole) {
     })
 }
 
-/** A personal key needs both its owner's current role and a grant for the requested scope. */
+/** An account credential needs both its owner's current role and a grant for the requested scope. */
 export function requireAccess(rule: AccessRule) {
   return os
     .$context<CallerContext>()
@@ -257,7 +270,7 @@ export function requireAccess(rule: AccessRule) {
 /** Answers 403 when a key limited to one domain reaches for another. */
 export function requireDomainAccess({ domainLimit }: Access, domainId: string) {
   if (domainLimit && domainLimit !== domainId) {
-    throw new ORPCError("FORBIDDEN", { message: "This API key is limited to another domain." })
+    throw new ORPCError("FORBIDDEN", { message: "Access is limited to another domain." })
   }
 }
 

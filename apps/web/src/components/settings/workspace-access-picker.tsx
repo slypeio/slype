@@ -1,4 +1,9 @@
-import { API_KEY_SCOPES, type ApiKeyScope, type WorkspaceGrant } from "@slype/core/api-keys"
+import {
+  API_KEY_SCOPES,
+  APP_READ_SCOPES,
+  APP_SCOPES,
+  type WorkspaceGrant,
+} from "@slype/core/api-keys"
 import { hasRole } from "@slype/core/members"
 import { useQuery } from "@tanstack/react-query"
 import { Button } from "@underpin/ui/button"
@@ -6,29 +11,22 @@ import { Checkbox } from "@underpin/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@underpin/ui/select"
 import { keyBy } from "@underpin/utils"
 import { useId } from "react"
+import { getAppPermission, KEY_PERMISSIONS } from "~/lib/app-permissions"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { getKeyLimitLabel } from "~/lib/domains"
 import { getDomainOptions } from "~/lib/links"
 import { useWorkspaces } from "~/lib/workspaces"
 
 const ALL_DOMAINS = "all"
-const LABELS: Record<ApiKeyScope, string> = {
-  "links:read": "Read links",
-  "links:write": "Manage links",
-  "tags:read": "Read tags",
-  "tags:write": "Manage tags",
-  "domains:read": "List domains",
-  "domains:write": "Manage domains",
-  "stats:read": "Read click stats",
-}
 
 interface PermissionsProps {
   grant: WorkspaceGrant
   canManage: boolean
+  forApp: boolean
   onChange: (grant: WorkspaceGrant) => void
 }
 
-function Permissions({ grant, canManage, onChange }: PermissionsProps) {
+function Permissions({ grant, canManage, forApp, onChange }: PermissionsProps) {
   const { workspaceId, domainId, scopes } = grant
   const domains = useQuery(getDomainsQuery(workspaceId))
   const choices = domains.data ?? []
@@ -40,8 +38,8 @@ function Permissions({ grant, canManage, onChange }: PermissionsProps) {
 
   return (
     <div className="flex flex-col gap-2 pb-3 pl-6">
-      <div className="grid gap-x-2 sm:grid-cols-2">
-        {API_KEY_SCOPES.map(scope => (
+      <div className={forApp ? "grid" : "grid gap-x-2 sm:grid-cols-2"}>
+        {(forApp ? APP_SCOPES : API_KEY_SCOPES).map(scope => (
           <label
             key={scope}
             className="flex min-h-8 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11"
@@ -54,7 +52,7 @@ function Permissions({ grant, canManage, onChange }: PermissionsProps) {
                 onChange({ ...grant, scopes: checked ? [...others, scope] : others })
               }}
             />
-            {LABELS[scope]}
+            {forApp ? getAppPermission(scope, domainId) : KEY_PERMISSIONS[scope]}
             {scope === "domains:write" && !canManage && scopes.includes(scope) && " (inactive)"}
           </label>
         ))}
@@ -94,7 +92,7 @@ function Permissions({ grant, canManage, onChange }: PermissionsProps) {
           </Button>
         </div>
       )}
-      {domainId && scopes.includes("tags:write") && (
+      {!forApp && domainId && scopes.includes("tags:write") && (
         <p className="text-sm text-ink-muted">
           This key can create tags. Renaming or deleting tags needs access to all domains.
         </p>
@@ -115,6 +113,8 @@ function Permissions({ grant, canManage, onChange }: PermissionsProps) {
 
 interface WorkspaceAccessPickerProps {
   initial: WorkspaceGrant[]
+  forApp?: boolean
+  disabled?: boolean
   value: WorkspaceGrant[]
   onChange: (grants: WorkspaceGrant[]) => void
   error?: string
@@ -122,6 +122,8 @@ interface WorkspaceAccessPickerProps {
 
 export function WorkspaceAccessPicker({
   initial,
+  forApp = false,
+  disabled,
   value,
   onChange,
   error,
@@ -131,7 +133,11 @@ export function WorkspaceAccessPicker({
   const originals = keyBy(initial, grant => grant.workspaceId)
   const selections = keyBy(value, grant => grant.workspaceId)
   return (
-    <fieldset className="flex flex-col" aria-describedby={error && errorId}>
+    <fieldset
+      className="flex min-w-0 flex-col"
+      disabled={disabled}
+      aria-describedby={error && errorId}
+    >
       <legend className="mb-1.5 font-medium text-sm">Workspace access</legend>
       {workspaces.map(({ id, name, role, slug }) => {
         const original = originals[id]
@@ -141,7 +147,7 @@ export function WorkspaceAccessPicker({
         }
         const selected = selections[id]
         return (
-          <fieldset key={id} aria-label={name}>
+          <fieldset key={id} className="min-w-0" aria-label={name}>
             <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
               <Checkbox
                 checked={!!selected}
@@ -151,13 +157,17 @@ export function WorkspaceAccessPicker({
                     checked
                       ? [
                           ...others,
-                          original ?? { workspaceId: id, domainId: null, scopes: ["links:read"] },
+                          original ?? {
+                            workspaceId: id,
+                            domainId: null,
+                            scopes: forApp ? [...APP_READ_SCOPES] : ["links:read"],
+                          },
                         ]
                       : others,
                   )
                 }}
               />
-              <span className="font-medium">{name}</span>
+              <span className="wrap-anywhere font-medium">{name}</span>
               {name.toLowerCase() !== slug && (
                 <span className="truncate text-ink-muted">{slug}</span>
               )}
@@ -165,6 +175,7 @@ export function WorkspaceAccessPicker({
             {selected && (
               <Permissions
                 grant={selected}
+                forApp={forApp}
                 canManage={canManage}
                 onChange={next =>
                   onChange(value.map(grant => (grant.workspaceId === id ? next : grant)))

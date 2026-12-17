@@ -19,6 +19,7 @@ import { SettingsTable } from "~/components/settings/settings-table"
 import { orpc } from "~/lib/api"
 import { invalidateApiKeys } from "~/lib/api-key-queries"
 import { sessionQuery } from "~/lib/auth"
+import { invalidateConnectedApps } from "~/lib/connected-apps"
 import { getRemovalNote, getRoleWithArticle, ROLE_LABELS } from "~/lib/members"
 import {
   findActiveWorkspace,
@@ -104,6 +105,7 @@ function MembersPage() {
   async function refresh() {
     await Promise.all([
       invalidateApiKeys(queryClient),
+      invalidateConnectedApps(queryClient),
       queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey }),
     ])
   }
@@ -125,7 +127,7 @@ function MembersPage() {
 
   async function handleRemove({ userId }: Member) {
     await remove.mutateAsync({ workspaceId: workspace.id, userId })
-    await invalidateApiKeys(queryClient)
+    await Promise.all([invalidateApiKeys(queryClient), invalidateConnectedApps(queryClient)])
     toast.success("Member removed")
   }
 

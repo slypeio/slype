@@ -16,9 +16,11 @@ import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { HintBadge } from "~/components/hint-badge"
 import { ApiKeyCell, ApiKeyLabel, ApiKeyTableMessage } from "~/components/settings/api-key-cell"
+import { ConnectedApps } from "~/components/settings/connected-apps"
 import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery, invalidateApiKeys, type WorkspaceKey } from "~/lib/api-key-queries"
+import { getWorkspaceAppsQuery } from "~/lib/connected-apps"
 import { getDomainsQuery } from "~/lib/domain-queries"
 import { getKeyLimitLabel } from "~/lib/domains"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
@@ -30,6 +32,7 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/integrations"
     // A refused prefetch for a member would reload the workspace list.
     if (workspace && hasRole(workspace.role, "admin")) {
       void queryClient.query(getApiKeysQuery(workspace.id)).catch(noop)
+      void queryClient.query(getWorkspaceAppsQuery(workspace.id)).catch(noop)
       void queryClient.query(getDomainsQuery(workspace.id)).catch(noop)
     }
   },
@@ -175,6 +178,38 @@ function ApiKeysList() {
   )
 }
 
+function WorkspaceAppsList() {
+  const workspace = useActiveWorkspace()
+  const apps = useQuery(getWorkspaceAppsQuery(workspace.id))
+  const revoke = useMutation(orpc.oauth.revoke.mutationOptions())
+  const rows = apps.data?.map(app => ({
+    ...app,
+    workspaceId: workspace.id,
+    workspaceName: workspace.name,
+    ownerName: app.createdBy?.name ?? "Unknown owner",
+  }))
+
+  return (
+    <>
+      <SectionHeader
+        size="card"
+        title="Connected apps"
+        description="Removing access here affects only this workspace."
+        actions={
+          <Button variant="secondary" render={<Link to="/account/connected-apps" />}>
+            My connected apps
+          </Button>
+        }
+      />
+      <ConnectedApps
+        query={apps}
+        rows={rows ?? []}
+        onRemove={id => revoke.mutateAsync({ id, workspaceId: workspace.id })}
+      />
+    </>
+  )
+}
+
 function IntegrationsPage() {
   const workspace = useActiveWorkspace()
 
@@ -190,5 +225,10 @@ function IntegrationsPage() {
     )
   }
 
-  return <ApiKeysList />
+  return (
+    <>
+      <ApiKeysList />
+      <WorkspaceAppsList />
+    </>
+  )
 }

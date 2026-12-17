@@ -4,6 +4,7 @@ import { importsRouter } from "./routers/imports"
 import { instanceRouter } from "./routers/instance"
 import { linksRouter } from "./routers/links"
 import { membersRouter } from "./routers/members"
+import { oauthRouter } from "./routers/oauth"
 import { statsRouter } from "./routers/stats"
 import { tagsRouter } from "./routers/tags"
 import { workspacesRouter } from "./routers/workspaces"
@@ -15,6 +16,7 @@ export const appRouter = {
   instance: instanceRouter,
   links: linksRouter,
   members: membersRouter,
+  oauth: oauthRouter,
   stats: statsRouter,
   tags: tagsRouter,
   workspaces: workspacesRouter,

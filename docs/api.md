@@ -16,28 +16,40 @@ Open the key’s actions menu. Choose **Edit** to change permissions or remove a
 
 ## Connect an MCP client
 
-Use a Model Context Protocol (MCP) client that supports Streamable HTTP and custom headers. Create a personal key with read access to the workspaces you want to compare. For example, grant `domains:read`, `links:read` and `stats:read` to find links and check their traffic. Add `tags:read` to look up tags.
+Add a remote Model Context Protocol (MCP) server in your client. Choose Streamable HTTP and enter your dashboard address followed by `/mcp`. On Slype Cloud, use `https://app.slype.io/mcp`.
 
-1. Add a remote server in your client. Choose Streamable HTTP.
-2. Enter your dashboard address followed by `/mcp`. On Slype Cloud, use `https://app.slype.io/mcp`.
-3. Store the key in your client’s secret settings. Set the `Authorization` header to `Bearer <your key>`.
-4. Ask the agent to list the workspaces it can access.
+### Sign in with OAuth
 
-`listWorkspaces` returns the workspace IDs, names, permissions and domain limits for the key. With one workspace, you can omit `workspaceId`. With several, pass the ID to each call. The dashboard’s active workspace has no effect.
+1. Choose **Connect** in your client and sign in to Slype. Check the address Slype will return you to. The app supplies its own name.
+2. Select the workspaces you want to share. You can share workspaces where you’re an owner or admin.
+3. Review each workspace separately. Slype selects read access to links, tags, domains and click stats by default. Choose a domain to limit links and traffic reports. Tags belong to the whole workspace.
+4. Choose **Allow access** to return to your client. Choose **Deny** to cancel.
+
+Leave the write permissions off for reporting. If you enable them, the app can also use the public API to create and edit links or tags. An app limited to one domain can create tags but can’t rename them. Apps can’t delete links or tags, manage domains or issue keys.
+
+Open your account menu and choose **Connected apps**. Use **Remove workspace access** to remove one workspace or **Revoke connection** to remove all workspaces on that connection. Joining a workspace never adds it to an existing connection. To grant more access, connect again and approve a new selection. Revoke the old connection if you no longer need it.
+
+### Use a personal API key
+
+For a client that supports custom headers, [create a personal key](#create-and-edit-a-personal-key). Grant `domains:read`, `links:read` and `stats:read` to find links and check traffic. Add `tags:read` to look up tags. Save the key in your client’s secret settings and set the `Authorization` header to `Bearer <your key>`.
+
+### Check access
+
+Ask your agent to list the workspaces it can access. `listWorkspaces` returns the workspace IDs, names, permissions and domain limits for the connection. With one workspace, you can omit `workspaceId`. With several, pass the ID to each call. The dashboard’s active workspace has no effect.
 
 For example, ask the agent to compare clicks on your launch links last week. It can use `listDomains` and `listTags` to find filters, search by slug or destination with `listLinks`, then call `getStats` for each link. Use the same dates for each workspace and label each result with its workspace name. Each workspace uses its own time zone.
 
-`getStats` accepts a `report` of `workspace`, `domain` or `link`. Supply `domainId` for a domain and `linkId` for a link. If the key covers one domain in a workspace, use the domain report for that domain. Credit country data to [DB-IP](https://db-ip.com).
+`getStats` accepts a `report` of `workspace`, `domain` or `link`. Supply `domainId` for a domain and `linkId` for a link. If the connection covers one domain in a workspace, use the domain report for that domain. Credit country data to [DB-IP](https://db-ip.com).
 
-The server exposes only read tools, even when your key allows writes. Revoking the key stops access on the next request.
+The MCP server exposes only read tools. Revoking a key or app connection stops access on the next request.
 
 ## Review a workspace
 
-Open **Settings** under Workspace, then **Integrations**. Admins can see the owner, domain limit and permissions of each key that can access this workspace. Select the scope count to see the permissions. Choose **Remove access** from the key’s actions menu to end access here immediately. The same key still works in its other workspaces.
+Open **Settings** under Workspace, then **Integrations**. Admins can see the owner, domain limit and permissions of each key and connected app with access to this workspace. Choose **Remove access** for a key or **Remove workspace access** for an app. Other workspaces keep their settings.
 
 Keys from older installs keep their original permissions. If a key has no recorded owner, an admin can create a personal key, switch the script to it and remove the old key here.
 
-Leaving a workspace ends a key's access to it. Deleting a domain ends access to that workspace for keys limited to the domain. Removing the last workspace revokes the key. When an admin becomes a member, their keys lose `domains:write` in that workspace. A later promotion does not restore the permission.
+Leaving a workspace removes it from your keys and app connections. Deleting a domain removes that workspace from keys and apps limited to the domain. Removing the last workspace revokes the key or connection. When an admin becomes a member, their keys lose `domains:write` in that workspace. A later promotion does not restore the permission.
 
 ## Use one key in two workspaces
 

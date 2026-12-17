@@ -42,7 +42,7 @@ export const discoverWorkspaces = accessProcedure
     method: "GET",
     path: "/workspaces",
     operationId: "listWorkspaces",
-    summary: "List workspaces and permissions for this key.",
+    summary: "List accessible workspaces and permissions.",
   })
   .output(z.array(workspaceAccess))
   .handler(async ({ context }) => {

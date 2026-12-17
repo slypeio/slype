@@ -13,6 +13,19 @@ export const API_KEY_SCOPES = [
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number]
 
+export const APP_READ_SCOPES = [
+  "links:read",
+  "tags:read",
+  "domains:read",
+  "stats:read",
+] as const satisfies readonly ApiKeyScope[]
+
+export const APP_SCOPES = [
+  ...APP_READ_SCOPES,
+  "links:write",
+  "tags:write",
+] as const satisfies readonly ApiKeyScope[]
+
 export const workspaceGrantSchema = z.object({
   workspaceId: z.uuid(),
   domainId: z.uuid().nullable(),

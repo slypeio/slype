@@ -1055,13 +1055,13 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(new Set(Object.keys(unknown.body))).toEqual(new Set(Object.keys(missing.body)))
     })
 
-    it("should name only the API key in a 401", async () => {
+    it("should name both bearer credentials in a 401", async () => {
       const { path } = await createSetup()
 
       const { status, body } = await testApp.rest("GET", `${path}/links`)
 
       expect(status).toBe(401)
-      expect(body.message).toBe("Send an API key in the Authorization header.")
+      expect(body.message).toBe("Send an API key or OAuth token in the Authorization header.")
     })
   })
 

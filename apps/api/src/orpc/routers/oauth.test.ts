@@ -1,0 +1,366 @@
+import { afterAll, beforeAll, describe, expect, it, setSystemTime } from "bun:test"
+import type { WorkspaceGrant } from "@slype/core/api-keys"
+import { skipWithoutPostgres } from "@slype/database/test-database"
+import { callMcp } from "@underpin/mcp/testing"
+import { DAY_MS } from "@underpin/utils"
+import { decodeJwt } from "jose"
+import { startConnection } from "../../../scripts/oauth-client"
+import { createJobs } from "../../jobs/registry"
+import { createTestApp } from "../../test-app"
+
+const origin = "http://localhost:6773"
+const issuer = `${origin}/api/auth`
+const metadata = "/.well-known/oauth-protected-resource/mcp"
+const resource = `${origin}/mcp`
+
+function read(workspaceId: string): WorkspaceGrant {
+  return { workspaceId, scopes: ["stats:read", "links:read"], domainId: null }
+}
+
+describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
+  let app: Awaited<ReturnType<typeof createTestApp>>
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+  afterAll(() => app.drop())
+
+  async function connect(
+    cookie = "",
+    options: {
+      omitResource?: boolean
+      login?: boolean
+      registration?: Parameters<typeof startConnection>[2]
+    } = {},
+  ) {
+    const { target, finish, registration } = await startConnection(
+      origin,
+      async (path, init) => app.app.request(origin + path, init),
+      options.registration,
+    )
+    if (options.login) {
+      target.searchParams.set("prompt", "login")
+    }
+    if (options.omitResource) {
+      target.searchParams.delete("resource")
+    }
+    const page = await app.app.request(target.href, { headers: { cookie, accept: "text/html" } })
+    const url = new URL(page.headers.get("location") ?? "", origin)
+    expect(url.pathname).toBe("/oauth/connect")
+    const clientId = target.searchParams.get("client_id")
+    if (!clientId) {
+      throw new Error("Missing registered client")
+    }
+    return { query: url.search.slice(1), finish, clientId, registration }
+  }
+
+  async function approve(
+    cookie: string,
+    grants: WorkspaceGrant[],
+    request?: Awaited<ReturnType<typeof connect>>,
+  ) {
+    const { query, finish, clientId } = request ?? (await connect(cookie))
+    const { body, status } = await app.call<{ redirect: string }>(
+      "oauth/decide",
+      { query, grants },
+      cookie,
+    )
+    expect(status).toBe(200)
+    const tokens = await finish(body.redirect)
+    const id = decodeJwt(tokens.access_token).grant_id
+    if (typeof id !== "string") {
+      throw new Error("Missing grant ID")
+    }
+    if (!tokens.refresh_token) {
+      throw new Error("Missing refresh token")
+    }
+    return { id, key: tokens.access_token, refreshToken: tokens.refresh_token, clientId }
+  }
+
+  async function refresh({ refreshToken, clientId }: { refreshToken: string; clientId: string }) {
+    return app.app.request(`${issuer}/oauth2/token`, {
+      method: "POST",
+      body: new URLSearchParams({
+        client_id: clientId,
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        resource,
+      }),
+    })
+  }
+
+  async function tool(key: string, name: string, args: Record<string, string> = {}) {
+    const text = await callMcp(
+      async request => {
+        request.headers.set("authorization", `Bearer ${key}`)
+        return app.app.request(request)
+      },
+      null,
+      { version: "2026-07-28", method: "tools/call", params: { name, arguments: args } },
+    )
+    const { result, error } = JSON.parse(text)
+    if (error) {
+      return error.message
+    }
+    const content = result.content[0].text
+    return result.isError ? content : JSON.parse(content)
+  }
+
+  async function workspace(cookie: string, name: string) {
+    const { body } = await app.call<{ id: string }>(
+      "workspaces/create",
+      { name, slug: crypto.randomUUID() },
+      cookie,
+    )
+    return body.id
+  }
+
+  it("advertises only the dashboard resource and the read scope", async () => {
+    const response = await app.app.request("/mcp", { method: "POST" })
+    expect(response.status).toBe(401)
+    expect(response.headers.get("www-authenticate")).toContain(origin + metadata)
+    const invalid = await app.app.request("/mcp", {
+      method: "POST",
+      headers: { authorization: "Bearer invalid.access.token" },
+    })
+    expect(invalid.status).toBe(401)
+    const document = await app.app.request(metadata)
+    expect(document.headers.get("access-control-allow-origin")).toBe("*")
+    expect(await document.json()).toMatchObject({
+      resource,
+      authorization_servers: [issuer],
+      scopes_supported: ["read"],
+    })
+    const discovery = await app.app.request("/.well-known/oauth-authorization-server/api/auth")
+    const config = await discovery.json()
+    expect(config).toMatchObject({
+      issuer,
+      code_challenge_methods_supported: ["S256"],
+      scopes_supported: ["read", "offline_access"],
+    })
+    expect(config).not.toContainKey("dpop_signing_alg_values_supported")
+    for (const path of [
+      "token",
+      "admin/oauth2/create-client",
+      "oauth2/consent",
+      "oauth2/continue",
+      "oauth2/get-clients",
+    ]) {
+      expect((await app.app.request(`${issuer}/${path}`)).status).toBe(404)
+    }
+  })
+
+  it("signs in after discovery and limits reports to the two chosen workspaces", async () => {
+    const pending = await connect()
+    const { cookie, workspaceId } = await app.createOwner()
+    const second = await workspace(cookie, "Second")
+    const third = await workspace(cookie, "Third")
+    const client = await app.call("oauth/client", { query: pending.query }, cookie)
+    expect(client.body).toMatchObject({ name: "Traffic reports", redirectHost: "127.0.0.1:4141" })
+    const { key } = await approve(
+      cookie,
+      [read(workspaceId), { ...read(second), scopes: ["stats:read"] }],
+      pending,
+    )
+    const fourth = await workspace(cookie, "Fourth")
+    expect(await tool(key, "listWorkspaces")).toMatchObject([{ id: workspaceId }, { id: second }])
+    for (const id of [workspaceId, second]) {
+      expect(await tool(key, "getStats", { report: "workspace", workspaceId: id })).toMatchObject({
+        clicks: 0,
+      })
+    }
+    expect(await tool(key, "getStats", { report: "workspace" })).toContain("Missing workspaceId")
+    expect(await tool(key, "listLinks", { workspaceId: second })).toContain("FORBIDDEN")
+    for (const id of [third, fourth]) {
+      expect(await tool(key, "getStats", { report: "workspace", workspaceId: id })).toContain(
+        "FORBIDDEN",
+      )
+    }
+    expect(
+      (await app.rest("POST", `/workspaces/${workspaceId}/tags`, { key, body: { name: "No" } }))
+        .status,
+    ).toBe(403)
+    expect((await app.call<unknown[]>("apiKeys/personal", undefined, cookie)).body).toEqual([])
+  })
+
+  it("keeps simultaneous approvals of the same client independent", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const other = await workspace(cookie, "Other")
+    const first = await connect(cookie)
+    const second = await connect(cookie, { registration: first.registration })
+    expect(second.clientId).toBe(first.clientId)
+    const [one, two] = await Promise.all([
+      approve(cookie, [read(workspaceId), read(other)], first),
+      approve(cookie, [read(other)], second),
+    ])
+    expect(one.id).not.toBe(two.id)
+    expect(await tool(two.key, "listWorkspaces")).toMatchObject([{ id: other }])
+    expect(
+      (await app.call("oauth/revokePersonal", { id: one.id, workspaceId: other }, cookie)).status,
+    ).toBe(200)
+    expect(await tool(one.key, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
+    expect((await app.call("oauth/revokePersonal", { id: one.id }, cookie)).status).toBe(200)
+    expect((await refresh(one)).status).toBe(400)
+    expect((await refresh(two)).status).toBe(200)
+  })
+
+  it("asks for a fresh session only when the client requires one", async () => {
+    const owner = await app.createOwner()
+    const pending = await connect(owner.cookie, { login: true })
+    const { query } = pending
+    expect((await app.call("oauth/client", { query }, owner.cookie)).body).toMatchObject({
+      requiresLogin: true,
+    })
+    const grants = [read(owner.workspaceId)]
+    expect((await app.call("oauth/decide", { query, grants }, owner.cookie)).status).toBe(400)
+    const fresh = await app.createOwner()
+    expect((await app.call("oauth/client", { query }, fresh.cookie)).body).toMatchObject({
+      requiresLogin: false,
+    })
+    const access = await approve(fresh.cookie, [read(fresh.workspaceId)], pending)
+    expect(await tool(access.key, "listWorkspaces")).toMatchObject([{ id: fresh.workspaceId }])
+  })
+
+  it("rejects forged choices and lets the user deny without leaving a connection", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const { query } = await connect(cookie)
+    const invalid = query.replace("4141", "4142")
+    expect((await app.call("oauth/client", { query: invalid }, cookie)).status).toBe(400)
+    expect(
+      (await app.call("oauth/decide", { query: invalid, grants: [read(workspaceId)] }, cookie))
+        .status,
+    ).toBe(400)
+    for (const grants of [
+      [],
+      [read(workspaceId), read(workspaceId)],
+      [{ ...read(workspaceId), scopes: ["domains:write"] }],
+    ]) {
+      expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(400)
+    }
+    const other = await app.createOwner()
+    const grants = [read(workspaceId), read(other.workspaceId)]
+    expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(403)
+    const denied = await app.call<{ redirect: string }>(
+      "oauth/decide",
+      { query, grants: null },
+      cookie,
+    )
+    expect(new URL(denied.body.redirect).searchParams.get("error")).toBe("access_denied")
+    expect((await app.call<unknown[]>("oauth/personal", undefined, cookie)).body).toEqual([])
+  })
+
+  it("keeps a write receipt across refresh and refuses deletion", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const access = await approve(cookie, [
+      { ...read(workspaceId), scopes: ["tags:write", "links:write"] },
+    ])
+    const path = `/workspaces/${workspaceId}`
+    function create(key: string) {
+      return app.app.request(`/api/v1${path}/tags`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${key}`,
+          "content-type": "application/json",
+          "Idempotency-Key": "new-tag",
+        },
+        body: JSON.stringify({ name: "Launch" }),
+      })
+    }
+    const original = await create(access.key)
+    expect(original.status).toBe(201)
+    const text = await original.text()
+    const response = await refresh(access)
+    expect(response.status).toBe(200)
+    const { access_token: key } = (await response.json()) as { access_token: string }
+    const replay = await create(key)
+    expect(replay.headers.get("Idempotent-Replayed")).toBe("true")
+    expect(await replay.text()).toBe(text)
+    expect((await app.rest("DELETE", `${path}/tags/${JSON.parse(text).id}`, { key })).status).toBe(
+      403,
+    )
+    expect((await app.rest("DELETE", `${path}/links/${crypto.randomUUID()}`, { key })).status).toBe(
+      403,
+    )
+    expect((await app.call("oauth/revokePersonal", { id: access.id }, cookie)).status).toBe(200)
+    expect((await app.rest("GET", "/workspaces", { key })).status).toBe(401)
+    expect(await app.db.oauthRefreshToken.count({ where: { referenceId: access.id } })).toBe(0)
+  })
+
+  it("keeps a removed workspace inaccessible after a refresh and rejoining", async () => {
+    const owner = await app.createOwner()
+    const other = await app.createOwner()
+    const { userId } = await app.db.membership.findFirstOrThrow({
+      where: { workspaceId: owner.workspaceId },
+    })
+    const member = { workspaceId: other.workspaceId, userId }
+    await app.db.membership.create({ data: { ...member, role: "admin" } })
+    const access = await approve(owner.cookie, [read(owner.workspaceId), read(other.workspaceId)])
+    const { body } = await app.call<unknown[]>(
+      "oauth/list",
+      { workspaceId: other.workspaceId },
+      other.cookie,
+    )
+    expect(body).toMatchObject([{ id: access.id, name: "Traffic reports" }])
+    expect(JSON.stringify(body)).not.toContain(owner.workspaceId)
+    expect((await app.call("oauth/revokePersonal", { id: access.id }, other.cookie)).status).toBe(
+      404,
+    )
+    expect(
+      (await app.call("members/updateRole", { ...member, role: "member" }, other.cookie)).status,
+    ).toBe(200)
+    expect(await tool(access.key, "listLinks", { workspaceId: other.workspaceId })).toMatchObject({
+      total: 0,
+    })
+    const { query } = await connect(owner.cookie)
+    expect(
+      (await app.call("oauth/decide", { query, grants: [read(other.workspaceId)] }, owner.cookie))
+        .status,
+    ).toBe(403)
+    expect((await app.call("members/remove", member, other.cookie)).status).toBe(200)
+    await app.db.membership.create({ data: { ...member, role: "admin" } })
+    const result = await refresh(access)
+    const { access_token: key } = (await result.json()) as { access_token: string }
+    expect(await tool(key, "listWorkspaces")).toMatchObject([{ id: owner.workspaceId }])
+    expect(await tool(key, "listLinks")).toMatchObject({ total: 0 })
+    expect(await tool(key, "listLinks", { workspaceId: other.workspaceId })).toContain("FORBIDDEN")
+  })
+
+  it("revokes only local access and ends the last grant with its restricted domain", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const second = await workspace(cookie, "Other")
+    const domain = await app.createDomain(second)
+    const outside = await app.createDomain(second)
+    const access = await approve(cookie, [
+      read(workspaceId),
+      { ...read(second), domainId: domain.id },
+    ])
+    expect((await app.call("oauth/revoke", { workspaceId, id: access.id }, cookie)).status).toBe(
+      200,
+    )
+    expect(await tool(access.key, "listLinks", { domainId: outside.id })).toContain("FORBIDDEN")
+    expect(await tool(access.key, "listLinks", { domainId: domain.id })).toMatchObject({ total: 0 })
+    await app.db.domain.delete({ where: { id: domain.id } })
+    expect((await app.rest("GET", "/workspaces", { key: access.key })).status).toBe(401)
+    expect((await refresh(access)).status).toBe(400)
+  })
+
+  it("defaults the resource, rejects expired tokens and cleans up unused registrations", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const unused = await connect(cookie)
+    const access = await approve(
+      cookie,
+      [read(workspaceId)],
+      await connect(cookie, { omitResource: true }),
+    )
+    expect(await tool(access.key, "listLinks")).toMatchObject({ total: 0 })
+    try {
+      setSystemTime(new Date(Date.now() + DAY_MS * 2))
+      expect((await app.rest("GET", "/workspaces", { key: access.key })).status).toBe(401)
+      expect((await app.call("oauth/client", { query: unused.query }, cookie)).status).toBe(400)
+      await createJobs(app)["oauth-cleanup"].run()
+      expect(await app.db.oauthClient.count({ where: { clientId: unused.clientId } })).toBe(0)
+      expect(await app.db.oauthClient.count({ where: { clientId: access.clientId } })).toBe(1)
+    } finally {
+      setSystemTime()
+    }
+  })
+})

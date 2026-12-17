@@ -89,14 +89,15 @@ function withStatsPolicy(tool: McpTool, grants: Workspaces): McpTool {
   }
 }
 
-function deny() {
-  return refuse("Send a valid Slype API key.", {
-    headers: { "WWW-Authenticate": 'Bearer realm="Slype"' },
+function deny(challenge: string) {
+  return refuse("Connect with OAuth or send a valid Slype API key.", {
+    headers: { "WWW-Authenticate": challenge },
   })
 }
 
 export function createMcpHandler(
   fetchApi: (request: Request) => Promise<Response>,
+  challenge: string,
   tracker?: ToolCallTracker,
 ) {
   const serve = createMcpEndpoint<Session>({
@@ -137,7 +138,7 @@ export function createMcpHandler(
   return async (request: Request) => {
     const token = findBearerToken(request.headers.get("authorization"))
     if (!token) {
-      return deny()
+      return deny(challenge)
     }
 
     const response = await fetchApi(
@@ -146,7 +147,7 @@ export function createMcpHandler(
       }),
     )
     if (response.status === 401) {
-      return deny()
+      return deny(challenge)
     }
     if (!response.ok) {
       return refuse("Could not load workspaces.", { status: response.status })

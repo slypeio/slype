@@ -113,7 +113,7 @@ const remove = accessProcedure
     successStatus: 204,
   })
   .input(tagInput)
-  .use(requireAccess({ role: "member", scope: "tags:write", workspaceWide: true }))
+  .use(requireAccess({ deletion: true, role: "member", scope: "tags:write", workspaceWide: true }))
   .output(z.void())
   .handler(async ({ context, input }) => {
     const { count } = await context.db.tag.deleteMany({
