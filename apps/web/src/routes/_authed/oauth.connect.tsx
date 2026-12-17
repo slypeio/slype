@@ -42,10 +42,8 @@ function Consent({ query }: { query: string }) {
       onSuccess: ({ redirect }) => window.location.assign(redirect),
     }),
   )
-  const workspaces = useWorkspaces()
-  const eligible = new Set(
-    workspaces.filter(({ role }) => hasRole(role, "admin")).map(({ id }) => id),
-  )
+  const managed = useWorkspaces().filter(({ role }) => hasRole(role, "admin"))
+  const eligible = new Set(managed.map(({ id }) => id))
   const [selected, setSelected] = useState<WorkspaceGrant[]>([])
   const grants = selected.filter(grant => eligible.has(grant.workspaceId))
   const busy = decide.isPending || decide.isSuccess
@@ -66,18 +64,26 @@ function Consent({ query }: { query: string }) {
   }
 
   const { name, redirectHost, requiresLogin } = client.data
+  const error = decide.isError && (
+    <Callout tone="danger" live="assertive" message={getApiErrorMessage(decide.error)} />
+  )
+  const deny = {
+    disabled: busy,
+    isPending: decide.isPending && decide.variables.grants === null,
+    onClick: () => decide.mutate({ query, grants: null }),
+  }
+
   if (requiresLogin) {
     return (
       <AuthCard
         title="Sign in again"
         description="This app needs you to sign in again before you can share workspaces."
       >
-        <Button onClick={() => signOut(`/oauth/connect?${query}`)}>Sign out and continue</Button>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => decide.mutate({ query, grants: null })}
-        >
+        {error}
+        <Button disabled={busy} onClick={() => signOut(`/oauth/connect?${query}`)}>
+          Sign out and continue
+        </Button>
+        <Button variant="secondary" {...deny}>
           Deny
         </Button>
       </AuthCard>
@@ -98,11 +104,7 @@ function Consent({ query }: { query: string }) {
           you trust this destination.
         </>
       }
-      footer={
-        <>
-          Signed in as <span className="wrap-anywhere">{session?.user.email}</span>
-        </>
-      }
+      footer={<span className="wrap-anywhere">Signed in as {session?.user.email}</span>}
     >
       {eligible.size ? (
         <WorkspaceAccessPicker
@@ -122,19 +124,10 @@ function Consent({ query }: { query: string }) {
         </>
       )}
 
-      {decide.isError && (
-        <Callout tone="danger" live="assertive" message={getApiErrorMessage(decide.error)} />
-      )}
+      {error}
 
       <div className="flex gap-2">
-        <Button
-          className="flex-1"
-          size="lg"
-          variant="secondary"
-          disabled={busy}
-          isPending={decide.isPending && decide.variables.grants === null}
-          onClick={() => decide.mutate({ query, grants: null })}
-        >
+        <Button className="flex-1" size="lg" variant="secondary" {...deny}>
           Deny
         </Button>
         {eligible.size > 0 && (
