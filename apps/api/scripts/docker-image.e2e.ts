@@ -5,6 +5,7 @@
 // publish the image it tested.
 import { strict as assert } from "node:assert"
 import { connect, type Socket } from "node:net"
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
 import { sum } from "@underpin/utils"
 import { $, Glob, SQL } from "bun"
 
@@ -360,6 +361,33 @@ async function createVerifiedDomain(cookie: string, workspaceId: string) {
   return id
 }
 
+async function checkMcp(key: string, domainId: string) {
+  const client = new Client({ name: "slype-docker-test", version: "1" })
+  const transport = new StreamableHTTPClientTransport(new URL("/mcp", baseUrl), {
+    requestInit: { headers: { host: DASHBOARD_HOSTNAME, authorization: `Bearer ${key}` } },
+  })
+
+  async function call(name: string, args: Record<string, string>) {
+    const result = await client.callTool({ name, arguments: args })
+    const [block] = result.content
+    assert.ok(block?.type === "text" && !result.isError)
+    return JSON.parse(block.text)
+  }
+
+  try {
+    await client.connect(transport)
+    const domains = await call("listDomains", {})
+    assert.equal(domains[0].id, domainId)
+    const links = await call("listLinks", { search: "mcp", domainId })
+    assert.equal(links.items[0].slug, "mcp")
+    const linkId = links.items[0].id
+    const stats = await call("getStats", { report: "link", linkId })
+    assert.equal(stats.link.slug, "mcp")
+  } finally {
+    await client.close()
+  }
+}
+
 async function createLink(cookie: string) {
   const workspace = await callRpc<{ id: string }>(cookie, "workspaces/create", {
     name: "Docker Test",
@@ -369,7 +397,7 @@ async function createLink(cookie: string) {
   const { key } = await callRpc<{ key: string }>(cookie, "apiKeys/create", {
     workspaceId: workspace.id,
     name: "Docker test",
-    scopes: ["links:write"],
+    scopes: ["links:write", "links:read", "domains:read", "stats:read"],
   })
 
   const retryKey = crypto.randomUUID()
@@ -381,13 +409,16 @@ async function createLink(cookie: string) {
         authorization: `Bearer ${key}`,
         "Idempotency-Key": retryKey,
       },
-      body: JSON.stringify({ domainId, slug: "docs", destination: DESTINATION }),
+      body: JSON.stringify({ domainId, slug: "mcp", destination: DESTINATION }),
     })
   }
 
   const response = await send()
   assert.equal(response.status, 201)
   const original = await response.text()
+  log("reading domains, links and stats through MCP")
+  await checkMcp(key, domainId)
+
   return async function checkReplay() {
     const replay = await send()
     assert.equal(replay.status, 201)
@@ -397,7 +428,7 @@ async function createLink(cookie: string) {
 }
 
 function followLink() {
-  return request(SHORT_HOSTNAME, "/docs", { headers: { "user-agent": BROWSER_USER_AGENT } })
+  return request(SHORT_HOSTNAME, "/mcp", { headers: { "user-agent": BROWSER_USER_AGENT } })
 }
 
 async function checkRedirect() {

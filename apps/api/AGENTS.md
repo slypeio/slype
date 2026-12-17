@@ -30,7 +30,7 @@ A file goes in `services/` when it holds state, such as a cache, or reaches some
 
 ## Environment
 
-The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it every path outside `/api` answers 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The optional `SHARED_DOMAINS` lists hostnames that every workspace can create links on. At boot, `src/services/domains/shared-domains.ts` creates each one as a verified shared domain, or marks an existing shared row verified, and calls `invalidateDomain`, which queues the KV row when the sync is on. A second boot changes nothing. It skips a hostname a workspace owns and the dashboard's own, and never asks the TLS server, because the operator routes a shared hostname themselves. The scripts read the root `.env` through `--env-file=../../.env`.
+The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it requests for dashboard pages return 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The optional `SHARED_DOMAINS` lists hostnames that every workspace can create links on. At boot, `src/services/domains/shared-domains.ts` creates each one as a verified shared domain, or marks an existing shared row verified, and calls `invalidateDomain`, which queues the KV row when the sync is on. A second boot changes nothing. It skips a hostname a workspace owns and the dashboard's own, and never asks the TLS server, because the operator routes a shared hostname themselves. The scripts read the root `.env` through `--env-file=../../.env`.
 
 ## The cloud version
 
@@ -124,6 +124,12 @@ The public REST API includes workspace discovery, links, tags, domains and stats
 Every link write calls `getWritableLink` first inside its transaction. That call takes a row lock, so an overlapping block or rename cannot be overwritten. A link on a shared domain can be archived, but its slug cannot change and it cannot be deleted, because those slugs are never reused. `.well-known` is refused as a first slug segment on every domain, and shared domains also refuse the paths in `SHARED_DOMAIN_RESERVED_SLUGS`.
 
 Scope every query in the handler to `context.workspace.id`, never to an ID from the input. The active workspace on the session is only the dashboard's default, so a procedure never reads it to decide access.
+
+## Model Context Protocol
+
+The dashboard host serves a stateless `/mcp` endpoint before the dashboard fallback. Vite proxies that path in development. On a short domain, `mcp` remains a valid slug.
+
+`src/services/mcp.ts` discovers grants through `GET /api/v1/workspaces` on each request. The OpenAPI adapter sends tool calls through `app.fetch` with the same bearer token. Keep access checks in the public routes. Give each new operation a tool or a reason to hide it in `getExposure`. Check the tool list on both supported protocol versions.
 
 ## Clicks and stats
 

@@ -1,3 +1,4 @@
+import type { ToolCallTracker } from "highseat/mcp"
 import { createTracker, type Tracker } from "highseat/server"
 import type { EventName, EventProperties } from "./events"
 
@@ -25,6 +26,7 @@ export interface TrackOptions<Name extends EventName = EventName> {
 export interface Analytics {
   // The site id the dashboard loads the tracker for, or null when tracking is off.
   site: string | null
+  toolTracker?: ToolCallTracker
   track<Name extends EventName>(options: TrackOptions<Name>): void
   close(timeout: number): Promise<void>
 }
@@ -90,8 +92,23 @@ export function createAnalytics(options: AnalyticsOptions): Analytics {
     tracker.track(event, properties, { userId: owner })
   }
 
+  const site = credentials && isValid ? credentials.site : null
   return {
-    site: credentials && isValid ? credentials.site : null,
+    site,
+    // Client names and versions come from the request and can contain arbitrary text.
+    toolTracker: site
+      ? {
+          track(event, { tool, status, duration_ms }) {
+            tracker.track(event, {
+              tool,
+              status,
+              duration_ms,
+              client: "unknown",
+              client_source: "none",
+            })
+          },
+        }
+      : undefined,
 
     track(trackOptions) {
       send(trackOptions).catch(error => {

@@ -12,7 +12,7 @@ import type { WaitUntil } from "@slype/redirect"
 import type { PostgresLinkLookup } from "@slype/redirect/postgres"
 import { MINUTE_MS } from "@underpin/utils"
 import { z } from "zod"
-import { getKeyPrefix, hashApiKey } from "../lib/api-keys"
+import { findBearerToken, getKeyPrefix, hashApiKey } from "../lib/api-keys"
 import { type Auth, findSession } from "../lib/auth"
 import type { SignUpMode } from "../lib/sign-up"
 import type { Analytics } from "../services/analytics/client"
@@ -85,7 +85,7 @@ async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promis
   const authorization = headers.get("authorization")
 
   if (authorization) {
-    const key = authorization.match(/^Bearer (\S+)$/i)?.[1]
+    const key = findBearerToken(authorization)
     const apiKey =
       key &&
       (await db.apiKey.findUnique({
