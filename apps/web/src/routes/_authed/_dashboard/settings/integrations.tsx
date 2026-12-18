@@ -68,7 +68,7 @@ function ApiKeysList() {
 
     return apiKeys.data.map(key => ({
       ...key,
-      ownerName: key.createdBy?.name ?? "No recorded owner",
+      ownerName: key.createdBy.name,
       domainLabel: getKeyLimitLabel(key.domainId, domainList),
     }))
   }, [apiKeys.data, domains.data])
@@ -129,11 +129,7 @@ function ApiKeysList() {
       <SectionHeader
         size="card"
         title="API keys"
-        description={
-          apiKeys.data?.some(key => !key.createdBy)
-            ? "To replace a key without an owner, create a personal key, update the script, then remove the old key."
-            : "Removing a key here ends its access to this workspace only."
-        }
+        description="Removing a key here ends its access to this workspace only."
         actions={
           <Button variant="secondary" render={<Link to="/account/api-keys" />}>
             My API keys

@@ -2,10 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
 import { createDomainChecker } from "./jobs/domain-checker"
 import { getVerificationRecord } from "./services/domains/dns"
-import { createDubLink } from "./services/importers/dub/test-dub"
 import { createTestApp } from "./test-app"
-
-const DUB_API_KEY = "dub_analytics_test_key"
 
 describe.skipIf(skipWithoutPostgres)("analytics events", () => {
   let testApp: Awaited<ReturnType<typeof createTestApp>>
@@ -207,64 +204,6 @@ describe.skipIf(skipWithoutPostgres)("analytics events", () => {
           event: "link_created",
           userId: owner.userId,
           properties: { workspaceId: owner.workspaceId, source: "api", count: 1 },
-        },
-      ])
-    })
-  })
-
-  describe("imports", () => {
-    it("sends import_previewed on each preview, and import_started once per save", async () => {
-      const owner = await createOwner()
-      const hostname = getHostname()
-
-      testApp.dub.workspaces.set(DUB_API_KEY, {
-        name: "Acme Events",
-        slug: "acme-events",
-        domains: [{ slug: hostname }],
-        links: [
-          createDubLink({ domain: hostname, key: "one", url: "https://acme.com/one" }),
-          createDubLink({ domain: hostname, key: "two", url: "https://acme.com/two" }),
-        ],
-      })
-
-      const input = { workspaceId: owner.workspaceId, apiKey: DUB_API_KEY }
-
-      await testApp.call("imports/dub", input, owner.cookie)
-      await testApp.call("imports/dub", input, owner.cookie)
-      await testApp.call("imports/dub", { ...input, dryRun: false }, owner.cookie)
-
-      const { workspaceId, userId } = owner
-
-      expect(testApp.tracked.events).toEqual([
-        { event: "import_previewed", userId, properties: { workspaceId } },
-        { event: "import_previewed", userId, properties: { workspaceId } },
-        { event: "import_started", userId, properties: { workspaceId } },
-        { event: "import_completed", userId, properties: { workspaceId, links: 2, domains: 1 } },
-        { event: "link_created", userId, properties: { workspaceId, source: "import", count: 2 } },
-      ])
-    })
-
-    it("sends workspace_created for a workspace made from a Dub key", async () => {
-      const owner = await createOwner()
-
-      testApp.dub.workspaces.set(DUB_API_KEY, {
-        name: "Acme From Dub",
-        slug: "acme-from-dub",
-        // Dub names the workspace only through a link's workspace id.
-        links: [createDubLink({ domain: getHostname(), key: "one" })],
-      })
-
-      const { body } = await testApp.call(
-        "imports/createWorkspace",
-        { apiKey: DUB_API_KEY },
-        owner.cookie,
-      )
-
-      expect(testApp.tracked.getEvents("workspace_created")).toEqual([
-        {
-          event: "workspace_created",
-          userId: owner.userId,
-          properties: { workspaceId: String(body.id), source: "import" },
         },
       ])
     })

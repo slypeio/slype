@@ -50,9 +50,9 @@ export const discoverWorkspaces = accessProcedure
       throw new ORPCError("UNAUTHORIZED")
     }
 
-    const { id, ownerId, legacyWorkspaceId } = context.caller.credential
+    const { id, ownerId } = context.caller.credential
     const grants = await context.db.workspaceGrant.findMany({
-      where: { credentialId: id, workspaceId: legacyWorkspaceId ?? undefined },
+      where: { credentialId: id },
       select: {
         scopes: true,
         domainId: true,
@@ -62,7 +62,7 @@ export const discoverWorkspaces = accessProcedure
             id: true,
             name: true,
             memberships: {
-              where: { userId: ownerId ?? { in: [] } },
+              where: { userId: ownerId },
               select: { role: true },
               take: 1,
             },
@@ -73,7 +73,7 @@ export const discoverWorkspaces = accessProcedure
     })
 
     return grants.flatMap(({ workspace, domain, domainId, scopes }) => {
-      const role = ownerId ? workspace.memberships[0]?.role : "member"
+      const role = workspace.memberships[0]?.role
       if (!role || (domain && (domain.workspaceId !== workspace.id || domain.shared))) {
         return []
       }
@@ -135,8 +135,8 @@ const list = authedProcedure
       ...key,
       prefix: apiKey?.prefix ?? null,
       domainId,
-      scopes: getEffectiveScopes(scopes, owner?.memberships[0]?.role ?? "member"),
-      createdBy: owner ? { name: owner.name } : null,
+      scopes: getEffectiveScopes(scopes, owner.memberships[0]?.role ?? "member"),
+      createdBy: { name: owner.name },
     }))
   })
 
