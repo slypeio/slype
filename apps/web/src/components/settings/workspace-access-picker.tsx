@@ -1,5 +1,6 @@
 import { ACCESS_LEVELS, type WorkspaceGrant } from "@slype/core/api-keys"
 import { hasRole } from "@slype/core/members"
+import { Callout } from "@underpin/ui/callout"
 import { Checkbox } from "@underpin/ui/checkbox"
 import { SegmentedControl, SegmentedControlItem } from "@underpin/ui/segmented-control"
 import { keyBy } from "@underpin/utils"
@@ -7,11 +8,10 @@ import { useId } from "react"
 import { ACCESS_LABELS } from "~/lib/access"
 import { useWorkspaces } from "~/lib/workspaces"
 
-const LEVEL_HINTS = {
-  read: "Links, tags, domains and stats.",
-  key: "Also create, edit and delete them. Domain changes need an admin.",
-  app: "Also create and edit them, but never delete.",
-}
+const LEVELS = "Read covers links, tags, domains and stats."
+const KEY_WRITE = "Write also lets the key change them. Domain changes need an admin."
+const APP_WRITE = "Write also lets the app create and edit them, but never delete."
+const LOCKED = "Only admins can change access."
 
 interface WorkspaceAccessPickerProps {
   initial: WorkspaceGrant[]
@@ -86,13 +86,12 @@ export function WorkspaceAccessPicker({
           </div>
         )
       })}
-      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-fill p-3 text-sm">
-        <dt className="font-medium">{ACCESS_LABELS.read}</dt>
-        <dd className="text-ink-muted">{LEVEL_HINTS.read}</dd>
-        <dt className="font-medium">{ACCESS_LABELS.write}</dt>
-        <dd className="text-ink-muted">{forApp ? LEVEL_HINTS.app : LEVEL_HINTS.key}</dd>
-      </dl>
-      {hasLocked && <p className="mt-2 text-sm text-ink-muted">Only admins can change access.</p>}
+      <Callout
+        className="mt-2"
+        message={[LEVELS, forApp ? APP_WRITE : KEY_WRITE, hasLocked && LOCKED]
+          .filter(Boolean)
+          .join(" ")}
+      />
       {error && (
         <p id={errorId} className="text-danger-ink text-sm">
           {error}
