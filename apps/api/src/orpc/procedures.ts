@@ -30,7 +30,7 @@ export interface Context {
   waitUntil: WaitUntil
   keepRequestOpen(): void // Lifts the idle limit, for a slow call from an authorized caller.
   headers: Headers
-  retry?: { key: string; mcp: boolean; replayed: boolean }
+  retry?: { key: string; replayed: boolean }
   apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
 }
 

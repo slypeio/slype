@@ -107,9 +107,6 @@ export async function createOnce<T extends CreatedItem>(
       if (exists) {
         return { kind: "replayed", value }
       }
-      if (retry.mcp) {
-        return { kind: "replace" }
-      }
       throw new ORPCError("CONFLICT", {
         message: "The original item was deleted. Use a new Idempotency-Key.",
       })

@@ -16,7 +16,6 @@ import { type FaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./services/favico
 import { createMcpHandler } from "./services/mcp"
 
 interface RequestServer {
-  mcp?: boolean // Set only by in-process calls from the MCP server.
   timeout?(request: Request, seconds: number): void
 }
 
@@ -209,8 +208,7 @@ export function createApp({
     headers.delete("cookie")
 
     const key = headers.get(IDEMPOTENCY_KEY)
-    const retry =
-      key === null ? undefined : { key, mcp: context.env?.mcp === true, replayed: false }
+    const retry = key === null ? undefined : { key, replayed: false }
     const { matched, response } = await restHandler.handle(context.req.raw, {
       prefix: "/api/v1",
       context: {

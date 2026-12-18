@@ -32,7 +32,6 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     resource: "links" | "tags",
     body: object,
     retryKey?: string,
-    mcp = false,
   ) {
     const headers = new Headers({
       authorization: `Bearer ${key}`,
@@ -41,11 +40,11 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     if (retryKey !== undefined) {
       headers.set("Idempotency-Key", retryKey)
     }
-    const response = await app.app.request(
-      `/api/v1/workspaces/${workspaceId}/${resource}`,
-      { method: "POST", headers, body: JSON.stringify(body) },
-      { mcp },
-    )
+    const response = await app.app.request(`/api/v1/workspaces/${workspaceId}/${resource}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    })
     const payload = await response.json()
     return {
       status: response.status,
@@ -207,10 +206,10 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     expect(linkEvents(workspaceId)).toHaveLength(0)
   })
 
-  it("keeps an unreadable receipt even when an internal caller can replace deleted items", async () => {
+  it("keeps an unreadable receipt", async () => {
     const who = await setup()
     function create() {
-      return post(who, "tags", { name: "Private report" }, "report", true)
+      return post(who, "tags", { name: "Private report" }, "report")
     }
     const first = await create()
     const where = { workspaceId: who.workspaceId }
@@ -227,10 +226,10 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     }
   })
 
-  it("keeps the original result when the internal check for a deleted tag fails", async () => {
+  it("keeps the original result when the check for a deleted tag fails", async () => {
     const who = await setup()
     function create() {
-      return post(who, "tags", { name: "Planning" }, "planning", true)
+      return post(who, "tags", { name: "Planning" }, "planning")
     }
     const first = await create()
     await app.db.$executeRaw`ALTER TABLE "Tag" RENAME TO unavailable_tags`
@@ -246,7 +245,7 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     const who = await setup()
     const { workspaceId } = who
     function create() {
-      return post(who, "tags", { name: "Reports" }, "reports", true)
+      return post(who, "tags", { name: "Reports" }, "reports")
     }
     const first = await create()
     const { credentialId, keyHash } = await app.db.createReceipt.findFirstOrThrow({
@@ -266,38 +265,6 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     expect(await pending).toMatchObject({ status: 403, replayed: null })
     expect(await app.db.createReceipt.findFirst({ where: { workspaceId } })).toMatchObject({
       rowId: first.body.id,
-    })
-  })
-
-  it("does not remove a newer receipt during an internal replacement", async () => {
-    const who = await setup()
-    const { workspaceId } = who
-    function create() {
-      return post(who, "tags", { name: "Draft" }, "draft", true)
-    }
-    const first = await create()
-    await app.db.tag.delete({ where: { id: first.body.id } })
-    const newer = await app.db.tag.create({ data: { workspaceId, name: "Edited", color: "red" } })
-    const response = JSON.stringify({ ...newer, name: "Draft" })
-    await expectPrivateFailure(async () => {
-      const { pending } = await app.db.$transaction(async tx => {
-        // Pause the existence check after the retry has read the old receipt.
-        await tx.$executeRaw`LOCK TABLE "Tag" IN ACCESS EXCLUSIVE MODE`
-        const pending = create()
-        await waitForBlockedRequest()
-        await tx.createReceipt.updateMany({
-          where: { workspaceId },
-          data: { rowId: newer.id, response },
-        })
-        return { pending }
-      })
-      return pending
-    }, [who.key, "Draft"])
-    expect(await app.db.tag.count({ where: { workspaceId } })).toBe(1)
-    expect(await create()).toMatchObject({
-      status: 201,
-      replayed: "true",
-      body: { id: newer.id, name: "Draft" },
     })
   })
 
@@ -330,37 +297,20 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
 
     await app.db.link.delete({ where })
     expect((await post(who, "links", body, "launch")).status).toBe(409)
-    const replacements = await Promise.all(
-      [1, 2].map(() => post(who, "links", body, "launch", true)),
-    )
-    expect(replacements.map(result => result.status)).toEqual([201, 201])
-    expect(replacements[0]?.body).toEqual(replacements[1]?.body)
-    expect(replacements[0]?.body.id).not.toBe(first.body.id)
-    expect(await app.db.link.count({ where: { workspaceId } })).toBe(1)
   })
 
-  it("replays one tag and recreates a deleted tag only for internal calls", async () => {
+  it("replays one tag and refuses a deleted tag", async () => {
     const who = await setup()
     const body = { name: "Reports" }
-    function create(mcp = false) {
-      return post(who, "tags", body, "mcp:reports", mcp)
+    function create() {
+      return post(who, "tags", body, "reports")
     }
     const [first, second] = await Promise.all([create(), create()])
     expect([first.status, second.status]).toEqual([201, 201])
     expect(first.body.id).toBe(second.body.id)
-    expect((await post(who, "tags", { name: " Reports " }, "mcp:reports")).body).toEqual(first.body)
+    expect((await post(who, "tags", { name: " Reports " }, "reports")).body).toEqual(first.body)
     await app.db.tag.delete({ where: { id: first.body.id } })
     expect((await create()).status).toBe(409)
-    expect(await post(who, "tags", { name: "Changed" }, "mcp:reports", true)).toMatchObject({
-      status: 409,
-      replayed: null,
-    })
-    const [one, two] = await Promise.all([create(true), create(true)])
-    expect([one.status, two.status]).toEqual([201, 201])
-    expect([one.replayed, two.replayed]).toEqual(expect.arrayContaining([null, "true"]))
-    expect(one.body.id).not.toBe(first.body.id)
-    expect(one.body).toEqual(two.body)
-    expect(await app.db.tag.count({ where: { workspaceId: who.workspaceId } })).toBe(1)
   })
 
   it("leaves a failed key free and ignores requests without the header", async () => {
