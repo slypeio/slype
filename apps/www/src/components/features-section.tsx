@@ -1,9 +1,10 @@
 import type { IconComponent } from "@underpin/ui/icon"
 import { CheckCircleIcon } from "@underpin/ui/icons"
 import type { ReactNode } from "react"
-import { ChartIcon, CodeIcon, GlobeIcon, LinkIcon } from "~/components/icons"
+import { ChartIcon, CodeIcon, GlobeIcon, LinkIcon, McpIcon } from "~/components/icons"
 import { SectionHeader } from "~/components/section-header"
 import { SECTION_IDS } from "~/lib/links"
+import { cn } from "~/lib/variants"
 
 // The made-up workspace the screenshots show, so the cards and the hero tell one story.
 const DOMAINS = ["fwly.link", "go.ferrowly.com", "get.ferrowly.com"]
@@ -79,6 +80,30 @@ function ReferrersMock() {
   )
 }
 
+function AgentMock() {
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border bg-surface p-3 text-sm">
+      <p className="max-w-4/5 self-end rounded-lg bg-fill-subtle px-2.5 py-1.5 text-ink">
+        Which links got the most clicks last week?
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {["listLinks", "getStats"].map(tool => (
+          <span
+            key={tool}
+            className="flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-xs text-ink-muted"
+          >
+            <McpIcon className="size-3" />
+            {tool}
+          </span>
+        ))}
+      </div>
+      <p className="text-ink-secondary">
+        fwly.link/launch led with 1,284 clicks. go.ferrowly.com/docs came second with 391.
+      </p>
+    </div>
+  )
+}
+
 function ApiMock() {
   return (
     <pre className="overflow-x-auto rounded-lg border bg-surface p-3 font-mono text-2xs/4.5 text-ink-secondary">
@@ -92,6 +117,8 @@ interface Feature {
   body: string
   icon: IconComponent
   visual: ReactNode
+  /** Spans both columns, with the visual beside the text. */
+  wide?: boolean
 }
 
 const FEATURES: Feature[] = [
@@ -115,9 +142,16 @@ const FEATURES: Feature[] = [
   },
   {
     title: "Teams and an API",
-    body: "Owners, admins and members, with invite links that need no email provider. API keys can be limited by scope or to one domain.",
+    body: "Owners, admins and members, with invite links that need no email provider. Each API key gets read or write access per workspace.",
     icon: CodeIcon,
     visual: <ApiMock />,
+  },
+  {
+    title: "An MCP server for your agent",
+    body: "Add your dashboard's /mcp address to Claude Code or another MCP client and sign in once. Pick the workspaces it can see, then ask it to find links and compare clicks.",
+    icon: McpIcon,
+    visual: <AgentMock />,
+    wide: true,
   },
 ]
 
@@ -131,15 +165,20 @@ export function FeaturesSection() {
           subtitle="Nothing held back for the cloud."
         />
         <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
-          {FEATURES.map(({ title, body, icon: Icon, visual }) => (
+          {FEATURES.map(({ title, body, icon: Icon, visual, wide }) => (
             <article
               key={title}
-              className="flex min-w-0 flex-col rounded-2xl border bg-canvas p-5 md:p-6"
+              className={cn(
+                "flex min-w-0 flex-col rounded-2xl border bg-canvas p-5 md:p-6",
+                wide && "md:col-span-2 md:grid md:grid-cols-2 md:items-center md:gap-x-10",
+              )}
             >
-              <Icon className="size-5 text-brand-ink" />
-              <h3 className="mt-4 font-display text-site-title text-ink">{title}</h3>
-              <p className="mt-1.5 text-site-body-card text-ink-secondary">{body}</p>
-              <div aria-hidden="true" className="mt-5 select-none">
+              <div>
+                <Icon className="size-5 text-brand-ink" />
+                <h3 className="mt-4 font-display text-site-title text-ink">{title}</h3>
+                <p className="mt-1.5 text-site-body-card text-ink-secondary">{body}</p>
+              </div>
+              <div aria-hidden="true" className={cn("mt-5 select-none", wide && "md:mt-0")}>
                 {visual}
               </div>
             </article>
