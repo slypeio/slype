@@ -1,38 +1,15 @@
-import type { WorkspaceGrant } from "@slype/core/api-keys"
+import { ACCESS_LEVELS, type WorkspaceGrant } from "@slype/core/api-keys"
 import { hasRole } from "@slype/core/members"
 import { Checkbox } from "@underpin/ui/checkbox"
+import { SegmentedControl, SegmentedControlItem } from "@underpin/ui/segmented-control"
 import { keyBy } from "@underpin/utils"
 import { useId } from "react"
+import { ACCESS_LABELS } from "~/lib/access"
 import { useWorkspaces } from "~/lib/workspaces"
 
-interface WriteAccessProps {
-  grant: WorkspaceGrant
-  canManage: boolean
-  forApp: boolean
-  onChange: (grant: WorkspaceGrant) => void
-}
-
-function WriteAccess({ grant, canManage, forApp, onChange }: WriteAccessProps) {
-  return (
-    <div className="flex flex-col gap-2 pb-3 pl-6">
-      <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
-        <Checkbox
-          checked={grant.access === "write"}
-          disabled={!canManage}
-          onCheckedChange={checked => onChange({ ...grant, access: checked ? "write" : "read" })}
-        />
-        {forApp
-          ? "Also create and edit links, tags and domains"
-          : "Also create, edit and delete links, tags and domains"}
-      </label>
-      {!canManage && (
-        <p className="text-sm text-ink-muted">
-          You can remove access here. Only admins can change access.
-        </p>
-      )}
-    </div>
-  )
-}
+const LEVELS = "Read only covers links, tags, domains and stats."
+const KEY_WRITE = "Read and write also lets the key change them. Domain changes need an admin."
+const APP_WRITE = "Read and write also lets the app create and edit them, but never delete."
 
 interface WorkspaceAccessPickerProps {
   initial: WorkspaceGrant[]
@@ -51,10 +28,14 @@ export function WorkspaceAccessPicker({
   onChange,
   error,
 }: WorkspaceAccessPickerProps) {
-  const workspaces = useWorkspaces()
   const errorId = useId()
   const originals = keyBy(initial, grant => grant.workspaceId)
   const selections = keyBy(value, grant => grant.workspaceId)
+  // A member keeps a grant from when they were an admin, and can only remove it.
+  const workspaces = useWorkspaces().filter(
+    ({ id, role }) => hasRole(role, "admin") || originals[id],
+  )
+  const hasLocked = workspaces.some(({ role }) => !hasRole(role, "admin"))
   return (
     <fieldset
       className="flex min-w-0 flex-col"
@@ -63,42 +44,53 @@ export function WorkspaceAccessPicker({
     >
       <legend className="mb-1.5 font-medium text-sm">Workspace access</legend>
       {workspaces.map(({ id, name, role, slug }) => {
-        const original = originals[id]
-        const canManage = hasRole(role, "admin")
-        if (!canManage && !original) {
-          return null
-        }
         const selected = selections[id]
         return (
-          <fieldset key={id} className="min-w-0" aria-label={name}>
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
+          <div
+            key={id}
+            className="flex min-h-10 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-1 pointer-coarse:min-h-11"
+          >
+            <label className="flex min-w-0 flex-[1_1_10rem] cursor-pointer items-center gap-2 text-sm">
               <Checkbox
                 checked={!!selected}
                 onCheckedChange={checked => {
                   const others = value.filter(grant => grant.workspaceId !== id)
-                  onChange(
-                    checked ? [...others, original ?? { workspaceId: id, access: "read" }] : others,
-                  )
+                  const grant = originals[id] ?? { workspaceId: id, access: "read" }
+                  onChange(checked ? [...others, grant] : others)
                 }}
               />
-              <span className="wrap-anywhere font-medium">{name}</span>
+              <span className="min-w-0 truncate font-medium">{name}</span>
               {name.toLowerCase() !== slug && (
-                <span className="truncate text-ink-muted">{slug}</span>
+                <span className="min-w-0 flex-1 basis-0 truncate text-ink-muted">{slug}</span>
               )}
             </label>
             {selected && (
-              <WriteAccess
-                grant={selected}
-                forApp={forApp}
-                canManage={canManage}
-                onChange={next =>
-                  onChange(value.map(grant => (grant.workspaceId === id ? next : grant)))
+              <SegmentedControl
+                className="ml-auto"
+                size="sm"
+                aria-label={`Access to ${name}`}
+                value={selected.access}
+                disabled={!hasRole(role, "admin")}
+                onValueChange={access =>
+                  onChange(
+                    value.map(grant => (grant.workspaceId === id ? { ...grant, access } : grant)),
+                  )
                 }
-              />
+              >
+                {ACCESS_LEVELS.map(level => (
+                  <SegmentedControlItem key={level} value={level}>
+                    {ACCESS_LABELS[level]}
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
             )}
-          </fieldset>
+          </div>
         )
       })}
+      <p className="mt-1 text-sm text-ink-muted">
+        {LEVELS} {forApp ? APP_WRITE : KEY_WRITE}
+        {hasLocked && " Only admins can change access."}
+      </p>
       {error && (
         <p id={errorId} className="text-danger-ink text-sm">
           {error}
