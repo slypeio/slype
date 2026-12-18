@@ -115,7 +115,6 @@ async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promis
   return { kind: "session", ...session }
 }
 
-/** Analytics credits the workspace owner when a legacy key has no recorded creator. */
 export function getCallerIdentity(caller: Caller) {
   return caller.kind === "credential"
     ? { userId: caller.credential.ownerId, source: "api" as const }
@@ -184,7 +183,7 @@ async function getMembership(
 /** A credential never inherits access to its owner's other workspaces. */
 export async function getCredentialAccess(
   db: Prisma.TransactionClient,
-  { id: credentialId, ownerId, legacyWorkspaceId }: CredentialModel,
+  { id: credentialId, ownerId }: CredentialModel,
   workspaceId: string,
   { role, scope, workspaceWide }: AccessRule,
 ): Promise<Access> {
@@ -195,11 +194,11 @@ export async function getCredentialAccess(
     },
   })
 
-  if (!grant || (ownerId === null && legacyWorkspaceId !== workspaceId)) {
+  if (!grant) {
     throw new ORPCError("FORBIDDEN", { message: "You do not have access to this workspace." })
   }
 
-  if ((ownerId === null && role !== "member") || !grant.scopes.includes(scope)) {
+  if (!grant.scopes.includes(scope)) {
     throw new ORPCError("FORBIDDEN", { message: `This action needs the ${scope} scope.` })
   }
 
@@ -207,10 +206,7 @@ export async function getCredentialAccess(
     throw new ORPCError("FORBIDDEN", { message: "This API key is limited to one domain." })
   }
 
-  const workspace =
-    ownerId === null
-      ? await db.workspace.findUniqueOrThrow({ where: { id: workspaceId } })
-      : (await getMembership(db, workspaceId, ownerId, role)).workspace
+  const { workspace } = await getMembership(db, workspaceId, ownerId, role)
 
   return { workspace, domainLimit: grant.domainId }
 }
