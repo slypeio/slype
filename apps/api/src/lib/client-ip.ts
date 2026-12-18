@@ -7,7 +7,6 @@ const CLOUDFLARE_ENTRY = "cloudflare"
 
 interface PeerSource {
   requestIP(request: Request): { address: string } | null
-  timeout?(request: Request, seconds: number): void
 }
 
 export interface Fetchable {
