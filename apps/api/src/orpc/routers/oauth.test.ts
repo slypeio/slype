@@ -323,7 +323,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       const first = await connect(cookie)
       const second = await connect(cookie, {}, first.registration)
       const [one, two] = await Promise.all([
-        approve(cookie, [read(workspaceId)], first),
+        approve(cookie, [read(workspaceId), read(other)], first),
         approve(cookie, [read(other)], second),
       ])
       expect(one.id).not.toBe(two.id)
@@ -353,6 +353,9 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
         expect((await refresh(one)).status).toBe(400)
         expect((await refresh({ ...one, refreshToken: rotated.refresh_token })).status).toBe(400)
         expect(await app.tool(personal, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
+        expect(await app.tool(independent.access_token, "listWorkspaces")).toMatchObject([
+          { id: other },
+        ])
         const remaining = await rotate({ ...two, refreshToken: independent.refresh_token })
         expect(await app.tool(remaining.access_token, "listWorkspaces")).toMatchObject([
           { id: other },
@@ -443,7 +446,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
   })
 
   it.each(["oauth/revoke", "oauth/revokePersonal"])(
-    "removes one workspace with %s and ends the connection with its last",
+    "removes one workspace with %s and ends the connection with its last workspace",
     async procedure => {
       const { cookie, workspaceId } = await app.createOwner()
       const second = await workspace(cookie, "Other")

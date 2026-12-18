@@ -47,7 +47,7 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
   describe("migrations", () => {
     it("should turn scopes into access levels and remove domain-limited grants", async () => {
       const ownerId = crypto.randomUUID()
-      const workspaceId = crypto.randomUUID()
+      const grantWorkspaceId = crypto.randomUUID()
       const limitedDomainId = crypto.randomUUID()
       const writer = crypto.randomUUID()
       const reader = crypto.randomUUID()
@@ -58,18 +58,18 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
           await sql`INSERT INTO "User" (id, name, email, "updatedAt")
             VALUES (${ownerId}, 'Ada', 'ada@example.com', now())`
           await sql`INSERT INTO "Workspace" (id, name, slug, "updatedAt")
-            VALUES (${workspaceId}, 'Acme', 'acme', now())`
+            VALUES (${grantWorkspaceId}, 'Acme', 'acme', now())`
           await sql`INSERT INTO "Domain" (id, hostname, "workspaceId", "updatedAt")
-            VALUES (${limitedDomainId}, 'go.acme.com', ${workspaceId}, now())`
+            VALUES (${limitedDomainId}, 'go.acme.com', ${grantWorkspaceId}, now())`
           await sql`INSERT INTO "Credential" (id, "ownerId", name) VALUES
             (${writer}, ${ownerId}, 'Deploy script'),
             (${reader}, ${ownerId}, 'Reports'),
             (${limited}, ${ownerId}, 'Blog')`
           await sql`INSERT INTO "WorkspaceGrant" ("credentialId", "workspaceId", "domainId", scopes)
             VALUES
-              (${writer}, ${workspaceId}, NULL, ARRAY['links:read', 'tags:write']),
-              (${reader}, ${workspaceId}, NULL, ARRAY['links:read']),
-              (${limited}, ${workspaceId}, ${limitedDomainId}, ARRAY['links:read'])`
+              (${writer}, ${grantWorkspaceId}, NULL, ARRAY['links:read', 'tags:write']),
+              (${reader}, ${grantWorkspaceId}, NULL, ARRAY['links:read']),
+              (${limited}, ${grantWorkspaceId}, ${limitedDomainId}, ARRAY['links:read'])`
         },
       })
 
