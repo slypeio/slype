@@ -15,7 +15,7 @@ interface Session {
   grants: Workspaces
 }
 
-const write = { hidden: "This endpoint only reads data." }
+const write = { hidden: "The MCP server only reads." }
 
 // Every grant can read, so every read tool is listed.
 export const exposure: Record<string, ToolExposure> = {
@@ -72,7 +72,7 @@ export function createMcpHandler(
         grants.length === 1
           ? "You can omit workspaceId for this connection."
           : "Pass workspaceId to each scoped tool. Compare workspaces with separate calls and label each result with its workspace.",
-        "Stats counts exclude bots. Only lifetime totals include imported clicks. Credit country data to DB-IP (https://db-ip.com).",
+        "Stats cover up to 366 days. Counts exclude bots. Only lifetime totals include imported clicks. Credit country data to DB-IP (https://db-ip.com).",
       ].join("\n"),
     onServer(server) {
       if (tracker) {
@@ -85,6 +85,7 @@ export function createMcpHandler(
         document: await getOpenApiDocument(),
         exposure,
         sharedParameters: ["workspaceId"],
+        descriptionCuts: [" for up to 366 days"],
         pathDefaults: first && grants.length === 1 ? { workspaceId: first.id } : undefined,
         readOnly: true,
         fetchApi,

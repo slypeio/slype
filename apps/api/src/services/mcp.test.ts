@@ -51,7 +51,7 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     return { key, cookie, workspaceId, secondId: second.id }
   }
 
-  it("should match all five public reads across two workspaces and a local clock change", async () => {
+  it("should match every read action across two workspaces and a local clock change", async () => {
     const { key, cookie, workspaceId, secondId } = await pair()
     await app.db.workspace.update({
       where: { id: workspaceId },
@@ -210,14 +210,13 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     const owner = await app.createOwner()
     const single = await app.createKey(owner)
     for (const [token, maxLegacy, maxCurrent] of [
-      [key, 3598, 3737],
-      [single, 3552, 3691],
+      [key, 3541, 3680],
+      [single, 3495, 3634],
     ] as const) {
-      for (const { count, tools, bytes, version: protocol } of await measureToolsList(
+      for (const { tools, bytes, version: protocol } of await measureToolsList(
         app.mcpRequest,
         token,
       )) {
-        expect(count).toBe(5)
         expect(tools.map(entry => entry.name).sort()).toEqual([
           "domains_read",
           "links_read",

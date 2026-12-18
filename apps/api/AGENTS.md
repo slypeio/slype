@@ -134,7 +134,7 @@ Better Auth issues tokens for the dashboard origin plus `/mcp`. Keep the discove
 
 Better Auth groups refresh tokens by user and client when it detects replay. Keep the adapter override local to each token or revocation request. Use the stored refresh token’s `referenceId` to revoke only that approval. Add any required login prompt before Better Auth signs the authorization query. Pass the signed query through unchanged.
 
-`src/services/mcp.ts` discovers grants through `GET /api/v1/workspaces` on each request. The OpenAPI adapter sends tool calls through `app.fetch` with the same bearer token. Keep access checks in the public routes. The server lists one `_read` tool per router namespace, such as `links_read`, with an `action` for each router leaf. `src/orpc/openapi.ts` tags each operation with its namespace and leaf for that. Give each new operation a tool or a reason to hide it in `exposure`. Check the tool list on both supported protocol versions.
+`src/services/mcp.ts` discovers grants through `GET /api/v1/workspaces` on each request. The OpenAPI adapter sends tool calls through `app.fetch` with the same bearer token. Keep access checks in the public routes. The server lists one `_read` tool per router namespace, such as `links_read`, with an `action` for each exposed router leaf. `src/orpc/openapi.ts` tags each operation with its namespace and leaf, so the adapter can group them. Give each new operation a tool or a reason to hide it in `exposure`. Check the tool list on both supported protocol versions.
 
 ## Clicks and stats
 

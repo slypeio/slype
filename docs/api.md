@@ -37,7 +37,7 @@ For a client that supports custom headers, [create a personal key](#create-and-e
 
 ### Check access
 
-Ask your agent to list the workspaces it can access. `workspaces_read` returns the workspace IDs, names and access levels for the connection. With one workspace, you can omit `workspaceId`. With several, pass the ID to each call. The dashboard’s active workspace has no effect.
+Ask your agent to list the workspaces it can access. `workspaces_read` with the `list` action returns the workspace IDs, names and access levels for the connection. With one workspace, you can omit `workspaceId`. With several, pass the ID to each call. The dashboard’s active workspace has no effect.
 
 For example, ask the agent to compare clicks on your launch links last week. It can use `domains_read` and `tags_read` to find filters, search by slug or destination with `links_read`, then call `stats_read` for each link. Use the same dates for each workspace and label each result with its workspace name. Each workspace uses its own time zone.
 
