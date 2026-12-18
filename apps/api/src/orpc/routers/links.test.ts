@@ -36,7 +36,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     await testApp?.drop()
   })
 
-  /** A workspace with a domain and a key that has every scope. */
+  /** A workspace with a domain and a key with write access. */
   async function createSetup() {
     const owner = await testApp.createOwner()
     const domain = await testApp.createDomain(owner.workspaceId)
@@ -459,10 +459,9 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(fetched.status).toBe(403)
     })
 
-    it("should answer 403 to a key without the scope", async () => {
+    it("should answer 403 when a read-only key changes a link", async () => {
       const setup = await createSetup()
-      const readOnly = await testApp.createKey(setup, { scopes: ["links:read"] })
-      const writeOnly = await testApp.createKey(setup, { scopes: ["links:write"] })
+      const readOnly = await testApp.createKey(setup, "read")
       const link = await createLink(setup)
 
       const created = await testApp.rest("POST", `${setup.path}/links`, {
@@ -476,12 +475,10 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       const deleted = await testApp.rest("DELETE", `${setup.path}/links/${link.id}`, {
         key: readOnly,
       })
-      const listed = await testApp.rest("GET", `${setup.path}/links`, { key: writeOnly })
 
       expect(created.status).toBe(403)
       expect(edited.status).toBe(403)
       expect(deleted.status).toBe(403)
-      expect(listed.status).toBe(403)
     })
 
     it("should answer 403 to a stranger's session", async () => {
@@ -1055,13 +1052,13 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(new Set(Object.keys(unknown.body))).toEqual(new Set(Object.keys(missing.body)))
     })
 
-    it("should name only the API key in a 401", async () => {
+    it("should name both bearer credentials in a 401", async () => {
       const { path } = await createSetup()
 
       const { status, body } = await testApp.rest("GET", `${path}/links`)
 
       expect(status).toBe(401)
-      expect(body.message).toBe("Send an API key in the Authorization header.")
+      expect(body.message).toBe("Send an API key or OAuth token in the Authorization header.")
     })
   })
 
@@ -1162,22 +1159,6 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(otherListed?.dailyClicks?.at(-1)).toBe(9)
     })
 
-    it("should stay inside a key's domain limit", async () => {
-      const setup = await createSetup()
-      const otherDomain = await testApp.createDomain(setup.workspaceId)
-      const limitedKey = await testApp.createKey(setup, { domainId: setup.domain.id })
-      const inside = await createLink(setup)
-      const outside = await createLink(setup, { domainId: otherDomain.id })
-
-      await addClicks(inside, setup.domain.id, daysAgo(0), 1)
-      await addClicks(outside, otherDomain.id, daysAgo(0), 8)
-
-      const links = await listLinks({ key: limitedKey, path: setup.path })
-
-      expect(links.map(({ id }) => id)).toEqual([inside.id])
-      expect(links[0]?.dailyClicks?.at(-1)).toBe(1)
-    })
-
     it("should start at the day of the workspace's first click", async () => {
       const setup = await createSetup()
       const first = await createLink(setup)
@@ -1237,21 +1218,6 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(listed?.dailyClicks).toEqual([1, 0, 0])
     })
 
-    it("should start from a domain-limited key's own domain", async () => {
-      const setup = await createSetup()
-      const otherDomain = await testApp.createDomain(setup.workspaceId)
-      const limitedKey = await testApp.createKey(setup, { domainId: setup.domain.id })
-      const inside = await createLink(setup)
-      const outside = await createLink(setup, { domainId: otherDomain.id })
-
-      await addClicks(outside, otherDomain.id, daysAgo(10), 1)
-      await addClicks(inside, setup.domain.id, daysAgo(1), 1)
-
-      const [listed] = await listLinks({ key: limitedKey, path: setup.path })
-
-      expect(listed?.dailyClicks).toEqual([1, 0])
-    })
-
     it("should hold only the page it lists", async () => {
       const setup = await createSetup()
 
@@ -1264,62 +1230,6 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
 
       expect(body.items).toHaveLength(1)
       expect(body.items[0]?.dailyClicks).toHaveLength(30)
-    })
-  })
-
-  describe("domain-limited keys", () => {
-    async function createLimitedSetup() {
-      const setup = await createSetup()
-      const otherDomain = await testApp.createDomain(setup.workspaceId)
-      const limitedKey = await testApp.createKey(setup, { domainId: setup.domain.id })
-      const inside = await createLink(setup)
-      const outside = await createLink(setup, { domainId: otherDomain.id })
-
-      return { ...setup, otherDomain, limitedKey, inside, outside }
-    }
-
-    it("should work on its own domain", async () => {
-      const { limitedKey, domain, path, inside } = await createLimitedSetup()
-
-      const created = await testApp.rest("POST", `${path}/links`, {
-        key: limitedKey,
-        body: { domainId: domain.id, destination: DESTINATION },
-      })
-      const edited = await testApp.rest("PATCH", `${path}/links/${inside.id}`, {
-        key: limitedKey,
-        body: { notes: "Changed" },
-      })
-
-      expect(created.status).toBe(201)
-      expect(edited.status).toBe(200)
-    })
-
-    it("should answer 403 on every operation on another domain", async () => {
-      const { limitedKey: key, otherDomain, path, outside } = await createLimitedSetup()
-      const linkPath = `${path}/links/${outside.id}`
-
-      const created = await testApp.rest("POST", `${path}/links`, {
-        key,
-        body: { domainId: otherDomain.id, destination: DESTINATION },
-      })
-      const fetched = await testApp.rest("GET", linkPath, { key })
-      const edited = await testApp.rest("PATCH", linkPath, { key, body: { notes: "Changed" } })
-      const deleted = await testApp.rest("DELETE", linkPath, { key })
-      const listed = await testApp.rest("GET", `${path}/links?domainId=${otherDomain.id}`, { key })
-
-      expect(created.status).toBe(403)
-      expect(fetched.status).toBe(403)
-      expect(edited.status).toBe(403)
-      expect(deleted.status).toBe(403)
-      expect(listed.status).toBe(403)
-    })
-
-    it("should list only its own domain when no filter is given", async () => {
-      const { limitedKey: key, path, inside } = await createLimitedSetup()
-
-      const { body } = await testApp.rest<LinkPage>("GET", `${path}/links?page=1`, { key })
-
-      expect(body.items.map(({ id }) => id)).toEqual([inside.id])
     })
   })
 

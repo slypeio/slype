@@ -1,4 +1,4 @@
-import { apiKeySchema, workspaceGrantSchema } from "@slype/core/api-keys"
+import { apiKeySchema } from "@slype/core/api-keys"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useAppForm } from "@underpin/ui/app-form"
 import { CopySecret } from "@underpin/ui/copy-secret"
@@ -22,7 +22,7 @@ function ApiKeyForm({ existing, revealedKey, onCreated, onSaved }: ApiKeyFormPro
   const queryClient = useQueryClient()
   const create = useMutation(orpc.apiKeys.create.mutationOptions({ gcTime: 0 }))
   const update = useMutation(orpc.apiKeys.update.mutationOptions())
-  const initial = existing?.grants.map(grant => workspaceGrantSchema.parse(grant)) ?? []
+  const initial = existing?.grants ?? []
 
   const form = useAppForm({
     defaultValues: { name: existing?.name ?? "", grants: initial },

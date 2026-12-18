@@ -8,9 +8,14 @@ export const Route = createFileRoute("/_authed")({
     const session = await context.queryClient.query({ ...sessionQuery, staleTime: "static" })
 
     if (!session) {
+      // TanStack reserializes search params. The OAuth signature covers the original bytes.
+      const returnPath =
+        location.pathname === "/oauth/connect"
+          ? location.pathname + window.location.search
+          : location.href
       throw redirect({
         to: "/sign-in",
-        search: { redirect: location.href === "/" ? undefined : location.href },
+        search: { redirect: returnPath === "/" ? undefined : returnPath },
       })
     }
 

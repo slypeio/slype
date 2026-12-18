@@ -63,10 +63,14 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  sessions    Session[]
-  accounts    Account[]
-  memberships Membership[]
-  credentials Credential[]
+  sessions           Session[]
+  accounts           Account[]
+  memberships        Membership[]
+  credentials        Credential[]
+  oauthClients       OauthClient[]
+  oauthConsents      OauthConsent[]
+  oauthAccessTokens  OauthAccessToken[]
+  oauthRefreshTokens OauthRefreshToken[]
 }
 
 model Session {
@@ -80,8 +84,10 @@ model Session {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  activeWorkspace Workspace? @relation(fields: [activeWorkspaceId], references: [id], onDelete: SetNull)
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oauthAccessTokens  OauthAccessToken[]
+  oauthRefreshTokens OauthRefreshToken[]
+  activeWorkspace    Workspace?          @relation(fields: [activeWorkspaceId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([activeWorkspaceId])
@@ -179,9 +185,8 @@ model Domain {
   createdAt          DateTime                  @default(now())
   updatedAt          DateTime                  @updatedAt
 
-  workspace Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   links     Link[]
-  grants    WorkspaceGrant[]
   clicks    Click[]
 
   @@index([workspaceId])
@@ -242,11 +247,17 @@ model Credential {
   name      String
   createdAt DateTime @default(now())
 
-  owner  User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  apiKey ApiKey?
-  grants WorkspaceGrant[]
+  owner              User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  oauthClientId      String?
+  oauthClient        OauthClient?        @relation(fields: [oauthClientId], references: [clientId], onDelete: Cascade)
+  oauthConsents      OauthConsent[]
+  oauthAccessTokens  OauthAccessToken[]
+  oauthRefreshTokens OauthRefreshToken[]
+  apiKey             ApiKey?
+  grants             WorkspaceGrant[]
 
   @@index([ownerId])
+  @@index([oauthClientId])
 }
 
 model ApiKey {
@@ -258,20 +269,21 @@ model ApiKey {
   credential Credential @relation(fields: [id], references: [id], onDelete: Cascade)
 }
 
+enum GrantAccess {
+  read
+  write
+}
+
 model WorkspaceGrant {
   credentialId String
   workspaceId  String
-  domainId     String?
-  scopes       String[]
+  access       GrantAccess @default(read)
 
   credential Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
   workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  // Removing a domain ends this grant. Clearing the limit would widen it to every domain.
-  domain     Domain?    @relation(fields: [domainId], references: [id], onDelete: Cascade)
 
   @@id([credentialId, workspaceId])
   @@index([workspaceId])
-  @@index([domainId])
 }
 
 // Raw IP addresses are never stored, so this table has no IP column.
@@ -337,6 +349,195 @@ model Outbox {
   processedAt DateTime?
 
   @@index([processedAt, createdAt])
+}
+
+// Better Auth writes null for omitted lists. A PostgreSQL array cannot distinguish those
+// values from an empty list in Prisma, so optional lists use Json.
+model OauthClient {
+  id                               String    @id @default(uuid(7))
+  clientId                         String    @unique
+  clientSecret                     String?
+  clientDiscoveryId                String?
+  disabled                         Boolean?  @default(false)
+  skipConsent                      Boolean?
+  enableEndSession                 Boolean?
+  subjectType                      String?
+  scopes                           Json?
+  clientCredentialsScopes          Json?
+  userId                           String?
+  createdAt                        DateTime?
+  updatedAt                        DateTime?
+  name                             String?
+  uri                              String?
+  icon                             String?
+  contacts                         Json?
+  tos                              String?
+  policy                           String?
+  softwareId                       String?
+  softwareVersion                  String?
+  softwareStatement                String?
+  redirectUris                     String[]
+  postLogoutRedirectUris           Json?
+  backchannelLogoutUri             String?
+  backchannelLogoutSessionRequired Boolean?
+  tokenEndpointAuthMethod          String?
+  applicationType                  String?
+  jwks                             String?
+  jwksUri                          String?
+  grantTypes                       Json?
+  responseTypes                    Json?
+  requirePKCE                      Boolean?
+  dpopBoundAccessTokens            Boolean?  @default(false)
+  referenceId                      String?
+  metadata                         Json?
+
+  user          User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessTokens  OauthAccessToken[]
+  refreshTokens OauthRefreshToken[]
+  consents      OauthConsent[]
+  resources     OauthClientResource[]
+  credentials   Credential[]
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model OauthResource {
+  id                            String    @id @default(uuid(7))
+  identifier                    String    @unique
+  name                          String
+  accessTokenTtl                Int?
+  refreshTokenTtl               Int?
+  signingAlgorithm              String?
+  signingKeyId                  String?
+  allowedScopes                 Json?
+  customClaims                  Json?
+  dpopBoundAccessTokensRequired Boolean?  @default(false)
+  disabled                      Boolean?  @default(false)
+  createdAt                     DateTime?
+  updatedAt                     DateTime?
+  policyVersion                 Int?      @default(1)
+  metadata                      Json?
+
+  clients OauthClientResource[]
+}
+
+model OauthClientResource {
+  id         String    @id @default(uuid(7))
+  clientId   String
+  resourceId String
+  metadata   Json?
+  createdAt  DateTime?
+
+  client   OauthClient   @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  resource OauthResource @relation(fields: [resourceId], references: [identifier], onDelete: Cascade)
+
+  @@unique([clientId, resourceId])
+  @@index([resourceId])
+}
+
+model OauthRefreshToken {
+  id                      String    @id @default(uuid(7))
+  token                   String    @unique
+  clientId                String
+  sessionId               String?
+  userId                  String
+  referenceId             String?
+  authorizationCodeId     String?
+  resources               Json?
+  requestedUserInfoClaims Json?
+  expiresAt               DateTime
+  createdAt               DateTime
+  revoked                 DateTime?
+  rotatedAt               DateTime?
+  rotationReplayResponse  String?
+  rotationReplayExpiresAt DateTime?
+  authTime                DateTime?
+  confirmation            Json?
+  scopes                  String[]
+
+  client       OauthClient        @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  session      Session?           @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessTokens OauthAccessToken[]
+
+  credential Credential? @relation(fields: [referenceId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([sessionId])
+  @@index([userId])
+  @@index([referenceId])
+  @@index([authorizationCodeId])
+}
+
+model OauthAccessToken {
+  id                      String    @id @default(uuid(7))
+  token                   String    @unique
+  clientId                String
+  sessionId               String?
+  userId                  String?
+  referenceId             String?
+  authorizationCodeId     String?
+  resources               Json?
+  requestedUserInfoClaims Json?
+  refreshId               String?
+  expiresAt               DateTime
+  createdAt               DateTime
+  revoked                 DateTime?
+  confirmation            Json?
+  scopes                  String[]
+
+  client  OauthClient        @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  session Session?           @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  user    User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refresh OauthRefreshToken? @relation(fields: [refreshId], references: [id], onDelete: Cascade)
+
+  credential Credential? @relation(fields: [referenceId], references: [id], onDelete: Cascade)
+
+  @@index([referenceId])
+  @@index([clientId])
+  @@index([sessionId])
+  @@index([userId])
+  @@index([refreshId])
+  @@index([authorizationCodeId])
+}
+
+model OauthConsent {
+  id                      String   @id @default(uuid(7))
+  clientId                String
+  userId                  String?
+  referenceId             String?
+  resources               Json?
+  requestedUserInfoClaims Json?
+  scopes                  String[]
+  createdAt               DateTime
+  updatedAt               DateTime
+
+  client OauthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user   User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  credential Credential? @relation(fields: [referenceId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([referenceId])
+}
+
+model OauthClientAssertion {
+  id        String   @id @default(uuid(7))
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model Jwks {
+  id         String    @id @default(uuid(7))
+  publicKey  String
+  privateKey String
+  createdAt  DateTime
+  expiresAt  DateTime?
+  alg        String?
+  crv        String?
 }
 
 // One row for the whole install. The update check creates it and sends only its random id and

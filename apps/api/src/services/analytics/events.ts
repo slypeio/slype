@@ -13,7 +13,7 @@ export interface EventProperties {
   // `check` is the background DNS check, which finds a record the user added later.
   domain_verified: { workspaceId: string; domainId: string; by: "user" | "check" }
   link_created: { workspaceId: string; source: "dashboard" | "api"; count: number }
-  api_key_created: { workspaceCount: number; domainLimitedCount: number }
+  api_key_created: { workspaceCount: number }
 }
 
 export type EventName = keyof EventProperties

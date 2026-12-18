@@ -6,6 +6,7 @@
 import { strict as assert } from "node:assert"
 import { connect, type Socket } from "node:net"
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
+import { startConnection } from "@underpin/mcp/testing/oauth"
 import { sum } from "@underpin/utils"
 import { $, Glob, SQL } from "bun"
 
@@ -14,7 +15,7 @@ const { DATABASE_URL } = Bun.env
 const givenImage = Bun.env.SLYPE_IMAGE === "" ? undefined : Bun.env.SLYPE_IMAGE
 
 const API_PORT = 6771
-const DASHBOARD_HOSTNAME = "dashboard.test"
+const DASHBOARD_HOSTNAME = "dashboard.localhost"
 const SHORT_HOSTNAME = "short.test"
 const DESTINATION = "https://example.com/from-the-docker-test"
 const BROWSER_USER_AGENT =
@@ -396,13 +397,7 @@ async function createLink(cookie: string) {
   const domainId = await createVerifiedDomain(cookie, workspace.id)
   const { key } = await callRpc<{ key: string }>(cookie, "apiKeys/create", {
     name: "Docker test",
-    grants: [
-      {
-        workspaceId: workspace.id,
-        scopes: ["links:write", "links:read", "domains:read", "stats:read"],
-        domainId: null,
-      },
-    ],
+    grants: [{ workspaceId: workspace.id, access: "write" }],
   })
 
   const response = await request(DASHBOARD_HOSTNAME, `/api/v1/workspaces/${workspace.id}/links`, {
@@ -414,6 +409,27 @@ async function createLink(cookie: string) {
   assert.equal(response.status, 201, await response.clone().text())
   log("reading domains, links and stats through MCP")
   await checkMcp(key, domainId)
+
+  const origin = `http://${DASHBOARD_HOSTNAME}`
+  const { target, finish } = await startConnection(
+    { resource: `${origin}/mcp`, issuer: `${origin}/api/auth` },
+    (url, init) => {
+      const target = new URL(url)
+      assert.equal(target.origin, origin)
+      return request(DASHBOARD_HOSTNAME, target.pathname + target.search, init)
+    },
+  )
+  const page = await request(DASHBOARD_HOSTNAME, target.pathname + target.search, {
+    headers: { cookie, accept: "text/html" },
+  })
+  const connect = new URL(page.headers.get("location") ?? "", origin)
+  assert.equal(connect.pathname, "/oauth/connect")
+  const { redirect } = await callRpc<{ redirect: string }>(cookie, "oauth/decide", {
+    query: connect.search.slice(1),
+    grants: [{ workspaceId: workspace.id, access: "read" }],
+  })
+  const tokens = await finish(redirect)
+  await checkMcp(tokens.access_token, domainId)
 }
 
 function followLink() {
@@ -462,7 +478,7 @@ async function checkJobRunner() {
       if (count > 0) {
         assert.deepEqual(
           schedules.map(({ name }: { name: string }) => name),
-          ["domain-checks", "outbox-purge"],
+          ["domain-checks", "oauth-cleanup", "outbox-purge"],
         )
         return
       }

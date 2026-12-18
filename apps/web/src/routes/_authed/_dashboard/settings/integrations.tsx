@@ -1,6 +1,7 @@
 import { hasRole } from "@slype/core/members"
 import { noop, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
@@ -11,16 +12,16 @@ import { DeleteIcon, KeyIcon } from "@underpin/ui/icons"
 import { MenuItem } from "@underpin/ui/menu"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { TableActionsMenu, TableCell, TableDateCell } from "@underpin/ui/table"
-import { formatCount, getErrorMessage } from "@underpin/utils"
+import { getErrorMessage } from "@underpin/utils"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { HintBadge } from "~/components/hint-badge"
 import { ApiKeyCell, ApiKeyLabel, ApiKeyTableMessage } from "~/components/settings/api-key-cell"
+import { ConnectedApps } from "~/components/settings/connected-apps"
 import { ShortDate } from "~/components/short-date"
+import { ACCESS_LABELS } from "~/lib/access"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery, invalidateApiKeys, type WorkspaceKey } from "~/lib/api-key-queries"
-import { getDomainsQuery } from "~/lib/domain-queries"
-import { getKeyLimitLabel } from "~/lib/domains"
+import { getWorkspaceAppsQuery } from "~/lib/connected-apps"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/integrations")({
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/integrations"
     // A refused prefetch for a member would reload the workspace list.
     if (workspace && hasRole(workspace.role, "admin")) {
       void queryClient.query(getApiKeysQuery(workspace.id)).catch(noop)
-      void queryClient.query(getDomainsQuery(workspace.id)).catch(noop)
+      void queryClient.query(getWorkspaceAppsQuery(workspace.id)).catch(noop)
     }
   },
   component: IntegrationsPage,
@@ -38,7 +39,6 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/integrations"
 
 interface KeyRow extends WorkspaceKey {
   ownerName: string
-  domainLabel: string
 }
 
 const column = createDataTableColumnHelper<KeyRow>()
@@ -46,10 +46,6 @@ const column = createDataTableColumnHelper<KeyRow>()
 function ApiKeysList() {
   const workspace = useActiveWorkspace()
   const apiKeys = useQuery(getApiKeysQuery(workspace.id))
-  const domains = useQuery(getDomainsQuery(workspace.id))
-  // A key's row names its domain, so the rows wait for both lists. A failed refetch keeps the rows.
-  const isPending = apiKeys.isPending || domains.isPending
-  const error = apiKeys.data && domains.data ? null : (apiKeys.error ?? domains.error)
   const queryClient = useQueryClient()
   const revoke = useMutation(orpc.apiKeys.revoke.mutationOptions())
   const [keyToRevoke, setKeyToRevoke] = useState<WorkspaceKey | null>(null)
@@ -60,18 +56,10 @@ function ApiKeysList() {
     toast.success("Workspace access removed")
   }
 
-  const rows = useMemo(() => {
-    const domainList = domains.data
-    if (!domainList || !apiKeys.data) {
-      return []
-    }
-
-    return apiKeys.data.map(key => ({
-      ...key,
-      ownerName: key.createdBy.name,
-      domainLabel: getKeyLimitLabel(key.domainId, domainList),
-    }))
-  }, [apiKeys.data, domains.data])
+  const rows = useMemo(
+    () => apiKeys.data?.map(key => ({ ...key, ownerName: key.createdBy.name })) ?? [],
+    [apiKeys.data],
+  )
 
   const columns = useMemo(
     () =>
@@ -79,11 +67,7 @@ function ApiKeysList() {
         column.accessor("name", {
           header: "Name",
           cell: ({ row: { original } }) => (
-            <ApiKeyCell
-              name={original.name}
-              prefix={original.prefix}
-              domain={original.domainLabel}
-            />
+            <ApiKeyCell name={original.name} prefix={original.prefix} />
           ),
         }),
         column.accessor("ownerName", {
@@ -100,16 +84,12 @@ function ApiKeysList() {
             </TableDateCell>
           ),
         }),
-        column.accessor("scopes", {
+        column.accessor("access", {
           header: "Access",
-          meta: { width: "7rem" },
-          cell: ({ row: { original: key } }) => (
+          meta: { width: "8rem" },
+          cell: ({ getValue }) => (
             <TableCell>
-              <HintBadge
-                variant="outline"
-                label={formatCount(key.scopes.length, "scope")}
-                hint={`${key.ownerName} · ${key.domainLabel} · ${key.scopes.join(", ")}`}
-              />
+              <Badge variant="outline">{ACCESS_LABELS[getValue()]}</Badge>
             </TableCell>
           ),
         }),
@@ -143,11 +123,11 @@ function ApiKeysList() {
         columns={columns}
         data={rows}
         getRowId={key => key.id}
-        loading={isPending}
+        loading={apiKeys.isPending}
         message={
           <ApiKeyTableMessage
-            error={error}
-            onRetry={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
+            error={apiKeys.error}
+            onRetry={() => void apiKeys.refetch()}
             emptyDescription="Choose this workspace when you create or edit a personal key."
           />
         }
@@ -171,6 +151,38 @@ function ApiKeysList() {
   )
 }
 
+function WorkspaceAppsList() {
+  const workspace = useActiveWorkspace()
+  const apps = useQuery(getWorkspaceAppsQuery(workspace.id))
+  const revoke = useMutation(orpc.oauth.revoke.mutationOptions())
+  const rows = apps.data?.map(app => ({
+    ...app,
+    workspaceId: workspace.id,
+    workspaceName: workspace.name,
+    ownerName: app.createdBy.name,
+  }))
+
+  return (
+    <>
+      <SectionHeader
+        size="card"
+        title="Connected apps"
+        description="Removing access here affects only this workspace."
+        actions={
+          <Button variant="secondary" render={<Link to="/account/connected-apps" />}>
+            My connected apps
+          </Button>
+        }
+      />
+      <ConnectedApps
+        query={apps}
+        rows={rows ?? []}
+        onRemove={id => revoke.mutateAsync({ id, workspaceId: workspace.id })}
+      />
+    </>
+  )
+}
+
 function IntegrationsPage() {
   const workspace = useActiveWorkspace()
 
@@ -186,5 +198,10 @@ function IntegrationsPage() {
     )
   }
 
-  return <ApiKeysList />
+  return (
+    <>
+      <ApiKeysList />
+      <WorkspaceAppsList />
+    </>
+  )
 }

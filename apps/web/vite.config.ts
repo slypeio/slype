@@ -26,8 +26,11 @@ export default defineConfig({
     port: WEB_PORT,
     // BETTER_AUTH_URL is pinned to this port, so fail instead of picking another.
     strictPort: true,
+    // Let the API answer preflight requests for MCP and OAuth before the browser sends credentials.
+    cors: { preflightContinue: true },
     // `changeOrigin` stays off, so the API sees the host the browser used.
     proxy: {
+      "/.well-known/oauth-": { target: `http://localhost:${API_PORT}`, changeOrigin: false },
       "^/mcp(?:\\?|$)": { target: `http://localhost:${API_PORT}`, changeOrigin: false },
       "/api": { target: `http://localhost:${API_PORT}`, changeOrigin: false },
     },

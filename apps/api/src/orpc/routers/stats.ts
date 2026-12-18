@@ -3,7 +3,7 @@ import { Prisma, type PrismaClient } from "@slype/database/client"
 import { DAY_MS, dayIn, shiftDayKey, sumBy } from "@underpin/utils"
 import { z } from "zod"
 import { getZoneDay, getZoneDayStart } from "../../lib/zone-days"
-import { accessProcedure, requireAccess, requireDomainAccess, workspaceInput } from "../procedures"
+import { accessProcedure, requireAccess, workspaceInput } from "../procedures"
 import { linkStats, domainStats, workspaceStats } from "../responses"
 
 type ClickScope =
@@ -242,12 +242,11 @@ const link = accessProcedure
     path: "/workspaces/{workspaceId}/links/{linkId}/stats",
     operationId: "getLinkStats",
     summary: "Read link click statistics for up to 366 days.",
-    description: "Requires stats:read.",
   })
   .input(
     workspaceInput.extend({ linkId: z.uuid().describe("The link to report on."), ...rangeFields }),
   )
-  .use(requireAccess({ role: "member", scope: "stats:read" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(linkStats)
   .handler(async ({ context, input }) => {
     const found = await context.db.link.findFirst({
@@ -266,7 +265,6 @@ const link = accessProcedure
       throw new ORPCError("NOT_FOUND", { message: "This link does not exist." })
     }
 
-    requireDomainAccess(context, found.domainId)
     const scope = { type: "link", linkId: found.id } as const
     const stats = await getStats(
       context.db,
@@ -293,7 +291,6 @@ const domain = accessProcedure
     path: "/workspaces/{workspaceId}/domains/{domainId}/stats",
     operationId: "getDomainStats",
     summary: "Read domain click statistics for up to 366 days.",
-    description: "Requires stats:read.",
   })
   .input(
     workspaceInput.extend({
@@ -301,11 +298,10 @@ const domain = accessProcedure
       ...rangeFields,
     }),
   )
-  .use(requireAccess({ role: "member", scope: "stats:read" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(domainStats)
   .handler(async ({ context, input }) => {
     const workspaceId = context.workspace.id
-    requireDomainAccess(context, input.domainId)
     const found = await context.db.domain.findFirst({
       where: {
         id: input.domainId,
@@ -344,18 +340,16 @@ const workspace = accessProcedure
     path: "/workspaces/{workspaceId}/stats",
     operationId: "getWorkspaceStats",
     summary: "Read workspace click statistics for up to 366 days.",
-    description: "Requires stats:read.",
   })
   .input(workspaceInput.extend(rangeFields))
-  .use(requireAccess({ role: "member", scope: "stats:read" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(workspaceStats)
   .handler(async ({ context, input }) => {
     const workspaceId = context.workspace.id
-    const domainId = context.domainLimit ?? undefined
     const [linkImports, { _sum }] = await Promise.all([
-      sumLinkImports(context.db, { workspaceId, domainId }),
+      sumLinkImports(context.db, { workspaceId }),
       context.db.domain.aggregate({
-        where: { workspaceId, shared: false, id: domainId },
+        where: { workspaceId, shared: false },
         _sum: { importedClicks: true },
       }),
     ])
@@ -363,7 +357,7 @@ const workspace = accessProcedure
 
     return getStats(
       context.db,
-      domainId ? { type: "domain", domainId } : { type: "workspace", workspaceId },
+      { type: "workspace", workspaceId },
       importedClicks,
       input,
       context.workspace.timezone,

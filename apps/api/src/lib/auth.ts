@@ -4,6 +4,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma"
 import { APIError } from "better-auth/api"
 import type { Analytics } from "../services/analytics/client"
 import { InviteError } from "./invites"
+import { createOAuth } from "./oauth"
 import { assertSignUpAllowed, recordInviteSignUp, SignUpError, type SignUpMode } from "./sign-up"
 
 interface AuthOptions {
@@ -45,7 +46,10 @@ export function createAuth({
 }: AuthOptions) {
   const signUpRule = { db, mode: signUpMode, secret }
 
-  return betterAuth({
+  const oauth = createOAuth(baseURL, db)
+  const auth = betterAuth({
+    plugins: [...oauth.plugins],
+    hooks: { before: oauth.before },
     baseURL,
     secret,
     database: prismaAdapter(db, { provider: "postgresql" }),
@@ -96,6 +100,7 @@ export function createAuth({
       },
     },
   })
+  return Object.assign(auth, { oauth })
 }
 
 export type Auth = ReturnType<typeof createAuth>

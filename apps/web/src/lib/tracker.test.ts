@@ -47,6 +47,12 @@ describe("scrubEvent", () => {
     })
   })
 
+  it("omits OAuth consent pages and their referrers", () => {
+    const url = `${ORIGIN}/oauth/connect?state=private`
+    expect(scrubEvent({ name: "pageview", url })).toBeNull()
+    expect(scrubEvent({ name: "pageview", url: ORIGIN, referrer: url })?.referrer).toBeUndefined()
+  })
+
   it("leaves every other page alone", () => {
     const event = { name: "pageview", url: `${ORIGIN}/links?page=2`, referrer: `${ORIGIN}/stats` }
 

@@ -49,6 +49,7 @@ Every background job runs on pg-boss, in the app's own Postgres, so self-hosting
 | ------------------ | ----------------- | ------------------ | --------------------------------------------- |
 | `domain-checks`    | every 10 minutes  | no                 | waits for the next run                        |
 | `kv-sync`          | every 2 seconds   | yes                | retries from 2 seconds, doubling to 5 minutes |
+| `oauth-cleanup`    | hourly, at :05    | no                 | waits for the next run                        |
 | `outbox-purge`     | hourly, at :15    | yes                | waits for the next run                        |
 | `update-check`     | daily, at 04:20   | yes                | warns and waits for the next run              |
 
@@ -101,25 +102,25 @@ Every procedure that touches workspace data takes `workspaceInput` and uses `req
 authedProcedure.input(workspaceInput.extend({ name })).use(requireRole("admin"))
 ```
 
-A procedure that API keys may also call uses `accessProcedure` and `requireAccess` instead. A personal key needs the scope in that workspace and its owner must still hold the required role. Both give the handler `context.workspace` and `context.domainLimit`:
+A procedure that accepts API keys or OAuth tokens uses `accessProcedure` and `requireAccess` instead. An account credential needs a grant with that access level in the workspace, and its owner must still hold the required role. Both give the handler `context.workspace`:
 
 ```ts
-accessProcedure.input(workspaceInput).use(requireAccess({ role: "member", scope: "links:read" }))
+accessProcedure.input(workspaceInput).use(requireAccess({ role: "member", access: "read" }))
 ```
 
-Call `requireDomainAccess` before any read or write of one domain's data. Pass `workspaceWide: true` for a change that crosses domains, such as renaming a tag. API key management stays session-only, so a leaked key cannot create a wider one.
+Pass `deletion: true` for delete operations. Connected apps can never delete records. Only a dashboard session can manage keys and connections.
 
 Member changes live in `src/orpc/routers/members.ts`, and the role rules in `@slype/core/members`, which the dashboard also reads. Each change calls `lockWorkspace` in its transaction and reads roles again, because the role from `requireRole` can be out of date. Invites are signed links with no table: see `src/lib/invites.ts`, and never match one on email. A used invite leaves a row in `Verification`.
 
-`Credential` holds the account owner and name. `ApiKey` stores the SHA-256 hash and a short prefix under the same ID. Each `WorkspaceGrant` holds the scopes and optional domain limit for one workspace. Account settings manage the owner's keys across workspaces. Workspace integrations list and revoke only the selected workspace's grant.
+`Credential` holds the account owner and name. `ApiKey` stores the SHA-256 hash and a short prefix under the same ID. Each `WorkspaceGrant` holds one access level, `read` or `write`, for one workspace and all its domains. Account settings manage the owner's keys across workspaces. Workspace integrations list and revoke only the selected workspace's grant.
 
 Successful calls update `ApiKey.lastUsedAt` in the background at most once a minute. Only the account owner can see activity across workspaces. Keys from older installs gain a prefix on first successful use.
 
-Use `addWorkspaceGrant` in the same transaction as the credential write. It locks the owner's membership and requires an admin in the target workspace. Do the same before expanding access. Removing a member or deleting a restricted domain or workspace removes only the affected grants. Postgres deletes the credential with its last grant. Demotion keeps link and tag scopes because members can still use them. A new scope that needs a higher role must also be removed on demotion.
+Use `addWorkspaceGrant` in the same transaction as the credential write. It locks the owner's membership and requires an admin in the target workspace. Do the same before expanding access. Removing a member or deleting a workspace removes only the affected grants. Postgres deletes the credential with its last grant. Domain changes need `role: "admin"`, so a key stops changing domains when its owner is demoted.
 
 Check ownership of every ID in the input. The schema lets a `Link`, `WorkspaceGrant` or `LinkTag` point at another workspace's domain or tag. A `Link` on a shared domain is the one valid exception.
 
-The public REST API includes workspace discovery, links, tags, domains and stats under `/api/v1`, authenticated with `Authorization: Bearer slype_...`. A procedure joins it through `.route()` and an entry in `restRouter`. Give each operation a stable `operationId`, summary, documented inputs and an output schema for `/api/v1/openapi.json`. The `api contract` workflow comments each pull request's changes to that document. A breaking change fails it until the pull request has the `api-breaking` label. That API ignores cookies, because it has no CSRF check. The link list pages by offset: `page` (1-based) and `perPage` in, `{ items, total, page, perPage, pageCount }` out, so the dashboard's table can show the count and jump to any page. A page past the end returns no items and the real count. It sorts by `sort` (`link`, `createdAt` or `clicks`) and `order` (`asc` or `desc`), newest first by default. A clicks sort ranks every matching link in Postgres, imported clicks included, before it pages.
+The public REST API includes workspace discovery, links, tags, domains and stats under `/api/v1`. Send a personal API key or OAuth access token in the `Authorization: Bearer` header. A procedure joins it through `.route()` and an entry in `restRouter`. Give each operation a stable `operationId`, summary, documented inputs and an output schema for `/api/v1/openapi.json`. The `api contract` workflow comments each pull request's changes to that document. A breaking change fails it until the pull request has the `api-breaking` label. That API ignores cookies, because it has no CSRF check. The link list pages by offset: `page` (1-based) and `perPage` in, `{ items, total, page, perPage, pageCount }` out, so the dashboard's table can show the count and jump to any page. A page past the end returns no items and the real count. It sorts by `sort` (`link`, `createdAt` or `clicks`) and `order` (`asc` or `desc`), newest first by default. A clicks sort ranks every matching link in Postgres, imported clicks included, before it pages.
 
 Every link write calls `getWritableLink` first inside its transaction. That call takes a row lock, so an overlapping block or rename cannot be overwritten. A link on a shared domain can be archived, but its slug cannot change and it cannot be deleted, because those slugs are never reused. `.well-known` is refused as a first slug segment on every domain, and shared domains also refuse the paths in `SHARED_DOMAIN_RESERVED_SLUGS`.
 
@@ -127,9 +128,13 @@ Scope every query in the handler to `context.workspace.id`, never to an ID from 
 
 ## Model Context Protocol
 
-The dashboard host serves a stateless `/mcp` endpoint before the dashboard fallback. Vite proxies that path in development. On a short domain, `mcp` remains a valid slug.
+The dashboard host serves a stateless `/mcp` endpoint before the dashboard fallback. Vite proxies that path and OAuth discovery in development. On a short domain, `mcp` remains a valid slug.
 
-`src/services/mcp.ts` discovers grants through `GET /api/v1/workspaces` on each request. The OpenAPI adapter sends tool calls through `app.fetch` with the same bearer token. Keep access checks in the public routes. Give each new operation a tool or a reason to hide it in `getExposure`. Check the tool list on both supported protocol versions.
+Better Auth issues tokens for the dashboard origin plus `/mcp`. Keep the discovery routes in `src/lib/oauth.ts` ahead of the dashboard fallback. The dashboard submits the original signed query to `oauth.decide`. Each approval creates a separate credential, even for the same client. Its ID stays in `grant_id` across refreshes. Use `@underpin/mcp/better-auth` to configure the provider and verify tokens. Require a subject before looking up the credential. Check the owner, client and workspace grants on every request. Only signing keys may be cached.
+
+Better Auth groups refresh tokens by user and client when it detects replay. Keep the adapter override local to each token or revocation request. Use the stored refresh token’s `referenceId` to revoke only that approval. Add any required login prompt before Better Auth signs the authorization query. Pass the signed query through unchanged.
+
+`src/services/mcp.ts` discovers grants through `GET /api/v1/workspaces` on each request. The OpenAPI adapter sends tool calls through `app.fetch` with the same bearer token. Keep access checks in the public routes. Give each new operation a tool or a reason to hide it in `exposure`. Check the tool list on both supported protocol versions.
 
 ## Clicks and stats
 

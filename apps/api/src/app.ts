@@ -2,10 +2,13 @@ import { OpenAPIHandler } from "@orpc/openapi/fetch"
 import { onError, ORPCError } from "@orpc/server"
 import { RPCHandler } from "@orpc/server/fetch"
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
+import { mcpCors } from "@underpin/mcp/oauth"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
+import { cors } from "hono/cors"
 import { createEdgeRoutes } from "./edge"
 import { findSession } from "./lib/auth"
+import { corsPaths, createAuthHandler, discoveryPaths } from "./lib/oauth"
 import { appRouter, restRouter } from "./orpc/index"
 import { getOpenApiDocument } from "./orpc/openapi"
 import type { Context } from "./orpc/procedures"
@@ -14,7 +17,7 @@ import { handleTlsCheck, TLS_CHECK_PATH } from "./services/domains/tls-check"
 import { type FaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./services/favicons"
 import { createMcpHandler } from "./services/mcp"
 
-interface AppServices extends Omit<Context, "headers" | "apiKeyOnly"> {
+interface AppServices extends Omit<Context, "headers" | "bearerOnly"> {
   favicons: FaviconService
   // The built dashboard. Without it, as in development where Vite serves the dashboard, every
   // dashboard page answers 404.
@@ -118,7 +121,11 @@ export function createApp({
 
   app.get(TLS_CHECK_PATH, context => handleTlsCheck(db, context.req.query("domain")))
 
-  app.on(["GET", "POST"], "/api/auth/*", context => auth.handler(context.req.raw))
+  const handleAuth = createAuthHandler(auth)
+  const publicCors = cors({ origin: "*" })
+  app.use((context, next) => (corsPaths.has(context.req.path) ? publicCors(context, next) : next()))
+  app.on("GET", discoveryPaths, context => handleAuth(context.req.raw))
+  app.on(["GET", "POST"], "/api/auth/*", context => handleAuth(context.req.raw))
 
   // The dashboard's `<img>` tags load this, so the session cookie is the only credential.
   app.get("/api/favicon", async context => {
@@ -195,7 +202,7 @@ export function createApp({
 
     const { matched, response } = await restHandler.handle(context.req.raw, {
       prefix: "/api/v1",
-      context: { ...getHandlerContext(headers), apiKeyOnly: true },
+      context: { ...getHandlerContext(headers), bearerOnly: true },
     })
 
     if (matched) {
@@ -207,8 +214,12 @@ export function createApp({
     return context.json(error.toJSON(), 404)
   })
 
-  const handleMcp = createMcpHandler(async request => app.fetch(request), analytics.toolTracker)
-  app.all("/mcp", context => handleMcp(context.req.raw))
+  const handleMcp = createMcpHandler(
+    async request => app.fetch(request),
+    auth.oauth.challenge,
+    analytics.toolTracker,
+  )
+  app.all("/mcp", cors(mcpCors), context => handleMcp(context.req.raw))
 
   if (dashboard) {
     // Hono answers HEAD from this route too. A path under `/api` never falls back to the page.

@@ -102,12 +102,8 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
       data: { workspaceId: second.workspaceId, userId, role: "admin" },
     })
     const domain = await app.createDomain(second.workspaceId)
-    const read = { workspaceId: first.workspaceId, scopes: ["links:read"], domainId: null }
-    const write = {
-      workspaceId: second.workspaceId,
-      scopes: ["links:write", "domains:read", "domains:write", "stats:read"],
-      domainId: domain.id,
-    }
+    const read = { workspaceId: first.workspaceId, access: "read" }
+    const write = { workspaceId: second.workspaceId, access: "write" }
     const input = { name: "Sync", grants: [read, write] }
 
     async function issue() {
@@ -134,7 +130,7 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     const events = app.tracked.getEvents("api_key_created").length
     const { apiKeyId, key, edit } = await issue()
     expect(app.tracked.getEvents("api_key_created").slice(events)).toMatchObject([
-      { properties: { workspaceCount: 2, domainLimitedCount: 1 } },
+      { properties: { workspaceCount: 2 } },
     ])
     const { body: third } = await app.call(
       "workspaces/create",
@@ -146,13 +142,12 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     expect((await app.rest("GET", "/workspaces", { cookie: first.cookie })).status).toBe(401)
     const discovery = await app.rest<unknown[]>("GET", "/workspaces", { key, cookie: first.cookie })
     expect(discovery.body).toEqual([
-      { id: read.workspaceId, name: "Acme", scopes: read.scopes, domainId: null },
-      { id: write.workspaceId, name: "Acme", scopes: write.scopes, domainId: domain.id },
+      { id: read.workspaceId, name: "Acme", access: read.access },
+      { id: write.workspaceId, name: "Acme", access: write.access },
     ])
     const firstPath = `/workspaces/${read.workspaceId}`
     const secondPath = `/workspaces/${write.workspaceId}`
     expect((await app.rest("GET", `${firstPath}/links`, { key })).status).toBe(200)
-    expect((await app.rest("GET", `${secondPath}/links`, { key })).status).toBe(403)
     expect(
       (
         await app.rest("POST", `${secondPath}/links`, {
@@ -165,12 +160,7 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     const local = { workspaceId: write.workspaceId, apiKeyId }
     const audit = await app.call("apiKeys/list", local, second.cookie)
     expect(audit.body).toMatchObject([
-      {
-        id: apiKeyId,
-        scopes: write.scopes,
-        domainId: domain.id,
-        createdBy: { name: expect.any(String) },
-      },
+      { id: apiKeyId, access: write.access, createdBy: { name: expect.any(String) } },
     ])
     expect(JSON.stringify(audit.body)).not.toContain(read.workspaceId)
     expect((await app.call<Key[]>("apiKeys/personal", undefined, second.cookie)).body).toEqual([])
@@ -179,7 +169,7 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     expect((await app.call("apiKeys/revoke", local, second.cookie)).status).toBe(200)
     expect((await app.call("apiKeys/update", edit, first.cookie)).status).toBe(409)
     expect((await app.rest<unknown[]>("GET", "/workspaces", { key })).body).toEqual([
-      { id: read.workspaceId, name: "Acme", scopes: read.scopes, domainId: null },
+      { id: read.workspaceId, name: "Acme", access: read.access },
     ])
     expect((await app.rest("GET", `${secondPath}/domains`, { key })).status).toBe(403)
     expect((await app.rest("GET", `${firstPath}/links`, { key })).status).toBe(200)
@@ -204,7 +194,7 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
       { name: "Other", slug: "other" },
       first.cookie,
     )
-    const grant = { workspaceId: third.id, domainId: null, scopes: ["tags:write"] }
+    const grant = { workspaceId: third.id, access: "write" }
     const result = await app.call(
       "apiKeys/update",
       { ...edit, name: "New", grants: [grant] },
@@ -212,52 +202,29 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     )
     expect(result.status).toBe(200)
     expect((await app.rest<unknown[]>("GET", "/workspaces", { key })).body).toEqual([
-      { id: third.id, name: "Other", domainId: null, scopes: grant.scopes },
+      { id: third.id, name: "Other", access: grant.access },
     ])
     expect((await app.call<Key[]>("apiKeys/personal", undefined, first.cookie)).body).toMatchObject(
       [{ name: "New", grants: [grant] }],
     )
   })
 
-  it("should reject the whole selection after demotion but allow the owner to reduce access", async () => {
-    const { first, read, write, issue, membership, input } = await createPair()
+  it("should refuse a new key after demotion but allow the owner to reduce access", async () => {
+    const { first, write, issue, membership, input } = await createPair()
     const { edit, key } = await issue()
     await app.db.membership.update({ where: { id: membership.id }, data: { role: "member" } })
     expect((await app.call("apiKeys/create", input, first.cookie)).status).toBe(403)
-    expect(
-      (await app.call("apiKeys/create", { ...input, grants: [read, read] }, first.cookie)).status,
-    ).toBe(400)
     expect((await app.call<Key[]>("apiKeys/personal", undefined, first.cookie)).body).toHaveLength(
       1,
     )
-    const wider = { ...read, scopes: ["tags:read"] }
-    for (const grant of [
-      { ...write, domainId: null },
-      { ...write, scopes: ["links:read"] },
-    ]) {
-      const update = await app.call(
-        "apiKeys/update",
-        { ...edit, grants: [wider, grant] },
-        first.cookie,
-      )
-      expect(update.status).toBe(403)
-    }
-    expect((await app.rest<unknown[]>("GET", "/workspaces", { key })).body).toMatchObject([
-      { scopes: read.scopes },
-      { scopes: ["links:write", "domains:read", "stats:read"] },
-    ])
-    expect(
-      (await app.rest("GET", `/workspaces/${write.workspaceId}/domains/${write.domainId}`, { key }))
-        .status,
-    ).toBe(403)
     const reduced = await app.call(
       "apiKeys/update",
-      { ...edit, grants: [{ ...write, scopes: ["links:write"] }] },
+      { ...edit, grants: [{ ...write, access: "read" }] },
       first.cookie,
     )
     expect(reduced.status).toBe(200)
     expect((await app.rest<unknown[]>("GET", "/workspaces", { key })).body).toMatchObject([
-      { id: write.workspaceId, scopes: ["links:write"] },
+      { id: write.workspaceId, access: "read" },
     ])
   })
 
@@ -269,81 +236,10 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     })
   }
 
-  it("should apply the domain limit to discovery, setup and every level of reporting", async () => {
-    const { read, write, domain, issue } = await createPair()
-    const { key } = await issue()
-    const first = `/workspaces/${read.workspaceId}`
-    const base = `/workspaces/${write.workspaceId}`
-    const other = await app.createDomain(write.workspaceId)
-    const shared = await createVerifiedSharedDomain()
-    async function addTraffic(domainId: string, importedClicks: number) {
-      const link = await app.db.link.create({
-        data: {
-          workspaceId: write.workspaceId,
-          domainId,
-          slug: "example",
-          destination: "https://example.com",
-          importedClicks,
-        },
-      })
-      await app.db.click.create({
-        data: { domainId, linkId: link.id, clickedAt: new Date("2026-03-01T10:00:00Z") },
-      })
-      return link.id
-    }
-    const linkId = await addTraffic(domain.id, 4)
-    const hidden = await addTraffic(other.id, 100)
-    await addTraffic(shared.id, 200)
-    expect((await app.rest<unknown[]>("GET", `${base}/domains`, { key })).body).toEqual([
-      { id: domain.id, hostname: domain.hostname, shared: false, verificationStatus: "pending" },
-    ])
-    expect(
-      (
-        await app.rest("POST", `${base}/domains`, {
-          key,
-          body: { hostname: "another.example.com" },
-        })
-      ).status,
-    ).toBe(403)
-    expect((await app.rest("GET", `${base}/domains/${other.id}`, { key })).status).toBe(403)
-    expect((await app.rest("GET", `${first}/stats`, { key })).status).toBe(403)
-    expect((await app.rest("GET", `${first}/domains/${domain.id}`, { key })).status).toBe(403)
-    expect(
-      (
-        await app.rest("DELETE", `${first}/domains/${domain.id}`, {
-          key,
-          body: { confirmHostname: domain.hostname },
-        })
-      ).status,
-    ).toBe(403)
-    expect(
-      (
-        await app.rest("DELETE", `${base}/domains/${other.id}`, {
-          key,
-          body: { confirmHostname: other.hostname },
-        })
-      ).status,
-    ).toBe(403)
-    for (const path of ["", `/domains/${domain.id}`, `/links/${linkId}`]) {
-      const report = await app.rest("GET", `${base + path}/stats?from=2026-03-01&to=2026-03-01`, {
-        key,
-      })
-      expect(report.body).toMatchObject({
-        clicks: 1,
-        importedClicks: 4,
-        lifetimeClicks: 5,
-        links: [{ id: linkId }],
-      })
-    }
-    for (const path of [`/domains/${other.id}`, `/links/${hidden}`]) {
-      expect((await app.rest("GET", `${base + path}/stats`, { key })).status).toBe(403)
-    }
-  })
-
   it("should keep domain setup out of the list and require confirmation to delete", async () => {
     const owner = await app.createOwner()
-    const key = await app.createKey(owner, { scopes: ["domains:write"] })
-    const reader = await app.createKey(owner, { scopes: ["domains:read"] })
+    const key = await app.createKey(owner)
+    const reader = await app.createKey(owner, "read")
     const base = `/workspaces/${owner.workspaceId}/domains`
     const hostname = "api.example.com"
     const created = await app.rest<{ id: string }>("POST", base, { key, body: { hostname } })

@@ -1,6 +1,8 @@
-import { API_KEY_SCOPES } from "@slype/core/api-keys"
+import { strict as assert } from "node:assert"
+import type { AccessLevel } from "@slype/core/api-keys"
 import { createTestDatabase, type MigrationFixture } from "@slype/database/test-database"
 import { createRedirectHandler, type DomainSetup } from "@slype/redirect"
+import { callMcp } from "@underpin/mcp/testing"
 import { createApp } from "./app"
 import { createAuth } from "./lib/auth"
 import { createFetch } from "./lib/client-ip"
@@ -227,6 +229,28 @@ export async function createTestApp({
     return { status: response.status, body: (text ? JSON.parse(text) : undefined) as T }
   }
 
+  async function mcpRequest(request: Request, key: string) {
+    request.headers.set("authorization", `Bearer ${key}`)
+    return app.request(request)
+  }
+
+  async function tool(key: string, name: string, args: Record<string, unknown> = {}) {
+    const text = await callMcp(mcpRequest, key, {
+      version: "2026-07-28",
+      method: "tools/call",
+      params: { name, arguments: args },
+    })
+    const { result, error } = JSON.parse(text)
+    if (error) {
+      return error.message
+    }
+    if (name === "getStats" && !result.isError) {
+      assert.match(result.content[1].text, /https:\/\/db-ip\.com/)
+    }
+    const content = result.content[0].text
+    return result.isError ? content : JSON.parse(content)
+  }
+
   /** Signs up a new user with a workspace of their own, so every test owns its data. */
   async function createOwner() {
     sequence += 1
@@ -251,14 +275,10 @@ export async function createTestApp({
   /** Creates an API key through the real procedure, and returns its plain value. */
   async function createKey(
     { cookie, workspaceId }: { cookie: string; workspaceId: string },
-    options: { scopes?: string[]; domainId?: string } = {},
+    access: AccessLevel = "write",
   ) {
-    const { scopes = API_KEY_SCOPES, domainId } = options
-    const { body } = await call(
-      "apiKeys/create",
-      { name: "Deploy script", grants: [{ workspaceId, scopes, domainId: domainId ?? null }] },
-      cookie,
-    )
+    const grants = [{ workspaceId, access }]
+    const { body } = await call("apiKeys/create", { name: "Deploy script", grants }, cookie)
 
     return String(body.key)
   }
@@ -268,6 +288,8 @@ export async function createTestApp({
     db: database.db,
     linkLookup,
     rest,
+    mcpRequest,
+    tool,
     createOwner,
     createDomain,
     createKey,

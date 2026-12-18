@@ -197,30 +197,21 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       expect(await testApp.db.workspaceGrant.count({ where: { workspaceId } })).toBe(0)
     })
 
-    it("should remove domain administration permanently on demotion and keep member scopes", async () => {
+    it("should stop a demoted admin's key from changing domains", async () => {
       const { cookie, workspaceId } = await createWorkspace()
       const admin = await addUser(workspaceId, "admin")
-      const actor = { cookie: admin.cookie, workspaceId }
-      const key = await testApp.createKey(actor, { scopes: ["links:read", "domains:write"] })
-      const onlyDomains = await testApp.createKey(actor, { scopes: ["domains:write"] })
-      const change = { workspaceId, userId: admin.id }
+      const key = await testApp.createKey({ cookie: admin.cookie, workspaceId })
       const path = `/workspaces/${workspaceId}`
 
-      await testApp.call("members/updateRole", { ...change, role: "member" }, cookie)
-      expect(await getRole(workspaceId, admin.id)).toBe("member")
-      expect((await testApp.rest("GET", `${path}/links`, { key })).status).toBe(200)
-      expect((await testApp.rest("GET", "/workspaces", { key: onlyDomains })).status).toBe(401)
+      await testApp.call(
+        "members/updateRole",
+        { workspaceId, userId: admin.id, role: "member" },
+        cookie,
+      )
+      const body = { hostname: "go.example.com" }
 
-      await testApp.call("members/updateRole", { ...change, role: "admin" }, cookie)
-      expect(await getRole(workspaceId, admin.id)).toBe("admin")
-      expect((await testApp.rest("GET", "/workspaces", { key })).body).toMatchObject([
-        { scopes: ["links:read"] },
-      ])
-      const create = await testApp.rest("POST", `${path}/domains`, {
-        key,
-        body: { hostname: "go.example.com" },
-      })
-      expect(create.status).toBe(403)
+      expect((await testApp.rest("POST", `${path}/domains`, { key, body })).status).toBe(403)
+      expect((await testApp.rest("GET", `${path}/links`, { key })).status).toBe(200)
     })
 
     it("should let an owner leave when another owner remains", async () => {
@@ -540,8 +531,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
           credentialId,
           userId: admin.id,
           workspaceId,
-          domainId: null,
-          scopes: ["links:read"],
+          access: "read",
         })
 
         const removal = testApp.call("members/remove", { workspaceId, userId: admin.id }, cookie)
@@ -568,10 +558,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
 
         const creation = testApp.call(
           "apiKeys/create",
-          {
-            name: "Deploy script",
-            grants: [{ workspaceId, scopes: ["links:read"], domainId: null }],
-          },
+          { name: "Deploy script", grants: [{ workspaceId, access: "read" }] },
           admin.cookie,
         )
         await waitForBlockedQuery()

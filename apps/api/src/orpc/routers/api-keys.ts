@@ -1,26 +1,24 @@
 import { createHash } from "node:crypto"
 import { ORPCError } from "@orpc/server"
-import { API_KEY_SCOPES, apiKeySchema } from "@slype/core/api-keys"
-import { hasRole, type MemberRole } from "@slype/core/members"
+import { apiKeySchema } from "@slype/core/api-keys"
 import { Prisma } from "@slype/database/client"
 import { z } from "zod"
 import { generateApiKey } from "../../lib/api-keys"
-import { addWorkspaceGrant, replaceWorkspaceGrants } from "../grants"
+import {
+  addWorkspaceGrant,
+  credentialFields,
+  personalCredentialFields,
+  replaceWorkspaceGrants,
+} from "../grants"
 import { accessProcedure, authedProcedure, requireRole, workspaceInput } from "../procedures"
 import { workspaceAccess } from "../responses"
 
 const keyInput = z.object({ apiKeyId: z.uuid() })
-const keyFields = { id: true, name: true, createdAt: true } as const
-const grantFields = { workspaceId: true, scopes: true, domainId: true } as const
-const personalFields = {
-  ...keyFields,
-  grants: { select: grantFields, orderBy: { workspaceId: "asc" } },
-} satisfies Prisma.CredentialSelect
 
 function getVersion({
   name,
   grants,
-}: Prisma.CredentialGetPayload<{ select: typeof personalFields }>) {
+}: Prisma.CredentialGetPayload<{ select: typeof personalCredentialFields }>) {
   return createHash("sha256")
     .update(JSON.stringify([name, grants]))
     .digest("hex")
@@ -30,19 +28,12 @@ function keyNotFound() {
   return new ORPCError("NOT_FOUND", { message: "That API key does not exist." })
 }
 
-/** Domain administration follows the owner's current role, even for an older key. */
-function getEffectiveScopes(scopes: string[], role: MemberRole) {
-  return API_KEY_SCOPES.filter(
-    scope => scopes.includes(scope) && (scope !== "domains:write" || hasRole(role, "admin")),
-  )
-}
-
 export const discoverWorkspaces = accessProcedure
   .route({
     method: "GET",
     path: "/workspaces",
     operationId: "listWorkspaces",
-    summary: "List workspaces and permissions for this key.",
+    summary: "List accessible workspaces and permissions.",
   })
   .output(z.array(workspaceAccess))
   .handler(async ({ context }) => {
@@ -50,48 +41,20 @@ export const discoverWorkspaces = accessProcedure
       throw new ORPCError("UNAUTHORIZED")
     }
 
-    const { id, ownerId } = context.caller.credential
+    const { id } = context.caller.credential
     const grants = await context.db.workspaceGrant.findMany({
       where: { credentialId: id },
-      select: {
-        scopes: true,
-        domainId: true,
-        domain: { select: { workspaceId: true, shared: true } },
-        workspace: {
-          select: {
-            id: true,
-            name: true,
-            memberships: {
-              where: { userId: ownerId },
-              select: { role: true },
-              take: 1,
-            },
-          },
-        },
-      },
+      select: { access: true, workspace: { select: { id: true, name: true } } },
       orderBy: { workspaceId: "asc" },
     })
 
-    return grants.flatMap(({ workspace, domain, domainId, scopes }) => {
-      const role = workspace.memberships[0]?.role
-      if (!role || (domain && (domain.workspaceId !== workspace.id || domain.shared))) {
-        return []
-      }
-      return [
-        {
-          id: workspace.id,
-          name: workspace.name,
-          domainId,
-          scopes: getEffectiveScopes(scopes, role),
-        },
-      ]
-    })
+    return grants.map(({ workspace, access }) => ({ ...workspace, access }))
   })
 
 const personal = authedProcedure.handler(async ({ context }) => {
   const keys = await context.db.credential.findMany({
     where: { ownerId: context.user.id, apiKey: { isNot: null } },
-    select: { ...personalFields, apiKey: { select: { prefix: true, lastUsedAt: true } } },
+    select: { ...personalCredentialFields, apiKey: { select: { prefix: true, lastUsedAt: true } } },
     orderBy: { id: "desc" },
   })
 
@@ -110,33 +73,23 @@ const list = authedProcedure
     const grants = await context.db.workspaceGrant.findMany({
       where: { workspaceId: context.workspace.id, credential: { apiKey: { isNot: null } } },
       select: {
-        scopes: true,
-        domainId: true,
+        access: true,
         credential: {
           select: {
-            ...keyFields,
+            ...credentialFields,
             apiKey: { select: { prefix: true } },
-            owner: {
-              select: {
-                name: true,
-                memberships: {
-                  where: { workspaceId: context.workspace.id },
-                  select: { role: true },
-                },
-              },
-            },
+            owner: { select: { name: true } },
           },
         },
       },
       orderBy: { credentialId: "desc" },
     })
 
-    return grants.map(({ credential: { owner, apiKey, ...key }, domainId, scopes }) => ({
+    return grants.map(({ credential: { owner, apiKey, ...key }, access }) => ({
       ...key,
       prefix: apiKey?.prefix ?? null,
-      domainId,
-      scopes: getEffectiveScopes(scopes, owner.memberships[0]?.role ?? "member"),
-      createdBy: { name: owner.name },
+      access,
+      createdBy: owner,
     }))
   })
 
@@ -147,24 +100,18 @@ const create = authedProcedure.input(apiKeySchema).handler(async ({ context, inp
   const apiKey = await context.db.$transaction(async transaction => {
     const credential = await transaction.credential.create({
       data: { ownerId: userId, name, apiKey: { create: { hashedKey, prefix } } },
-      select: keyFields,
+      select: credentialFields,
     })
-    const saved = []
     for (const grant of grants) {
-      saved.push(
-        await addWorkspaceGrant(transaction, { ...grant, userId, credentialId: credential.id }),
-      )
+      await addWorkspaceGrant(transaction, { ...grant, userId, credentialId: credential.id })
     }
-    return { ...credential, ...(saved.length === 1 ? saved[0] : {}) }
+    return credential
   })
 
   context.analytics.track({
     event: "api_key_created",
     userId,
-    properties: {
-      workspaceCount: grants.length,
-      domainLimitedCount: grants.filter(grant => grant.domainId !== null).length,
-    },
+    properties: { workspaceCount: grants.length },
   })
 
   return { ...apiKey, key }
@@ -187,7 +134,7 @@ const update = authedProcedure
         async transaction => {
           const current = await transaction.credential.findUnique({
             where: { id, ownerId, apiKey: { isNot: null } },
-            select: personalFields,
+            select: personalCredentialFields,
           })
 
           if (!current) {

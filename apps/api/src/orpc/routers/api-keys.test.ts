@@ -41,10 +41,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
       const { status, body } = await testApp.call<{ id: string; key: string }>(
         "apiKeys/create",
-        {
-          name: "Deploy script",
-          grants: [{ workspaceId, scopes: ["links:read"], domainId: null }],
-        },
+        { name: "Deploy script", grants: [{ workspaceId, access: "read" }] },
         cookie,
       )
       const stored = await testApp.db.apiKey.findUniqueOrThrow({ where: { id: body.id } })
@@ -60,7 +57,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
     it("should record successful use for the owner without changing the edit version", async () => {
       const owner = await testApp.createOwner()
-      const key = await testApp.createKey(owner, { scopes: ["links:read"] })
+      const key = await testApp.createKey(owner, "read")
       const workspace = { workspaceId: owner.workspaceId }
       const path = `/workspaces/${owner.workspaceId}`
 
@@ -83,7 +80,9 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
       const unused = await getPersonalKey()
       expect(unused).toMatchObject({ prefix: key.slice(0, 12), lastUsedAt: null })
-      expect(await requestAndReadKey(`${path}/stats`, 403)).toEqual(unused)
+      expect(await requestAndReadKey(`/workspaces/${crypto.randomUUID()}/links`, 403)).toEqual(
+        unused,
+      )
 
       const firstRequest = Date.now()
       const used = await requestAndReadKey(`${path}/links`, 200)
@@ -107,7 +106,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
     it("should list keys without their hashes", async () => {
       const { cookie, workspaceId } = await testApp.createOwner()
-      await testApp.createKey({ cookie, workspaceId }, { scopes: ["tags:read"] })
+      await testApp.createKey({ cookie, workspaceId }, "read")
 
       const { body } = await testApp.call<Record<string, unknown>[]>(
         "apiKeys/list",
@@ -115,23 +114,9 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
         cookie,
       )
 
-      expect(body).toMatchObject([{ name: "Deploy script", scopes: ["tags:read"], domainId: null }])
+      expect(body).toMatchObject([{ name: "Deploy script", access: "read" }])
       expect(body[0]).not.toContainKey("hashedKey")
       expect(body[0]).not.toContainKey("key")
-    })
-
-    it("should let a key limited to the workspace's own domain be created", async () => {
-      const { cookie, workspaceId } = await testApp.createOwner()
-      const domain = await testApp.createDomain(workspaceId)
-
-      const { status, body } = await testApp.call(
-        "apiKeys/create",
-        { name: "Blog", grants: [{ workspaceId, scopes: ["links:read"], domainId: domain.id }] },
-        cookie,
-      )
-
-      expect(status).toBe(200)
-      expect(body.domainId).toBe(domain.id)
     })
 
     it("should answer 401 for a key after it is revoked", async () => {
@@ -157,11 +142,10 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       const { userId } = await testApp.db.membership.findFirstOrThrow({
         where: { workspaceId: first.workspaceId },
       })
-      const key = await testApp.createKey(first, { scopes: ["links:read"] })
+      const key = await testApp.createKey(first, "read")
       const credentialId = await getKeyId(key)
       const workspaceId = second.workspaceId
       await testApp.db.membership.create({ data: { userId, workspaceId, role: "admin" } })
-      const domain = await testApp.createDomain(workspaceId)
 
       function grant(actorId = userId) {
         return testApp.db.$transaction(transaction =>
@@ -169,15 +153,24 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
             credentialId,
             userId: actorId,
             workspaceId,
-            domainId: domain.id,
-            scopes: ["tags:read"],
+            access: "write",
           }),
         )
       }
 
-      async function readStatus(workspace: typeof first, resource: "links" | "tags") {
-        const path = `/workspaces/${workspace.workspaceId}/${resource}`
+      async function readStatus(workspace: typeof first) {
+        const path = `/workspaces/${workspace.workspaceId}/links`
         const { status } = await testApp.rest("GET", path, { key })
+
+        return status
+      }
+
+      async function createTag({ workspaceId }: typeof first) {
+        const body = { name: "launch" }
+        const { status } = await testApp.rest("POST", `/workspaces/${workspaceId}/tags`, {
+          key,
+          body,
+        })
 
         return status
       }
@@ -186,23 +179,22 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
         return testApp.call("apiKeys/revoke", { workspaceId, apiKeyId: credentialId }, cookie)
       }
 
-      return { first, second, userId, credentialId, domain, grant, readStatus, revoke }
+      return { first, second, userId, credentialId, grant, readStatus, createTag, revoke }
     }
 
-    it("should use only the selected workspace's scopes", async () => {
-      const { first, second, grant, readStatus } = await createWorkspacePair()
-      expect(await readStatus(second, "tags")).toBe(403)
+    it("should use only the selected workspace's access level", async () => {
+      const { first, second, grant, readStatus, createTag } = await createWorkspacePair()
+      expect(await readStatus(second)).toBe(403)
 
       await grant()
 
-      expect(await readStatus(first, "links")).toBe(200)
-      expect(await readStatus(first, "tags")).toBe(403)
-      expect(await readStatus(second, "tags")).toBe(200)
-      expect(await readStatus(second, "links")).toBe(403)
+      expect(await readStatus(second)).toBe(200)
+      expect(await createTag(first)).toBe(403)
+      expect(await createTag(second)).toBe(201)
     })
 
     it("should list and count only keys granted to the selected workspace", async () => {
-      const { first, second, userId, credentialId, domain, grant } = await createWorkspacePair()
+      const { first, second, userId, credentialId, grant } = await createWorkspacePair()
       await testApp.createKey(first)
       await grant()
 
@@ -210,9 +202,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       const listed = await testApp.call("apiKeys/list", { workspaceId }, cookie)
       const members = await testApp.call("members/list", { workspaceId }, cookie)
 
-      expect(listed.body).toMatchObject([
-        { id: credentialId, scopes: ["tags:read"], domainId: domain.id },
-      ])
+      expect(listed.body).toMatchObject([{ id: credentialId, access: "write" }])
       expect(members.body).toContainEqual(expect.objectContaining({ userId, apiKeyCount: 1 }))
     })
 
@@ -232,12 +222,12 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       await grant()
 
       expect((await revoke(second)).status).toBe(200)
-      expect(await readStatus(second, "tags")).toBe(403)
-      expect(await readStatus(first, "links")).toBe(200)
+      expect(await readStatus(second)).toBe(403)
+      expect(await readStatus(first)).toBe(200)
 
       expect((await revoke(first)).status).toBe(200)
       expect(await testApp.db.credential.findUnique({ where: { id: credentialId } })).toBeNull()
-      expect(await readStatus(first, "links")).toBe(401)
+      expect(await readStatus(first)).toBe(401)
     })
 
     it("should delete the credential when two workspaces revoke it together", async () => {
@@ -249,21 +239,12 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       expect(await testApp.db.credential.findUnique({ where: { id: credentialId } })).toBeNull()
     })
 
-    it("should keep other grants when a restricted domain is deleted", async () => {
-      const { first, second, domain, grant, readStatus } = await createWorkspacePair()
-      await grant()
-      await testApp.db.domain.delete({ where: { id: domain.id } })
-
-      expect(await readStatus(second, "tags")).toBe(403)
-      expect(await readStatus(first, "links")).toBe(200)
-    })
-
     it("should keep other grants when a workspace is deleted", async () => {
       const { first, second, grant, readStatus } = await createWorkspacePair()
       await grant()
       await testApp.db.workspace.delete({ where: { id: first.workspaceId } })
 
-      expect(await readStatus(second, "tags")).toBe(200)
+      expect(await readStatus(second)).toBe(200)
     })
 
     it("should not restore a grant when a member rejoins", async () => {
@@ -274,8 +255,8 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       expect(removed.status).toBe(200)
       await testApp.db.membership.create({ data: { userId, workspaceId, role: "member" } })
 
-      expect(await readStatus(second, "tags")).toBe(403)
-      expect(await readStatus(first, "links")).toBe(200)
+      expect(await readStatus(second)).toBe(403)
+      expect(await readStatus(first)).toBe(200)
       expect((await tryCatch(grant())).error).toMatchObject({ code: "FORBIDDEN" })
     })
   })
@@ -283,10 +264,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
   describe("sad paths", () => {
     it("should answer 403 to a member and allow an admin", async () => {
       const { workspaceId } = await testApp.createOwner()
-      const input = {
-        name: "Deploy script",
-        grants: [{ workspaceId, scopes: ["links:read"], domainId: null }],
-      }
+      const input = { name: "Deploy script", grants: [{ workspaceId, access: "read" }] }
 
       const member = await testApp.call(
         "apiKeys/create",
@@ -297,34 +275,6 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
       expect(member.status).toBe(403)
       expect(admin.status).toBe(200)
-    })
-
-    it("should answer 403 when the domain limit names another workspace's domain", async () => {
-      const { cookie, workspaceId } = await testApp.createOwner()
-      const other = await testApp.createOwner()
-      const domain = await testApp.createDomain(other.workspaceId)
-
-      const { status } = await testApp.call(
-        "apiKeys/create",
-        { name: "Stolen", grants: [{ workspaceId, scopes: ["links:read"], domainId: domain.id }] },
-        cookie,
-      )
-
-      expect(status).toBe(403)
-      expect(await testApp.db.workspaceGrant.count({ where: { workspaceId } })).toBe(0)
-    })
-
-    it("should answer 403 when the domain limit names a shared domain", async () => {
-      const { cookie, workspaceId } = await testApp.createOwner()
-      const domain = await testApp.createDomain(null, true)
-
-      const { status } = await testApp.call(
-        "apiKeys/create",
-        { name: "Shared", grants: [{ workspaceId, scopes: ["links:read"], domainId: domain.id }] },
-        cookie,
-      )
-
-      expect(status).toBe(403)
     })
 
     it("should answer 404 when revoking another workspace's key", async () => {
@@ -339,17 +289,6 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       expect(await testApp.db.apiKey.count({ where: { id: apiKeyId } })).toBe(1)
     })
 
-    it("should reject an unknown scope and an empty scope list", async () => {
-      const { cookie, workspaceId } = await testApp.createOwner()
-      const input = { workspaceId, name: "Deploy script" }
-
-      const unknown = await testApp.call("apiKeys/create", { ...input, scopes: ["admin"] }, cookie)
-      const empty = await testApp.call("apiKeys/create", { ...input, scopes: [] }, cookie)
-
-      expect(unknown.status).toBe(400)
-      expect(empty.status).toBe(400)
-    })
-
     it("should not let an API key manage API keys", async () => {
       const { cookie, workspaceId } = await testApp.createOwner()
       const key = await testApp.createKey({ cookie, workspaceId })
@@ -362,43 +301,12 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
           authorization: `Bearer ${key}`,
         },
         body: JSON.stringify({
-          json: {
-            name: "Wider",
-            grants: [{ workspaceId, scopes: ["links:write"], domainId: null }],
-          },
+          json: { name: "Wider", grants: [{ workspaceId, access: "write" }] },
           meta: [],
         }),
       })
 
       expect(response.status).toBe(401)
-    })
-  })
-
-  describe("edge cases", () => {
-    it("should store repeated scopes once", async () => {
-      const { cookie, workspaceId } = await testApp.createOwner()
-
-      const { body } = await testApp.call(
-        "apiKeys/create",
-        {
-          name: "Deploy script",
-          grants: [{ workspaceId, scopes: ["links:read", "links:read"], domainId: null }],
-        },
-        cookie,
-      )
-
-      expect(body.scopes).toEqual(["links:read"])
-    })
-
-    it("should remove a domain's keys when the domain is deleted", async () => {
-      const { cookie, workspaceId } = await testApp.createOwner()
-      const domain = await testApp.createDomain(workspaceId)
-      const key = await testApp.createKey({ cookie, workspaceId }, { domainId: domain.id })
-
-      await testApp.db.domain.delete({ where: { id: domain.id } })
-      const { status } = await testApp.rest("GET", `/workspaces/${workspaceId}/links`, { key })
-
-      expect(status).toBe(401)
     })
   })
 })

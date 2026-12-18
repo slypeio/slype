@@ -21,11 +21,7 @@ export function ApiKeyLabel({ name, prefix }: KeyIdentity) {
   )
 }
 
-interface ApiKeyCellProps extends KeyIdentity {
-  domain?: string
-}
-
-export function ApiKeyCell({ name, prefix, domain }: ApiKeyCellProps) {
+export function ApiKeyCell({ name, prefix }: KeyIdentity) {
   return (
     <TableIdentityCell
       className="gap-2 @max-2xl:gap-0"
@@ -35,12 +31,7 @@ export function ApiKeyCell({ name, prefix, domain }: ApiKeyCellProps) {
         </span>
       }
       title={name}
-      detail={
-        <>
-          {prefix ? <code>{prefix}…</code> : "Prefix unavailable"}
-          {domain && ` · ${domain}`}
-        </>
-      }
+      detail={prefix ? <code>{prefix}…</code> : "Prefix unavailable"}
     />
   )
 }

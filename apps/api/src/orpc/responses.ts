@@ -1,4 +1,4 @@
-import { API_KEY_SCOPES } from "@slype/core/api-keys"
+import { ACCESS_LEVELS } from "@slype/core/api-keys"
 import { tagColorSchema } from "@slype/core/links"
 import { DomainVerificationStatus, LinkStatus } from "@slype/database/client"
 import { z } from "zod"
@@ -6,8 +6,7 @@ import { z } from "zod"
 export const workspaceAccess = z.object({
   id: z.uuid(),
   name: z.string(),
-  scopes: z.array(z.enum(API_KEY_SCOPES)),
-  domainId: z.uuid().nullable().describe("Null allows access across domains in this workspace."),
+  access: z.enum(ACCESS_LEVELS),
 })
 
 const tag = z.object({ id: z.uuid(), name: z.string(), color: tagColorSchema })

@@ -19,7 +19,7 @@ bun run db:seed          # optional: demo workspaces, links and 120 days of clic
 bun run dev
 ```
 
-`bun run dev` starts the API on port 6771, the dashboard on http://localhost:6773 and the marketing site on http://localhost:6775. The dashboard proxies `/api` and `/mcp` to the API. With the seed data, sign in as `demo@example.com` with the password `demo1234`.
+`bun run dev` starts the API on port 6771, the dashboard on http://localhost:6773 and the marketing site on http://localhost:6775. The dashboard proxies `/api`, `/mcp` and OAuth discovery under `/.well-known/oauth-` to the API. With the seed data, sign in as `demo@example.com` with the password `demo1234`.
 
 To run a second checkout, set `API_PORT`, `WEB_PORT` and `WWW_PORT` in its root `.env`. If you already use a custom dashboard port, move the value to `WEB_PORT`. Set `BETTER_AUTH_URL` to the dashboard URL, including the port.
 

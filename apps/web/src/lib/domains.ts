@@ -45,17 +45,3 @@ export function findCheckMessage(check: DomainCheck) {
     ? "Slype can't find this TXT record yet. New records can take a few minutes to appear."
     : "The DNS lookup failed, so Slype learned nothing about the record. Try again in a minute."
 }
-
-interface DomainName {
-  id: string
-  hostname: string
-}
-
-/** What an API key may reach. A limit to an unknown domain must never read as every domain. */
-export function getKeyLimitLabel(domainId: string | null, domains: DomainName[]) {
-  if (domainId === null) {
-    return "All domains"
-  }
-
-  return domains.find(({ id }) => id === domainId)?.hostname ?? "One domain"
-}

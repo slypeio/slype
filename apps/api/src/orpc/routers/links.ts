@@ -21,7 +21,6 @@ import {
   isForeignKeyConflict,
   isUniqueConflict,
   requireAccess,
-  requireDomainAccess,
   workspaceInput,
 } from "../procedures"
 import { linkResponse, linkPage } from "../responses"
@@ -178,11 +177,7 @@ async function countLinkClicks(db: Prisma.TransactionClient, links: LinkWithRela
  * a link, because imported clicks have no dates and would draw as a fall to zero. A line needs two
  * points, so the chart keeps at least 2 days. Days are in the workspace's zone.
  */
-async function countChartDays(
-  db: Prisma.TransactionClient,
-  { workspace, domainLimit }: Access,
-  today: string,
-) {
+async function countChartDays(db: Prisma.TransactionClient, { workspace }: Access, today: string) {
   const timeZone = workspace.timezone
   const windowStart = shiftDayKey(today, 1 - DAILY_CLICK_DAYS)
 
@@ -193,7 +188,6 @@ async function countChartDays(
     WHERE click."linkId" IN (
         SELECT link."id" FROM "Link" link
         WHERE link."workspaceId" = ${workspace.id}
-          AND (${domainLimit}::text IS NULL OR link."domainId" = ${domainLimit})
       )
       AND click."isBot" = false
       AND click."clickedAt" >= ${getZoneDayStart(windowStart, timeZone)}
@@ -216,7 +210,7 @@ async function countChartDays(
  * the join repeats what the caller may reach.
  */
 async function countDailyClicks(db: Prisma.TransactionClient, access: Access, linkIds: string[]) {
-  const { workspace, domainLimit } = access
+  const { workspace } = access
   const timeZone = workspace.timezone
   const today = dayIn(Date.now(), timeZone)
   const days = await countChartDays(db, access, today)
@@ -229,7 +223,6 @@ async function countDailyClicks(db: Prisma.TransactionClient, access: Access, li
       AND click."isBot" = false
       AND click."clickedAt" >= ${getZoneDayStart(firstDay, timeZone)}
       AND link."workspaceId" = ${workspace.id}
-      AND (${domainLimit}::text IS NULL OR link."domainId" = ${domainLimit})
     GROUP BY 1, 2
   `
   const dailyClicks = new Map(linkIds.map(id => [id, Array<number>(days).fill(0)]))
@@ -257,8 +250,6 @@ async function getLink(db: Prisma.TransactionClient, access: Access, linkId: str
     throw new ORPCError("NOT_FOUND", { message: "That link does not exist." })
   }
 
-  requireDomainAccess(access, link.domainId)
-
   return link
 }
 
@@ -283,8 +274,6 @@ async function getWritableLink(db: Prisma.TransactionClient, access: Access, lin
 
 /** Checks that a domain can hold this workspace's links: its own, or a shared one. */
 async function requireLinkDomain(db: Prisma.TransactionClient, access: Access, domainId: string) {
-  requireDomainAccess(access, domainId)
-
   const domain = await db.domain.findFirst({
     where: { id: domainId, OR: [{ workspaceId: access.workspace.id }, { shared: true }] },
   })
@@ -339,7 +328,6 @@ const list = accessProcedure
   .route({
     operationId: "listLinks",
     summary: "List links in a workspace.",
-    description: "Requires links:read.",
     method: "GET",
     path: "/workspaces/{workspaceId}/links",
   })
@@ -367,14 +355,10 @@ const list = accessProcedure
       order: z.enum(["asc", "desc"]).default("desc").describe("Sort direction."),
     }),
   )
-  .use(requireAccess({ role: "member", scope: "links:read" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(linkPage)
   .handler(async ({ context, input }) => {
     const { domainId, search, status, tagId, sort, order } = input
-
-    if (domainId) {
-      requireDomainAccess(context, domainId)
-    }
 
     // `citext` columns stay case-sensitive under `contains`, so every field sets the mode.
     const contains = {
@@ -384,7 +368,7 @@ const list = accessProcedure
 
     const where = {
       workspaceId: context.workspace.id,
-      domainId: context.domainLimit ?? domainId,
+      domainId,
       status,
       tags: tagId ? { some: { tagId } } : undefined,
       OR: search ? [{ slug: contains }, { destination: contains }] : undefined,
@@ -451,12 +435,11 @@ const get = accessProcedure
   .route({
     operationId: "getLink",
     summary: "Get a link.",
-    description: "Requires links:read.",
     method: "GET",
     path: "/workspaces/{workspaceId}/links/{linkId}",
   })
   .input(linkInput)
-  .use(requireAccess({ role: "member", scope: "links:read" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(linkResponse)
   .handler(async ({ context, input }) => {
     return serializeLink(await getLink(context.db, context, input.linkId))
@@ -472,7 +455,7 @@ const create = accessProcedure
   .route({
     operationId: "createLink",
     summary: "Create a link.",
-    description: "Requires links:write.",
+    description: "Requires write access.",
     method: "POST",
     path: "/workspaces/{workspaceId}/links",
     successStatus: 201,
@@ -484,7 +467,7 @@ const create = accessProcedure
       destination: destinationSchema.describe("Destination URL."),
     }),
   )
-  .use(requireAccess({ role: "member", scope: "links:write" }))
+  .use(requireAccess({ role: "member", access: "write" }))
   .output(linkResponse)
   .handler(async ({ context, input }) => {
     const { domainId, slug, destination, notes, tagIds = [] } = input
@@ -552,7 +535,7 @@ const update = accessProcedure
   .route({
     operationId: "updateLink",
     summary: "Update a link.",
-    description: "Requires links:write.",
+    description: "Requires write access.",
     method: "PATCH",
     path: "/workspaces/{workspaceId}/links/{linkId}",
   })
@@ -563,7 +546,7 @@ const update = accessProcedure
       status: z.enum(["active", "archived"]).optional().describe("Link status."),
     }),
   )
-  .use(requireAccess({ role: "member", scope: "links:write" }))
+  .use(requireAccess({ role: "member", access: "write" }))
   .output(linkResponse)
   .handler(async ({ context, input }) => {
     const { linkId, slug, destination, notes, status, tagIds } = input
@@ -626,13 +609,13 @@ const remove = accessProcedure
   .route({
     operationId: "deleteLink",
     summary: "Delete a link.",
-    description: "Requires links:write.",
+    description: "Requires write access.",
     method: "DELETE",
     path: "/workspaces/{workspaceId}/links/{linkId}",
     successStatus: 204,
   })
   .input(linkInput)
-  .use(requireAccess({ role: "member", scope: "links:write" }))
+  .use(requireAccess({ deletion: true, role: "member", access: "write" }))
   .output(z.void())
   .handler(async ({ context, input }) => {
     const link = await context.db.$transaction(async transaction => {

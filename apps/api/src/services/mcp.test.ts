@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { skipWithoutPostgres } from "@slype/database/test-database"
 import {
-  callMcp,
   expectAnnotationsStated,
   expectDescriptionsWithin,
   expectExposureComplete,
@@ -9,13 +8,13 @@ import {
 } from "@underpin/mcp/testing"
 import { getOpenApiDocument } from "../orpc/openapi"
 import { createTestApp } from "../test-app"
-import { getExposure } from "./mcp"
+import { exposure } from "./mcp"
 
 const version = "2026-07-28"
 const range = { from: "2026-03-07", to: "2026-03-09" }
 
 it("should account for every public operation", async () => {
-  expectExposureComplete(await getOpenApiDocument(), getExposure([]))
+  expectExposureComplete(await getOpenApiDocument(), exposure)
 })
 
 describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
@@ -26,28 +25,6 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
   afterAll(async () => {
     await app?.drop()
   })
-
-  async function endpoint(request: Request, key: string) {
-    request.headers.set("authorization", `Bearer ${key}`)
-    return app.app.request(request)
-  }
-
-  async function tool(key: string, name: string, args: Record<string, unknown> = {}) {
-    const text = await callMcp(endpoint, key, {
-      version,
-      method: "tools/call",
-      params: { name, arguments: args },
-    })
-    const { result, error } = JSON.parse(text)
-    if (error) {
-      return error.message
-    }
-    if (name === "getStats" && !result.isError) {
-      expect(result.content[1].text).toContain("https://db-ip.com")
-    }
-    const content = result.content[0].text
-    return result.isError ? content : JSON.parse(content)
-  }
 
   async function pair() {
     const { cookie, workspaceId } = await app.createOwner()
@@ -64,8 +41,8 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
       {
         name: "Compare",
         grants: [
-          { workspaceId, domainId: null, scopes: ["links:read", "tags:read", "stats:read"] },
-          { workspaceId: second.id, domainId: null, scopes: ["domains:read", "stats:read"] },
+          { workspaceId, access: "read" },
+          { workspaceId: second.id, access: "read" },
         ],
       },
       cookie,
@@ -108,7 +85,7 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     async function compare(name: string, args: Record<string, unknown>, path: string) {
       const { status, body } = await app.rest("GET", path, { key })
       expect(status).toBe(200)
-      expect(await tool(key, name, args)).toEqual(body)
+      expect(await app.tool(key, name, args)).toEqual(body)
       return body
     }
 
@@ -155,21 +132,18 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
   })
 
   it("should require an explicit authorized workspace and preserve public errors", async () => {
-    const { key, workspaceId, secondId } = await pair()
+    const { key, workspaceId } = await pair()
     const missing = "BAD_REQUEST: Missing workspaceId."
-    expect(await tool(key, "listLinks")).toBe(missing)
-    expect(await tool(key, "getStats", { report: "link", linkId: crypto.randomUUID() })).toBe(
+    expect(await app.tool(key, "listLinks")).toBe(missing)
+    expect(await app.tool(key, "getStats", { report: "link", linkId: crypto.randomUUID() })).toBe(
       missing,
     )
-    expect(await tool(key, "listLinks", { workspaceId: secondId })).toBe(
-      "FORBIDDEN: This action needs the links:read scope.",
-    )
     const outside = await app.createOwner()
-    expect(await tool(key, "listDomains", { workspaceId: outside.workspaceId })).toBe(
+    expect(await app.tool(key, "listDomains", { workspaceId: outside.workspaceId })).toBe(
       "FORBIDDEN: You do not have access to this workspace.",
     )
     expect(
-      await tool(key, "getStats", {
+      await app.tool(key, "getStats", {
         workspaceId,
         report: "workspace",
         from: range.to,
@@ -184,62 +158,28 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     const domain = await app.db.domain.create({
       data: { hostname: "available.example.com", shared: true, verificationStatus: "verified" },
     })
-    expect(await tool(key, "listLinks")).toMatchObject({ items: [], total: 0 })
-    expect(await tool(key, "listDomains")).toContainEqual({
+    expect(await app.tool(key, "listLinks")).toMatchObject({ items: [], total: 0 })
+    expect(await app.tool(key, "listDomains")).toContainEqual({
       id: domain.id,
       hostname: domain.hostname,
       shared: true,
       verificationStatus: "verified",
     })
-    expect(await tool(key, "getStats", { report: "workspace" })).toMatchObject({ clicks: 0 })
-    expect(await tool(key, "listLinks", { workspaceId: crypto.randomUUID() })).toContain(
+    expect(await app.tool(key, "getStats", { report: "workspace" })).toMatchObject({ clicks: 0 })
+    expect(await app.tool(key, "listLinks", { workspaceId: crypto.randomUUID() })).toContain(
       "FORBIDDEN",
     )
-    expect(await tool(key, "createLink")).toContain("createLink")
-  })
-
-  it("should limit discovery and reports to the granted domain", async () => {
-    const owner = await app.createOwner()
-    const domain = await app.createDomain(owner.workspaceId)
-    const other = await app.createDomain(owner.workspaceId)
-    const key = await app.createKey(owner, {
-      domainId: domain.id,
-      scopes: ["domains:read", "stats:read"],
-    })
-    expect(await tool(key, "listDomains")).toEqual([expect.objectContaining({ id: domain.id })])
-    expect(await tool(key, "getStats", { report: "domain", domainId: other.id })).toContain(
-      "FORBIDDEN",
-    )
-    expect(await tool(key, "getStats", { report: "workspace" })).toContain("BAD_REQUEST")
-    expect(await tool(key, "listLinks")).toContain("listLinks")
-  })
-
-  it("should not label a restricted report as a workspace total on a mixed key", async () => {
-    const { workspaceId, secondId, key } = await pair()
-    const domain = await app.createDomain(secondId)
-    await app.db.workspaceGrant.updateMany({
-      where: { workspaceId: secondId },
-      data: { domainId: domain.id },
-    })
-    expect(await tool(key, "getStats", { report: "workspace", workspaceId })).toMatchObject({
-      clicks: 0,
-    })
-    expect(await tool(key, "getStats", { report: "workspace", workspaceId: secondId })).toContain(
-      "FORBIDDEN",
-    )
-    expect(
-      await tool(key, "getStats", { report: "domain", workspaceId: secondId, domainId: domain.id }),
-    ).toMatchObject({ clicks: 0 })
+    expect(await app.tool(key, "createLink")).toContain("createLink")
   })
 
   it("should refuse dashboard sessions, invalid tokens and revoked keys", async () => {
     const { cookie, workspaceId } = await app.createOwner()
     const { body } = await app.call<{ key: string; id: string }>(
       "apiKeys/create",
-      { name: "Temporary", grants: [{ workspaceId, scopes: ["tags:read"], domainId: null }] },
+      { name: "Temporary", grants: [{ workspaceId, access: "read" }] },
       cookie,
     )
-    expect(await tool(body.key, "listTags")).toEqual([])
+    expect(await app.tool(body.key, "listTags")).toEqual([])
     expect((await app.call("apiKeys/revokePersonal", { apiKeyId: body.id }, cookie)).status).toBe(
       200,
     )
@@ -257,17 +197,15 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     const { key } = await pair()
     const owner = await app.createOwner()
     const single = await app.createKey(owner)
-    const limited = await app.createKey(owner, { scopes: ["tags:read"] })
     for (const [token, maxLegacy, maxCurrent] of [
-      [key, 3271, 3410],
-      [single, 3176, 3315],
-      [limited, 747, 886],
+      [key, 3308, 3447],
+      [single, 3213, 3352],
     ] as const) {
       for (const { count, tools, bytes, version: protocol } of await measureToolsList(
-        endpoint,
+        app.mcpRequest,
         token,
       )) {
-        expect(count).toBe(token === limited ? 2 : 5)
+        expect(count).toBe(5)
         expect(bytes).toBeLessThanOrEqual(protocol === version ? maxCurrent : maxLegacy)
         expectDescriptionsWithin(tools)
         expectAnnotationsStated(tools)

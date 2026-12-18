@@ -1,120 +1,22 @@
-import { API_KEY_SCOPES, type ApiKeyScope, type WorkspaceGrant } from "@slype/core/api-keys"
+import { ACCESS_LEVELS, type WorkspaceGrant } from "@slype/core/api-keys"
 import { hasRole } from "@slype/core/members"
-import { useQuery } from "@tanstack/react-query"
-import { Button } from "@underpin/ui/button"
+import { Callout } from "@underpin/ui/callout"
 import { Checkbox } from "@underpin/ui/checkbox"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@underpin/ui/select"
+import { SegmentedControl, SegmentedControlItem } from "@underpin/ui/segmented-control"
 import { keyBy } from "@underpin/utils"
 import { useId } from "react"
-import { getDomainsQuery } from "~/lib/domain-queries"
-import { getKeyLimitLabel } from "~/lib/domains"
-import { getDomainOptions } from "~/lib/links"
+import { ACCESS_LABELS } from "~/lib/access"
 import { useWorkspaces } from "~/lib/workspaces"
 
-const ALL_DOMAINS = "all"
-const LABELS: Record<ApiKeyScope, string> = {
-  "links:read": "Read links",
-  "links:write": "Manage links",
-  "tags:read": "Read tags",
-  "tags:write": "Manage tags",
-  "domains:read": "List domains",
-  "domains:write": "Manage domains",
-  "stats:read": "Read click stats",
-}
-
-interface PermissionsProps {
-  grant: WorkspaceGrant
-  canManage: boolean
-  onChange: (grant: WorkspaceGrant) => void
-}
-
-function Permissions({ grant, canManage, onChange }: PermissionsProps) {
-  const { workspaceId, domainId, scopes } = grant
-  const domains = useQuery(getDomainsQuery(workspaceId))
-  const choices = domains.data ?? []
-  const options = {
-    [ALL_DOMAINS]: "All domains",
-    ...getDomainOptions(choices),
-    ...(domainId ? { [domainId]: getKeyLimitLabel(domainId, choices) } : {}),
-  }
-
-  return (
-    <div className="flex flex-col gap-2 pb-3 pl-6">
-      <div className="grid gap-x-2 sm:grid-cols-2">
-        {API_KEY_SCOPES.map(scope => (
-          <label
-            key={scope}
-            className="flex min-h-8 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11"
-          >
-            <Checkbox
-              checked={scopes.includes(scope)}
-              disabled={!canManage}
-              onCheckedChange={checked => {
-                const others = scopes.filter(value => value !== scope)
-                onChange({ ...grant, scopes: checked ? [...others, scope] : others })
-              }}
-            />
-            {LABELS[scope]}
-            {scope === "domains:write" && !canManage && scopes.includes(scope) && " (inactive)"}
-          </label>
-        ))}
-      </div>
-      {!scopes.length && <p className="text-danger-ink text-sm">Choose at least one permission.</p>}
-      <Select
-        items={options}
-        disabled={!canManage || !domains.data}
-        value={domainId ?? ALL_DOMAINS}
-        onValueChange={value => {
-          if (value) {
-            onChange({ ...grant, domainId: value === ALL_DOMAINS ? null : value })
-          }
-        }}
-      >
-        <SelectTrigger aria-label="Domain access" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {Object.entries(options).map(([id, label]) => (
-            <SelectItem key={id} value={id}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {domains.isError && (
-        <div className="flex items-center gap-2 text-sm text-danger-ink">
-          Could not load domains.
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={() => void domains.refetch()}
-          >
-            Retry
-          </Button>
-        </div>
-      )}
-      {domainId && scopes.includes("tags:write") && (
-        <p className="text-sm text-ink-muted">
-          This key can create tags. Renaming or deleting tags needs access to all domains.
-        </p>
-      )}
-      {canManage && domainId && scopes.includes("domains:write") && (
-        <p className="text-sm text-ink-muted">
-          This key can change or delete only the selected domain. It cannot add domains.
-        </p>
-      )}
-      {!canManage && (
-        <p className="text-sm text-ink-muted">
-          You can remove access here. Only admins can change permissions or manage domains.
-        </p>
-      )}
-    </div>
-  )
-}
+const LEVELS = "Read covers links, tags, domains and stats."
+const KEY_WRITE = "Write also lets the key change them. Domain changes need an admin."
+const APP_WRITE = "Write also lets the app create and edit them, but never delete."
+const LOCKED = "Only admins can change access."
 
 interface WorkspaceAccessPickerProps {
   initial: WorkspaceGrant[]
+  forApp?: boolean
+  disabled?: boolean
   value: WorkspaceGrant[]
   onChange: (grants: WorkspaceGrant[]) => void
   error?: string
@@ -122,58 +24,74 @@ interface WorkspaceAccessPickerProps {
 
 export function WorkspaceAccessPicker({
   initial,
+  forApp = false,
+  disabled,
   value,
   onChange,
   error,
 }: WorkspaceAccessPickerProps) {
-  const workspaces = useWorkspaces()
   const errorId = useId()
   const originals = keyBy(initial, grant => grant.workspaceId)
   const selections = keyBy(value, grant => grant.workspaceId)
+  // A member keeps a grant from when they were an admin, and can only remove it.
+  const workspaces = useWorkspaces().filter(
+    ({ id, role }) => hasRole(role, "admin") || originals[id],
+  )
+  const hasLocked = workspaces.some(({ role }) => !hasRole(role, "admin"))
   return (
-    <fieldset className="flex flex-col" aria-describedby={error && errorId}>
+    <fieldset
+      className="flex min-w-0 flex-col"
+      disabled={disabled}
+      aria-describedby={error && errorId}
+    >
       <legend className="mb-1.5 font-medium text-sm">Workspace access</legend>
-      {workspaces.map(({ id, name, role, slug }) => {
-        const original = originals[id]
-        const canManage = hasRole(role, "admin")
-        if (!canManage && !original) {
-          return null
-        }
+      {workspaces.map(({ id, name, role }) => {
         const selected = selections[id]
         return (
-          <fieldset key={id} aria-label={name}>
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
+          <div
+            key={id}
+            className="flex min-h-10 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-1 pointer-coarse:min-h-11"
+          >
+            <label className="flex min-w-0 flex-[1_1_10rem] cursor-pointer items-center gap-2 text-sm">
               <Checkbox
                 checked={!!selected}
                 onCheckedChange={checked => {
                   const others = value.filter(grant => grant.workspaceId !== id)
-                  onChange(
-                    checked
-                      ? [
-                          ...others,
-                          original ?? { workspaceId: id, domainId: null, scopes: ["links:read"] },
-                        ]
-                      : others,
-                  )
+                  const grant = originals[id] ?? { workspaceId: id, access: "read" }
+                  onChange(checked ? [...others, grant] : others)
                 }}
               />
-              <span className="font-medium">{name}</span>
-              {name.toLowerCase() !== slug && (
-                <span className="truncate text-ink-muted">{slug}</span>
-              )}
+              <span className="min-w-0 truncate font-medium">{name}</span>
             </label>
             {selected && (
-              <Permissions
-                grant={selected}
-                canManage={canManage}
-                onChange={next =>
-                  onChange(value.map(grant => (grant.workspaceId === id ? next : grant)))
+              <SegmentedControl
+                className="ml-auto"
+                size="sm"
+                aria-label={`Access to ${name}`}
+                value={selected.access}
+                disabled={!hasRole(role, "admin")}
+                onValueChange={access =>
+                  onChange(
+                    value.map(grant => (grant.workspaceId === id ? { ...grant, access } : grant)),
+                  )
                 }
-              />
+              >
+                {ACCESS_LEVELS.map(level => (
+                  <SegmentedControlItem key={level} value={level}>
+                    {ACCESS_LABELS[level]}
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
             )}
-          </fieldset>
+          </div>
         )
       })}
+      <Callout
+        className="mt-2"
+        message={[LEVELS, forApp ? APP_WRITE : KEY_WRITE, hasLocked && LOCKED]
+          .filter(Boolean)
+          .join(" ")}
+      />
       {error && (
         <p id={errorId} className="text-danger-ink text-sm">
           {error}
