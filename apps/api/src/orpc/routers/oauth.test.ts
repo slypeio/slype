@@ -432,6 +432,9 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect((await app.rest("DELETE", `${path}/links/${crypto.randomUUID()}`, { key })).status).toBe(
       403,
     )
+    const { id, hostname } = await app.createDomain(workspaceId)
+    const body = { confirmHostname: hostname }
+    expect((await app.rest("DELETE", `${path}/domains/${id}`, { key, body })).status).toBe(403)
     expect((await app.call("oauth/revokePersonal", { id: access.id }, cookie)).status).toBe(200)
     for (const token of [access.key, key]) {
       expect((await app.rest("GET", "/workspaces", { key: token })).status).toBe(401)

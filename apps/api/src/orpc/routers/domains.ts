@@ -410,7 +410,7 @@ const remove = accessProcedure
       confirmHostname: hostnameSchema.describe("Type the current hostname to confirm deletion."),
     }),
   )
-  .use(requireAccess({ role: "admin", access: "write" }))
+  .use(requireAccess({ deletion: true, role: "admin", access: "write" }))
   .output(z.void())
   .handler(async ({ context, input }) => {
     const { hostname } = await getWorkspaceDomain(context, input.domainId)
