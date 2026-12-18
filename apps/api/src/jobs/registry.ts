@@ -31,8 +31,9 @@ export function createJobs({ db, domains, analytics, kv, version }: JobsOptions)
       cron: "*/10 * * * *",
       run: createDomainChecker({ db, domains, analytics }),
     },
-    // Retired. Left undefined so the runner removes the schedule an older version created.
+    // Retired. Left undefined so the runner removes the schedules older versions created.
     "hostname-cleanup": undefined,
+    "receipt-purge": undefined,
     "kv-sync": kvSync && {
       cron: "*/2 * * * * *",
       runAtStart: true,
@@ -52,11 +53,6 @@ export function createJobs({ db, domains, analytics, kv, version }: JobsOptions)
             accessTokens: { none: {} },
           },
         }),
-    },
-    "receipt-purge": {
-      cron: "45 * * * *",
-      runAtStart: true,
-      run: () => db.createReceipt.deleteMany({ where: { expiresAt: { lte: new Date() } } }),
     },
     "outbox-purge": {
       cron: "15 * * * *",

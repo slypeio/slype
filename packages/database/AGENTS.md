@@ -14,8 +14,6 @@ The migration for workspace grants adds two rules outside Prisma. The `revoke_me
 
 An OAuth connection stores the client ID on `Credential`. Better Auth uses the credential ID as `referenceId` for consent and tokens. Deleting the credential removes those records. Other connections to the same client keep their own credentials.
 
-`CreateReceipt` belongs to a workspace grant. It stores a hash of the retry key and the original response for 24 hours. Keep the created row ID without a foreign key so a retry can detect deletion. Never log the response.
-
 ## Case-insensitive columns
 
 Slugs and hostnames use the Postgres `citext` type, so unique indexes and plain equality ignore case. The first migration enables the extension. Two Prisma behaviors still need care:

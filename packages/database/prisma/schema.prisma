@@ -263,7 +263,7 @@ model Credential {
 model ApiKey {
   id         String    @id
   hashedKey  String    @unique
-  prefix     String?
+  prefix     String
   lastUsedAt DateTime?
 
   credential Credential @relation(fields: [id], references: [id], onDelete: Cascade)
@@ -282,26 +282,8 @@ model WorkspaceGrant {
   credential Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
   workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  receipts CreateReceipt[]
-
   @@id([credentialId, workspaceId])
   @@index([workspaceId])
-}
-
-// A receipt survives deletion of the created row, but never outlives the grant.
-model CreateReceipt {
-  credentialId String
-  workspaceId  String
-  keyHash      String
-  requestHash  String
-  rowId        String
-  response     String
-  expiresAt    DateTime
-
-  grant WorkspaceGrant @relation(fields: [credentialId, workspaceId], references: [credentialId, workspaceId], onDelete: Cascade)
-
-  @@id([credentialId, workspaceId, keyHash])
-  @@index([expiresAt])
 }
 
 // Raw IP addresses are never stored, so this table has no IP column.

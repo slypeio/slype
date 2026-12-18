@@ -87,7 +87,7 @@ function PersonalKeysPage() {
         column.accessor("lastUsedAt", {
           header: "Last used",
           meta: { width: compact ? "5.5rem" : "clamp(7rem, 20cqw, 9rem)" },
-          cell: ({ row, getValue }) => {
+          cell: ({ getValue }) => {
             const date = getValue()
             return (
               <TableDateCell>
@@ -98,10 +98,8 @@ function PersonalKeysPage() {
                     hourCycle={HOUR_CYCLE}
                     agoStyle={phone ? "narrow" : "long"}
                   />
-                ) : row.original.prefix ? (
-                  "Never"
                 ) : (
-                  "Unknown"
+                  "Never"
                 )}
               </TableDateCell>
             )

@@ -1,7 +1,6 @@
 import { ORPCError } from "@orpc/server"
 import { TAG_COLORS, type TagColor, tagColorSchema, tagNameSchema } from "@slype/core/links"
 import { z } from "zod"
-import { createOnce } from "../create-once"
 import { accessProcedure, requireAccess, withConflictMessage, workspaceInput } from "../procedures"
 import { tagResponse } from "../responses"
 
@@ -59,12 +58,11 @@ const create = accessProcedure
   .output(tagResponse)
   .handler(async ({ context, input }) => {
     const workspaceId = context.workspace.id
+    const color =
+      input.color ?? getNextTagColor(await context.db.tag.count({ where: { workspaceId } }))
+
     return withConflictMessage(CONFLICT_MESSAGE, () =>
-      createOnce(context, "tags", input, tagResponse, async transaction => {
-        const color =
-          input.color ?? getNextTagColor(await transaction.tag.count({ where: { workspaceId } }))
-        return transaction.tag.create({ data: { workspaceId, name: input.name, color } })
-      }),
+      context.db.tag.create({ data: { workspaceId, name: input.name, color } }),
     )
   })
 

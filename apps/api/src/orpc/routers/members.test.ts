@@ -524,7 +524,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
           data: {
             ownerId: admin.id,
             name: "Deploy script",
-            apiKey: { create: { hashedKey: crypto.randomUUID() } },
+            apiKey: { create: { hashedKey: crypto.randomUUID(), prefix: "slype_test00" } },
           },
         })
         await addWorkspaceGrant(transaction, {

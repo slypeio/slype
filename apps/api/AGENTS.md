@@ -50,7 +50,6 @@ Every background job runs on pg-boss, in the app's own Postgres, so self-hosting
 | `domain-checks`    | every 10 minutes  | no                 | waits for the next run                        |
 | `kv-sync`          | every 2 seconds   | yes                | retries from 2 seconds, doubling to 5 minutes |
 | `oauth-cleanup`    | hourly, at :05    | no                 | waits for the next run                        |
-| `receipt-purge`    | hourly, at :45    | yes                | waits for the next run                        |
 | `outbox-purge`     | hourly, at :15    | yes                | waits for the next run                        |
 | `update-check`     | daily, at 04:20   | yes                | warns and waits for the next run              |
 

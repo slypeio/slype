@@ -418,31 +418,17 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     }
   })
 
-  it("keeps a write receipt across refresh and refuses deletion", async () => {
+  it("writes after a refresh and refuses deletion", async () => {
     const { cookie, workspaceId } = await app.createOwner()
     const access = await approve(cookie, [{ workspaceId, access: "write" }])
     const path = `/workspaces/${workspaceId}`
-    function create(key: string) {
-      return app.app.request(`/api/v1${path}/tags`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${key}`,
-          "content-type": "application/json",
-          "Idempotency-Key": "new-tag",
-        },
-        body: JSON.stringify({ name: "Launch" }),
-      })
-    }
-    const original = await create(access.key)
-    expect(original.status).toBe(201)
-    const text = await original.text()
     const { access_token: key } = await rotate(access)
-    const replay = await create(key)
-    expect(replay.headers.get("Idempotent-Replayed")).toBe("true")
-    expect(await replay.text()).toBe(text)
-    expect((await app.rest("DELETE", `${path}/tags/${JSON.parse(text).id}`, { key })).status).toBe(
-      403,
-    )
+    const tag = await app.rest<{ id: string }>("POST", `${path}/tags`, {
+      key,
+      body: { name: "Launch" },
+    })
+    expect(tag.status).toBe(201)
+    expect((await app.rest("DELETE", `${path}/tags/${tag.body.id}`, { key })).status).toBe(403)
     expect((await app.rest("DELETE", `${path}/links/${crypto.randomUUID()}`, { key })).status).toBe(
       403,
     )

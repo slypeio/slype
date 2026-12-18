@@ -6,7 +6,7 @@ export function findBearerToken(authorization: string | null) {
   return authorization?.match(/^Bearer (\S+)$/i)?.[1]
 }
 
-export function getKeyPrefix(key: string) {
+function getKeyPrefix(key: string) {
   return key.slice(0, KEY_PREFIX.length + 6)
 }
 

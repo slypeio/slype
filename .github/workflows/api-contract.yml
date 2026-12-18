@@ -6,9 +6,6 @@ name: api contract
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
-  # Underpin's workflow skips a merge group, so a required check still passes in the merge queue.
-  merge_group:
-    types: [checks_requested]
 
 permissions:
   contents: read
