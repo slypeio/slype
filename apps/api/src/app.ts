@@ -2,7 +2,6 @@ import { OpenAPIHandler } from "@orpc/openapi/fetch"
 import { onError, ORPCError } from "@orpc/server"
 import { RPCHandler } from "@orpc/server/fetch"
 import { SimpleCsrfProtectionHandlerPlugin } from "@orpc/server/plugins"
-import { IDEMPOTENCY_KEY, markReplayed } from "@underpin/idempotency/http"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
 import { createEdgeRoutes } from "./edge"
@@ -15,11 +14,7 @@ import { handleTlsCheck, TLS_CHECK_PATH } from "./services/domains/tls-check"
 import { type FaviconService, ICON_TTL_MS, MISS_TTL_MS } from "./services/favicons"
 import { createMcpHandler } from "./services/mcp"
 
-interface RequestServer {
-  mcp?: boolean // Set only by in-process calls from the MCP server.
-}
-
-interface AppServices extends Omit<Context, "headers" | "retry" | "apiKeyOnly"> {
+interface AppServices extends Omit<Context, "headers" | "apiKeyOnly"> {
   favicons: FaviconService
   // The built dashboard. Without it, as in development where Vite serves the dashboard, every
   // dashboard page answers 404.
@@ -83,7 +78,7 @@ export function createApp({
   edgeSecret,
   revision,
 }: AppServices) {
-  const app = new Hono<{ Bindings: RequestServer }>()
+  const app = new Hono()
 
   const rpcHandler = new RPCHandler(appRouter, {
     plugins: [new SimpleCsrfProtectionHandlerPlugin()],
@@ -198,22 +193,12 @@ export function createApp({
     const headers = new Headers(context.req.raw.headers)
     headers.delete("cookie")
 
-    const key = headers.get(IDEMPOTENCY_KEY)
-    const retry =
-      key === null ? undefined : { key, mcp: context.env?.mcp === true, replayed: false }
     const { matched, response } = await restHandler.handle(context.req.raw, {
       prefix: "/api/v1",
-      context: {
-        ...getHandlerContext(headers),
-        apiKeyOnly: true,
-        retry,
-      },
+      context: { ...getHandlerContext(headers), apiKeyOnly: true },
     })
 
     if (matched) {
-      if (retry?.replayed && response.ok) {
-        markReplayed(response.headers)
-      }
       return response
     }
 

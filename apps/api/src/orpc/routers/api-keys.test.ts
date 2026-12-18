@@ -41,7 +41,10 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
       const { status, body } = await testApp.call<{ id: string; key: string }>(
         "apiKeys/create",
-        { workspaceId, name: "Deploy script", scopes: ["links:read"] },
+        {
+          name: "Deploy script",
+          grants: [{ workspaceId, scopes: ["links:read"], domainId: null }],
+        },
         cookie,
       )
       const stored = await testApp.db.apiKey.findUniqueOrThrow({ where: { id: body.id } })
@@ -123,7 +126,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
       const { status, body } = await testApp.call(
         "apiKeys/create",
-        { workspaceId, name: "Blog", scopes: ["links:read"], domainId: domain.id },
+        { name: "Blog", grants: [{ workspaceId, scopes: ["links:read"], domainId: domain.id }] },
         cookie,
       )
 
@@ -280,7 +283,10 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
   describe("sad paths", () => {
     it("should answer 403 to a member and allow an admin", async () => {
       const { workspaceId } = await testApp.createOwner()
-      const input = { workspaceId, name: "Deploy script", scopes: ["links:read"] }
+      const input = {
+        name: "Deploy script",
+        grants: [{ workspaceId, scopes: ["links:read"], domainId: null }],
+      }
 
       const member = await testApp.call(
         "apiKeys/create",
@@ -300,7 +306,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
       const { status } = await testApp.call(
         "apiKeys/create",
-        { workspaceId, name: "Stolen", scopes: ["links:read"], domainId: domain.id },
+        { name: "Stolen", grants: [{ workspaceId, scopes: ["links:read"], domainId: domain.id }] },
         cookie,
       )
 
@@ -314,7 +320,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
       const { status } = await testApp.call(
         "apiKeys/create",
-        { workspaceId, name: "Shared", scopes: ["links:read"], domainId: domain.id },
+        { name: "Shared", grants: [{ workspaceId, scopes: ["links:read"], domainId: domain.id }] },
         cookie,
       )
 
@@ -356,7 +362,10 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
           authorization: `Bearer ${key}`,
         },
         body: JSON.stringify({
-          json: { workspaceId, name: "Wider", scopes: ["links:write"] },
+          json: {
+            name: "Wider",
+            grants: [{ workspaceId, scopes: ["links:write"], domainId: null }],
+          },
           meta: [],
         }),
       })
@@ -371,7 +380,10 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
       const { body } = await testApp.call(
         "apiKeys/create",
-        { workspaceId, name: "Deploy script", scopes: ["links:read", "links:read"] },
+        {
+          name: "Deploy script",
+          grants: [{ workspaceId, scopes: ["links:read", "links:read"], domainId: null }],
+        },
         cookie,
       )
 

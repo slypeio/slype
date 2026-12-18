@@ -12,8 +12,6 @@ The `Domain_workspaceId_required` check lives only in the migration, because Pri
 
 The migration for workspace grants adds two rules outside Prisma. The `revoke_member_grants` trigger removes access when a membership ends. The `delete_empty_credential` trigger locks the credential before checking for remaining grants. This also covers cascades from deleting a domain or workspace. Update a grant in place when changing its permissions. Deleting the last grant also deletes the key.
 
-`CreateReceipt` belongs to a workspace grant. It stores a hash of the retry key and the original response for 24 hours. Keep the created row ID without a foreign key so a retry can detect deletion. Never log the response.
-
 ## Case-insensitive columns
 
 Slugs and hostnames use the Postgres `citext` type, so unique indexes and plain equality ignore case. The first migration enables the extension. Two Prisma behaviors still need care:

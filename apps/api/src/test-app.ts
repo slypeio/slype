@@ -256,7 +256,7 @@ export async function createTestApp({
     const { scopes = API_KEY_SCOPES, domainId } = options
     const { body } = await call(
       "apiKeys/create",
-      { workspaceId, name: "Deploy script", scopes, domainId },
+      { name: "Deploy script", grants: [{ workspaceId, scopes, domainId: domainId ?? null }] },
       cookie,
     )
 

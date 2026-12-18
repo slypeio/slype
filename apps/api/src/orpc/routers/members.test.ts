@@ -533,7 +533,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
           data: {
             ownerId: admin.id,
             name: "Deploy script",
-            apiKey: { create: { hashedKey: crypto.randomUUID() } },
+            apiKey: { create: { hashedKey: crypto.randomUUID(), prefix: "slype_test00" } },
           },
         })
         await addWorkspaceGrant(transaction, {
@@ -568,7 +568,10 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
 
         const creation = testApp.call(
           "apiKeys/create",
-          { workspaceId, name: "Deploy script", scopes: ["links:read"] },
+          {
+            name: "Deploy script",
+            grants: [{ workspaceId, scopes: ["links:read"], domainId: null }],
+          },
           admin.cookie,
         )
         await waitForBlockedQuery()

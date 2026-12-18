@@ -236,11 +236,7 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     const { cookie, workspaceId } = await app.createOwner()
     const { body } = await app.call<{ key: string; id: string }>(
       "apiKeys/create",
-      {
-        name: "Temporary",
-        workspaceId,
-        scopes: ["tags:read"],
-      },
+      { name: "Temporary", grants: [{ workspaceId, scopes: ["tags:read"], domainId: null }] },
       cookie,
     )
     expect(await tool(body.key, "listTags")).toEqual([])

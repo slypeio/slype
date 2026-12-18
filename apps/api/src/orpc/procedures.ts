@@ -12,7 +12,7 @@ import type { WaitUntil } from "@slype/redirect"
 import type { PostgresLinkLookup } from "@slype/redirect/postgres"
 import { MINUTE_MS } from "@underpin/utils"
 import { z } from "zod"
-import { findBearerToken, getKeyPrefix, hashApiKey } from "../lib/api-keys"
+import { findBearerToken, hashApiKey } from "../lib/api-keys"
 import { type Auth, findSession } from "../lib/auth"
 import type { SignUpMode } from "../lib/sign-up"
 import type { Analytics } from "../services/analytics/client"
@@ -28,7 +28,6 @@ export interface Context {
   analytics: Analytics
   waitUntil: WaitUntil
   headers: Headers
-  retry?: { key: string; mcp: boolean; replayed: boolean }
   apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.
 }
 
@@ -43,7 +42,6 @@ interface SessionCaller extends Session {
 interface CredentialCaller {
   kind: "credential"
   credential: CredentialModel
-  prefix: string
   lastUsedAt: Date | null
 }
 
@@ -95,7 +93,7 @@ async function resolveCaller({ db, auth, headers, apiKeyOnly }: Context): Promis
       throw new ORPCError("UNAUTHORIZED", { message: "That API key is not valid." })
     }
 
-    return { kind: "credential", ...apiKey, prefix: getKeyPrefix(key) }
+    return { kind: "credential", ...apiKey }
   }
 
   if (apiKeyOnly) {
@@ -119,10 +117,7 @@ export function getCallerIdentity(caller: Caller) {
     : { userId: caller.user.id, source: "dashboard" as const }
 }
 
-function recordKeyUse(
-  { db, waitUntil }: Context,
-  { credential, lastUsedAt, prefix }: CredentialCaller,
-) {
+function recordKeyUse({ db, waitUntil }: Context, { credential, lastUsedAt }: CredentialCaller) {
   const now = new Date()
   if (lastUsedAt && now.getTime() - lastUsedAt.getTime() < MINUTE_MS) {
     return
@@ -133,7 +128,7 @@ function recordKeyUse(
     db.apiKey
       .updateMany({
         where: { id: credential.id, lastUsedAt },
-        data: { lastUsedAt: now, prefix },
+        data: { lastUsedAt: now },
       })
       .catch(() => console.warn("Could not record API key activity.")),
   )
@@ -179,7 +174,7 @@ async function getMembership(
 }
 
 /** A credential never inherits access to its owner's other workspaces. */
-export async function getCredentialAccess(
+async function getCredentialAccess(
   db: Prisma.TransactionClient,
   { id: credentialId, ownerId }: CredentialModel,
   workspaceId: string,

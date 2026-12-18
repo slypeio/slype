@@ -57,7 +57,6 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
         "Account",
         "ApiKey",
         "Click",
-        "CreateReceipt",
         "Credential",
         "Domain",
         "Instance",
@@ -325,7 +324,7 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
         data: {
           ownerId: owner.id,
           name: "Deploy script",
-          apiKey: { create: { hashedKey: crypto.randomUUID() } },
+          apiKey: { create: { hashedKey: crypto.randomUUID(), prefix: "slype_test00" } },
           grants: { create: { workspaceId, domainId: domain.id, scopes: ["links:write"] } },
         },
       })
