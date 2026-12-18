@@ -28,7 +28,7 @@ interface PermissionsProps {
 
 function Permissions({ grant, canManage, forApp, onChange }: PermissionsProps) {
   const { workspaceId, domainId, scopes } = grant
-  const domains = useQuery(getDomainsQuery(workspaceId))
+  const domains = useQuery({ ...getDomainsQuery(workspaceId), enabled: !forApp })
   const choices = domains.data ?? []
   const options = {
     [ALL_DOMAINS]: "All domains",
@@ -52,33 +52,35 @@ function Permissions({ grant, canManage, forApp, onChange }: PermissionsProps) {
                 onChange({ ...grant, scopes: checked ? [...others, scope] : others })
               }}
             />
-            {forApp ? getAppPermission(scope, domainId) : KEY_PERMISSIONS[scope]}
+            {forApp ? getAppPermission(scope) : KEY_PERMISSIONS[scope]}
             {scope === "domains:write" && !canManage && scopes.includes(scope) && " (inactive)"}
           </label>
         ))}
       </div>
       {!scopes.length && <p className="text-danger-ink text-sm">Choose at least one permission.</p>}
-      <Select
-        items={options}
-        disabled={!canManage || !domains.data}
-        value={domainId ?? ALL_DOMAINS}
-        onValueChange={value => {
-          if (value) {
-            onChange({ ...grant, domainId: value === ALL_DOMAINS ? null : value })
-          }
-        }}
-      >
-        <SelectTrigger aria-label="Domain access" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {Object.entries(options).map(([id, label]) => (
-            <SelectItem key={id} value={id}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {!forApp && (
+        <Select
+          items={options}
+          disabled={!canManage || !domains.data}
+          value={domainId ?? ALL_DOMAINS}
+          onValueChange={value => {
+            if (value) {
+              onChange({ ...grant, domainId: value === ALL_DOMAINS ? null : value })
+            }
+          }}
+        >
+          <SelectTrigger aria-label="Domain access" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(options).map(([id, label]) => (
+              <SelectItem key={id} value={id}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
       {domains.isError && (
         <div className="flex items-center gap-2 text-sm text-danger-ink">
           Could not load domains.
@@ -92,7 +94,7 @@ function Permissions({ grant, canManage, forApp, onChange }: PermissionsProps) {
           </Button>
         </div>
       )}
-      {!forApp && domainId && scopes.includes("tags:write") && (
+      {domainId && scopes.includes("tags:write") && (
         <p className="text-sm text-ink-muted">
           This key can create tags. Renaming or deleting tags needs access to all domains.
         </p>

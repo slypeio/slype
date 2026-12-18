@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
+import { useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { DeleteIcon } from "@underpin/ui/icons"
 import { MenuItem } from "@underpin/ui/menu"
@@ -19,8 +19,6 @@ import { SettingsTable } from "~/components/settings/settings-table"
 import { ShortDate } from "~/components/short-date"
 import { getAppPermission } from "~/lib/app-permissions"
 import { invalidateConnectedApps, type PersonalApp } from "~/lib/connected-apps"
-import { getDomainsQuery } from "~/lib/domain-queries"
-import { getKeyLimitLabel } from "~/lib/domains"
 
 type AppAccess = Pick<PersonalApp, "id" | "name" | "createdAt"> &
   PersonalApp["grants"][number] & {
@@ -29,10 +27,7 @@ type AppAccess = Pick<PersonalApp, "id" | "name" | "createdAt"> &
   }
 
 function AppPermissions({ access }: { access: AppAccess }) {
-  const { workspaceId, domainId, scopes } = access
-  const domains = useQuery({ ...getDomainsQuery(workspaceId), enabled: !!domainId })
-  const domain = getKeyLimitLabel(domainId, domains.data ?? [])
-  const permissions = scopes.map(scope => getAppPermission(scope, domainId))
+  const { scopes } = access
   const canWrite = scopes.some(scope => scope.endsWith(":write"))
   const canRead = scopes.some(scope => scope.endsWith(":read"))
 
@@ -40,7 +35,7 @@ function AppPermissions({ access }: { access: AppAccess }) {
     <HintBadge
       variant="outline"
       label={canWrite ? (canRead ? "Read and write" : "Write") : "Read only"}
-      hint={`${domain} · ${permissions.join(", ")}`}
+      hint={scopes.map(getAppPermission).join(", ")}
     />
   )
 }

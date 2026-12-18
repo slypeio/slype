@@ -10,8 +10,9 @@ const request = z.object({ query: z.string().min(1) })
 const connection = z.object({ id: z.uuid() })
 const allowed = new Set<string>(APP_SCOPES)
 const grants = apiKeySchema.shape.grants.refine(
-  items => items.every(grant => grant.scopes.every(scope => allowed.has(scope))),
-  "Connected apps cannot manage domains.",
+  items =>
+    items.every(({ domainId, scopes }) => !domainId && scopes.every(scope => allowed.has(scope))),
+  "Connected apps get access to whole workspaces and cannot manage domains.",
 )
 
 function invalidRequest() {

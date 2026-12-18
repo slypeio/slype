@@ -292,6 +292,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       [],
       [read(workspaceId), read(workspaceId)],
       [{ ...read(workspaceId), scopes: ["domains:write"] }],
+      [{ ...read(workspaceId), domainId: (await app.createDomain(workspaceId)).id }],
     ]) {
       expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(400)
     }
@@ -506,23 +507,18 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     )
   })
 
-  it("revokes only local access and ends the last grant with its restricted domain", async () => {
+  it("revokes only local access and ends the connection with its last workspace", async () => {
     const { cookie, workspaceId } = await app.createOwner()
     const second = await workspace(cookie, "Other")
-    const domain = await app.createDomain(second)
-    const outside = await app.createDomain(second)
-    const access = await approve(cookie, [
-      read(workspaceId),
-      { ...read(second), domainId: domain.id },
-    ])
+    const access = await approve(cookie, [read(workspaceId), read(second)])
     expect((await app.call("oauth/revoke", { workspaceId, id: access.id }, cookie)).status).toBe(
       200,
     )
-    expect(await app.tool(access.key, "listLinks", { domainId: outside.id })).toContain("FORBIDDEN")
-    expect(await app.tool(access.key, "listLinks", { domainId: domain.id })).toMatchObject({
+    expect(await app.tool(access.key, "listLinks", { workspaceId: second })).toMatchObject({
       total: 0,
     })
-    await app.db.domain.delete({ where: { id: domain.id } })
+    const last = { workspaceId: second, id: access.id }
+    expect((await app.call("oauth/revoke", last, cookie)).status).toBe(200)
     expect((await app.rest("GET", "/workspaces", { key: access.key })).status).toBe(401)
     expect((await refresh(access)).status).toBe(400)
   })

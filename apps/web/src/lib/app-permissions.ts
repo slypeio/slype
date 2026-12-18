@@ -10,18 +10,13 @@ export const KEY_PERMISSIONS: Record<ApiKeyScope, string> = {
   "stats:read": "Read click stats",
 }
 
-export function getAppPermission(scope: string, domainId: string | null) {
+export function getAppPermission(scope: string) {
   if (scope === "links:write") {
     return "Create and edit links"
   }
   if (scope === "tags:write") {
-    return domainId ? "Create workspace tags" : "Create and edit tags"
+    return "Create and edit tags"
   }
-
-  if (scope === "tags:read" && domainId) {
-    return "Read all workspace tags"
-  }
-
   const read = APP_READ_SCOPES.find(value => value === scope)
   return read ? KEY_PERMISSIONS[read] : scope
 }

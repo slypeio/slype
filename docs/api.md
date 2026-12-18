@@ -22,12 +22,12 @@ Add a remote Model Context Protocol (MCP) server in your client. Choose Streamab
 
 1. Choose **Connect** in your client and sign in to Slype. Check the address Slype will return you to. The app supplies its own name.
 2. Select the workspaces you want to share. You can share workspaces where you’re an owner or admin.
-3. Review each workspace separately. Slype selects read access to links, tags, domains and click stats by default. Choose a domain to limit links and traffic reports. Tags belong to the whole workspace.
+3. Review each workspace separately. Slype selects read access to links, tags, domains and click stats by default. An app always gets the whole workspace.
 4. Choose **Allow access** to return to your client. Choose **Deny** to cancel.
 
 Each refresh token lasts 90 days. A successful refresh starts a new 90-day period. If the response gets lost, retry the same request within 30 seconds to get the same tokens. Reusing the old token after that ends the connection. Other approvals for the same app stay active.
 
-Leave the write permissions off for reporting. If you enable them, the app can also use the public API to create and edit links or tags. An app limited to one domain can create tags but can’t rename them. Apps can’t delete links or tags, manage domains or issue keys.
+Leave the write permissions off for reporting. If you enable them, the app can also use the public API to create and edit links or tags. Apps can’t delete links or tags, manage domains or issue keys.
 
 Open your account menu and choose **Connected apps**. Use **Remove workspace access** to remove one workspace or **Revoke connection** to remove all workspaces on that connection. Joining a workspace never adds it to an existing connection. To grant more access, connect again and approve a new selection. Revoke the old connection if you no longer need it.
 
@@ -47,7 +47,7 @@ The MCP server exposes only read tools. Revoking a key or app connection stops a
 
 ## Review a workspace
 
-Open **Settings** under Workspace, then **Integrations**. Admins can see the owner, domain limit and permissions of each key and connected app with access to this workspace. Choose **Remove access** for a key or **Remove workspace access** for an app. Other workspaces keep their settings.
+Open **Settings** under Workspace, then **Integrations**. Admins can see each key and connected app with access to this workspace, with its owner and permissions. Keys also show their domain limit. Choose **Remove access** for a key or **Remove workspace access** for an app. Other workspaces keep their settings.
 
 Keys from older installs keep their original permissions. If a key has no recorded owner, an admin can create a personal key, switch the script to it and remove the old key here.
 
