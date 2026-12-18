@@ -137,9 +137,9 @@ describe.skipIf(skipWithoutPostgres)("tags", () => {
       expect(status).toBe(400)
     })
 
-    it("should answer 403 to a key without the scope", async () => {
+    it("should answer 403 when a read-only key creates a tag", async () => {
       const owner = await testApp.createOwner()
-      const key = await testApp.createKey(owner, { scopes: ["tags:read"] })
+      const key = await testApp.createKey(owner, "read")
       const path = `/workspaces/${owner.workspaceId}/tags`
 
       const read = await testApp.rest("GET", path, { key })

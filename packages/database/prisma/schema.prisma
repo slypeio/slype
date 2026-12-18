@@ -269,10 +269,15 @@ model ApiKey {
   credential Credential @relation(fields: [id], references: [id], onDelete: Cascade)
 }
 
+enum GrantAccess {
+  read
+  write
+}
+
 model WorkspaceGrant {
   credentialId String
   workspaceId  String
-  scopes       String[]
+  access       GrantAccess @default(read)
 
   credential Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
   workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)

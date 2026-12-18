@@ -17,32 +17,27 @@ interface Session {
 
 const write = { hidden: "This endpoint only reads data." }
 
-export function getExposure(grants: Workspaces): Record<string, ToolExposure> {
-  const scopes = new Set(grants.flatMap(grant => grant.scopes))
-  const stats = scopes.has("stats:read")
-  const noStats = { hidden: "Requires stats:read." }
-
-  return {
-    listWorkspaces: "tool",
-    listDomains: scopes.has("domains:read") ? "tool" : { hidden: "Requires domains:read." },
-    listLinks: scopes.has("links:read") ? "tool" : { hidden: "Requires links:read." },
-    listTags: scopes.has("tags:read") ? "tool" : { hidden: "Requires tags:read." },
-    getWorkspaceStats: stats ? { report: "workspace" } : noStats,
-    getDomainStats: stats ? { report: "domain" } : noStats,
-    getLinkStats: stats ? { report: "link" } : noStats,
-    getDomainSetup: { hidden: "Only the dashboard needs domain setup instructions." },
-    getLink: { hidden: "listLinks returns the link details." },
-    createLink: write,
-    updateLink: write,
-    deleteLink: write,
-    createTag: write,
-    updateTag: write,
-    deleteTag: write,
-    createDomain: write,
-    updateDomain: write,
-    verifyDomain: write,
-    deleteDomain: write,
-  }
+// Every grant can read, so every read tool is listed.
+export const exposure: Record<string, ToolExposure> = {
+  listWorkspaces: "tool",
+  listDomains: "tool",
+  listLinks: "tool",
+  listTags: "tool",
+  getWorkspaceStats: { report: "workspace" },
+  getDomainStats: { report: "domain" },
+  getLinkStats: { report: "link" },
+  getDomainSetup: { hidden: "Only the dashboard needs domain setup instructions." },
+  getLink: { hidden: "listLinks returns the link details." },
+  createLink: write,
+  updateLink: write,
+  deleteLink: write,
+  createTag: write,
+  updateTag: write,
+  deleteTag: write,
+  createDomain: write,
+  updateDomain: write,
+  verifyDomain: write,
+  deleteDomain: write,
 }
 
 const reports = {
@@ -99,11 +94,7 @@ export function createMcpHandler(
         grants.length === 1
           ? "You can omit workspaceId for this connection."
           : "Pass workspaceId to each scoped tool. Compare workspaces with separate calls and label each result with its workspace.",
-        ...(grants.some(grant => grant.scopes.includes("stats:read"))
-          ? [
-              "For a limited workspace, use the domain report with its domainId. Credit country data to DB-IP (https://db-ip.com).",
-            ]
-          : []),
+        "Credit country data to DB-IP (https://db-ip.com).",
       ].join("\n"),
     onServer(server) {
       if (tracker) {
@@ -114,7 +105,7 @@ export function createMcpHandler(
       const [first] = grants
       const tools = createOpenApiTools({
         document: await getOpenApiDocument(),
-        exposure: getExposure(grants),
+        exposure,
         reports,
         pathDefaults: first && grants.length === 1 ? { workspaceId: first.id } : undefined,
         readOnly: true,

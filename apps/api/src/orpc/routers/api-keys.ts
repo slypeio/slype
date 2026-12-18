@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto"
 import { ORPCError } from "@orpc/server"
-import { API_KEY_SCOPES, apiKeySchema, workspaceGrantSchema } from "@slype/core/api-keys"
-import { hasRole, type MemberRole } from "@slype/core/members"
+import { apiKeySchema } from "@slype/core/api-keys"
 import { Prisma } from "@slype/database/client"
 import { z } from "zod"
 import { generateApiKey } from "../../lib/api-keys"
@@ -29,13 +28,6 @@ function keyNotFound() {
   return new ORPCError("NOT_FOUND", { message: "That API key does not exist." })
 }
 
-/** Domain administration follows the owner's current role, even for an older key. */
-function getEffectiveScopes(scopes: string[], role: MemberRole) {
-  return API_KEY_SCOPES.filter(
-    scope => scopes.includes(scope) && (scope !== "domains:write" || hasRole(role, "admin")),
-  )
-}
-
 export const discoverWorkspaces = accessProcedure
   .route({
     method: "GET",
@@ -49,32 +41,14 @@ export const discoverWorkspaces = accessProcedure
       throw new ORPCError("UNAUTHORIZED")
     }
 
-    const { id, ownerId } = context.caller.credential
+    const { id } = context.caller.credential
     const grants = await context.db.workspaceGrant.findMany({
       where: { credentialId: id },
-      select: {
-        scopes: true,
-        workspace: {
-          select: {
-            id: true,
-            name: true,
-            memberships: {
-              where: { userId: ownerId },
-              select: { role: true },
-              take: 1,
-            },
-          },
-        },
-      },
+      select: { access: true, workspace: { select: { id: true, name: true } } },
       orderBy: { workspaceId: "asc" },
     })
 
-    return grants.flatMap(({ workspace, scopes }) => {
-      const role = workspace.memberships[0]?.role
-      return role
-        ? [{ id: workspace.id, name: workspace.name, scopes: getEffectiveScopes(scopes, role) }]
-        : []
-    })
+    return grants.map(({ workspace, access }) => ({ ...workspace, access }))
   })
 
 const personal = authedProcedure.handler(async ({ context }) => {
@@ -99,70 +73,49 @@ const list = authedProcedure
     const grants = await context.db.workspaceGrant.findMany({
       where: { workspaceId: context.workspace.id, credential: { apiKey: { isNot: null } } },
       select: {
-        scopes: true,
+        access: true,
         credential: {
           select: {
             ...credentialFields,
             apiKey: { select: { prefix: true } },
-            owner: {
-              select: {
-                name: true,
-                memberships: {
-                  where: { workspaceId: context.workspace.id },
-                  select: { role: true },
-                },
-              },
-            },
+            owner: { select: { name: true } },
           },
         },
       },
       orderBy: { credentialId: "desc" },
     })
 
-    return grants.map(({ credential: { owner, apiKey, ...key }, scopes }) => ({
+    return grants.map(({ credential: { owner, apiKey, ...key }, access }) => ({
       ...key,
       prefix: apiKey?.prefix ?? null,
-      scopes: getEffectiveScopes(scopes, owner.memberships[0]?.role ?? "member"),
-      createdBy: { name: owner.name },
+      access,
+      createdBy: owner,
     }))
   })
 
-// Keep the single-workspace input for dashboards open during an upgrade.
-const singleKey = workspaceGrantSchema
-  .extend({
-    name: apiKeySchema.shape.name,
-    grants: z.never().optional(),
-  })
-  .transform(({ name, workspaceId, scopes }) => ({ name, grants: [{ workspaceId, scopes }] }))
-
-const create = authedProcedure
-  .input(z.union([apiKeySchema, singleKey]))
-  .handler(async ({ context, input }) => {
-    const { name, grants } = input
-    const { key, hashedKey, prefix } = generateApiKey()
-    const userId = context.user.id
-    const apiKey = await context.db.$transaction(async transaction => {
-      const credential = await transaction.credential.create({
-        data: { ownerId: userId, name, apiKey: { create: { hashedKey, prefix } } },
-        select: credentialFields,
-      })
-      const saved = []
-      for (const grant of grants) {
-        saved.push(
-          await addWorkspaceGrant(transaction, { ...grant, userId, credentialId: credential.id }),
-        )
-      }
-      return { ...credential, ...(saved.length === 1 ? saved[0] : {}) }
+const create = authedProcedure.input(apiKeySchema).handler(async ({ context, input }) => {
+  const { name, grants } = input
+  const { key, hashedKey, prefix } = generateApiKey()
+  const userId = context.user.id
+  const apiKey = await context.db.$transaction(async transaction => {
+    const credential = await transaction.credential.create({
+      data: { ownerId: userId, name, apiKey: { create: { hashedKey, prefix } } },
+      select: credentialFields,
     })
-
-    context.analytics.track({
-      event: "api_key_created",
-      userId,
-      properties: { workspaceCount: grants.length },
-    })
-
-    return { ...apiKey, key }
+    for (const grant of grants) {
+      await addWorkspaceGrant(transaction, { ...grant, userId, credentialId: credential.id })
+    }
+    return credential
   })
+
+  context.analytics.track({
+    event: "api_key_created",
+    userId,
+    properties: { workspaceCount: grants.length },
+  })
+
+  return { ...apiKey, key }
+})
 
 function accessChanged() {
   return new ORPCError("CONFLICT", {

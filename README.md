@@ -16,7 +16,7 @@ Slype is an open source link shortener. Self-hosting is the first-class option: 
 - **Click stats**: every link counts clicks by country, device, browser and referrer, with bots left out. Slype never stores a raw IP address. It looks up the country, then drops the IP.
 - **Workspaces and teams**: owners, admins and members, with invite links that need no email provider.
 - **[MCP server](docs/api.md#connect-an-mcp-client)** lets agents find links and compare click stats across selected workspaces with OAuth or a personal API key.
-- **[REST API](docs/api.md)**: manage links, tags and domains and read click stats. Give one API key different permissions in each workspace.
+- **[REST API](docs/api.md)**: manage links, tags and domains and read click stats. Give one API key read or write access in each workspace.
 
 ## Quickstart
 

@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert"
-import { API_KEY_SCOPES } from "@slype/core/api-keys"
+import type { AccessLevel } from "@slype/core/api-keys"
 import { createTestDatabase, type MigrationFixture } from "@slype/database/test-database"
 import { createRedirectHandler, type DomainSetup } from "@slype/redirect"
 import { callMcp } from "@underpin/mcp/testing"
@@ -275,13 +275,10 @@ export async function createTestApp({
   /** Creates an API key through the real procedure, and returns its plain value. */
   async function createKey(
     { cookie, workspaceId }: { cookie: string; workspaceId: string },
-    { scopes = API_KEY_SCOPES }: { scopes?: readonly string[] } = {},
+    access: AccessLevel = "write",
   ) {
-    const { body } = await call(
-      "apiKeys/create",
-      { workspaceId, name: "Deploy script", scopes },
-      cookie,
-    )
+    const grants = [{ workspaceId, access }]
+    const { body } = await call("apiKeys/create", { name: "Deploy script", grants }, cookie)
 
     return String(body.key)
   }

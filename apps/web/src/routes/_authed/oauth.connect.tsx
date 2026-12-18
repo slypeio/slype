@@ -134,7 +134,7 @@ function Consent({ query }: { query: string }) {
           <Button
             className="flex-1"
             size="lg"
-            disabled={busy || !grants.length || grants.some(grant => !grant.scopes.length)}
+            disabled={busy || !grants.length}
             isPending={decide.isPending && decide.variables.grants !== null}
             onClick={() => decide.mutate({ query, grants })}
           >

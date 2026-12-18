@@ -179,10 +179,9 @@ const listForLinks = accessProcedure
     path: "/workspaces/{workspaceId}/domains",
     operationId: "listDomains",
     summary: "List workspace domains and verified shared domains.",
-    description: "Requires domains:read.",
   })
   .input(workspaceInput)
-  .use(requireAccess({ role: "member", scope: "domains:read" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(z.array(domainSummary))
   .handler(({ context }) =>
     context.db.domain.findMany({
@@ -213,10 +212,10 @@ export const domainSetup = accessProcedure
     path: "/workspaces/{workspaceId}/domains/{domainId}",
     operationId: "getDomainSetup",
     summary: "Read verification records, routing and redirects for a workspace domain.",
-    description: "Requires domains:write.",
+    description: "Requires write access and an admin or owner.",
   })
   .input(domainInput)
-  .use(requireAccess({ role: "admin", scope: "domains:write" }))
+  .use(requireAccess({ role: "admin", access: "write" }))
   .output(domainResponse.extend({ linkCount: z.number() }))
   .handler(({ context, input }) => getDomainDetails(context, input.domainId))
 
@@ -231,7 +230,7 @@ const create = accessProcedure
     path: "/workspaces/{workspaceId}/domains",
     operationId: "createDomain",
     summary: "Add a domain to the workspace.",
-    description: "Requires domains:write.",
+    description: "Requires write access and an admin or owner.",
     successStatus: 201,
   })
   .input(
@@ -240,7 +239,7 @@ const create = accessProcedure
       ...redirectFields,
     }),
   )
-  .use(requireAccess({ role: "admin", scope: "domains:write" }))
+  .use(requireAccess({ role: "admin", access: "write" }))
   .output(domainResponse)
   .handler(async ({ context, input }) => {
     const { db, domains, workspace } = context
@@ -324,10 +323,10 @@ const verify = accessProcedure
     path: "/workspaces/{workspaceId}/domains/{domainId}/verify",
     operationId: "verifyDomain",
     summary: "Check domain ownership and refresh routing.",
-    description: "Requires domains:write.",
+    description: "Requires write access and an admin or owner.",
   })
   .input(domainInput)
-  .use(requireAccess({ role: "admin", scope: "domains:write" }))
+  .use(requireAccess({ role: "admin", access: "write" }))
   .output(domainResponse.extend({ check: z.enum(["found", "missing", "unknown"]) }))
   .handler(async ({ context, input }) => {
     const domain = await getWorkspaceDomain(context, input.domainId)
@@ -373,10 +372,10 @@ const update = accessProcedure
     path: "/workspaces/{workspaceId}/domains/{domainId}",
     operationId: "updateDomain",
     summary: "Set the root and missing link redirects.",
-    description: "Requires domains:write.",
+    description: "Requires write access and an admin or owner.",
   })
   .input(domainInput.extend(redirectFields))
-  .use(requireAccess({ role: "admin", scope: "domains:write" }))
+  .use(requireAccess({ role: "admin", access: "write" }))
   .output(domainResponse)
   .handler(async ({ context, input }) => {
     try {
@@ -403,7 +402,7 @@ const remove = accessProcedure
     path: "/workspaces/{workspaceId}/domains/{domainId}",
     operationId: "deleteDomain",
     summary: "Delete a domain and its links and clicks.",
-    description: "Requires domains:write.",
+    description: "Requires write access and an admin or owner.",
     successStatus: 204,
   })
   .input(
@@ -411,7 +410,7 @@ const remove = accessProcedure
       confirmHostname: hostnameSchema.describe("Type the current hostname to confirm deletion."),
     }),
   )
-  .use(requireAccess({ role: "admin", scope: "domains:write" }))
+  .use(requireAccess({ role: "admin", access: "write" }))
   .output(z.void())
   .handler(async ({ context, input }) => {
     const { hostname } = await getWorkspaceDomain(context, input.domainId)

@@ -1,6 +1,6 @@
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider"
 import { ORPCError } from "@orpc/server"
-import { apiKeySchema, APP_SCOPES } from "@slype/core/api-keys"
+import { apiKeySchema } from "@slype/core/api-keys"
 import { z } from "zod"
 import { approval } from "../../lib/oauth"
 import { addWorkspaceGrant, credentialFields, personalCredentialFields } from "../grants"
@@ -8,11 +8,6 @@ import { authedProcedure, type AuthedContext, requireRole, workspaceInput } from
 
 const request = z.object({ query: z.string().min(1) })
 const connection = z.object({ id: z.uuid() })
-const allowed = new Set<string>(APP_SCOPES)
-const grants = apiKeySchema.shape.grants.refine(
-  items => items.every(grant => grant.scopes.every(scope => allowed.has(scope))),
-  "Connected apps cannot manage domains.",
-)
 
 function invalidRequest() {
   return new ORPCError("BAD_REQUEST", {
@@ -53,7 +48,7 @@ const client = authedProcedure
   .handler(({ context, input }) => getClient(context, input.query))
 
 const decide = authedProcedure
-  .input(request.extend({ grants: grants.nullable() }))
+  .input(request.extend({ grants: apiKeySchema.shape.grants.nullable() }))
   .handler(async ({ context, input }) => {
     const { db, auth, headers, user } = context
     const { clientId, name, requiresLogin } = await getClient(context, input.query)
@@ -113,7 +108,7 @@ const list = authedProcedure
     const rows = await context.db.workspaceGrant.findMany({
       where: { workspaceId: context.workspace.id, credential: { oauthClientId: { not: null } } },
       select: {
-        scopes: true,
+        access: true,
         credential: { select: { ...credentialFields, owner: { select: { name: true } } } },
       },
       orderBy: { credentialId: "desc" },

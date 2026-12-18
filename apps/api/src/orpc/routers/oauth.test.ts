@@ -15,7 +15,7 @@ const metadata = "/.well-known/oauth-protected-resource/mcp"
 const resource = `${origin}/mcp`
 
 function read(workspaceId: string): WorkspaceGrant {
-  return { workspaceId, scopes: ["stats:read", "links:read"] }
+  return { workspaceId, access: "read" }
 }
 
 describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
@@ -162,11 +162,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     const third = await workspace(cookie, "Third")
     const client = await app.call("oauth/client", { query: pending.query }, cookie)
     expect(client.body).toMatchObject({ name: "Traffic reports", redirectHost: "127.0.0.1:4141" })
-    const { key } = await approve(
-      cookie,
-      [read(workspaceId), { ...read(second), scopes: ["stats:read"] }],
-      pending,
-    )
+    const { key } = await approve(cookie, [read(workspaceId), read(second)], pending)
     const fourth = await workspace(cookie, "Fourth")
     expect(await app.tool(key, "listWorkspaces")).toMatchObject([
       { id: workspaceId },
@@ -182,7 +178,6 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect(await app.tool(key, "getStats", { report: "workspace" })).toContain(
       "Missing workspaceId",
     )
-    expect(await app.tool(key, "listLinks", { workspaceId: second })).toContain("FORBIDDEN")
     for (const id of [third, fourth]) {
       expect(await app.tool(key, "getStats", { report: "workspace", workspaceId: id })).toContain(
         "FORBIDDEN",
@@ -288,11 +283,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       (await app.call("oauth/decide", { query: invalid, grants: [read(workspaceId)] }, cookie))
         .status,
     ).toBe(400)
-    for (const grants of [
-      [],
-      [read(workspaceId), read(workspaceId)],
-      [{ ...read(workspaceId), scopes: ["domains:write"] }],
-    ]) {
+    for (const grants of [[], [read(workspaceId), read(workspaceId)]]) {
       expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(400)
     }
     const other = await app.createOwner()
@@ -429,9 +420,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
 
   it("keeps a write receipt across refresh and refuses deletion", async () => {
     const { cookie, workspaceId } = await app.createOwner()
-    const access = await approve(cookie, [
-      { ...read(workspaceId), scopes: ["tags:write", "links:write"] },
-    ])
+    const access = await approve(cookie, [{ workspaceId, access: "write" }])
     const path = `/workspaces/${workspaceId}`
     function create(key: string) {
       return app.app.request(`/api/v1${path}/tags`, {

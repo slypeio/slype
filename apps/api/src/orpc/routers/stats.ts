@@ -242,12 +242,11 @@ const link = accessProcedure
     path: "/workspaces/{workspaceId}/links/{linkId}/stats",
     operationId: "getLinkStats",
     summary: "Read link click statistics for up to 366 days.",
-    description: "Requires stats:read.",
   })
   .input(
     workspaceInput.extend({ linkId: z.uuid().describe("The link to report on."), ...rangeFields }),
   )
-  .use(requireAccess({ role: "member", scope: "stats:read" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(linkStats)
   .handler(async ({ context, input }) => {
     const found = await context.db.link.findFirst({
@@ -292,7 +291,6 @@ const domain = accessProcedure
     path: "/workspaces/{workspaceId}/domains/{domainId}/stats",
     operationId: "getDomainStats",
     summary: "Read domain click statistics for up to 366 days.",
-    description: "Requires stats:read.",
   })
   .input(
     workspaceInput.extend({
@@ -300,7 +298,7 @@ const domain = accessProcedure
       ...rangeFields,
     }),
   )
-  .use(requireAccess({ role: "member", scope: "stats:read" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(domainStats)
   .handler(async ({ context, input }) => {
     const workspaceId = context.workspace.id
@@ -342,10 +340,9 @@ const workspace = accessProcedure
     path: "/workspaces/{workspaceId}/stats",
     operationId: "getWorkspaceStats",
     summary: "Read workspace click statistics for up to 366 days.",
-    description: "Requires stats:read.",
   })
   .input(workspaceInput.extend(rangeFields))
-  .use(requireAccess({ role: "member", scope: "stats:read" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(workspaceStats)
   .handler(async ({ context, input }) => {
     const workspaceId = context.workspace.id

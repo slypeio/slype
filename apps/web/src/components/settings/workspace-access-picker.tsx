@@ -1,51 +1,33 @@
-import {
-  API_KEY_SCOPES,
-  APP_READ_SCOPES,
-  APP_SCOPES,
-  type WorkspaceGrant,
-} from "@slype/core/api-keys"
+import type { WorkspaceGrant } from "@slype/core/api-keys"
 import { hasRole } from "@slype/core/members"
 import { Checkbox } from "@underpin/ui/checkbox"
 import { keyBy } from "@underpin/utils"
 import { useId } from "react"
-import { getAppPermission, KEY_PERMISSIONS } from "~/lib/app-permissions"
 import { useWorkspaces } from "~/lib/workspaces"
 
-interface PermissionsProps {
+interface WriteAccessProps {
   grant: WorkspaceGrant
   canManage: boolean
   forApp: boolean
   onChange: (grant: WorkspaceGrant) => void
 }
 
-function Permissions({ grant, canManage, forApp, onChange }: PermissionsProps) {
-  const { scopes } = grant
-
+function WriteAccess({ grant, canManage, forApp, onChange }: WriteAccessProps) {
   return (
     <div className="flex flex-col gap-2 pb-3 pl-6">
-      <div className={forApp ? "grid" : "grid gap-x-2 sm:grid-cols-2"}>
-        {(forApp ? APP_SCOPES : API_KEY_SCOPES).map(scope => (
-          <label
-            key={scope}
-            className="flex min-h-8 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11"
-          >
-            <Checkbox
-              checked={scopes.includes(scope)}
-              disabled={!canManage}
-              onCheckedChange={checked => {
-                const others = scopes.filter(value => value !== scope)
-                onChange({ ...grant, scopes: checked ? [...others, scope] : others })
-              }}
-            />
-            {forApp ? getAppPermission(scope) : KEY_PERMISSIONS[scope]}
-            {scope === "domains:write" && !canManage && scopes.includes(scope) && " (inactive)"}
-          </label>
-        ))}
-      </div>
-      {!scopes.length && <p className="text-danger-ink text-sm">Choose at least one permission.</p>}
+      <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
+        <Checkbox
+          checked={grant.access === "write"}
+          disabled={!canManage}
+          onCheckedChange={checked => onChange({ ...grant, access: checked ? "write" : "read" })}
+        />
+        {forApp
+          ? "Also create and edit links, tags and domains"
+          : "Also create, edit and delete links, tags and domains"}
+      </label>
       {!canManage && (
         <p className="text-sm text-ink-muted">
-          You can remove access here. Only admins can change permissions or manage domains.
+          You can remove access here. Only admins can change access.
         </p>
       )}
     </div>
@@ -95,15 +77,7 @@ export function WorkspaceAccessPicker({
                 onCheckedChange={checked => {
                   const others = value.filter(grant => grant.workspaceId !== id)
                   onChange(
-                    checked
-                      ? [
-                          ...others,
-                          original ?? {
-                            workspaceId: id,
-                            scopes: forApp ? [...APP_READ_SCOPES] : ["links:read"],
-                          },
-                        ]
-                      : others,
+                    checked ? [...others, original ?? { workspaceId: id, access: "read" }] : others,
                   )
                 }}
               />
@@ -113,7 +87,7 @@ export function WorkspaceAccessPicker({
               )}
             </label>
             {selected && (
-              <Permissions
+              <WriteAccess
                 grant={selected}
                 forApp={forApp}
                 canManage={canManage}

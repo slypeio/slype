@@ -1,6 +1,7 @@
 import { hasRole } from "@slype/core/members"
 import { noop, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { Badge } from "@underpin/ui/badge"
 import { Button } from "@underpin/ui/button"
 import { Card } from "@underpin/ui/card"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
@@ -11,13 +12,13 @@ import { DeleteIcon, KeyIcon } from "@underpin/ui/icons"
 import { MenuItem } from "@underpin/ui/menu"
 import { SectionHeader } from "@underpin/ui/section-header"
 import { TableActionsMenu, TableCell, TableDateCell } from "@underpin/ui/table"
-import { formatCount, getErrorMessage } from "@underpin/utils"
+import { getErrorMessage } from "@underpin/utils"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { HintBadge } from "~/components/hint-badge"
 import { ApiKeyCell, ApiKeyLabel, ApiKeyTableMessage } from "~/components/settings/api-key-cell"
 import { ConnectedApps } from "~/components/settings/connected-apps"
 import { ShortDate } from "~/components/short-date"
+import { ACCESS_LABELS } from "~/lib/access"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery, invalidateApiKeys, type WorkspaceKey } from "~/lib/api-key-queries"
 import { getWorkspaceAppsQuery } from "~/lib/connected-apps"
@@ -83,16 +84,12 @@ function ApiKeysList() {
             </TableDateCell>
           ),
         }),
-        column.accessor("scopes", {
+        column.accessor("access", {
           header: "Access",
-          meta: { width: "7rem" },
-          cell: ({ row: { original: key } }) => (
+          meta: { width: "8rem" },
+          cell: ({ getValue }) => (
             <TableCell>
-              <HintBadge
-                variant="outline"
-                label={formatCount(key.scopes.length, "scope")}
-                hint={`${key.ownerName} · ${key.scopes.join(", ")}`}
-              />
+              <Badge variant="outline">{ACCESS_LABELS[getValue()]}</Badge>
             </TableCell>
           ),
         }),

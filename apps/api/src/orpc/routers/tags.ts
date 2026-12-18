@@ -24,12 +24,11 @@ const list = accessProcedure
   .route({
     operationId: "listTags",
     summary: "List tags in a workspace.",
-    description: "Requires tags:read.",
     method: "GET",
     path: "/workspaces/{workspaceId}/tags",
   })
   .input(workspaceInput)
-  .use(requireAccess({ role: "member", scope: "tags:read" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(z.array(tagResponse.extend({ linkCount: z.number() })))
   .handler(async ({ context }) => {
     const tags = await context.db.tag.findMany({
@@ -45,7 +44,7 @@ const create = accessProcedure
   .route({
     operationId: "createTag",
     summary: "Create a tag.",
-    description: "Requires tags:write.",
+    description: "Requires write access.",
     method: "POST",
     path: "/workspaces/{workspaceId}/tags",
     successStatus: 201,
@@ -56,7 +55,7 @@ const create = accessProcedure
       color: tagColorSchema.optional().describe("Tag color."),
     }),
   )
-  .use(requireAccess({ role: "member", scope: "tags:write" }))
+  .use(requireAccess({ role: "member", access: "write" }))
   .output(tagResponse)
   .handler(async ({ context, input }) => {
     const workspaceId = context.workspace.id
@@ -74,7 +73,7 @@ const update = accessProcedure
   .route({
     operationId: "updateTag",
     summary: "Update a tag.",
-    description: "Requires tags:write.",
+    description: "Requires write access.",
     method: "PATCH",
     path: "/workspaces/{workspaceId}/tags/{tagId}",
   })
@@ -84,7 +83,7 @@ const update = accessProcedure
       color: tagColorSchema.optional().describe("Tag color."),
     }),
   )
-  .use(requireAccess({ role: "member", scope: "tags:write" }))
+  .use(requireAccess({ role: "member", access: "write" }))
   .output(tagResponse)
   .handler(async ({ context, input }) => {
     const where = { id: input.tagId, workspaceId: context.workspace.id }
@@ -104,13 +103,13 @@ const remove = accessProcedure
   .route({
     operationId: "deleteTag",
     summary: "Delete a tag.",
-    description: "Requires tags:write.",
+    description: "Requires write access.",
     method: "DELETE",
     path: "/workspaces/{workspaceId}/tags/{tagId}",
     successStatus: 204,
   })
   .input(tagInput)
-  .use(requireAccess({ deletion: true, role: "member", scope: "tags:write" }))
+  .use(requireAccess({ deletion: true, role: "member", access: "write" }))
   .output(z.void())
   .handler(async ({ context, input }) => {
     const { count } = await context.db.tag.deleteMany({

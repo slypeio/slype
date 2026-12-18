@@ -23,7 +23,7 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     const owner = await app.createOwner()
     const { workspaceId } = owner
     const { id: domainId } = await app.createDomain(workspaceId)
-    const key = await app.createKey(owner, { scopes: ["links:write", "tags:write"] })
+    const key = await app.createKey(owner)
     return { owner, workspaceId, key, domainId }
   }
 
@@ -259,7 +259,7 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
       await waitForBlockedRequest()
       await tx.workspaceGrant.updateMany({
         where: { workspaceId },
-        data: { scopes: ["tags:read"] },
+        data: { access: "read" },
       })
       return { pending }
     })
@@ -420,7 +420,7 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
         name: "Both",
         grants: [first, second].map(({ workspaceId }) => ({
           workspaceId,
-          scopes: ["links:write"],
+          access: "write",
         })),
       },
       first.owner.cookie,
@@ -439,7 +439,7 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     const where = {
       credentialId_workspaceId: { credentialId: shared.id, workspaceId: first.workspaceId },
     }
-    await app.db.workspaceGrant.update({ where, data: { scopes: ["links:read"] } })
+    await app.db.workspaceGrant.update({ where, data: { access: "read" } })
     expect((await create(first.workspaceId)).status).toBe(403)
     await app.db.workspaceGrant.delete({ where })
     expect((await create(first.workspaceId)).status).toBe(403)

@@ -396,9 +396,8 @@ async function createLink(cookie: string) {
   })
   const domainId = await createVerifiedDomain(cookie, workspace.id)
   const { key } = await callRpc<{ key: string }>(cookie, "apiKeys/create", {
-    workspaceId: workspace.id,
     name: "Docker test",
-    scopes: ["links:write", "links:read", "domains:read", "stats:read"],
+    grants: [{ workspaceId: workspace.id, access: "write" }],
   })
 
   const retryKey = crypto.randomUUID()
@@ -436,7 +435,7 @@ async function createLink(cookie: string) {
   assert.equal(connect.pathname, "/oauth/connect")
   const { redirect } = await callRpc<{ redirect: string }>(cookie, "oauth/decide", {
     query: connect.search.slice(1),
-    grants: [{ workspaceId: workspace.id, scopes: ["links:read", "stats:read", "domains:read"] }],
+    grants: [{ workspaceId: workspace.id, access: "read" }],
   })
   const tokens = await finish(redirect)
   await checkMcp(tokens.access_token, domainId)

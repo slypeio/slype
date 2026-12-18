@@ -1,4 +1,5 @@
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query"
+import { Badge } from "@underpin/ui/badge"
 import { ConfirmItemDialog } from "@underpin/ui/confirm-dialog"
 import { DeleteIcon } from "@underpin/ui/icons"
 import { MenuItem } from "@underpin/ui/menu"
@@ -13,11 +14,10 @@ import {
 import { getErrorMessage } from "@underpin/utils"
 import { useState } from "react"
 import { toast } from "sonner"
-import { HintBadge } from "~/components/hint-badge"
 import { PlugIcon } from "~/components/icons"
 import { SettingsTable } from "~/components/settings/settings-table"
 import { ShortDate } from "~/components/short-date"
-import { getAppPermission } from "~/lib/app-permissions"
+import { ACCESS_LABELS } from "~/lib/access"
 import { invalidateConnectedApps, type PersonalApp } from "~/lib/connected-apps"
 
 type AppAccess = Pick<PersonalApp, "id" | "name" | "createdAt"> &
@@ -25,20 +25,6 @@ type AppAccess = Pick<PersonalApp, "id" | "name" | "createdAt"> &
     workspaceName: string
     ownerName?: string
   }
-
-function AppPermissions({ access }: { access: AppAccess }) {
-  const { scopes } = access
-  const canWrite = scopes.some(scope => scope.endsWith(":write"))
-  const canRead = scopes.some(scope => scope.endsWith(":read"))
-
-  return (
-    <HintBadge
-      variant="outline"
-      label={canWrite ? (canRead ? "Read and write" : "Write") : "Read only"}
-      hint={scopes.map(getAppPermission).join(", ")}
-    />
-  )
-}
 
 interface ConnectedAppsProps {
   query: UseQueryResult<unknown[]>
@@ -104,7 +90,7 @@ export function ConnectedApps({ query, rows, onRemove, onRevoke }: ConnectedApps
                 }
               />
               <TableCell>
-                <AppPermissions access={access} />
+                <Badge variant="outline">{ACCESS_LABELS[access.access]}</Badge>
               </TableCell>
               <TableActionsCell>
                 <TableActionsMenu label={`Actions for ${access.name}, ${detail}`}>

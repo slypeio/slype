@@ -87,7 +87,7 @@ export async function createOnce<T extends CreatedItem>(
       // A grant can change while this request waits for the previous writer.
       await getCredentialAccess(tx, caller.credential, workspaceId, {
         role: "member",
-        scope: `${resource}:write`,
+        access: "write",
       })
       return tx.createReceipt.findUnique({
         where: { credentialId_workspaceId_keyHash: identity },

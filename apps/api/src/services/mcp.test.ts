@@ -8,13 +8,13 @@ import {
 } from "@underpin/mcp/testing"
 import { getOpenApiDocument } from "../orpc/openapi"
 import { createTestApp } from "../test-app"
-import { getExposure } from "./mcp"
+import { exposure } from "./mcp"
 
 const version = "2026-07-28"
 const range = { from: "2026-03-07", to: "2026-03-09" }
 
 it("should account for every public operation", async () => {
-  expectExposureComplete(await getOpenApiDocument(), getExposure([]))
+  expectExposureComplete(await getOpenApiDocument(), exposure)
 })
 
 describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
@@ -41,8 +41,8 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
       {
         name: "Compare",
         grants: [
-          { workspaceId, scopes: ["links:read", "tags:read", "stats:read"] },
-          { workspaceId: second.id, scopes: ["domains:read", "stats:read"] },
+          { workspaceId, access: "read" },
+          { workspaceId: second.id, access: "read" },
         ],
       },
       cookie,
@@ -132,14 +132,11 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
   })
 
   it("should require an explicit authorized workspace and preserve public errors", async () => {
-    const { key, workspaceId, secondId } = await pair()
+    const { key, workspaceId } = await pair()
     const missing = "BAD_REQUEST: Missing workspaceId."
     expect(await app.tool(key, "listLinks")).toBe(missing)
     expect(await app.tool(key, "getStats", { report: "link", linkId: crypto.randomUUID() })).toBe(
       missing,
-    )
-    expect(await app.tool(key, "listLinks", { workspaceId: secondId })).toBe(
-      "FORBIDDEN: This action needs the links:read scope.",
     )
     const outside = await app.createOwner()
     expect(await app.tool(key, "listDomains", { workspaceId: outside.workspaceId })).toBe(
@@ -179,11 +176,7 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     const { cookie, workspaceId } = await app.createOwner()
     const { body } = await app.call<{ key: string; id: string }>(
       "apiKeys/create",
-      {
-        name: "Temporary",
-        workspaceId,
-        scopes: ["tags:read"],
-      },
+      { name: "Temporary", grants: [{ workspaceId, access: "read" }] },
       cookie,
     )
     expect(await app.tool(body.key, "listTags")).toEqual([])
@@ -204,17 +197,15 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     const { key } = await pair()
     const owner = await app.createOwner()
     const single = await app.createKey(owner)
-    const limited = await app.createKey(owner, { scopes: ["tags:read"] })
     for (const [token, maxLegacy, maxCurrent] of [
-      [key, 3271, 3410],
-      [single, 3176, 3315],
-      [limited, 747, 886],
+      [key, 3308, 3447],
+      [single, 3213, 3352],
     ] as const) {
       for (const { count, tools, bytes, version: protocol } of await measureToolsList(
         app.mcpRequest,
         token,
       )) {
-        expect(count).toBe(token === limited ? 2 : 5)
+        expect(count).toBe(5)
         expect(bytes).toBeLessThanOrEqual(protocol === version ? maxCurrent : maxLegacy)
         expectDescriptionsWithin(tools)
         expectAnnotationsStated(tools)

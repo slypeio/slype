@@ -1,5 +1,5 @@
 import { ORPCError, os } from "@orpc/server"
-import type { ApiKeyScope } from "@slype/core/api-keys"
+import type { AccessLevel } from "@slype/core/api-keys"
 import { hasRole } from "@slype/core/members"
 import {
   type CredentialModel,
@@ -55,7 +55,7 @@ interface CallerContext extends Context {
 
 interface AccessRule {
   role: MembershipRole // Minimum role for a session or credential owner.
-  scope: ApiKeyScope
+  access: AccessLevel
   deletion?: boolean
 }
 
@@ -190,10 +190,10 @@ export async function getCredentialAccess(
   db: Prisma.TransactionClient,
   { id: credentialId, ownerId, oauthClientId }: CredentialModel,
   workspaceId: string,
-  { role, scope, deletion }: AccessRule,
+  { role, access, deletion }: AccessRule,
 ): Promise<Access> {
-  if (oauthClientId && (deletion || scope === "domains:write")) {
-    throw new ORPCError("FORBIDDEN", { message: "Connected apps cannot perform this action." })
+  if (oauthClientId && deletion) {
+    throw new ORPCError("FORBIDDEN", { message: "Connected apps cannot delete records." })
   }
   const grant = await db.workspaceGrant.findUnique({
     where: { credentialId_workspaceId: { credentialId, workspaceId } },
@@ -203,8 +203,8 @@ export async function getCredentialAccess(
     throw new ORPCError("FORBIDDEN", { message: "You do not have access to this workspace." })
   }
 
-  if (!grant.scopes.includes(scope)) {
-    throw new ORPCError("FORBIDDEN", { message: `This action needs the ${scope} scope.` })
+  if (access === "write" && grant.access !== "write") {
+    throw new ORPCError("FORBIDDEN", { message: "This action needs write access." })
   }
 
   const { workspace } = await getMembership(db, workspaceId, ownerId, role)

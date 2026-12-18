@@ -459,10 +459,9 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       expect(fetched.status).toBe(403)
     })
 
-    it("should answer 403 to a key without the scope", async () => {
+    it("should answer 403 when a read-only key changes a link", async () => {
       const setup = await createSetup()
-      const readOnly = await testApp.createKey(setup, { scopes: ["links:read"] })
-      const writeOnly = await testApp.createKey(setup, { scopes: ["links:write"] })
+      const readOnly = await testApp.createKey(setup, "read")
       const link = await createLink(setup)
 
       const created = await testApp.rest("POST", `${setup.path}/links`, {
@@ -476,12 +475,10 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
       const deleted = await testApp.rest("DELETE", `${setup.path}/links/${link.id}`, {
         key: readOnly,
       })
-      const listed = await testApp.rest("GET", `${setup.path}/links`, { key: writeOnly })
 
       expect(created.status).toBe(403)
       expect(edited.status).toBe(403)
       expect(deleted.status).toBe(403)
-      expect(listed.status).toBe(403)
     })
 
     it("should answer 403 to a stranger's session", async () => {
