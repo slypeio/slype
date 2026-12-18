@@ -79,6 +79,7 @@ export function createApp({
   linkLookup,
   domains,
   signUpMode,
+  version,
   analytics,
   favicons,
   dashboard,
@@ -103,6 +104,7 @@ export function createApp({
       linkLookup,
       domains,
       signUpMode,
+      version,
       analytics,
       headers,
     } satisfies Context

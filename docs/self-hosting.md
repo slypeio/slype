@@ -112,12 +112,24 @@ This prints `{"status":"ok"}`, plus the image's commit as `revision` on a publis
 | `CLOUDFLARE_SAAS_*`  | No       | Cloud instance only. Leave them unset to keep Caddy. See [custom domains](custom-domains.md). |
 | `HIGHSEAT_SITE`      | No       | A Highseat site id, for analytics of the dashboard. Off unless it and `HIGHSEAT_SECRET` are set. |
 | `HIGHSEAT_SECRET`    | No       | The site secret for `HIGHSEAT_SITE`, from the site's Installation settings in Highseat.      |
+| `SLYPE_UPDATE_CHECK` | No       | `off` stops the weekly update check. See [Update check](#update-check).                      |
+| `DO_NOT_TRACK`       | No       | `1` or `true` also stops the update check.                                                   |
 
 The image sets `NODE_ENV=production`. Keep that value, because sign-in rate limiting runs only under it.
 
+## Update check
+
+Once a week, a release image asks slype.io whether a newer release exists. When one does, the dashboard shows "Update to" and the version at the bottom of the sidebar, linked to its release notes. The same request tells the Slype maintainers roughly how many installs exist and which versions they run.
+
+- **What it sends:** a `POST` to `https://slype.io/api/update-check` with a JSON body of two fields: `installId`, a random UUID created on the first check and stored in the `Instance` table, and `version`, the running release, such as `0.2.0`. Nothing else goes in the body: no hostname, no counts of users or links, no settings.
+- **What slype.io keeps:** the install id, the version it last reported, and the days it was first and last seen. It stores no IP address and no request header.
+- **How often:** at boot, then once a day the server checks whether a week has passed since slype.io last answered. A failed check logs one warning, retries the next day and never stops the server.
+- **When it runs:** only in an image built from a release tag, which knows its version. Images tagged `main` or a commit SHA, a development server, and Slype Cloud, which runs `main` builds, send nothing.
+- **Turning it off:** set `SLYPE_UPDATE_CHECK=off` or `DO_NOT_TRACK=1`. The server then sends no request and the dashboard shows no update link.
+
 ## Analytics
 
-Slype sends nothing to anyone by default. Slype Cloud uses [Highseat](https://highseat.com) to count dashboard page views and actions such as signups and new links. A self-hosted install does the same only when you set both `HIGHSEAT_SITE` and `HIGHSEAT_SECRET` to a Highseat site of your own.
+Apart from the update check, Slype sends nothing to anyone by default. Slype Cloud uses [Highseat](https://highseat.com) to count dashboard page views and actions such as signups and new links. A self-hosted install does the same only when you set both `HIGHSEAT_SITE` and `HIGHSEAT_SECRET` to a Highseat site of your own.
 
 With both set, the dashboard loads Highseat's tracker, which it reads from the server at runtime, so the image holds no site id. The server sends its events with the site secret. Events carry a user id and workspace, domain and link ids, never an email, a name, a hostname or a destination. Short-link visitors are never tracked, and a redirect does no analytics work.
 

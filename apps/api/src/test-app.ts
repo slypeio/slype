@@ -29,6 +29,7 @@ interface TestAppOptions {
   edgeSecret?: string // Serves `/api/edge/*`, as the cloud version does.
   kvDomainSync?: boolean // Queues domain changes in `Outbox`, as the cloud version does.
   highseatSite?: string | null
+  version?: string // The running release, as when the update check is on.
 }
 
 interface SignInFromOptions {
@@ -88,6 +89,7 @@ export async function createTestApp({
   edgeSecret,
   kvDomainSync = false,
   highseatSite = null,
+  version,
 }: TestAppOptions = {}) {
   const database = await createTestDatabase(migrationFixture)
   let sequence = 0
@@ -125,6 +127,7 @@ export async function createTestApp({
     linkLookup,
     domains,
     signUpMode,
+    version,
     analytics: tracked.analytics,
     favicons,
     edgeSecret,

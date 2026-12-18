@@ -1,6 +1,7 @@
 import { createFileRoute, Navigate, Outlet, redirect, useLocation } from "@tanstack/react-router"
 import { RailBottom, RailTop, Shell } from "@underpin/ui/shell"
 import { SidebarNav } from "~/components/layout/sidebar-nav"
+import { UpdateLink } from "~/components/layout/update-link"
 import { UserMenu } from "~/components/layout/user-menu"
 import { WorkspaceMenu } from "~/components/layout/workspace-menu"
 import { useCurrentWorkspace } from "~/lib/workspaces"
@@ -33,6 +34,7 @@ function DashboardLayout() {
       nav={<SidebarNav />}
       footer={
         <RailBottom aria-label="Account">
+          <UpdateLink />
           <UserMenu />
         </RailBottom>
       }

@@ -86,9 +86,22 @@ export const env = createEnv({
     // The commit the image was built from, which `/api/health` reports. The image sets it from the
     // `REVISION` build argument, so CI can tell when a deploy runs the new build.
     REVISION: z.string().optional(),
+    // The release version, such as 0.2.0. The release image sets it from the `VERSION` build
+    // argument. Without it, as in development and in `main` builds, the update check is off.
+    VERSION: z.string().optional(),
+    // `off` stops the weekly update check, which sends slype.io a random install id and `VERSION`.
+    SLYPE_UPDATE_CHECK: z.enum(["on", "off"]).default("on"),
+    // The cross-tool opt-out (https://consoledonottrack.com). `1` or `true` stops the update check too.
+    DO_NOT_TRACK: z.string().optional(),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,
 })
 
 export const IS_PRODUCTION = env.NODE_ENV === "production"
+
+/** The running release while the update check is on, or undefined when it is off. */
+export const UPDATE_CHECK_VERSION =
+  env.SLYPE_UPDATE_CHECK === "on" && !["1", "true"].includes(env.DO_NOT_TRACK ?? "")
+    ? env.VERSION
+    : undefined

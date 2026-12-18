@@ -49,6 +49,7 @@ A pull request that breaks one of these won't merge, however good the rest is.
 - **Redirects use 302**, because browsers cache 301. A blocked link returns 410 and never shows its destination.
 - **Clicks never delay a redirect.** The click is recorded after the response.
 - **No raw IP addresses are stored.** The IP is used for the country lookup, then dropped.
+- **The update check sends only an install id and the version.** `SLYPE_UPDATE_CHECK=off` or `DO_NOT_TRACK=1` stops it.
 - **No code from Dub.**
 
 ## Code rules

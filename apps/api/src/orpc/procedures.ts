@@ -24,6 +24,7 @@ export interface Context {
   linkLookup: PostgresLinkLookup
   domains: DomainServices
   signUpMode?: SignUpMode // Defaults to `open`.
+  version?: string // The running release, set only while the update check is on.
   analytics: Analytics
   waitUntil: WaitUntil
   headers: Headers

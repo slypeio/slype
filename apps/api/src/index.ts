@@ -1,6 +1,6 @@
 import { databaseUrl, db } from "@slype/database"
 import { createApp, MAX_EDGE_BODY_BYTES } from "./app"
-import { env } from "./env"
+import { env, UPDATE_CHECK_VERSION } from "./env"
 import { createJobs } from "./jobs/registry"
 import { createAuth } from "./lib/auth"
 import { createServerFetch } from "./lib/host-routing"
@@ -64,6 +64,7 @@ const app = createApp({
   edgeSecret: env.EDGE_API_SECRET,
   dashboard,
   revision: env.REVISION,
+  version: UPDATE_CHECK_VERSION,
 })
 // A backstop behind the per-route limits in `createApp`: Bun refuses a larger body with 413 before
 // any handler runs. Its own default is 128 MB.
@@ -82,7 +83,7 @@ console.log(`API listening on ${server.url}`)
 
 const jobs = createJobRunner({
   connectionString: databaseUrl,
-  jobs: createJobs({ db, domains, analytics, kv: cloudflareKv }),
+  jobs: createJobs({ db, domains, analytics, kv: cloudflareKv, version: UPDATE_CHECK_VERSION }),
 })
 
 // Without its jobs the install would stop checking domains, so a runner that cannot start, even
