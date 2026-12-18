@@ -75,6 +75,8 @@ bun run lint:checks && bun run lint:components && bun run lint:knip
 bun run test
 ```
 
+CI also comments each pull request's changes to the public API. A breaking change fails that check until a maintainer adds the `api-breaking` label.
+
 `lint:checks` reads only files that git tracks, so `git add` a new file first. `bun run test` needs Postgres from `docker compose up -d` and a `.env`. Without them the database tests skip and the run still passes, so read the skip count. If your change touches the Docker image, also run `bun run test:docker`.
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `fix(redirect): return 410 for a blocked link`. Git hooks check the message, then lint and format the staged files.

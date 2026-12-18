@@ -1,0 +1,28 @@
+name: api contract
+
+# Shows a pull request's changes to the public API without a committed spec. Its own workflow, so
+# adding or removing the `api-breaking` label runs only this check again.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-contract-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Underpin's workflow generates the spec on the merge commit and on the base, comments the
+  # changes on the pull request, and fails on a breaking change until the pull request has the
+  # `api-breaking` label.
+  openapi-diff:
+    if: ${{ !github.event.pull_request.draft }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: underpinhq/underpin/.github/workflows/openapi-diff.yml@4b3243044189e0efea1f8187978756d8f723a2a7
+    with:
+      generate: bun run --cwd apps/api openapi:write "$OPENAPI_SPEC"
