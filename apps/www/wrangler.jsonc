@@ -27,6 +27,7 @@
   // `VITE_HIGHSEAT_PATH` at build time, the same path as the `HIGHSEAT_PATH` variable passed to
   // `wrangler deploy --var`, and the `HIGHSEAT_SECRET` secret load it through the site's own
   // proxy path instead of Highseat's host.
+
   // Counts self-hosted installs from their weekly update check. One object with SQLite storage,
   // which the deploy creates, so the count needs no resource set up by hand.
   "durable_objects": { "bindings": [{ "name": "UPDATE_CHECKS", "class_name": "UpdateChecks" }] },

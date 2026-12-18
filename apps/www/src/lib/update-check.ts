@@ -17,7 +17,7 @@ interface SqlStorage {
   exec(query: string, ...bindings: (string | number | null)[]): { toArray(): unknown[] }
 }
 
-export interface UpdateCheckState {
+interface UpdateCheckState {
   storage: { sql: SqlStorage }
 }
 
@@ -48,7 +48,7 @@ function parseCheck(body: unknown): Check | undefined {
 }
 
 /** The version of the newest GitHub release, read from where `releases/latest` redirects. */
-async function findLatestRelease() {
+async function findLatestReleaseVersion() {
   const response = await fetch(LATEST_RELEASE_URL, {
     method: "HEAD",
     redirect: "manual",
@@ -86,8 +86,8 @@ export async function handleUpdateCheck(request: Request, env: UpdateCheckEnv) {
 
 /**
  * A Durable Object with SQLite storage that keeps one row per install: its id, the version it
- * last reported and the days it was first and last seen. The installs that checked in the last
- * week are the active ones:
+ * last reported and the days it was first and last seen. The installs that checked in during the
+ * last 8 days, a day more than the weekly check, are the active ones:
  *
  *   SELECT version, count(*) FROM install WHERE last_seen >= date('now', '-8 days') GROUP BY version
  *
@@ -132,7 +132,8 @@ export class UpdateChecks {
       return cached.version
     }
 
-    const version = (await findLatestRelease().catch(() => undefined)) ?? cached?.version ?? null
+    const version =
+      (await findLatestReleaseVersion().catch(() => undefined)) ?? cached?.version ?? null
 
     this.#sql.exec(
       "INSERT OR REPLACE INTO latest_release (id, version, fetched_at) VALUES (1, ?, ?)",

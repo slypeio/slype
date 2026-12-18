@@ -30,9 +30,10 @@ async function fetchAsset(request: Request, env: Env) {
 /**
  * Runs for `/api/*`, which `run_worker_first` in `wrangler.jsonc` sends here, and for a request no
  * prerendered file matches. The waitlist and update check routes go to their handlers, the
- * Highseat proxy path goes to `highseat/proxy`, and everything else gets `404.html`. The proxy reads `HIGHSEAT_PATH` and
- * `HIGHSEAT_SECRET` from the Worker's environment, so it is created on the first request, once
- * `process.env` holds them. Without either one the proxy is off and its path gets a 404 too.
+ * Highseat proxy path goes to `highseat/proxy`, and everything else gets `404.html`. The proxy
+ * reads `HIGHSEAT_PATH` and `HIGHSEAT_SECRET` from the Worker's environment, so it is created on
+ * the first request, once `process.env` holds them. Without either one the proxy is off and its
+ * path gets a 404 too.
  */
 export default {
   fetch(request: Request, env: Env) {

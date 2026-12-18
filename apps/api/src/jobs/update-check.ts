@@ -1,24 +1,21 @@
 import type { Prisma } from "@slype/database/client"
+import { DAY_MS } from "@underpin/utils"
 import { z } from "zod"
 
 interface UpdateCheckOptions {
   db: Prisma.TransactionClient
   version: string // The running release, such as 0.2.0.
-  fetch?: typeof globalThis.fetch
 }
 
 const UPDATE_CHECK_URL = "https://slype.io/api/update-check"
 
-const CHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000
+const CHECK_INTERVAL_MS = 7 * DAY_MS
 const TIMEOUT_MS = 10_000
 
 const answerSchema = z.object({ latestVersion: z.string().nullable() })
 
 /** Sends the check. Throws when slype.io cannot be reached or gives no answer. */
-async function requestLatestVersion(
-  installId: string,
-  { version, fetch = globalThis.fetch }: Omit<UpdateCheckOptions, "db">,
-) {
+async function requestLatestVersion(installId: string, version: string) {
   const response = await fetch(UPDATE_CHECK_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -39,7 +36,7 @@ async function requestLatestVersion(
  * else. slype.io counts the ids to tell roughly how many installs exist. A failed check logs one
  * warning and runs again with the next day's job.
  */
-export function createUpdateCheck({ db, ...options }: UpdateCheckOptions) {
+export function createUpdateCheck({ db, version }: UpdateCheckOptions) {
   return async () => {
     const instance = (await db.instance.findFirst()) ?? (await db.instance.create({ data: {} }))
 
@@ -50,7 +47,7 @@ export function createUpdateCheck({ db, ...options }: UpdateCheckOptions) {
     let latestVersion: string | null
 
     try {
-      latestVersion = await requestLatestVersion(instance.id, options)
+      latestVersion = await requestLatestVersion(instance.id, version)
     } catch (error) {
       console.warn(
         `The update check failed: ${error instanceof Error ? error.message : String(error)}`,
