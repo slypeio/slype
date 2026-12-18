@@ -107,14 +107,14 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
       `${base}/links?${new URLSearchParams(filters)}`,
     )
     const dates = new URLSearchParams(range)
-    for (const [report, ids, path] of [
-      ["workspace", {}, ""],
-      ["domain", { domainId }, `/domains/${domainId}`],
-      ["link", { linkId }, `/links/${linkId}`],
+    for (const [report, procedure, ids, path] of [
+      ["workspace", "getWorkspace", {}, ""],
+      ["domain", "getDomain", { domainId }, `/domains/${domainId}`],
+      ["link", "getLink", { linkId }, `/links/${linkId}`],
     ] as const) {
       const args = { workspaceId, ...ids, ...range }
       const stats = await compare("getStats", { report, ...args }, `${base}${path}/stats?${dates}`)
-      const dashboard = await app.call(`stats/${report}`, args, cookie)
+      const dashboard = await app.call(`stats/${procedure}`, args, cookie)
       expect(stats).toEqual(dashboard.body)
       expect(stats).toMatchObject({
         clicks: 2,
@@ -180,9 +180,7 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
       cookie,
     )
     expect(await app.tool(body.key, "listTags")).toEqual([])
-    expect((await app.call("apiKeys/revokePersonal", { apiKeyId: body.id }, cookie)).status).toBe(
-      200,
-    )
+    expect((await app.call("apiKeys/deleteOwn", { apiKeyId: body.id }, cookie)).status).toBe(200)
     for (const authorization of ["", "Bearer invalid", `Bearer ${body.key}`]) {
       const response = await app.app.request("/mcp", {
         method: "POST",

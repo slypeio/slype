@@ -7,7 +7,7 @@ import {
 import { useNavigate } from "@tanstack/react-router"
 import { orpc } from "~/lib/api"
 
-export const workspacesQuery = orpc.workspaces.list.queryOptions()
+export const workspacesQuery = orpc.workspaces.listOwn.queryOptions()
 
 /**
  * The workspace on screen, for a route loader, which runs outside React. The `_authed` guard has

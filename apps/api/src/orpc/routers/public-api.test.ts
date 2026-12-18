@@ -114,7 +114,7 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
       )
       expect(result.status).toBe(200)
       const { id: apiKeyId, key } = result.body
-      const { body } = await app.call<Key[]>("apiKeys/personal", undefined, first.cookie)
+      const { body } = await app.call<Key[]>("apiKeys/listOwn", undefined, first.cookie)
       const [personal] = body
       expect(personal?.id).toBe(apiKeyId)
       expect(personal).not.toContainKey("key")
@@ -163,17 +163,17 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
       { id: apiKeyId, access: write.access, createdBy: { name: expect.any(String) } },
     ])
     expect(JSON.stringify(audit.body)).not.toContain(read.workspaceId)
-    expect((await app.call<Key[]>("apiKeys/personal", undefined, second.cookie)).body).toEqual([])
+    expect((await app.call<Key[]>("apiKeys/listOwn", undefined, second.cookie)).body).toEqual([])
     expect((await app.call("apiKeys/update", edit, second.cookie)).status).toBe(404)
-    expect((await app.call("apiKeys/revokePersonal", { apiKeyId }, second.cookie)).status).toBe(404)
-    expect((await app.call("apiKeys/revoke", local, second.cookie)).status).toBe(200)
+    expect((await app.call("apiKeys/deleteOwn", { apiKeyId }, second.cookie)).status).toBe(404)
+    expect((await app.call("apiKeys/delete", local, second.cookie)).status).toBe(200)
     expect((await app.call("apiKeys/update", edit, first.cookie)).status).toBe(409)
     expect((await app.rest<unknown[]>("GET", "/workspaces", { key })).body).toEqual([
       { id: read.workspaceId, name: "Acme", access: read.access },
     ])
     expect((await app.rest("GET", `${secondPath}/domains`, { key })).status).toBe(403)
     expect((await app.rest("GET", `${firstPath}/links`, { key })).status).toBe(200)
-    expect((await app.call("apiKeys/revokePersonal", { apiKeyId }, first.cookie)).status).toBe(200)
+    expect((await app.call("apiKeys/deleteOwn", { apiKeyId }, first.cookie)).status).toBe(200)
     expect((await app.rest("GET", "/workspaces", { key })).status).toBe(401)
   })
 
@@ -204,9 +204,9 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     expect((await app.rest<unknown[]>("GET", "/workspaces", { key })).body).toEqual([
       { id: third.id, name: "Other", access: grant.access },
     ])
-    expect((await app.call<Key[]>("apiKeys/personal", undefined, first.cookie)).body).toMatchObject(
-      [{ name: "New", grants: [grant] }],
-    )
+    expect((await app.call<Key[]>("apiKeys/listOwn", undefined, first.cookie)).body).toMatchObject([
+      { name: "New", grants: [grant] },
+    ])
   })
 
   it("should refuse a new key after demotion but allow the owner to reduce access", async () => {
@@ -214,9 +214,7 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
     const { edit, key } = await issue()
     await app.db.membership.update({ where: { id: membership.id }, data: { role: "member" } })
     expect((await app.call("apiKeys/create", input, first.cookie)).status).toBe(403)
-    expect((await app.call<Key[]>("apiKeys/personal", undefined, first.cookie)).body).toHaveLength(
-      1,
-    )
+    expect((await app.call<Key[]>("apiKeys/listOwn", undefined, first.cookie)).body).toHaveLength(1)
     const reduced = await app.call(
       "apiKeys/update",
       { ...edit, grants: [{ ...write, access: "read" }] },
@@ -260,9 +258,8 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
       verificationStatus: "verified",
     })
     expect(JSON.stringify(list.body)).not.toContain('"record"')
-    expect((await app.rest("GET", path, { key: reader })).status).toBe(403)
     const details = await app.rest<{ record: { name: string; value: string } }>("GET", path, {
-      key,
+      key: reader,
     })
     expect(details.body).toMatchObject({
       record: { type: "TXT" },

@@ -51,7 +51,7 @@ export const discoverWorkspaces = accessProcedure
     return grants.map(({ workspace, access }) => ({ ...workspace, access }))
   })
 
-const personal = authedProcedure.handler(async ({ context }) => {
+const listOwn = authedProcedure.handler(async ({ context }) => {
   const keys = await context.db.credential.findMany({
     where: { ownerId: context.user.id, apiKey: { isNot: null } },
     select: { ...personalCredentialFields, apiKey: { select: { prefix: true, lastUsedAt: true } } },
@@ -159,7 +159,7 @@ const update = authedProcedure
     }
   })
 
-const revokePersonal = authedProcedure.input(keyInput).handler(async ({ context, input }) => {
+const deleteOwn = authedProcedure.input(keyInput).handler(async ({ context, input }) => {
   const { count } = await context.db.credential.deleteMany({
     where: { id: input.apiKeyId, ownerId: context.user.id, apiKey: { isNot: null } },
   })
@@ -168,7 +168,7 @@ const revokePersonal = authedProcedure.input(keyInput).handler(async ({ context,
   }
 })
 
-const revoke = authedProcedure
+const remove = authedProcedure
   .input(workspaceInput.extend(keyInput.shape))
   .use(requireRole("admin"))
   .handler(async ({ context, input }) => {
@@ -184,4 +184,4 @@ const revoke = authedProcedure
     }
   })
 
-export const apiKeysRouter = { personal, list, create, update, revokePersonal, revoke }
+export const apiKeysRouter = { listOwn, list, create, update, deleteOwn, delete: remove }

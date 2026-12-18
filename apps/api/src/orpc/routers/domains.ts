@@ -153,7 +153,7 @@ async function getWorkspaceDomain({ db, workspace }: DomainScope, domainId: stri
   return domain
 }
 
-const list = authedProcedure
+const listOwn = authedProcedure
   .input(workspaceInput)
   .use(requireRole("member"))
   .handler(async ({ context }) => {
@@ -171,9 +171,9 @@ const list = authedProcedure
 
 /**
  * The domains a new link can go on: the workspace's own, then each verified shared domain. Shared
- * domains stay out of `list`, because the workspace cannot verify, edit or delete them.
+ * domains stay out of `listOwn`, because the workspace cannot verify, edit or delete them.
  */
-const listForLinks = accessProcedure
+const list = accessProcedure
   .route({
     method: "GET",
     path: "/workspaces/{workspaceId}/domains",
@@ -196,28 +196,20 @@ const listForLinks = accessProcedure
     }),
   )
 
-async function getDomainDetails(context: DomainScope & DomainResponseScope, domainId: string) {
-  const domain = await getWorkspaceDomain(context, domainId)
-  return { ...toDomainResponse(domain, context), linkCount: domain._count.links }
-}
-
-const get = authedProcedure
-  .input(domainInput)
-  .use(requireRole("member"))
-  .handler(({ context, input }) => getDomainDetails(context, input.domainId))
-
-export const domainSetup = accessProcedure
+const getSetup = accessProcedure
   .route({
     method: "GET",
     path: "/workspaces/{workspaceId}/domains/{domainId}",
     operationId: "getDomainSetup",
     summary: "Read verification records, routing and redirects for a workspace domain.",
-    description: "Requires write access and an admin or owner.",
   })
   .input(domainInput)
-  .use(requireAccess({ role: "admin", access: "write" }))
+  .use(requireAccess({ role: "member", access: "read" }))
   .output(domainResponse.extend({ linkCount: z.number() }))
-  .handler(({ context, input }) => getDomainDetails(context, input.domainId))
+  .handler(async ({ context, input }) => {
+    const domain = await getWorkspaceDomain(context, input.domainId)
+    return { ...toDomainResponse(domain, context), linkCount: domain._count.links }
+  })
 
 const redirectFields = {
   rootUrl: urlSchema.describe("Destination for the domain root. Send null to clear it."),
@@ -449,9 +441,9 @@ const reorder = authedProcedure
   })
 
 export const domainsRouter = {
+  listOwn,
   list,
-  listForLinks,
-  get,
+  getSetup,
   create,
   verify,
   update,

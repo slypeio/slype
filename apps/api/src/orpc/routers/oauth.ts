@@ -43,11 +43,11 @@ async function getClient({ auth, db, session }: AuthedContext, query: string) {
   }
 }
 
-const client = authedProcedure
+const get = authedProcedure
   .input(request)
   .handler(({ context, input }) => getClient(context, input.query))
 
-const decide = authedProcedure
+const submit = authedProcedure
   .input(request.extend({ grants: apiKeySchema.shape.grants.nullable() }))
   .handler(async ({ context, input }) => {
     const { db, auth, headers, user } = context
@@ -93,7 +93,7 @@ const decide = authedProcedure
     }
   })
 
-const personal = authedProcedure.handler(({ context }) =>
+const listOwn = authedProcedure.handler(({ context }) =>
   context.db.credential.findMany({
     where: { ownerId: context.user.id, oauthClientId: { not: null } },
     select: personalCredentialFields,
@@ -126,7 +126,7 @@ function checkRemoval({ count }: { count: number }) {
   }
 }
 
-const revokePersonal = authedProcedure
+const deleteOwn = authedProcedure
   .input(connection.extend({ workspaceId: z.uuid().optional() }))
   .handler(async ({ context, input }) => {
     const where = { id: input.id, ownerId: context.user.id, oauthClientId: { not: null } }
@@ -139,7 +139,7 @@ const revokePersonal = authedProcedure
     )
   })
 
-const revoke = authedProcedure
+const remove = authedProcedure
   .input(workspaceInput.extend(connection.shape))
   .use(requireRole("admin"))
   .handler(async ({ context, input }) => {
@@ -154,4 +154,6 @@ const revoke = authedProcedure
     )
   })
 
-export const oauthRouter = { client, decide, personal, list, revokePersonal, revoke }
+export const consentsRouter = { get, submit }
+
+export const connectionsRouter = { listOwn, list, deleteOwn, delete: remove }

@@ -424,7 +424,7 @@ async function createLink(cookie: string) {
   })
   const connect = new URL(page.headers.get("location") ?? "", origin)
   assert.equal(connect.pathname, "/oauth/connect")
-  const { redirect } = await callRpc<{ redirect: string }>(cookie, "oauth/decide", {
+  const { redirect } = await callRpc<{ redirect: string }>(cookie, "consents/submit", {
     query: connect.search.slice(1),
     grants: [{ workspaceId: workspace.id, access: "read" }],
   })

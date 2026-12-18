@@ -47,7 +47,7 @@ function ApiKeysList() {
   const workspace = useActiveWorkspace()
   const apiKeys = useQuery(getApiKeysQuery(workspace.id))
   const queryClient = useQueryClient()
-  const revoke = useMutation(orpc.apiKeys.revoke.mutationOptions())
+  const revoke = useMutation(orpc.apiKeys.delete.mutationOptions())
   const [keyToRevoke, setKeyToRevoke] = useState<WorkspaceKey | null>(null)
 
   async function handleRevoke({ id }: WorkspaceKey) {
@@ -154,7 +154,7 @@ function ApiKeysList() {
 function WorkspaceAppsList() {
   const workspace = useActiveWorkspace()
   const apps = useQuery(getWorkspaceAppsQuery(workspace.id))
-  const revoke = useMutation(orpc.oauth.revoke.mutationOptions())
+  const revoke = useMutation(orpc.connections.delete.mutationOptions())
   const rows = apps.data?.map(app => ({
     ...app,
     workspaceId: workspace.id,

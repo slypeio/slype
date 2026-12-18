@@ -59,6 +59,7 @@ CI checks all of these:
 - Every package reads `process.env` only in its `env.ts`.
 - A `get*` function always returns a value. A `find*` function may return `undefined` or `null`.
 - Every colour comes from the `@underpin/ui` tokens.
+- API names follow the [`@underpin/orpc` convention](https://github.com/underpinhq/underpin/tree/main/packages/orpc#readme), such as `links.delete` for `deleteLink`.
 - No unused files, exports or dependencies.
 - Comments hold no issue IDs or pull request numbers.
 - `apps/web` and `apps/www` import their own files through the `~/*` alias. The other packages use relative imports.

@@ -5,7 +5,7 @@ import { orpc } from "~/lib/api"
 
 /** Links to the release notes when the server's update check found a newer release. */
 export function UpdateLink() {
-  const { data: update } = useQuery(orpc.instance.update.queryOptions())
+  const { data: update } = useQuery(orpc.instance.getUpdate.queryOptions())
 
   if (!update) {
     return null

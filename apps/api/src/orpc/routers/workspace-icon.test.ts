@@ -61,7 +61,7 @@ describe.skipIf(skipWithoutPostgres)("workspace icons", () => {
   }
 
   function setIcon(workspaceId: string, icon: Blob, cookie: string) {
-    return testApp.callWithFile("workspaces/setIcon", { workspaceId }, "icon", icon, cookie)
+    return testApp.callWithFile("workspaces/updateIcon", { workspaceId }, "icon", icon, cookie)
   }
 
   function getIcon(workspaceId: string, cookie: string, version = "") {
@@ -107,7 +107,7 @@ describe.skipIf(skipWithoutPostgres)("workspace icons", () => {
 
       const { body } = await setIcon(workspaceId, createPng(), cookie)
       const list = await testApp.call<{ iconHash: string | null }[]>(
-        "workspaces/list",
+        "workspaces/listOwn",
         undefined,
         cookie,
       )
@@ -142,7 +142,7 @@ describe.skipIf(skipWithoutPostgres)("workspace icons", () => {
       const { cookie, workspaceId } = await createMember("admin")
       await setIcon(workspaceId, createPng(), cookie)
 
-      const { status } = await testApp.call("workspaces/removeIcon", { workspaceId }, cookie)
+      const { status } = await testApp.call("workspaces/deleteIcon", { workspaceId }, cookie)
       const response = await getIcon(workspaceId, cookie)
 
       expect(status).toBe(200)

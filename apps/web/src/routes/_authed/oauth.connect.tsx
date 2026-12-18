@@ -35,9 +35,9 @@ function ConnectPage() {
 
 function Consent({ query }: { query: string }) {
   const { data: session } = useQuery(sessionQuery)
-  const client = useQuery(orpc.oauth.client.queryOptions({ input: { query }, gcTime: 0 }))
+  const client = useQuery(orpc.consents.get.queryOptions({ input: { query }, gcTime: 0 }))
   const decide = useMutation(
-    orpc.oauth.decide.mutationOptions({
+    orpc.consents.submit.mutationOptions({
       gcTime: 0,
       onSuccess: ({ redirect }) => window.location.assign(redirect),
     }),

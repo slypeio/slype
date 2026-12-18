@@ -95,7 +95,7 @@ function MembersPage() {
   const [workspaceToLeave, setWorkspaceToLeave] = useState<typeof workspace | null>(null)
 
   const updateRole = useMutation(orpc.members.updateRole.mutationOptions())
-  const remove = useMutation(orpc.members.remove.mutationOptions())
+  const remove = useMutation(orpc.members.delete.mutationOptions())
   const leave = useMutation(orpc.members.leave.mutationOptions())
 
   const ownerCount = members.data?.filter(({ role }) => role === "owner").length ?? 0

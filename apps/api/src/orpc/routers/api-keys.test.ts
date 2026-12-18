@@ -64,7 +64,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       async function getPersonalKey() {
         const { body } = await testApp.call<
           { version: string; lastUsedAt: string | null; prefix: string }[]
-        >("apiKeys/personal", undefined, owner.cookie)
+        >("apiKeys/listOwn", undefined, owner.cookie)
         const [personal] = body
         if (!personal) {
           throw new Error("Missing personal key")
@@ -126,7 +126,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       const apiKeyId = await getKeyId(key)
 
       const before = await testApp.rest("GET", path, { key })
-      const revoked = await testApp.call("apiKeys/revoke", { workspaceId, apiKeyId }, cookie)
+      const revoked = await testApp.call("apiKeys/delete", { workspaceId, apiKeyId }, cookie)
       const after = await testApp.rest("GET", path, { key })
 
       expect(before.status).toBe(200)
@@ -176,7 +176,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       }
 
       function revoke({ workspaceId, cookie }: typeof first) {
-        return testApp.call("apiKeys/revoke", { workspaceId, apiKeyId: credentialId }, cookie)
+        return testApp.call("apiKeys/delete", { workspaceId, apiKeyId: credentialId }, cookie)
       }
 
       return { first, second, userId, credentialId, grant, readStatus, createTag, revoke }
@@ -251,7 +251,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       const { first, second, userId, grant, readStatus } = await createWorkspacePair()
       await grant()
       const { workspaceId, cookie } = second
-      const removed = await testApp.call("members/remove", { workspaceId, userId }, cookie)
+      const removed = await testApp.call("members/delete", { workspaceId, userId }, cookie)
       expect(removed.status).toBe(200)
       await testApp.db.membership.create({ data: { userId, workspaceId, role: "member" } })
 
@@ -283,7 +283,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       const key = await testApp.createKey(other)
       const apiKeyId = await getKeyId(key)
 
-      const { status } = await testApp.call("apiKeys/revoke", { workspaceId, apiKeyId }, cookie)
+      const { status } = await testApp.call("apiKeys/delete", { workspaceId, apiKeyId }, cookie)
 
       expect(status).toBe(404)
       expect(await testApp.db.apiKey.count({ where: { id: apiKeyId } })).toBe(1)

@@ -15,7 +15,7 @@ const get = publicProcedure.handler(async ({ context }) => ({
  * The newer release the last update check found, or null when this install runs the newest one or
  * the check is off. Signed-in users only, so a visitor cannot read how far behind an install is.
  */
-const update = authedProcedure.handler(async ({ context }) => {
+const getUpdate = authedProcedure.handler(async ({ context }) => {
   if (!context.version) {
     return null
   }
@@ -37,4 +37,4 @@ const update = authedProcedure.handler(async ({ context }) => {
   }
 })
 
-export const instanceRouter = { get, update }
+export const instanceRouter = { get, getUpdate }

@@ -273,7 +273,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
         owner.cookie,
       )
       const squatterDomains = await testApp.call<unknown[]>(
-        "domains/list",
+        "domains/listOwn",
         { workspaceId: squatter.id },
         squatter.cookie,
       )
@@ -418,7 +418,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
     })
   })
 
-  describe("list and get", () => {
+  describe("listOwn and getSetup", () => {
     it("should list only the workspace's domains, with their link counts", async () => {
       const workspace = await createWorkspace()
       const other = await createWorkspace()
@@ -427,7 +427,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       await createLink(workspace, id)
 
       const { body } = await testApp.call<unknown[]>(
-        "domains/list",
+        "domains/listOwn",
         { workspaceId: workspace.id },
         workspace.cookie,
       )
@@ -441,7 +441,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       const cookie = await createMember(workspace, "member")
 
       const { body } = await testApp.call(
-        "domains/get",
+        "domains/getSetup",
         { workspaceId: workspace.id, domainId: id },
         cookie,
       )
@@ -458,7 +458,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       })
 
       const { body } = await testApp.call(
-        "domains/get",
+        "domains/getSetup",
         { workspaceId: workspace.id, domainId: id },
         workspace.cookie,
       )
@@ -472,7 +472,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       await createLink(workspace, id)
 
       const { body } = await testApp.call<unknown[]>(
-        "domains/list",
+        "domains/listOwn",
         { workspaceId: workspace.id },
         workspace.cookie,
       )
@@ -485,7 +485,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       const other = await createWorkspace()
 
       const { status } = await testApp.call(
-        "domains/list",
+        "domains/listOwn",
         { workspaceId: workspace.id },
         other.cookie,
       )
@@ -495,7 +495,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
   })
 
   describe("reorder", () => {
-    async function listIds(workspace: Workspace, procedure = "domains/list") {
+    async function listIds(workspace: Workspace, procedure = "domains/listOwn") {
       const { body } = await testApp.call<{ id: string }[]>(
         procedure,
         { workspaceId: workspace.id },
@@ -521,7 +521,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       expect(status).toBe(200)
       expect(await listIds(workspace)).toEqual(order)
       // Shared domains from other tests follow the workspace's own, so only those are compared.
-      const forLinks = await listIds(workspace, "domains/listForLinks")
+      const forLinks = await listIds(workspace, "domains/list")
       expect(forLinks.slice(0, order.length)).toEqual(order)
     })
 
@@ -550,7 +550,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
         workspace.cookie,
       )
 
-      const ids = await listIds(workspace, "domains/listForLinks")
+      const ids = await listIds(workspace, "domains/list")
 
       expect(ids.indexOf(own.id)).toBeLessThan(ids.indexOf(shared.id))
     })
@@ -810,7 +810,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
     })
   })
 
-  describe("listForLinks", () => {
+  describe("list", () => {
     it("should offer the workspace's domains first, then verified shared domains", async () => {
       const workspace = await createWorkspace()
       const other = await createWorkspace()
@@ -820,7 +820,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       const pendingShared = await createSharedDomain("pending")
 
       const { body } = await testApp.call<Record<string, unknown>[]>(
-        "domains/listForLinks",
+        "domains/list",
         { workspaceId: workspace.id },
         workspace.cookie,
       )
@@ -843,7 +843,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       const shared = await createSharedDomain()
 
       const { body } = await testApp.call<{ id: string }[]>(
-        "domains/listForLinks",
+        "domains/list",
         { workspaceId: workspace.id },
         workspace.cookie,
       )
@@ -856,7 +856,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
       const other = await createWorkspace()
 
       const { status } = await testApp.call(
-        "domains/listForLinks",
+        "domains/list",
         { workspaceId: workspace.id },
         other.cookie,
       )
