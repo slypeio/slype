@@ -132,7 +132,6 @@ model Workspace {
   links             Link[]
   tags              Tag[]
   grants            WorkspaceGrant[]
-  legacyCredentials Credential[]
   sessions          Session[]
   icon              WorkspaceIcon?
 }
@@ -237,22 +236,18 @@ model LinkTag {
   @@index([tagId])
 }
 
-// A personal credential belongs to a user. Keys issued before creator tracking stay with
-// their original workspace. The migration requires exactly one of these owners.
+// A personal credential belongs to a user.
 model Credential {
-  id                String   @id @default(uuid(7))
-  ownerId           String?
-  legacyWorkspaceId String?
-  name              String
-  createdAt         DateTime @default(now())
+  id        String   @id @default(uuid(7))
+  ownerId   String
+  name      String
+  createdAt DateTime @default(now())
 
-  owner           User?            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  legacyWorkspace Workspace?       @relation(fields: [legacyWorkspaceId], references: [id], onDelete: Cascade)
-  apiKey          ApiKey?
-  grants          WorkspaceGrant[]
+  owner  User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  apiKey ApiKey?
+  grants WorkspaceGrant[]
 
   @@index([ownerId])
-  @@index([legacyWorkspaceId])
 }
 
 model ApiKey {

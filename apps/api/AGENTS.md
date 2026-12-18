@@ -111,7 +111,7 @@ Call `requireDomainAccess` before any read or write of one domain's data. Pass `
 
 Member changes live in `src/orpc/routers/members.ts`, and the role rules in `@slype/core/members`, which the dashboard also reads. Each change calls `lockWorkspace` in its transaction and reads roles again, because the role from `requireRole` can be out of date. Invites are signed links with no table: see `src/lib/invites.ts`, and never match one on email. A used invite leaves a row in `Verification`.
 
-`Credential` holds the account owner and name. `ApiKey` stores the SHA-256 hash and a short prefix under the same ID. Each `WorkspaceGrant` holds the scopes and optional domain limit for one workspace. A key with no recorded creator belongs to its original workspace through `legacyWorkspaceId`. It cannot gain another workspace. Account settings manage the owner's keys across workspaces. Workspace integrations list and revoke only the selected workspace's grant.
+`Credential` holds the account owner and name. `ApiKey` stores the SHA-256 hash and a short prefix under the same ID. Each `WorkspaceGrant` holds the scopes and optional domain limit for one workspace. Account settings manage the owner's keys across workspaces. Workspace integrations list and revoke only the selected workspace's grant.
 
 Successful calls update `ApiKey.lastUsedAt` in the background at most once a minute. Only the account owner can see activity across workspaces. Keys from older installs gain a prefix on first successful use.
 
