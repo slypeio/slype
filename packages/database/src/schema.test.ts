@@ -45,6 +45,50 @@ describe.skipIf(skipWithoutPostgres)("database schema", () => {
   })
 
   describe("migrations", () => {
+    it("should turn scopes into access levels and remove domain-limited grants", async () => {
+      const ownerId = crypto.randomUUID()
+      const workspaceId = crypto.randomUUID()
+      const limitedDomainId = crypto.randomUUID()
+      const writer = crypto.randomUUID()
+      const reader = crypto.randomUUID()
+      const limited = crypto.randomUUID()
+      const upgraded = await createTestDatabase({
+        before: "20261218160000_drop_grant_domain_limits",
+        async seed(sql) {
+          await sql`INSERT INTO "User" (id, name, email, "updatedAt")
+            VALUES (${ownerId}, 'Ada', 'ada@example.com', now())`
+          await sql`INSERT INTO "Workspace" (id, name, slug, "updatedAt")
+            VALUES (${workspaceId}, 'Acme', 'acme', now())`
+          await sql`INSERT INTO "Domain" (id, hostname, "workspaceId", "updatedAt")
+            VALUES (${limitedDomainId}, 'go.acme.com', ${workspaceId}, now())`
+          await sql`INSERT INTO "Credential" (id, "ownerId", name) VALUES
+            (${writer}, ${ownerId}, 'Deploy script'),
+            (${reader}, ${ownerId}, 'Reports'),
+            (${limited}, ${ownerId}, 'Blog')`
+          await sql`INSERT INTO "WorkspaceGrant" ("credentialId", "workspaceId", "domainId", scopes)
+            VALUES
+              (${writer}, ${workspaceId}, NULL, ARRAY['links:read', 'tags:write']),
+              (${reader}, ${workspaceId}, NULL, ARRAY['links:read']),
+              (${limited}, ${workspaceId}, ${limitedDomainId}, ARRAY['links:read'])`
+        },
+      })
+
+      try {
+        const grants = await upgraded.db.workspaceGrant.findMany({
+          select: { credentialId: true, access: true },
+          orderBy: { access: "asc" },
+        })
+
+        expect(grants).toEqual([
+          { credentialId: reader, access: "read" },
+          { credentialId: writer, access: "write" },
+        ])
+        expect(await upgraded.db.credential.findUnique({ where: { id: limited } })).toBeNull()
+      } finally {
+        await upgraded.drop()
+      }
+    })
+
     it("should build every table in an empty database", async () => {
       const tables = await database.db.$queryRaw<{ tablename: string }[]>`
         SELECT tablename FROM pg_tables
