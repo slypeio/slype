@@ -26,6 +26,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: underpinhq/underpin/.github/workflows/openapi-diff.yml@a18550ab725bc73795629c7ba147e494996d62d0
+    uses: underpinhq/underpin/.github/workflows/openapi-diff.yml@599ae07d12763bfd1689a74fe39442457b368918
     with:
       generate: bun run --cwd apps/api openapi:write "$OPENAPI_SPEC"
