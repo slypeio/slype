@@ -30,7 +30,7 @@ function ConnectedAppsPage() {
       ? `${workspace.name} (${workspace.slug})`
       : workspace.name
   }
-  const revoke = useMutation(orpc.oauth.revokePersonal.mutationOptions())
+  const revoke = useMutation(orpc.connections.deleteOwn.mutationOptions())
   const rows = apps.data?.flatMap(({ grants, ...app }) =>
     grants.map(grant => ({
       ...app,

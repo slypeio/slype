@@ -14,7 +14,7 @@ type Outputs = InferRouterOutputs<AppRouter>
 
 export type LinkItem = Outputs["links"]["list"]["items"][number]
 export type TagItem = Outputs["tags"]["list"][number]
-export type DomainItem = Outputs["domains"]["list"][number]
+export type DomainItem = Outputs["domains"]["listOwn"][number]
 /** A domain a link can go on: one of the workspace's own, or a shared one. */
 export type DomainChoice = Pick<DomainItem, "id" | "hostname" | "verificationStatus">
 
@@ -177,7 +177,7 @@ export function hasNoLinkDomain(domains: DomainChoice[] | undefined) {
 
 /**
  * The domain a new link starts on: the filtered one, else the first one that serves links.
- * `domains.listForLinks` lists the workspace's own domains first, so a verified own domain wins
+ * `domains.list` lists the workspace's own domains first, so a verified own domain wins
  * over a shared one.
  */
 export function getDefaultDomainId(domains: DomainChoice[], filteredDomainId?: string) {

@@ -26,7 +26,7 @@ describe.skipIf(skipWithoutPostgres)("createUpdateCheck", () => {
   }
 
   function readUpdate(sessionCookie = cookie) {
-    return testApp.call("instance/update", undefined, sessionCookie)
+    return testApp.call("instance/getUpdate", undefined, sessionCookie)
   }
 
   /** Makes the stored check a week and a day old, so the next run asks again. */

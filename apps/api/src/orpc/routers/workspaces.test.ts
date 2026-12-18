@@ -65,7 +65,7 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
       const first = await createWorkspace(cookie)
       const second = await createWorkspace(cookie)
 
-      const { body } = await testApp.call("workspaces/list", undefined, cookie)
+      const { body } = await testApp.call("workspaces/listOwn", undefined, cookie)
 
       expect(body).toMatchObject([
         { id: first.id, role: "owner", isActive: false },
@@ -79,7 +79,7 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
       await createWorkspace(cookie)
 
       const switched = await testApp.call("workspaces/switch", { workspaceId: first.id }, cookie)
-      const { body } = await testApp.call("workspaces/list", undefined, cookie)
+      const { body } = await testApp.call("workspaces/listOwn", undefined, cookie)
 
       expect(switched.status).toBe(200)
       expect(body).toMatchObject([{ isActive: true }, { isActive: false }])
@@ -129,7 +129,7 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
         cookie,
       )
       const { body: list } = await testApp.call<{ id: string; timezone: string }[]>(
-        "workspaces/list",
+        "workspaces/listOwn",
         {},
         cookie,
       )
@@ -148,7 +148,7 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
         { workspaceId: workspace.id },
         cookie,
       )
-      const { body } = await testApp.call<unknown[]>("workspaces/list", undefined, cookie)
+      const { body } = await testApp.call<unknown[]>("workspaces/listOwn", undefined, cookie)
 
       expect(status).toBe(200)
       expect(body).toEqual([])
@@ -159,7 +159,7 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
     it("should answer 401 on every procedure without a session", async () => {
       const workspaceId = "019a0000-0000-7000-8000-000000000000"
       const calls = [
-        await testApp.call("workspaces/list"),
+        await testApp.call("workspaces/listOwn"),
         await testApp.call("workspaces/create", { name: "Acme", slug: "signed-out" }),
         await testApp.call("workspaces/get", { workspaceId }),
         await testApp.call("workspaces/switch", { workspaceId }),
@@ -287,7 +287,7 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
     it("should refuse a call without the CSRF header", async () => {
       const { cookie } = await createUser()
 
-      const response = await testApp.app.request("/api/rpc/workspaces/list", {
+      const response = await testApp.app.request("/api/rpc/workspaces/listOwn", {
         method: "POST",
         headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({ meta: [] }),
@@ -301,7 +301,11 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
     it("should return no workspaces for a new user", async () => {
       const { cookie } = await createUser()
 
-      const { status, body } = await testApp.call<unknown[]>("workspaces/list", undefined, cookie)
+      const { status, body } = await testApp.call<unknown[]>(
+        "workspaces/listOwn",
+        undefined,
+        cookie,
+      )
 
       expect(status).toBe(200)
       expect(body).toEqual([])
@@ -313,7 +317,7 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
       const second = await createWorkspace(cookie)
 
       await testApp.call("workspaces/delete", { workspaceId: second.id }, cookie)
-      const { body } = await testApp.call("workspaces/list", undefined, cookie)
+      const { body } = await testApp.call("workspaces/listOwn", undefined, cookie)
 
       expect(body).toMatchObject([{ id: first.id, isActive: true }])
     })
@@ -327,7 +331,7 @@ describe.skipIf(skipWithoutPostgres)("workspaces", () => {
 
       await testApp.call("workspaces/switch", { workspaceId: shared.id }, cookie)
       await testApp.db.membership.deleteMany({ where: { userId: id, workspaceId: shared.id } })
-      const { body } = await testApp.call("workspaces/list", undefined, cookie)
+      const { body } = await testApp.call("workspaces/listOwn", undefined, cookie)
 
       expect(body).toMatchObject([{ id: first.id, isActive: true }])
     })

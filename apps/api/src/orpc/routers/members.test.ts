@@ -116,7 +116,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
 
       await testApp.call("members/acceptInvite", { token }, guest.cookie)
       const { body } = await testApp.call<{ id: string; isActive: boolean }[]>(
-        "workspaces/list",
+        "workspaces/listOwn",
         undefined,
         guest.cookie,
       )
@@ -158,7 +158,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       const member = await addUser(workspaceId, "member")
 
       const removed = await testApp.call(
-        "members/remove",
+        "members/delete",
         { workspaceId, userId: member.id },
         cookie,
       )
@@ -174,7 +174,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       const adminKey = await testApp.createKey({ cookie: admin.cookie, workspaceId })
       const ownerKey = await testApp.createKey({ cookie, workspaceId })
 
-      await testApp.call("members/remove", { workspaceId, userId: admin.id }, cookie)
+      await testApp.call("members/delete", { workspaceId, userId: admin.id }, cookie)
       const refused = await testApp.rest("GET", `/workspaces/${workspaceId}/links`, {
         key: adminKey,
       })
@@ -242,7 +242,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
         member.cookie,
       )
       const remove = await testApp.call(
-        "members/remove",
+        "members/delete",
         { workspaceId, userId: ownerId },
         member.cookie,
       )
@@ -281,7 +281,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
         admin.cookie,
       )
       const remove = await testApp.call(
-        "members/remove",
+        "members/delete",
         { workspaceId, userId: ownerId },
         admin.cookie,
       )
@@ -298,7 +298,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
         { workspaceId, userId: ownerId, role: "admin" },
         cookie,
       )
-      const remove = await testApp.call("members/remove", { workspaceId, userId: ownerId }, cookie)
+      const remove = await testApp.call("members/delete", { workspaceId, userId: ownerId }, cookie)
       const leave = await testApp.call("members/leave", { workspaceId }, cookie)
 
       expect([demote.status, remove.status, leave.status]).toEqual([409, 409, 409])
@@ -310,7 +310,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       const stranger = await createUser()
 
       const { status } = await testApp.call(
-        "members/remove",
+        "members/delete",
         { workspaceId, userId: stranger.id },
         cookie,
       )
@@ -367,7 +367,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       const { cookie, workspaceId } = await createWorkspace()
       const admin = await addUser(workspaceId, "admin")
       const token = await createInvite(workspaceId, admin.cookie, "admin")
-      await testApp.call("members/remove", { workspaceId, userId: admin.id }, cookie)
+      await testApp.call("members/delete", { workspaceId, userId: admin.id }, cookie)
       const guest = await createUser()
 
       const { status } = await testApp.call("members/acceptInvite", { token }, guest.cookie)
@@ -425,7 +425,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
       const guest = await createUser()
 
       await testApp.call("members/acceptInvite", { token }, guest.cookie)
-      await testApp.call("members/remove", { workspaceId, userId: guest.id }, cookie)
+      await testApp.call("members/delete", { workspaceId, userId: guest.id }, cookie)
       const { status } = await testApp.call("members/acceptInvite", { token }, guest.cookie)
 
       expect(status).toBe(400)
@@ -534,7 +534,7 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
           access: "read",
         })
 
-        const removal = testApp.call("members/remove", { workspaceId, userId: admin.id }, cookie)
+        const removal = testApp.call("members/delete", { workspaceId, userId: admin.id }, cookie)
         await waitForBlockedQuery()
 
         return { removal }

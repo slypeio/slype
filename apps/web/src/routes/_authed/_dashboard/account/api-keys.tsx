@@ -39,7 +39,7 @@ function PersonalKeysPage() {
   const keys = useQuery(personalKeysQuery)
   const workspaces = useWorkspaces()
   const canCreate = workspaces.some(({ role }) => hasRole(role, "admin"))
-  const revoke = useMutation(orpc.apiKeys.revokePersonal.mutationOptions())
+  const revoke = useMutation(orpc.apiKeys.deleteOwn.mutationOptions())
   const [editor, setEditor] = useState<{ existing?: PersonalKey } | null>(null)
   const [keyToRevoke, setKeyToRevoke] = useState<PersonalKey | null>(null)
   const phone = useBelowSm()

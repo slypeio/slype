@@ -173,7 +173,7 @@ export async function createTestApp({
     return serverFetch(request, { requestIP: () => ({ address: peer }) })
   }
 
-  /** Calls a procedure, such as `workspaces/list`, and returns its HTTP status and payload. */
+  /** Calls a procedure, such as `workspaces/listOwn`, and returns its HTTP status and payload. */
   async function call<T = Record<string, unknown>>(path: string, input?: unknown, cookie = "") {
     const response = await app.request(`/api/rpc/${path}`, {
       method: "POST",

@@ -8,21 +8,21 @@ interface StatsWorkspace {
 }
 
 export function getWorkspaceStatsQuery(workspace: StatsWorkspace, days?: number) {
-  return orpc.stats.workspace.queryOptions({
+  return orpc.stats.getWorkspace.queryOptions({
     input: { workspaceId: workspace.id, ...getDayRange(workspace.timezone, days) },
     placeholderData: keepPreviousData,
   })
 }
 
 export function getLinkStatsQuery(workspace: StatsWorkspace, linkId: string, days?: number) {
-  return orpc.stats.link.queryOptions({
+  return orpc.stats.getLink.queryOptions({
     input: { workspaceId: workspace.id, linkId, ...getDayRange(workspace.timezone, days) },
     placeholderData: keepPreviousData,
   })
 }
 
 export function getDomainStatsQuery(workspace: StatsWorkspace, domainId: string, days?: number) {
-  return orpc.stats.domain.queryOptions({
+  return orpc.stats.getDomain.queryOptions({
     input: { workspaceId: workspace.id, domainId, ...getDayRange(workspace.timezone, days) },
     placeholderData: keepPreviousData,
   })

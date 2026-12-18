@@ -12,7 +12,7 @@ import { getDeleteOutboxData } from "./links"
 
 const SLUG_TAKEN_MESSAGE = "That workspace slug is taken."
 
-const list = authedProcedure.handler(async ({ context }) => {
+const listOwn = authedProcedure.handler(async ({ context }) => {
   const memberships = await context.db.membership.findMany({
     where: { userId: context.user.id },
     include: { workspace: { include: { icon: { select: { hash: true } } } } },
@@ -94,7 +94,7 @@ const iconSchema = z
   .file()
   .max(WORKSPACE_ICON_MAX_BYTES, `Use an icon of at most ${WORKSPACE_ICON_MAX_BYTES / 1024} KB.`)
 
-const setIcon = authedProcedure
+const updateIcon = authedProcedure
   .input(workspaceInput.extend({ icon: iconSchema }))
   .use(requireRole("admin"))
   .handler(async ({ context, input }) => {
@@ -118,7 +118,7 @@ const setIcon = authedProcedure
     return { iconHash: hash }
   })
 
-const removeIcon = authedProcedure
+const deleteIcon = authedProcedure
   .input(workspaceInput)
   .use(requireRole("admin"))
   .handler(async ({ context }) => {
@@ -168,12 +168,12 @@ const remove = authedProcedure
   })
 
 export const workspacesRouter = {
-  list,
+  listOwn,
   create,
   get,
   switch: switchWorkspace,
   update,
-  setIcon,
-  removeIcon,
+  updateIcon,
+  deleteIcon,
   delete: remove,
 }

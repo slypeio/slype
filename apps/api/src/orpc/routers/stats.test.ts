@@ -123,7 +123,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const link = await createLink(workspaceId, domain.id, 1000)
       await createClicks({ domainId: domain.id, linkId: link.id })
 
-      const stats = await getStats("link", { workspaceId, linkId: link.id }, cookie)
+      const stats = await getStats("getLink", { workspaceId, linkId: link.id }, cookie)
 
       expect(stats).toMatchObject({ lifetimeClicks: 1001, importedClicks: 1000, clicks: 1 })
     })
@@ -133,7 +133,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const domain = await createDomain(workspaceId)
       const link = await createLink(workspaceId, domain.id)
 
-      const stats = await getStats("link", { workspaceId, linkId: link.id }, cookie)
+      const stats = await getStats("getLink", { workspaceId, linkId: link.id }, cookie)
 
       expect(stats.link).toEqual({
         slug: link.slug,
@@ -147,7 +147,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const { cookie, workspaceId } = await createOwner()
       const domain = await createDomain(workspaceId)
 
-      const stats = await getStats("domain", { workspaceId, domainId: domain.id }, cookie)
+      const stats = await getStats("getDomain", { workspaceId, domainId: domain.id }, cookie)
 
       expect(stats.domain).toEqual({ hostname: domain.hostname, shared: false })
     })
@@ -163,7 +163,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
         { domainId: domain.id },
       )
 
-      const stats = await getStats("domain", { workspaceId, domainId: domain.id }, cookie)
+      const stats = await getStats("getDomain", { workspaceId, domainId: domain.id }, cookie)
 
       expect(stats).toMatchObject({ lifetimeClicks: 1523, importedClicks: 1520, clicks: 3 })
     })
@@ -179,7 +179,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
         { domainId: secondDomain.id },
       )
 
-      const stats = await getStats("workspace", { workspaceId }, cookie)
+      const stats = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(stats).toMatchObject({ lifetimeClicks: 1510, importedClicks: 1507, clicks: 3 })
     })
@@ -195,7 +195,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
         { domainId: domain.id },
       )
 
-      const stats = await getStats("workspace", { workspaceId }, cookie)
+      const stats = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(stats).toMatchObject({ clicks: 1, previousClicks: 2 })
     })
@@ -205,7 +205,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const domain = await createDomain(workspaceId)
       await createClicks({ domainId: domain.id }, { domainId: domain.id })
 
-      const { timeline } = await getStats("workspace", { workspaceId }, cookie)
+      const { timeline } = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(timeline).toEqual([
         { date: "2026-11-01", clicks: 0 },
@@ -225,7 +225,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
         { domainId: domain.id },
       )
 
-      const stats = await getStats("domain", { workspaceId, domainId: domain.id }, cookie)
+      const stats = await getStats("getDomain", { workspaceId, domainId: domain.id }, cookie)
 
       expect(stats.countries).toEqual([
         { value: "PL", clicks: 2 },
@@ -245,7 +245,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
         { domainId: domain.id },
       )
 
-      const { referrers } = await getStats("workspace", { workspaceId }, cookie)
+      const { referrers } = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(referrers).toEqual([
         { value: "news.example.org", clicks: 2 },
@@ -265,7 +265,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
         { domainId: domain.id },
       )
 
-      const { links } = await getStats("workspace", { workspaceId }, cookie)
+      const { links } = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(links).toEqual([
         {
@@ -292,7 +292,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const { id: userId } = await testApp.db.user.findUniqueOrThrow({ where: { email } })
       await testApp.db.membership.create({ data: { userId, workspaceId, role: "member" } })
 
-      const { status } = await callStats("workspace", { workspaceId }, cookie)
+      const { status } = await callStats("getWorkspace", { workspaceId }, cookie)
 
       expect(status).toBe(200)
     })
@@ -309,9 +309,9 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
         { domainId: domain.id, country: "US", isBot: true },
       )
 
-      const linkStats = await getStats("link", { workspaceId, linkId: link.id }, cookie)
-      const domainStats = await getStats("domain", { workspaceId, domainId: domain.id }, cookie)
-      const workspaceStats = await getStats("workspace", { workspaceId }, cookie)
+      const linkStats = await getStats("getLink", { workspaceId, linkId: link.id }, cookie)
+      const domainStats = await getStats("getDomain", { workspaceId, domainId: domain.id }, cookie)
+      const workspaceStats = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(linkStats).toMatchObject({ lifetimeClicks: 101, clicks: 1 })
       expect(domainStats).toMatchObject({ lifetimeClicks: 111, clicks: 1 })
@@ -325,7 +325,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
     it("should answer 401 with no session", async () => {
       const { workspaceId } = await createOwner()
 
-      const { status } = await callStats("workspace", { workspaceId }, "")
+      const { status } = await callStats("getWorkspace", { workspaceId }, "")
 
       expect(status).toBe(401)
     })
@@ -338,9 +338,9 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const { workspaceId } = owner
 
       const statuses = await Promise.all([
-        callStats("link", { workspaceId, linkId: link.id }, stranger.cookie),
-        callStats("domain", { workspaceId, domainId: domain.id }, stranger.cookie),
-        callStats("workspace", { workspaceId }, stranger.cookie),
+        callStats("getLink", { workspaceId, linkId: link.id }, stranger.cookie),
+        callStats("getDomain", { workspaceId, domainId: domain.id }, stranger.cookie),
+        callStats("getWorkspace", { workspaceId }, stranger.cookie),
       ])
 
       expect(statuses.map(({ status }) => status)).toEqual([403, 403, 403])
@@ -354,8 +354,8 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const { workspaceId } = stranger
 
       const statuses = await Promise.all([
-        callStats("link", { workspaceId, linkId: link.id }, stranger.cookie),
-        callStats("domain", { workspaceId, domainId: domain.id }, stranger.cookie),
+        callStats("getLink", { workspaceId, linkId: link.id }, stranger.cookie),
+        callStats("getDomain", { workspaceId, domainId: domain.id }, stranger.cookie),
       ])
 
       expect(statuses.map(({ status }) => status)).toEqual([404, 404])
@@ -365,7 +365,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const { cookie, workspaceId } = await createOwner()
 
       const { status } = await callStats(
-        "workspace",
+        "getWorkspace",
         { workspaceId, from: "2026-11-03", to: "2026-11-01" },
         cookie,
       )
@@ -377,7 +377,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const { cookie, workspaceId } = await createOwner()
 
       const { status } = await callStats(
-        "workspace",
+        "getWorkspace",
         { workspaceId, from: "2025-01-01", to: "2026-01-03" },
         cookie,
       )
@@ -398,7 +398,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
     ])("should answer 400 for the extreme range %j", async range => {
       const { cookie, workspaceId } = await createOwner()
 
-      const { status } = await callStats("workspace", { workspaceId, ...range }, cookie)
+      const { status } = await callStats("getWorkspace", { workspaceId, ...range }, cookie)
 
       expect(status).toBe(400)
     })
@@ -409,7 +409,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
     ])("should answer 200 for the range %j at the edge", async range => {
       const { cookie, workspaceId } = await createOwner()
 
-      const { status } = await callStats("workspace", { workspaceId, ...range }, cookie)
+      const { status } = await callStats("getWorkspace", { workspaceId, ...range }, cookie)
 
       expect(status).toBe(200)
     })
@@ -417,7 +417,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
     it("should answer 400 for a date that is not a day", async () => {
       const { cookie, workspaceId } = await createOwner()
 
-      const { status } = await callStats("workspace", { workspaceId, from: "yesterday" }, cookie)
+      const { status } = await callStats("getWorkspace", { workspaceId, from: "yesterday" }, cookie)
 
       expect(status).toBe(400)
     })
@@ -427,7 +427,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
     it("should answer zeros for a workspace with no clicks", async () => {
       const { cookie, workspaceId } = await createOwner()
 
-      const stats = await getStats("workspace", { workspaceId }, cookie)
+      const stats = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(stats).toMatchObject({
         lifetimeClicks: 0,
@@ -441,7 +441,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
     it("should default to the last 30 days", async () => {
       const { cookie, workspaceId } = await createOwner()
 
-      const { body } = await callStats("workspace", { workspaceId }, cookie)
+      const { body } = await callStats("getWorkspace", { workspaceId }, cookie)
 
       expect(body.timeline).toHaveLength(30)
       expect(body.to).toBe(new Date().toISOString().slice(0, 10))
@@ -458,7 +458,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
         { domainId, clickedAt: "2026-11-04T00:00:00.000Z" },
       )
 
-      const stats = await getStats("workspace", { workspaceId }, cookie)
+      const stats = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(stats).toMatchObject({ lifetimeClicks: 4, clicks: 2 })
     })
@@ -474,7 +474,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
         { domainId, clickedAt: "2026-11-03T23:00:00.000Z" },
       )
 
-      const stats = await getStats("workspace", { workspaceId }, cookie)
+      const stats = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(stats).toMatchObject({ timeZone: "Europe/Warsaw", lifetimeClicks: 4, clicks: 2 })
       expect(stats.timeline).toEqual([
@@ -494,7 +494,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
         { domainId, clickedAt: "2026-11-02T05:00:00.000Z" },
       )
 
-      const { timeline } = await getStats("workspace", { workspaceId }, cookie)
+      const { timeline } = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(timeline).toEqual([
         { date: "2026-11-01", clicks: 1 },
@@ -508,7 +508,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const shared = await createDomain(null)
       await createLink(workspaceId, shared.id)
 
-      const stats = await getStats("domain", { workspaceId, domainId: shared.id }, cookie)
+      const stats = await getStats("getDomain", { workspaceId, domainId: shared.id }, cookie)
 
       expect(stats.domain).toEqual({ hostname: shared.hostname, shared: true })
     })
@@ -527,8 +527,8 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       )
       const { workspaceId, cookie } = first
 
-      const domainStats = await getStats("domain", { workspaceId, domainId: shared.id }, cookie)
-      const workspaceStats = await getStats("workspace", { workspaceId }, cookie)
+      const domainStats = await getStats("getDomain", { workspaceId, domainId: shared.id }, cookie)
+      const workspaceStats = await getStats("getWorkspace", { workspaceId }, cookie)
 
       expect(domainStats).toMatchObject({ lifetimeClicks: 11, importedClicks: 10, clicks: 1 })
       expect(workspaceStats).toMatchObject({ lifetimeClicks: 11, importedClicks: 10, clicks: 1 })
@@ -538,7 +538,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       const { cookie, workspaceId } = await createOwner()
       const shared = await createDomain(null)
 
-      const { status } = await callStats("domain", { workspaceId, domainId: shared.id }, cookie)
+      const { status } = await callStats("getDomain", { workspaceId, domainId: shared.id }, cookie)
 
       expect(status).toBe(404)
     })
