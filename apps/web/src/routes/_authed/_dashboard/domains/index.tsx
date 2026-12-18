@@ -119,6 +119,7 @@ function DomainsPage() {
     <Page width="narrow" className="mx-auto">
       <SectionHeader
         title="Domains"
+        count={domains.data?.length}
         description="Each domain serves its own links, once DNS proves it is yours."
         actions={!!domains.data?.length && newDomainButton}
       />
