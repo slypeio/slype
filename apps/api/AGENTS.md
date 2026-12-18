@@ -136,12 +136,6 @@ Better Auth groups refresh tokens by user and client when it detects replay. Kee
 
 `src/services/mcp.ts` discovers grants through `GET /api/v1/workspaces` on each request. The OpenAPI adapter sends tool calls through `app.fetch` with the same bearer token. Keep access checks in the public routes. Give each new operation a tool or a reason to hide it in `getExposure`. Check the tool list on both supported protocol versions.
 
-After an intentional change to the public API, regenerate `openapi.json` from `apps/api` and review the diff.
-
-```sh
-bun -e 'import { formatOpenApiSnapshot } from "@underpin/mcp/testing"; import { getOpenApiDocument } from "./src/orpc/openapi"; await Bun.write("openapi.json", formatOpenApiSnapshot(await getOpenApiDocument(), "/api/v1"))'
-```
-
 ## Clicks and stats
 
 The redirect handler fills `device`, `browser`, `isBot` and `referrer` from the request, and asks `CountryLookup` for the country. All of that runs after the response. The handler passes the request to the lookup and never reads an IP itself, so an address cannot reach a click. Never log an error from a lookup: it can quote the address.
