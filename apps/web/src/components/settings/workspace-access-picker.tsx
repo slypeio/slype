@@ -7,9 +7,9 @@ import { useId } from "react"
 import { ACCESS_LABELS } from "~/lib/access"
 import { useWorkspaces } from "~/lib/workspaces"
 
-const LEVELS = "Read only covers links, tags, domains and stats."
-const KEY_WRITE = "Read and write also lets the key change them. Domain changes need an admin."
-const APP_WRITE = "Read and write also lets the app create and edit them, but never delete."
+const LEVELS = "Read covers links, tags, domains and stats."
+const KEY_WRITE = "Write also lets the key change them. Domain changes need an admin."
+const APP_WRITE = "Write also lets the app create and edit them, but never delete."
 
 interface WorkspaceAccessPickerProps {
   initial: WorkspaceGrant[]
@@ -36,6 +36,9 @@ export function WorkspaceAccessPicker({
     ({ id, role }) => hasRole(role, "admin") || originals[id],
   )
   const hasLocked = workspaces.some(({ role }) => !hasRole(role, "admin"))
+  // A slug only tells apart two workspaces with the same name.
+  const names = workspaces.map(({ name }) => name.toLowerCase())
+  const sharedNames = new Set(names.filter((name, index) => names.indexOf(name) !== index))
   return (
     <fieldset
       className="flex min-w-0 flex-col"
@@ -59,10 +62,12 @@ export function WorkspaceAccessPicker({
                   onChange(checked ? [...others, grant] : others)
                 }}
               />
-              <span className="min-w-0 truncate font-medium">{name}</span>
-              {name.toLowerCase() !== slug && (
-                <span className="min-w-0 flex-1 basis-0 truncate text-ink-muted">{slug}</span>
-              )}
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{name}</span>
+                {sharedNames.has(name.toLowerCase()) && (
+                  <span className="truncate text-ink-muted text-xs">{slug}</span>
+                )}
+              </span>
             </label>
             {selected && (
               <SegmentedControl
