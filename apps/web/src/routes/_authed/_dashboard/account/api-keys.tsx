@@ -132,6 +132,7 @@ function PersonalKeysPage() {
     <Page width="narrow">
       <SectionHeader
         title="API keys"
+        count={keys.data?.length}
         description="Manage personal keys across your workspaces."
         actions={
           <>

@@ -4,7 +4,6 @@ import { ArrowRightIcon } from "~/components/icons"
 import {
   COMPARISONS,
   CUSTOM_DOMAINS_URL,
-  DUB_IMPORT_URL,
   GITHUB_URL,
   SELF_HOSTING_URL,
   SITE_URL,
@@ -43,9 +42,8 @@ export const Route = createFileRoute("/compare/$slug")({
 })
 
 function ComparisonPage() {
-  const { name, slug, summary, rows, chooseSlype, chooseCompetitor, migration, reviewed, sources } =
+  const { name, summary, rows, chooseSlype, chooseCompetitor, migration, reviewed, sources } =
     Route.useLoaderData()
-  const isDub = slug === "dub"
 
   return (
     <article className="site-container">
@@ -119,31 +117,27 @@ function ComparisonPage() {
           <h2 className="font-display text-site-subheading text-ink">
             Moving from {name} to Slype
           </h2>
-          {!isDub && (
-            <p className="mt-3 text-site-prose text-ink-secondary">
-              Slype has no direct importer for {name}. You can recreate links by hand or through the
-              API.
-            </p>
-          )}
+          <p className="mt-3 text-site-prose text-ink-secondary">
+            Slype has no direct importer for {name}. You can recreate links by hand or through the
+            API.
+          </p>
           <ol className="mt-5 flex list-decimal flex-col gap-3 pl-5 text-site-body text-ink-secondary marker:text-brand-ink">
             {migration.map(step => (
               <li key={step} className="pl-1">
                 {step}
               </li>
             ))}
-            {!isDub && (
-              <li className="pl-1">
-                For a domain you control, verify it in Slype and recreate each path and destination.
-                Check for paths that differ only by case. Slype treats them as the same link. Point
-                the domain at your server, then test the redirects.
-              </li>
-            )}
+            <li className="pl-1">
+              For a domain you control, verify it in Slype and recreate each path and destination.
+              Check for paths that differ only by case. Slype treats them as the same link. Point
+              the domain at your server, then test the redirects.
+            </li>
           </ol>
           <a
-            href={isDub ? DUB_IMPORT_URL : CUSTOM_DOMAINS_URL}
+            href={CUSTOM_DOMAINS_URL}
             className="mt-6 inline-flex items-center gap-1.5 text-site-label text-brand-ink hover:underline"
           >
-            {isDub ? "Read the Dub import guide" : "Set up a custom domain"}
+            Set up a custom domain
             <ArrowRightIcon className="size-3.5" />
           </a>
         </section>

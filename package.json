@@ -24,7 +24,6 @@
     "db:studio": "bun run --cwd packages/database db:studio",
     "db:seed": "bun run --cwd apps/api seed",
     "geo:update": "bun run --cwd apps/api geo:update",
-    "import:dub": "bun run --cwd apps/api import:dub",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
