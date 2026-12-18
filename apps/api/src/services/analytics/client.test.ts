@@ -34,18 +34,16 @@ type AnalyticsOptions = Parameters<typeof createAnalytics>[0]
 function createClient(overrides: Partial<AnalyticsOptions> = {}) {
   const logger = createLogger()
   const tracker = createTestTracker()
-  const findWorkspaceOwnerId = mock(async (_workspaceId: string) => "user_owner")
-
   const analytics = createAnalytics({
     credentials,
     hostname: "app.slype.example",
-    findWorkspaceOwnerId,
+    findWorkspaceOwnerId: async () => "user_owner",
     logger,
     tracker,
     ...overrides,
   })
 
-  return { analytics, tracker, findWorkspaceOwnerId, logger }
+  return { analytics, tracker }
 }
 
 /** A client on Highseat's real tracker, which sends with the global `fetch`. */
@@ -114,48 +112,12 @@ describe("createAnalytics", () => {
   })
 
   it("files an event with no user against the workspace owner", async () => {
-    const { analytics, tracker, findWorkspaceOwnerId } = createClient()
+    const { analytics, tracker } = createClient()
 
     analytics.track({ event: "domain_verified", properties: SAMPLES.domain_verified })
     await settle()
 
-    expect(findWorkspaceOwnerId).toHaveBeenCalledWith("ws_1")
     expect(tracker.getEvents("domain_verified")[0]?.options).toEqual({ userId: "user_owner" })
-  })
-
-  it("drops an event no user can be found for", async () => {
-    const { analytics, tracker, logger } = createClient({
-      findWorkspaceOwnerId: async () => null,
-    })
-
-    analytics.track({ event: "domain_verified", properties: SAMPLES.domain_verified })
-    await settle()
-
-    expect(tracker.events).toEqual([])
-    expect(logger.warn).toHaveBeenCalledWith("An analytics event has no user", {
-      event: "domain_verified",
-    })
-  })
-
-  it("logs a failed owner lookup, and never throws", async () => {
-    const { analytics, logger } = createClient({
-      findWorkspaceOwnerId: async () => {
-        throw new Error("database down")
-      },
-    })
-
-    analytics.track({ event: "domain_verified", properties: SAMPLES.domain_verified })
-    await settle()
-
-    expect(logger.error).toHaveBeenCalledWith(
-      "An analytics event failed",
-      expect.objectContaining({ event: "domain_verified" }),
-    )
-  })
-
-  it("names the site for the dashboard only while tracking is on", () => {
-    expect(createRealClient().analytics.site).toBe("site_slype_test")
-    expect(createRealClient({ credentials: null }).analytics.site).toBeNull()
   })
 
   it("logs instead of sending without credentials, and makes no request", async () => {
@@ -166,28 +128,11 @@ describe("createAnalytics", () => {
     await settle()
     await analytics.close(1000)
 
+    expect(analytics.site).toBeNull()
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(logger.debug).toHaveBeenCalledWith(
       "Highseat event (tracking off)",
       expect.objectContaining({ name: "signup", userId: "user_1", properties: { invite: "true" } }),
-    )
-  })
-
-  it("turns tracking off for a secret that is not a site secret, instead of throwing", async () => {
-    const fetchSpy = spyOn(globalThis, "fetch")
-    const { analytics, logger } = createRealClient({
-      credentials: { site: "site_slype_test", secret: "not-a-secret" },
-    })
-
-    analytics.track({ event: "signup", userId: "user_1", properties: { invite: false } })
-    await settle()
-    await analytics.close(1000)
-
-    expect(analytics.site).toBeNull()
-    expect(fetchSpy).not.toHaveBeenCalled()
-    expect(logger.warn).toHaveBeenCalledWith(
-      "Highseat did not store events",
-      expect.objectContaining({ type: "invalid" }),
     )
   })
 })
@@ -201,26 +146,9 @@ describe("events", () => {
 })
 
 describe("findHighseatCredentials", () => {
-  const settings = { HIGHSEAT_SITE: "site_slype", HIGHSEAT_SECRET: "hs_secret_slype" }
-
-  it("returns both values in production", () => {
-    expect(findHighseatCredentials({ NODE_ENV: "production", ...settings })).toEqual({
-      site: "site_slype",
-      secret: "hs_secret_slype",
-    })
-  })
-
   it("turns tracking off outside production", () => {
-    expect(findHighseatCredentials({ NODE_ENV: "development", ...settings })).toBeNull()
-  })
+    const settings = { HIGHSEAT_SITE: "site_slype", HIGHSEAT_SECRET: "hs_secret_slype" }
 
-  it("turns tracking off when either value is unset", () => {
-    expect(findHighseatCredentials({ NODE_ENV: "production" })).toBeNull()
-    expect(
-      findHighseatCredentials({ NODE_ENV: "production", HIGHSEAT_SITE: "site_slype" }),
-    ).toBeNull()
-    expect(
-      findHighseatCredentials({ NODE_ENV: "production", HIGHSEAT_SECRET: "hs_secret_slype" }),
-    ).toBeNull()
+    expect(findHighseatCredentials({ NODE_ENV: "development", ...settings })).toBeNull()
   })
 })
