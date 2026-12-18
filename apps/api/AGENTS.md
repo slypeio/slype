@@ -20,7 +20,7 @@ src/services/       Units with state or outside I/O: redirect wiring, country lo
                     and `cloudflare/`, the KV client
 src/jobs/           Background work: the job list in `registry.ts`, the domain checker, the KV sync,
                     the `Outbox` purge and the hostname cleanup
-scripts/            `seed`, `geo:update`, `import:dub`, `kv:backfill` and the Docker image test
+scripts/            `seed`, `geo:update`, `import:dub`, `kv:backfill`, `openapi:write` and the Docker image test
 Dockerfile          The self-hosted image, built from the repository root
 ```
 
@@ -30,7 +30,7 @@ A file goes in `services/` when it holds state, such as a cache, or reaches some
 
 ## Environment
 
-The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it requests for dashboard pages return 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The optional `SHARED_DOMAINS` lists hostnames that every workspace can create links on. At boot, `src/services/domains/shared-domains.ts` creates each one as a verified shared domain, or marks an existing shared row verified, and calls `invalidateDomain`, which queues the KV row when the sync is on. A second boot changes nothing. It skips a hostname a workspace owns and the dashboard's own, and never asks the TLS server, because the operator routes a shared hostname themselves. The scripts read the root `.env` through `--env-file=../../.env`.
+The server refuses to boot without `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL`. The optional `DASHBOARD_PATH` names the built dashboard's folder: the image sets it, and without it requests for dashboard pages return 404, as in development, where Vite serves the dashboard. `COUNTRY_DATABASE_PATH` lives in `src/country-env.ts`, because the image build runs `geo:update` before any secret exists. Its default is `apps/api/data/country.mmdb`. The optional `SHARED_DOMAINS` lists hostnames that every workspace can create links on. At boot, `src/services/domains/shared-domains.ts` creates each one as a verified shared domain, or marks an existing shared row verified, and calls `invalidateDomain`, which queues the KV row when the sync is on. A second boot changes nothing. It skips a hostname a workspace owns and the dashboard's own, and never asks the TLS server, because the operator routes a shared hostname themselves. The scripts read the root `.env` through `--env-file=../../.env`, except `openapi:write`. CI runs it on each pull request's head and base with no variables, so the REST router must not import `src/env.ts`.
 
 ## The cloud version
 
