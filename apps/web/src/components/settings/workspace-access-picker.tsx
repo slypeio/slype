@@ -7,9 +7,11 @@ import { useId } from "react"
 import { ACCESS_LABELS } from "~/lib/access"
 import { useWorkspaces } from "~/lib/workspaces"
 
-const LEVELS = "Read covers links, tags, domains and stats."
-const KEY_WRITE = "Write also lets the key change them. Domain changes need an admin."
-const APP_WRITE = "Write also lets the app create and edit them, but never delete."
+const LEVEL_HINTS = {
+  read: "Links, tags, domains and stats.",
+  key: "Also create, edit and delete them. Domain changes need an admin.",
+  app: "Also create and edit them, but never delete.",
+}
 
 interface WorkspaceAccessPickerProps {
   initial: WorkspaceGrant[]
@@ -36,9 +38,6 @@ export function WorkspaceAccessPicker({
     ({ id, role }) => hasRole(role, "admin") || originals[id],
   )
   const hasLocked = workspaces.some(({ role }) => !hasRole(role, "admin"))
-  // A slug only tells apart two workspaces with the same name.
-  const names = workspaces.map(({ name }) => name.toLowerCase())
-  const sharedNames = new Set(names.filter((name, index) => names.indexOf(name) !== index))
   return (
     <fieldset
       className="flex min-w-0 flex-col"
@@ -46,7 +45,7 @@ export function WorkspaceAccessPicker({
       aria-describedby={error && errorId}
     >
       <legend className="mb-1.5 font-medium text-sm">Workspace access</legend>
-      {workspaces.map(({ id, name, role, slug }) => {
+      {workspaces.map(({ id, name, role }) => {
         const selected = selections[id]
         return (
           <div
@@ -62,12 +61,7 @@ export function WorkspaceAccessPicker({
                   onChange(checked ? [...others, grant] : others)
                 }}
               />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate font-medium">{name}</span>
-                {sharedNames.has(name.toLowerCase()) && (
-                  <span className="truncate text-ink-muted text-xs">{slug}</span>
-                )}
-              </span>
+              <span className="min-w-0 truncate font-medium">{name}</span>
             </label>
             {selected && (
               <SegmentedControl
@@ -92,10 +86,13 @@ export function WorkspaceAccessPicker({
           </div>
         )
       })}
-      <p className="mt-1 text-sm text-ink-muted">
-        {LEVELS} {forApp ? APP_WRITE : KEY_WRITE}
-        {hasLocked && " Only admins can change access."}
-      </p>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-fill p-3 text-sm">
+        <dt className="font-medium">{ACCESS_LABELS.read}</dt>
+        <dd className="text-ink-muted">{LEVEL_HINTS.read}</dd>
+        <dt className="font-medium">{ACCESS_LABELS.write}</dt>
+        <dd className="text-ink-muted">{forApp ? LEVEL_HINTS.app : LEVEL_HINTS.key}</dd>
+      </dl>
+      {hasLocked && <p className="mt-2 text-sm text-ink-muted">Only admins can change access.</p>}
       {error && (
         <p id={errorId} className="text-danger-ink text-sm">
           {error}
