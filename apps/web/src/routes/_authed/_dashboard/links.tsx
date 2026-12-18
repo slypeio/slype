@@ -370,7 +370,7 @@ function LinkList({ workspaceId, canAddDomain }: LinkListProps) {
     table,
     search: linkSearch,
     query: links,
-    scope: ["links", workspaceId],
+    scope: [Route.id, workspaceId],
     getCount: data => data.total,
   })
   const update = useMutation(orpc.links.update.mutationOptions())
