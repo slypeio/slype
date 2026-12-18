@@ -418,7 +418,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
     })
   })
 
-  describe("list and get", () => {
+  describe("listOwn and getSetup", () => {
     it("should list only the workspace's domains, with their link counts", async () => {
       const workspace = await createWorkspace()
       const other = await createWorkspace()
@@ -810,7 +810,7 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
     })
   })
 
-  describe("listForLinks", () => {
+  describe("list", () => {
     it("should offer the workspace's domains first, then verified shared domains", async () => {
       const workspace = await createWorkspace()
       const other = await createWorkspace()

@@ -258,9 +258,8 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
       verificationStatus: "verified",
     })
     expect(JSON.stringify(list.body)).not.toContain('"record"')
-    expect((await app.rest("GET", path, { key: reader })).status).toBe(200)
     const details = await app.rest<{ record: { name: string; value: string } }>("GET", path, {
-      key,
+      key: reader,
     })
     expect(details.body).toMatchObject({
       record: { type: "TXT" },
