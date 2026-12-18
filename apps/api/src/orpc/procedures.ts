@@ -57,13 +57,11 @@ interface AccessRule {
   role: MembershipRole // Minimum role for a session or credential owner.
   scope: ApiKeyScope
   deletion?: boolean
-  workspaceWide?: boolean // Refuses a key limited to one domain, for a change that crosses domains.
 }
 
 /** What a caller may reach once `requireAccess` has passed, however the caller signed in. */
 export interface Access {
   workspace: WorkspaceModel
-  domainLimit: string | null // Null allows every domain in the workspace.
 }
 
 export const publicProcedure = os.$context<Context>()
@@ -192,16 +190,13 @@ export async function getCredentialAccess(
   db: Prisma.TransactionClient,
   { id: credentialId, ownerId, oauthClientId }: CredentialModel,
   workspaceId: string,
-  { role, scope, workspaceWide, deletion }: AccessRule,
+  { role, scope, deletion }: AccessRule,
 ): Promise<Access> {
   if (oauthClientId && (deletion || scope === "domains:write")) {
     throw new ORPCError("FORBIDDEN", { message: "Connected apps cannot perform this action." })
   }
   const grant = await db.workspaceGrant.findUnique({
-    where: {
-      credentialId_workspaceId: { credentialId, workspaceId },
-      OR: [{ domainId: null }, { domain: { workspaceId, shared: false } }],
-    },
+    where: { credentialId_workspaceId: { credentialId, workspaceId } },
   })
 
   if (!grant) {
@@ -212,13 +207,9 @@ export async function getCredentialAccess(
     throw new ORPCError("FORBIDDEN", { message: `This action needs the ${scope} scope.` })
   }
 
-  if (workspaceWide && grant.domainId) {
-    throw new ORPCError("FORBIDDEN", { message: "Access is limited to one domain." })
-  }
-
   const { workspace } = await getMembership(db, workspaceId, ownerId, role)
 
-  return { workspace, domainLimit: grant.domainId }
+  return { workspace }
 }
 
 /**
@@ -256,15 +247,8 @@ export function requireAccess(rule: AccessRule) {
 
       const { workspace } = await getMembership(db, input.workspaceId, caller.user.id, rule.role)
 
-      return next({ context: { workspace, domainLimit: null } satisfies Access })
+      return next({ context: { workspace } satisfies Access })
     })
-}
-
-/** Answers 403 when a key limited to one domain reaches for another. */
-export function requireDomainAccess({ domainLimit }: Access, domainId: string) {
-  if (domainLimit && domainLimit !== domainId) {
-    throw new ORPCError("FORBIDDEN", { message: "Access is limited to another domain." })
-  }
 }
 
 /**

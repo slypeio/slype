@@ -23,7 +23,6 @@ import {
   type Caller,
   getCallerIdentity,
   requireAccess,
-  requireDomainAccess,
   authedProcedure,
   requireRole,
   withConflictMessage,
@@ -188,7 +187,6 @@ const listForLinks = accessProcedure
   .handler(({ context }) =>
     context.db.domain.findMany({
       where: {
-        id: context.domainLimit ?? undefined,
         OR: [
           { workspaceId: context.workspace.id },
           { shared: true, verificationStatus: "verified" },
@@ -220,10 +218,7 @@ export const domainSetup = accessProcedure
   .input(domainInput)
   .use(requireAccess({ role: "admin", scope: "domains:write" }))
   .output(domainResponse.extend({ linkCount: z.number() }))
-  .handler(({ context, input }) => {
-    requireDomainAccess(context, input.domainId)
-    return getDomainDetails(context, input.domainId)
-  })
+  .handler(({ context, input }) => getDomainDetails(context, input.domainId))
 
 const redirectFields = {
   rootUrl: urlSchema.describe("Destination for the domain root. Send null to clear it."),
@@ -245,7 +240,7 @@ const create = accessProcedure
       ...redirectFields,
     }),
   )
-  .use(requireAccess({ role: "admin", scope: "domains:write", workspaceWide: true }))
+  .use(requireAccess({ role: "admin", scope: "domains:write" }))
   .output(domainResponse)
   .handler(async ({ context, input }) => {
     const { db, domains, workspace } = context
@@ -335,7 +330,6 @@ const verify = accessProcedure
   .use(requireAccess({ role: "admin", scope: "domains:write" }))
   .output(domainResponse.extend({ check: z.enum(["found", "missing", "unknown"]) }))
   .handler(async ({ context, input }) => {
-    requireDomainAccess(context, input.domainId)
     const domain = await getWorkspaceDomain(context, input.domainId)
 
     // A verified domain has nothing left to prove, so a check asks the TLS server for news instead.
@@ -385,7 +379,6 @@ const update = accessProcedure
   .use(requireAccess({ role: "admin", scope: "domains:write" }))
   .output(domainResponse)
   .handler(async ({ context, input }) => {
-    requireDomainAccess(context, input.domainId)
     try {
       const domain = await context.db.domain.update({
         where: { id: input.domainId, workspaceId: context.workspace.id },
@@ -421,7 +414,6 @@ const remove = accessProcedure
   .use(requireAccess({ role: "admin", scope: "domains:write" }))
   .output(z.void())
   .handler(async ({ context, input }) => {
-    requireDomainAccess(context, input.domainId)
     const { hostname } = await getWorkspaceDomain(context, input.domainId)
 
     // Deleting a domain also deletes its links and clicks, so the caller must type the hostname.

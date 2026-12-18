@@ -187,7 +187,7 @@ describe.skipIf(skipWithoutPostgres)("analytics events", () => {
         {
           event: "api_key_created",
           userId: owner.userId,
-          properties: { workspaceCount: 1, domainLimitedCount: 0 },
+          properties: { workspaceCount: 1 },
         },
       ])
 

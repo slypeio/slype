@@ -15,7 +15,7 @@ const metadata = "/.well-known/oauth-protected-resource/mcp"
 const resource = `${origin}/mcp`
 
 function read(workspaceId: string): WorkspaceGrant {
-  return { workspaceId, scopes: ["stats:read", "links:read"], domainId: null }
+  return { workspaceId, scopes: ["stats:read", "links:read"] }
 }
 
 describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
@@ -292,7 +292,6 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       [],
       [read(workspaceId), read(workspaceId)],
       [{ ...read(workspaceId), scopes: ["domains:write"] }],
-      [{ ...read(workspaceId), domainId: (await app.createDomain(workspaceId)).id }],
     ]) {
       expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(400)
     }

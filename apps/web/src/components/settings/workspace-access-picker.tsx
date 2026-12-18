@@ -5,19 +5,11 @@ import {
   type WorkspaceGrant,
 } from "@slype/core/api-keys"
 import { hasRole } from "@slype/core/members"
-import { useQuery } from "@tanstack/react-query"
-import { Button } from "@underpin/ui/button"
 import { Checkbox } from "@underpin/ui/checkbox"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@underpin/ui/select"
 import { keyBy } from "@underpin/utils"
 import { useId } from "react"
 import { getAppPermission, KEY_PERMISSIONS } from "~/lib/app-permissions"
-import { getDomainsQuery } from "~/lib/domain-queries"
-import { getKeyLimitLabel } from "~/lib/domains"
-import { getDomainOptions } from "~/lib/links"
 import { useWorkspaces } from "~/lib/workspaces"
-
-const ALL_DOMAINS = "all"
 
 interface PermissionsProps {
   grant: WorkspaceGrant
@@ -27,14 +19,7 @@ interface PermissionsProps {
 }
 
 function Permissions({ grant, canManage, forApp, onChange }: PermissionsProps) {
-  const { workspaceId, domainId, scopes } = grant
-  const domains = useQuery({ ...getDomainsQuery(workspaceId), enabled: !forApp })
-  const choices = domains.data ?? []
-  const options = {
-    [ALL_DOMAINS]: "All domains",
-    ...getDomainOptions(choices),
-    ...(domainId ? { [domainId]: getKeyLimitLabel(domainId, choices) } : {}),
-  }
+  const { scopes } = grant
 
   return (
     <div className="flex flex-col gap-2 pb-3 pl-6">
@@ -58,52 +43,6 @@ function Permissions({ grant, canManage, forApp, onChange }: PermissionsProps) {
         ))}
       </div>
       {!scopes.length && <p className="text-danger-ink text-sm">Choose at least one permission.</p>}
-      {!forApp && (
-        <Select
-          items={options}
-          disabled={!canManage || !domains.data}
-          value={domainId ?? ALL_DOMAINS}
-          onValueChange={value => {
-            if (value) {
-              onChange({ ...grant, domainId: value === ALL_DOMAINS ? null : value })
-            }
-          }}
-        >
-          <SelectTrigger aria-label="Domain access" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(options).map(([id, label]) => (
-              <SelectItem key={id} value={id}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-      {domains.isError && (
-        <div className="flex items-center gap-2 text-sm text-danger-ink">
-          Could not load domains.
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={() => void domains.refetch()}
-          >
-            Retry
-          </Button>
-        </div>
-      )}
-      {domainId && scopes.includes("tags:write") && (
-        <p className="text-sm text-ink-muted">
-          This key can create tags. Renaming or deleting tags needs access to all domains.
-        </p>
-      )}
-      {canManage && domainId && scopes.includes("domains:write") && (
-        <p className="text-sm text-ink-muted">
-          This key can change or delete only the selected domain. It cannot add domains.
-        </p>
-      )}
       {!canManage && (
         <p className="text-sm text-ink-muted">
           You can remove access here. Only admins can change permissions or manage domains.
@@ -161,7 +100,6 @@ export function WorkspaceAccessPicker({
                           ...others,
                           original ?? {
                             workspaceId: id,
-                            domainId: null,
                             scopes: forApp ? [...APP_READ_SCOPES] : ["links:read"],
                           },
                         ]

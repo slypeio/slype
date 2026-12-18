@@ -1,10 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import {
-  findCheckMessage,
-  getDomainStatus,
-  getKeyLimitLabel,
-  getRoutingStatus,
-} from "~/lib/domains"
+import { findCheckMessage, getDomainStatus, getRoutingStatus } from "~/lib/domains"
 
 describe("getDomainStatus", () => {
   it("should show a verified domain as verified", () => {
@@ -51,21 +46,5 @@ describe("findCheckMessage", () => {
   it("should tell a missing record from a failed lookup", () => {
     expect(findCheckMessage("missing")).toContain("can't find")
     expect(findCheckMessage("unknown")).toContain("lookup failed")
-  })
-})
-
-describe("getKeyLimitLabel", () => {
-  const domains = [{ id: "domain-1", hostname: "go.acme.com" }]
-
-  it("should show a key with no limit as all domains", () => {
-    expect(getKeyLimitLabel(null, domains)).toBe("All domains")
-  })
-
-  it("should name the domain a key is limited to", () => {
-    expect(getKeyLimitLabel("domain-1", domains)).toBe("go.acme.com")
-  })
-
-  it("should never show a limited key as all domains when its domain is unknown", () => {
-    expect(getKeyLimitLabel("domain-2", domains)).toBe("One domain")
   })
 })

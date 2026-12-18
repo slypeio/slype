@@ -103,21 +103,21 @@ Every procedure that touches workspace data takes `workspaceInput` and uses `req
 authedProcedure.input(workspaceInput.extend({ name })).use(requireRole("admin"))
 ```
 
-A procedure that accepts API keys or OAuth tokens uses `accessProcedure` and `requireAccess` instead. An account credential needs the scope in that workspace and its owner must still hold the required role. Both give the handler `context.workspace` and `context.domainLimit`:
+A procedure that accepts API keys or OAuth tokens uses `accessProcedure` and `requireAccess` instead. An account credential needs the scope in that workspace and its owner must still hold the required role. Both give the handler `context.workspace`:
 
 ```ts
 accessProcedure.input(workspaceInput).use(requireAccess({ role: "member", scope: "links:read" }))
 ```
 
-Call `requireDomainAccess` before any read or write of one domain's data. Pass `workspaceWide: true` for a change that crosses domains, such as renaming a tag. Pass `deletion: true` for delete operations. Connected apps can never delete records. Only a dashboard session can manage keys and connections.
+Pass `deletion: true` for delete operations. Connected apps can never delete records. Only a dashboard session can manage keys and connections.
 
 Member changes live in `src/orpc/routers/members.ts`, and the role rules in `@slype/core/members`, which the dashboard also reads. Each change calls `lockWorkspace` in its transaction and reads roles again, because the role from `requireRole` can be out of date. Invites are signed links with no table: see `src/lib/invites.ts`, and never match one on email. A used invite leaves a row in `Verification`.
 
-`Credential` holds the account owner and name. `ApiKey` stores the SHA-256 hash and a short prefix under the same ID. Each `WorkspaceGrant` holds the scopes and optional domain limit for one workspace. Account settings manage the owner's keys across workspaces. Workspace integrations list and revoke only the selected workspace's grant.
+`Credential` holds the account owner and name. `ApiKey` stores the SHA-256 hash and a short prefix under the same ID. Each `WorkspaceGrant` holds the scopes for one workspace, which cover all its domains. Account settings manage the owner's keys across workspaces. Workspace integrations list and revoke only the selected workspace's grant.
 
 Successful calls update `ApiKey.lastUsedAt` in the background at most once a minute. Only the account owner can see activity across workspaces. Keys from older installs gain a prefix on first successful use.
 
-Use `addWorkspaceGrant` in the same transaction as the credential write. It locks the owner's membership and requires an admin in the target workspace. Do the same before expanding access. Removing a member or deleting a restricted domain or workspace removes only the affected grants. Postgres deletes the credential with its last grant. Demotion keeps link and tag scopes because members can still use them. A new scope that needs a higher role must also be removed on demotion.
+Use `addWorkspaceGrant` in the same transaction as the credential write. It locks the owner's membership and requires an admin in the target workspace. Do the same before expanding access. Removing a member or deleting a workspace removes only the affected grants. Postgres deletes the credential with its last grant. Demotion keeps link and tag scopes because members can still use them. A new scope that needs a higher role must also be removed on demotion.
 
 Check ownership of every ID in the input. The schema lets a `Link`, `WorkspaceGrant` or `LinkTag` point at another workspace's domain or tag. A `Link` on a shared domain is the one valid exception.
 

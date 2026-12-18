@@ -973,7 +973,7 @@ for (const batch of chunk(clicks, CLICK_BATCH_SIZE)) {
   await db.click.createMany({ data: batch })
 }
 
-for (const { scopes, domainId, lastUsedAt, ...key } of [
+for (const { scopes, lastUsedAt, ...key } of [
   {
     ownerId: ada.id,
     name: "Website build",
@@ -989,7 +989,6 @@ for (const { scopes, domainId, lastUsedAt, ...key } of [
   },
   {
     ownerId: priya.id,
-    domainId: domains.product.id,
     name: "Docs dashboard, read only",
     scopes: ["links:read"],
     createdAt: new Date(Date.now() - 23 * DAY_MS),
@@ -1000,7 +999,7 @@ for (const { scopes, domainId, lastUsedAt, ...key } of [
     data: {
       ...key,
       apiKey: { create: { hashedKey, prefix, lastUsedAt } },
-      grants: { create: { workspaceId: DEMO_WORKSPACE_ID, scopes, domainId } },
+      grants: { create: { workspaceId: DEMO_WORKSPACE_ID, scopes } },
     },
   })
 }

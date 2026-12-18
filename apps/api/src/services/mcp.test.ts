@@ -41,8 +41,8 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
       {
         name: "Compare",
         grants: [
-          { workspaceId, domainId: null, scopes: ["links:read", "tags:read", "stats:read"] },
-          { workspaceId: second.id, domainId: null, scopes: ["domains:read", "stats:read"] },
+          { workspaceId, scopes: ["links:read", "tags:read", "stats:read"] },
+          { workspaceId: second.id, scopes: ["domains:read", "stats:read"] },
         ],
       },
       cookie,
@@ -173,44 +173,6 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
       "FORBIDDEN",
     )
     expect(await app.tool(key, "createLink")).toContain("createLink")
-  })
-
-  it("should limit discovery and reports to the granted domain", async () => {
-    const owner = await app.createOwner()
-    const domain = await app.createDomain(owner.workspaceId)
-    const other = await app.createDomain(owner.workspaceId)
-    const key = await app.createKey(owner, {
-      domainId: domain.id,
-      scopes: ["domains:read", "stats:read"],
-    })
-    expect(await app.tool(key, "listDomains")).toEqual([expect.objectContaining({ id: domain.id })])
-    expect(await app.tool(key, "getStats", { report: "domain", domainId: other.id })).toContain(
-      "FORBIDDEN",
-    )
-    expect(await app.tool(key, "getStats", { report: "workspace" })).toContain("BAD_REQUEST")
-    expect(await app.tool(key, "listLinks")).toContain("listLinks")
-  })
-
-  it("should not label a restricted report as a workspace total on a mixed key", async () => {
-    const { workspaceId, secondId, key } = await pair()
-    const domain = await app.createDomain(secondId)
-    await app.db.workspaceGrant.updateMany({
-      where: { workspaceId: secondId },
-      data: { domainId: domain.id },
-    })
-    expect(await app.tool(key, "getStats", { report: "workspace", workspaceId })).toMatchObject({
-      clicks: 0,
-    })
-    expect(
-      await app.tool(key, "getStats", { report: "workspace", workspaceId: secondId }),
-    ).toContain("FORBIDDEN")
-    expect(
-      await app.tool(key, "getStats", {
-        report: "domain",
-        workspaceId: secondId,
-        domainId: domain.id,
-      }),
-    ).toMatchObject({ clicks: 0 })
   })
 
   it("should refuse dashboard sessions, invalid tokens and revoked keys", async () => {

@@ -54,8 +54,6 @@ export const discoverWorkspaces = accessProcedure
       where: { credentialId: id },
       select: {
         scopes: true,
-        domainId: true,
-        domain: { select: { workspaceId: true, shared: true } },
         workspace: {
           select: {
             id: true,
@@ -71,19 +69,11 @@ export const discoverWorkspaces = accessProcedure
       orderBy: { workspaceId: "asc" },
     })
 
-    return grants.flatMap(({ workspace, domain, domainId, scopes }) => {
+    return grants.flatMap(({ workspace, scopes }) => {
       const role = workspace.memberships[0]?.role
-      if (!role || (domain && (domain.workspaceId !== workspace.id || domain.shared))) {
-        return []
-      }
-      return [
-        {
-          id: workspace.id,
-          name: workspace.name,
-          domainId,
-          scopes: getEffectiveScopes(scopes, role),
-        },
-      ]
+      return role
+        ? [{ id: workspace.id, name: workspace.name, scopes: getEffectiveScopes(scopes, role) }]
+        : []
     })
   })
 
@@ -110,7 +100,6 @@ const list = authedProcedure
       where: { workspaceId: context.workspace.id, credential: { apiKey: { isNot: null } } },
       select: {
         scopes: true,
-        domainId: true,
         credential: {
           select: {
             ...credentialFields,
@@ -130,10 +119,9 @@ const list = authedProcedure
       orderBy: { credentialId: "desc" },
     })
 
-    return grants.map(({ credential: { owner, apiKey, ...key }, domainId, scopes }) => ({
+    return grants.map(({ credential: { owner, apiKey, ...key }, scopes }) => ({
       ...key,
       prefix: apiKey?.prefix ?? null,
-      domainId,
       scopes: getEffectiveScopes(scopes, owner.memberships[0]?.role ?? "member"),
       createdBy: { name: owner.name },
     }))
@@ -143,13 +131,9 @@ const list = authedProcedure
 const singleKey = workspaceGrantSchema
   .extend({
     name: apiKeySchema.shape.name,
-    domainId: z.uuid().optional(),
     grants: z.never().optional(),
   })
-  .transform(({ name, workspaceId, scopes, domainId }) => ({
-    name,
-    grants: [{ workspaceId, scopes, domainId: domainId ?? null }],
-  }))
+  .transform(({ name, workspaceId, scopes }) => ({ name, grants: [{ workspaceId, scopes }] }))
 
 const create = authedProcedure
   .input(z.union([apiKeySchema, singleKey]))
@@ -174,10 +158,7 @@ const create = authedProcedure
     context.analytics.track({
       event: "api_key_created",
       userId,
-      properties: {
-        workspaceCount: grants.length,
-        domainLimitedCount: grants.filter(grant => grant.domainId !== null).length,
-      },
+      properties: { workspaceCount: grants.length },
     })
 
     return { ...apiKey, key }

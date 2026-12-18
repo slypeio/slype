@@ -3,7 +3,7 @@ import { Prisma, type PrismaClient } from "@slype/database/client"
 import { DAY_MS, dayIn, shiftDayKey, sumBy } from "@underpin/utils"
 import { z } from "zod"
 import { getZoneDay, getZoneDayStart } from "../../lib/zone-days"
-import { accessProcedure, requireAccess, requireDomainAccess, workspaceInput } from "../procedures"
+import { accessProcedure, requireAccess, workspaceInput } from "../procedures"
 import { linkStats, domainStats, workspaceStats } from "../responses"
 
 type ClickScope =
@@ -266,7 +266,6 @@ const link = accessProcedure
       throw new ORPCError("NOT_FOUND", { message: "This link does not exist." })
     }
 
-    requireDomainAccess(context, found.domainId)
     const scope = { type: "link", linkId: found.id } as const
     const stats = await getStats(
       context.db,
@@ -305,7 +304,6 @@ const domain = accessProcedure
   .output(domainStats)
   .handler(async ({ context, input }) => {
     const workspaceId = context.workspace.id
-    requireDomainAccess(context, input.domainId)
     const found = await context.db.domain.findFirst({
       where: {
         id: input.domainId,
@@ -351,11 +349,10 @@ const workspace = accessProcedure
   .output(workspaceStats)
   .handler(async ({ context, input }) => {
     const workspaceId = context.workspace.id
-    const domainId = context.domainLimit ?? undefined
     const [linkImports, { _sum }] = await Promise.all([
-      sumLinkImports(context.db, { workspaceId, domainId }),
+      sumLinkImports(context.db, { workspaceId }),
       context.db.domain.aggregate({
-        where: { workspaceId, shared: false, id: domainId },
+        where: { workspaceId, shared: false },
         _sum: { importedClicks: true },
       }),
     ])
@@ -363,7 +360,7 @@ const workspace = accessProcedure
 
     return getStats(
       context.db,
-      domainId ? { type: "domain", domainId } : { type: "workspace", workspaceId },
+      { type: "workspace", workspaceId },
       importedClicks,
       input,
       context.workspace.timezone,

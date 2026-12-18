@@ -540,7 +540,6 @@ describe.skipIf(skipWithoutPostgres)("members", () => {
           credentialId,
           userId: admin.id,
           workspaceId,
-          domainId: null,
           scopes: ["links:read"],
         })
 

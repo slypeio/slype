@@ -32,12 +32,9 @@ const list = accessProcedure
   .use(requireAccess({ role: "member", scope: "tags:read" }))
   .output(z.array(tagResponse.extend({ linkCount: z.number() })))
   .handler(async ({ context }) => {
-    // A key limited to one domain counts only that domain's links.
-    const links = { where: { link: { domainId: context.domainLimit ?? undefined } } }
-
     const tags = await context.db.tag.findMany({
       where: { workspaceId: context.workspace.id },
-      include: { _count: { select: { links } } },
+      include: { _count: { select: { links: true } } },
       orderBy: { name: "asc" },
     })
 
@@ -87,7 +84,7 @@ const update = accessProcedure
       color: tagColorSchema.optional().describe("Tag color."),
     }),
   )
-  .use(requireAccess({ role: "member", scope: "tags:write", workspaceWide: true }))
+  .use(requireAccess({ role: "member", scope: "tags:write" }))
   .output(tagResponse)
   .handler(async ({ context, input }) => {
     const where = { id: input.tagId, workspaceId: context.workspace.id }
@@ -113,7 +110,7 @@ const remove = accessProcedure
     successStatus: 204,
   })
   .input(tagInput)
-  .use(requireAccess({ deletion: true, role: "member", scope: "tags:write", workspaceWide: true }))
+  .use(requireAccess({ deletion: true, role: "member", scope: "tags:write" }))
   .output(z.void())
   .handler(async ({ context, input }) => {
     const { count } = await context.db.tag.deleteMany({

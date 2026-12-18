@@ -7,7 +7,6 @@ export const workspaceAccess = z.object({
   id: z.uuid(),
   name: z.string(),
   scopes: z.array(z.enum(API_KEY_SCOPES)),
-  domainId: z.uuid().nullable().describe("Null allows access across domains in this workspace."),
 })
 
 const tag = z.object({ id: z.uuid(), name: z.string(), color: tagColorSchema })

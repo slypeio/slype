@@ -13,7 +13,6 @@ import {
   getCredentialAccess,
   isForeignKeyConflict,
   isUniqueConflict,
-  requireDomainAccess,
 } from "./procedures"
 
 interface CreateContext extends Access, Context {
@@ -86,13 +85,10 @@ export async function createOnce<T extends CreatedItem>(
     lock: tx => lockPostgres(tx.$queryRaw.bind(tx), JSON.stringify(identity), "wait"),
     async find(tx) {
       // A grant can change while this request waits for the previous writer.
-      const access = await getCredentialAccess(tx, caller.credential, workspaceId, {
+      await getCredentialAccess(tx, caller.credential, workspaceId, {
         role: "member",
         scope: `${resource}:write`,
       })
-      if (typeof input.domainId === "string") {
-        requireDomainAccess(access, input.domainId)
-      }
       return tx.createReceipt.findUnique({
         where: { credentialId_workspaceId_keyHash: identity },
       })

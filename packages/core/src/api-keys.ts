@@ -28,7 +28,6 @@ export const APP_SCOPES = [
 
 export const workspaceGrantSchema = z.object({
   workspaceId: z.uuid(),
-  domainId: z.uuid().nullable(),
   scopes: z.array(z.enum(API_KEY_SCOPES)).min(1, "Choose at least one permission per workspace."),
 })
 

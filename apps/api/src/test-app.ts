@@ -275,12 +275,11 @@ export async function createTestApp({
   /** Creates an API key through the real procedure, and returns its plain value. */
   async function createKey(
     { cookie, workspaceId }: { cookie: string; workspaceId: string },
-    options: { scopes?: string[]; domainId?: string } = {},
+    { scopes = API_KEY_SCOPES }: { scopes?: readonly string[] } = {},
   ) {
-    const { scopes = API_KEY_SCOPES, domainId } = options
     const { body } = await call(
       "apiKeys/create",
-      { workspaceId, name: "Deploy script", scopes, domainId },
+      { workspaceId, name: "Deploy script", scopes },
       cookie,
     )
 

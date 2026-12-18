@@ -185,9 +185,8 @@ model Domain {
   createdAt          DateTime                  @default(now())
   updatedAt          DateTime                  @updatedAt
 
-  workspace Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   links     Link[]
-  grants    WorkspaceGrant[]
   clicks    Click[]
 
   @@index([workspaceId])
@@ -273,19 +272,15 @@ model ApiKey {
 model WorkspaceGrant {
   credentialId String
   workspaceId  String
-  domainId     String?
   scopes       String[]
 
   credential Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
   workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  // Removing a domain ends this grant. Clearing the limit would widen it to every domain.
-  domain     Domain?    @relation(fields: [domainId], references: [id], onDelete: Cascade)
 
   receipts CreateReceipt[]
 
   @@id([credentialId, workspaceId])
   @@index([workspaceId])
-  @@index([domainId])
 }
 
 // A receipt survives deletion of the created row, but never outlives the grant.

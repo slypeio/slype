@@ -420,7 +420,6 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
         name: "Both",
         grants: [first, second].map(({ workspaceId }) => ({
           workspaceId,
-          domainId: null,
           scopes: ["links:write"],
         })),
       },
@@ -440,7 +439,7 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     const where = {
       credentialId_workspaceId: { credentialId: shared.id, workspaceId: first.workspaceId },
     }
-    await app.db.workspaceGrant.update({ where, data: { domainId: first.domainId } })
+    await app.db.workspaceGrant.update({ where, data: { scopes: ["links:read"] } })
     expect((await create(first.workspaceId)).status).toBe(403)
     await app.db.workspaceGrant.delete({ where })
     expect((await create(first.workspaceId)).status).toBe(403)

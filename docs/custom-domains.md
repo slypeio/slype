@@ -32,13 +32,13 @@ Leave the TXT record in place. A background check looks at each domain hourly. I
 
 A workspace can add any hostname, and holds it as `pending` until it proves ownership. When you add a hostname that another workspace holds as `pending` and has never verified, Slype answers with a TXT record for your workspace. Publish that record and add the hostname again. The hostname moves to your workspace and is verified at once.
 
-The other workspace loses the domain, its links and its clicks. Keys limited to that domain lose access to the other workspace.
+The other workspace loses the domain, its links and its clicks.
 
 A domain that was verified once cannot be taken over, even after it loses its DNS record and returns to `pending`. Slype refuses, because the domain holds a real owner's links and clicks. The workspace that holds it must delete it first.
 
 ## Delete a domain
 
-Deleting a domain deletes its links and clicks. Keys limited to that domain lose access to this workspace. Access to other workspaces stays the same. The [API](api.md) requires the hostname to confirm deletion. The domain setup response includes the link count.
+Deleting a domain deletes its links and clicks. The [API](api.md) requires the hostname to confirm deletion. The domain setup response includes the link count.
 
 ## The cloud instance: Cloudflare for SaaS
 

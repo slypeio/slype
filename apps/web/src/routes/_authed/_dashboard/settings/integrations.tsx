@@ -21,8 +21,6 @@ import { ShortDate } from "~/components/short-date"
 import { orpc } from "~/lib/api"
 import { getApiKeysQuery, invalidateApiKeys, type WorkspaceKey } from "~/lib/api-key-queries"
 import { getWorkspaceAppsQuery } from "~/lib/connected-apps"
-import { getDomainsQuery } from "~/lib/domain-queries"
-import { getKeyLimitLabel } from "~/lib/domains"
 import { findActiveWorkspace, useActiveWorkspace } from "~/lib/workspaces"
 
 export const Route = createFileRoute("/_authed/_dashboard/settings/integrations")({
@@ -33,7 +31,6 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/integrations"
     if (workspace && hasRole(workspace.role, "admin")) {
       void queryClient.query(getApiKeysQuery(workspace.id)).catch(noop)
       void queryClient.query(getWorkspaceAppsQuery(workspace.id)).catch(noop)
-      void queryClient.query(getDomainsQuery(workspace.id)).catch(noop)
     }
   },
   component: IntegrationsPage,
@@ -41,7 +38,6 @@ export const Route = createFileRoute("/_authed/_dashboard/settings/integrations"
 
 interface KeyRow extends WorkspaceKey {
   ownerName: string
-  domainLabel: string
 }
 
 const column = createDataTableColumnHelper<KeyRow>()
@@ -49,10 +45,6 @@ const column = createDataTableColumnHelper<KeyRow>()
 function ApiKeysList() {
   const workspace = useActiveWorkspace()
   const apiKeys = useQuery(getApiKeysQuery(workspace.id))
-  const domains = useQuery(getDomainsQuery(workspace.id))
-  // A key's row names its domain, so the rows wait for both lists. A failed refetch keeps the rows.
-  const isPending = apiKeys.isPending || domains.isPending
-  const error = apiKeys.data && domains.data ? null : (apiKeys.error ?? domains.error)
   const queryClient = useQueryClient()
   const revoke = useMutation(orpc.apiKeys.revoke.mutationOptions())
   const [keyToRevoke, setKeyToRevoke] = useState<WorkspaceKey | null>(null)
@@ -63,18 +55,10 @@ function ApiKeysList() {
     toast.success("Workspace access removed")
   }
 
-  const rows = useMemo(() => {
-    const domainList = domains.data
-    if (!domainList || !apiKeys.data) {
-      return []
-    }
-
-    return apiKeys.data.map(key => ({
-      ...key,
-      ownerName: key.createdBy.name,
-      domainLabel: getKeyLimitLabel(key.domainId, domainList),
-    }))
-  }, [apiKeys.data, domains.data])
+  const rows = useMemo(
+    () => apiKeys.data?.map(key => ({ ...key, ownerName: key.createdBy.name })) ?? [],
+    [apiKeys.data],
+  )
 
   const columns = useMemo(
     () =>
@@ -82,11 +66,7 @@ function ApiKeysList() {
         column.accessor("name", {
           header: "Name",
           cell: ({ row: { original } }) => (
-            <ApiKeyCell
-              name={original.name}
-              prefix={original.prefix}
-              domain={original.domainLabel}
-            />
+            <ApiKeyCell name={original.name} prefix={original.prefix} />
           ),
         }),
         column.accessor("ownerName", {
@@ -111,7 +91,7 @@ function ApiKeysList() {
               <HintBadge
                 variant="outline"
                 label={formatCount(key.scopes.length, "scope")}
-                hint={`${key.ownerName} · ${key.domainLabel} · ${key.scopes.join(", ")}`}
+                hint={`${key.ownerName} · ${key.scopes.join(", ")}`}
               />
             </TableCell>
           ),
@@ -146,11 +126,11 @@ function ApiKeysList() {
         columns={columns}
         data={rows}
         getRowId={key => key.id}
-        loading={isPending}
+        loading={apiKeys.isPending}
         message={
           <ApiKeyTableMessage
-            error={error}
-            onRetry={() => void Promise.all([apiKeys.refetch(), domains.refetch()])}
+            error={apiKeys.error}
+            onRetry={() => void apiKeys.refetch()}
             emptyDescription="Choose this workspace when you create or edit a personal key."
           />
         }

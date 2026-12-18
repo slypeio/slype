@@ -1,11 +1,10 @@
-import { ORPCError } from "@orpc/server"
 import type { WorkspaceGrant } from "@slype/core/api-keys"
 import type { Prisma, WorkspaceGrantModel } from "@slype/database/client"
 import { uniq } from "@underpin/utils"
 import { lockMembership } from "./procedures"
 
 export const credentialFields = { id: true, name: true, createdAt: true } as const
-const grantFields = { workspaceId: true, scopes: true, domainId: true } as const
+const grantFields = { workspaceId: true, scopes: true } as const
 export const personalCredentialFields = {
   ...credentialFields,
   grants: { select: grantFields, orderBy: { workspaceId: "asc" } },
@@ -16,40 +15,20 @@ interface GrantInput extends WorkspaceGrant {
   credentialId: string
 }
 
-type StoredGrant = Pick<WorkspaceGrantModel, "workspaceId" | "domainId" | "scopes">
-
-async function checkGrant(
-  transaction: Prisma.TransactionClient,
-  { userId, workspaceId, domainId }: GrantInput,
-  needsAdmin: boolean,
-) {
-  await lockMembership(transaction, workspaceId, userId, needsAdmin ? "admin" : "member")
-
-  if (domainId) {
-    const domain = await transaction.domain.findFirst({
-      where: { id: domainId, workspaceId, shared: false },
-      select: { id: true },
-    })
-
-    if (!domain) {
-      throw new ORPCError("FORBIDDEN", { message: "That domain is not in this workspace." })
-    }
-  }
-}
+type StoredGrant = Pick<WorkspaceGrantModel, "workspaceId" | "scopes">
 
 /** Lock the admin's membership until commit so removal cannot miss a new grant. */
 export async function addWorkspaceGrant(transaction: Prisma.TransactionClient, input: GrantInput) {
-  await checkGrant(transaction, input, true)
-  const { userId, credentialId, workspaceId, domainId, scopes } = input
+  const { userId, credentialId, workspaceId, scopes } = input
+  await lockMembership(transaction, workspaceId, userId, "admin")
 
   return transaction.workspaceGrant.create({
     data: {
       credential: { connect: { id: credentialId, ownerId: userId } },
       workspace: { connect: { id: workspaceId } },
-      domain: domainId ? { connect: { id: domainId } } : undefined,
       scopes: uniq(scopes),
     },
-    select: { domainId: true, scopes: true },
+    select: { scopes: true },
   })
 }
 
@@ -63,7 +42,7 @@ export async function replaceWorkspaceGrants(
   const remaining = new Map(current.map(grant => [grant.workspaceId, grant]))
 
   for (const grant of grants) {
-    const { workspaceId, domainId, scopes } = grant
+    const { workspaceId, scopes } = grant
     const input = { ...grant, userId, credentialId }
     const previous = remaining.get(workspaceId)
     if (!previous) {
@@ -73,20 +52,17 @@ export async function replaceWorkspaceGrants(
 
     remaining.delete(workspaceId)
     if (
-      previous.domainId === domainId &&
       previous.scopes.length === scopes.length &&
       previous.scopes.every((scope, index) => scopes[index] === scope)
     ) {
       continue
     }
 
-    const expands =
-      (previous.domainId !== null && previous.domainId !== domainId) ||
-      scopes.some(scope => !previous.scopes.includes(scope))
-    await checkGrant(transaction, input, expands)
+    const expands = scopes.some(scope => !previous.scopes.includes(scope))
+    await lockMembership(transaction, workspaceId, userId, expands ? "admin" : "member")
     await transaction.workspaceGrant.update({
       where: { credentialId_workspaceId: { credentialId, workspaceId } },
-      data: { domainId, scopes: uniq(scopes) },
+      data: { scopes: uniq(scopes) },
     })
   }
 
