@@ -76,11 +76,6 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
         content: { "application/json": { schema: { required: ["confirmHostname"] } } },
       },
     })
-    for (const resource of ["links", "tags"]) {
-      expect(body.paths[`/workspaces/{workspaceId}/${resource}`]?.post?.parameters).toContainEqual(
-        expect.objectContaining({ name: "Idempotency-Key", in: "header", required: false }),
-      )
-    }
     for (const resource of ["domains/{domainId}", "links/{linkId}", "tags/{tagId}"]) {
       const remove = body.paths[`/workspaces/{workspaceId}/${resource}`]?.delete
       expect(remove?.responses["204"]).toEqual({ description: "No content." })

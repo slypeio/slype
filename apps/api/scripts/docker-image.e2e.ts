@@ -395,36 +395,25 @@ async function createLink(cookie: string) {
   })
   const domainId = await createVerifiedDomain(cookie, workspace.id)
   const { key } = await callRpc<{ key: string }>(cookie, "apiKeys/create", {
-    workspaceId: workspace.id,
     name: "Docker test",
-    scopes: ["links:write", "links:read", "domains:read", "stats:read"],
+    grants: [
+      {
+        workspaceId: workspace.id,
+        scopes: ["links:write", "links:read", "domains:read", "stats:read"],
+        domainId: null,
+      },
+    ],
   })
 
-  const retryKey = crypto.randomUUID()
-  function send() {
-    return request(DASHBOARD_HOSTNAME, `/api/v1/workspaces/${workspace.id}/links`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${key}`,
-        "Idempotency-Key": retryKey,
-      },
-      body: JSON.stringify({ domainId, slug: "mcp", destination: DESTINATION }),
-    })
-  }
+  const response = await request(DASHBOARD_HOSTNAME, `/api/v1/workspaces/${workspace.id}/links`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    body: JSON.stringify({ domainId, slug: "mcp", destination: DESTINATION }),
+  })
 
-  const response = await send()
-  assert.equal(response.status, 201)
-  const original = await response.text()
+  assert.equal(response.status, 201, await response.clone().text())
   log("reading domains, links and stats through MCP")
   await checkMcp(key, domainId)
-
-  return async function checkReplay() {
-    const replay = await send()
-    assert.equal(replay.status, 201)
-    assert.equal(replay.headers.get("Idempotent-Replayed"), "true")
-    assert.equal(await replay.text(), original)
-  }
 }
 
 function followLink() {
@@ -457,7 +446,7 @@ async function checkSignInRateLimit() {
 
 /**
  * pg-boss creates its schema at start with no setup. Only the jobs a self-hosted install needs are
- * scheduled, and both cleanup jobs run at startup.
+ * scheduled, and the purge that every start queues has run.
  */
 async function checkJobRunner() {
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -466,14 +455,14 @@ async function checkJobRunner() {
     if (exists) {
       const schedules = await database`SELECT name FROM pgboss.schedule ORDER BY name`
       const [{ count }] = await database`
-        SELECT count(DISTINCT name)::int AS count FROM pgboss.job
-        WHERE name IN ('outbox-purge', 'receipt-purge') AND state = 'completed'
+        SELECT count(*)::int AS count FROM pgboss.job
+        WHERE name = 'outbox-purge' AND state = 'completed'
       `
 
-      if (count === 2) {
+      if (count > 0) {
         assert.deepEqual(
           schedules.map(({ name }: { name: string }) => name),
-          ["domain-checks", "outbox-purge", "receipt-purge"],
+          ["domain-checks", "outbox-purge"],
         )
         return
       }
@@ -482,7 +471,7 @@ async function checkJobRunner() {
     await Bun.sleep(250)
   }
 
-  assert.fail("The job runner did not complete both cleanup jobs")
+  assert.fail("The job runner never ran the Outbox purge")
 }
 
 async function countClicks() {
@@ -607,7 +596,7 @@ async function runChecks() {
 
   log("signing up, creating a link and following its redirect")
   const cookie = await signUp()
-  const checkReplay = await createLink(cookie)
+  await createLink(cookie)
   await checkRedirect()
   await checkSignInRateLimit()
 
@@ -616,7 +605,6 @@ async function runChecks() {
 
   log("restarting the container")
   await checkRestart()
-  await checkReplay()
 
   log("stopping the container with open connections")
   await checkStopWithOpenConnections()

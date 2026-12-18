@@ -68,14 +68,6 @@ do
 done
 ```
 
-## Retry a create request
-
-When you create a link or tag, you can send an `Idempotency-Key` header. Generate a unique value of 1 to 255 characters for each new request. If you lose the reply, send the same request with the same header and API key within 24 hours.
-
-Slype checks your current access and returns the original `201` response with `Idempotent-Replayed: true`, even if someone has edited the item. Within a workspace, reusing the value for a different request or a deleted item returns `409 Conflict`. Use a new value to create a replacement.
-
-After 24 hours, Slype treats the request as new. Without the header, two requests can create two short links to the same destination.
-
 ## Permissions
 
 Read and write permissions are independent. Every route below starts with `/api/v1/workspaces/{workspaceId}`.

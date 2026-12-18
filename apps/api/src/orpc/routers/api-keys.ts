@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { ORPCError } from "@orpc/server"
-import { API_KEY_SCOPES, apiKeySchema, workspaceGrantSchema } from "@slype/core/api-keys"
+import { API_KEY_SCOPES, apiKeySchema } from "@slype/core/api-keys"
 import { hasRole, type MemberRole } from "@slype/core/members"
 import { Prisma } from "@slype/database/client"
 import { z } from "zod"
@@ -140,49 +140,35 @@ const list = authedProcedure
     }))
   })
 
-// Keep the single-workspace input for dashboards open during an upgrade.
-const singleKey = workspaceGrantSchema
-  .extend({
-    name: apiKeySchema.shape.name,
-    domainId: z.uuid().optional(),
-    grants: z.never().optional(),
-  })
-  .transform(({ name, workspaceId, scopes, domainId }) => ({
-    name,
-    grants: [{ workspaceId, scopes, domainId: domainId ?? null }],
-  }))
-
-const create = authedProcedure
-  .input(z.union([apiKeySchema, singleKey]))
-  .handler(async ({ context, input }) => {
-    const { name, grants } = input
-    const { key, hashedKey, prefix } = generateApiKey()
-    const userId = context.user.id
-    const apiKey = await context.db.$transaction(async transaction => {
-      const credential = await transaction.credential.create({
-        data: { ownerId: userId, name, apiKey: { create: { hashedKey, prefix } } },
-        select: keyFields,
-      })
-      const saved = []
-      for (const grant of grants) {
-        saved.push(
-          await addWorkspaceGrant(transaction, { ...grant, userId, credentialId: credential.id }),
-        )
-      }
-      return { ...credential, ...(saved.length === 1 ? saved[0] : {}) }
+const create = authedProcedure.input(apiKeySchema).handler(async ({ context, input }) => {
+  const { name, grants } = input
+  const { key, hashedKey, prefix } = generateApiKey()
+  const userId = context.user.id
+  const apiKey = await context.db.$transaction(async transaction => {
+    const credential = await transaction.credential.create({
+      data: { ownerId: userId, name, apiKey: { create: { hashedKey, prefix } } },
+      select: keyFields,
     })
-
-    context.analytics.track({
-      event: "api_key_created",
-      userId,
-      properties: {
-        workspaceCount: grants.length,
-        domainLimitedCount: grants.filter(grant => grant.domainId !== null).length,
-      },
-    })
-
-    return { ...apiKey, key }
+    const saved = []
+    for (const grant of grants) {
+      saved.push(
+        await addWorkspaceGrant(transaction, { ...grant, userId, credentialId: credential.id }),
+      )
+    }
+    return { ...credential, ...(saved.length === 1 ? saved[0] : {}) }
   })
+
+  context.analytics.track({
+    event: "api_key_created",
+    userId,
+    properties: {
+      workspaceCount: grants.length,
+      domainLimitedCount: grants.filter(grant => grant.domainId !== null).length,
+    },
+  })
+
+  return { ...apiKey, key }
+})
 
 function accessChanged() {
   return new ORPCError("CONFLICT", {
