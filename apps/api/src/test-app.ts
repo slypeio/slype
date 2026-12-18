@@ -244,7 +244,7 @@ export async function createTestApp({
     if (error) {
       return error.message
     }
-    if (name === "getStats" && !result.isError) {
+    if (name === "stats_read" && !result.isError) {
       assert.match(result.content[1].text, /https:\/\/db-ip\.com/)
     }
     const content = result.content[0].text

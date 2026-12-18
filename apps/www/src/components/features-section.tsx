@@ -22,7 +22,7 @@ const REFERRERS = [
   { name: "Direct", share: 34 },
 ]
 
-const AGENT_TOOLS = ["listLinks", "getStats"]
+const AGENT_TOOLS = ["links_read", "stats_read"]
 
 const API_SAMPLE = `curl https://app.slype.io/api/v1/workspaces/$WORKSPACE_ID/links \\
   -H "Authorization: Bearer $SLYPE_API_KEY" \\

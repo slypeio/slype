@@ -69,7 +69,9 @@ const tagIdsSchema = z
   .max(50)
   .transform(tagIds => uniq(tagIds))
 
-const linkInput = workspaceInput.extend({ linkId: z.uuid().describe("Link ID from listLinks.") })
+const linkInput = workspaceInput.extend({
+  linkId: z.uuid().describe("Link ID from the link list."),
+})
 
 /** `contains` becomes a LIKE pattern, so these characters would otherwise act as wildcards. */
 function escapeLikePattern(text: string) {
@@ -333,8 +335,8 @@ const list = accessProcedure
   })
   .input(
     workspaceInput.extend({
-      domainId: z.uuid().optional().describe("Domain ID from listDomains."),
-      tagId: z.uuid().optional().describe("Tag ID from listTags."),
+      domainId: z.uuid().optional().describe("Domain ID from the domain list."),
+      tagId: z.uuid().optional().describe("Tag ID from the tag list."),
       status: z.enum(LinkStatus).optional().describe("Link status."),
       search: createTextSchema(200).optional().describe("Search by slug or destination."),
       page: z.coerce
@@ -462,7 +464,7 @@ const create = accessProcedure
   })
   .input(
     workspaceInput.extend({
-      domainId: z.uuid().describe("Domain ID from listDomains."),
+      domainId: z.uuid().describe("Domain ID from the domain list."),
       ...linkFields,
       destination: destinationSchema.describe("Destination URL."),
     }),
