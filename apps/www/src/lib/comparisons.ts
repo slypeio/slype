@@ -32,9 +32,8 @@ export const COMPARISON_DETAILS: Record<Slug, Comparison> = {
     chooseCompetitor:
       "You need to know which clicks turn into sales. Dub can credit a purchase to a partner and track the commission you owe.",
     migration: [
-      "Preview the import with a read-only Dub key. The report flags links that need attention, including those with passwords or expiry dates.",
-      "Import your own domains, tags, links and lifetime click totals. The totals have no dates, so they won’t appear in daily charts. Links on domains Dub owns stay with Dub.",
-      "Verify each domain in Slype and check the imported destinations before you point traffic at your server.",
+      "Use Dub’s API to list your links. Links on domains Dub owns stay with Dub.",
+      "Check for links with passwords or expiry dates. Slype has neither, so decide what each one should do before you move it.",
     ],
     reviewed: "2026-12-16",
     sources: [

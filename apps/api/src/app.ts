@@ -20,13 +20,9 @@ import { createMcpHandler } from "./services/mcp"
 
 interface RequestServer {
   mcp?: boolean // Set only by in-process calls from the MCP server.
-  timeout?(request: Request, seconds: number): void
 }
 
-interface AppServices extends Omit<
-  Context,
-  "headers" | "keepRequestOpen" | "retry" | "bearerOnly"
-> {
+interface AppServices extends Omit<Context, "headers" | "retry" | "bearerOnly"> {
   favicons: FaviconService
   // The built dashboard. Without it, as in development where Vite serves the dashboard, every
   // dashboard page answers 404.
@@ -44,9 +40,8 @@ const IMAGE_HEADERS = {
 // A URL with the current hash never changes its answer, so it may be cached for a year.
 const CURRENT_ICON_TTL_S = 365 * 24 * 60 * 60
 
-// No dashboard or REST call comes near 1 MB: the largest is a 64 KB workspace icon, and the Dub
-// import sends only a key. The limit applies before oRPC reads the body, so before any procedure
-// checks the caller's role.
+// No dashboard or REST call comes near 1 MB: the largest is a 64 KB workspace icon. The limit
+// applies before oRPC reads the body, so before any procedure checks the caller's role.
 export const MAX_BODY_BYTES = 1024 * 1024
 
 // The Worker's click batches are the largest bodies the app takes. 4 MB fits the 1,000 clicks
@@ -83,7 +78,6 @@ export function createApp({
   auth,
   linkLookup,
   domains,
-  dubFetch,
   signUpMode,
   analytics,
   favicons,
@@ -101,21 +95,15 @@ export function createApp({
     interceptors: [onError(logUnexpectedError)],
   })
 
-  function getHandlerContext(
-    request: Request,
-    server: RequestServer | undefined,
-    headers: Headers,
-  ) {
+  function getHandlerContext(headers: Headers) {
     return {
       db,
       waitUntil,
       auth,
       linkLookup,
       domains,
-      dubFetch,
       signUpMode,
       analytics,
-      keepRequestOpen: () => server?.timeout?.(request, 0),
       headers,
     } satisfies Context
   }
@@ -202,7 +190,7 @@ export function createApp({
   app.all("/api/rpc/*", async context => {
     const { matched, response } = await rpcHandler.handle(context.req.raw, {
       prefix: "/api/rpc",
-      context: getHandlerContext(context.req.raw, context.env, context.req.raw.headers),
+      context: getHandlerContext(context.req.raw.headers),
     })
 
     return matched ? response : context.notFound()
@@ -221,7 +209,7 @@ export function createApp({
     const { matched, response } = await restHandler.handle(context.req.raw, {
       prefix: "/api/v1",
       context: {
-        ...getHandlerContext(context.req.raw, context.env, headers),
+        ...getHandlerContext(headers),
         bearerOnly: true,
         retry,
       },

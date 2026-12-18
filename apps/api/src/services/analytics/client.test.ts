@@ -15,9 +15,6 @@ const SAMPLES: { [Name in EventName]: EventProperties[Name] } = {
   domain_verified: { workspaceId: "ws_1", domainId: "dom_1", by: "check" },
   link_created: { workspaceId: "ws_1", source: "api", count: 1 },
   api_key_created: { workspaceCount: 1, domainLimitedCount: 0 },
-  import_previewed: { workspaceId: "ws_1" },
-  import_started: { workspaceId: "ws_1" },
-  import_completed: { workspaceId: "ws_1", links: 3, domains: 1 },
 }
 
 // Property names that would carry a person or a destination into Highseat.

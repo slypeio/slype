@@ -17,18 +17,15 @@ import { type Auth, findSession } from "../lib/auth"
 import type { SignUpMode } from "../lib/sign-up"
 import type { Analytics } from "../services/analytics/client"
 import type { DomainServices } from "../services/domains/verification"
-import type { DubFetch } from "../services/importers/dub/client"
 
 export interface Context {
   db: PrismaClient
   auth: Auth
   linkLookup: PostgresLinkLookup
   domains: DomainServices
-  dubFetch: DubFetch
   signUpMode?: SignUpMode // Defaults to `open`.
   analytics: Analytics
   waitUntil: WaitUntil
-  keepRequestOpen(): void // Lifts the idle limit, for a slow call from an authorized caller.
   headers: Headers
   retry?: { key: string; mcp: boolean; replayed: boolean }
   bearerOnly?: boolean // Set on the REST API, which takes no sessions.
@@ -124,7 +121,6 @@ async function resolveCaller({ db, auth, headers, bearerOnly }: Context): Promis
   return { kind: "session", ...session }
 }
 
-/** Analytics credits the workspace owner when a legacy key has no recorded creator. */
 export function getCallerIdentity(caller: Caller) {
   return caller.kind === "credential"
     ? { userId: caller.credential.ownerId, source: "api" as const }
@@ -193,7 +189,7 @@ async function getMembership(
 /** A credential never inherits access to its owner's other workspaces. */
 export async function getCredentialAccess(
   db: Prisma.TransactionClient,
-  { id: credentialId, ownerId, legacyWorkspaceId, oauthClientId }: CredentialModel,
+  { id: credentialId, ownerId, oauthClientId }: CredentialModel,
   workspaceId: string,
   { role, scope, workspaceWide, deletion }: AccessRule,
 ): Promise<Access> {
@@ -207,11 +203,11 @@ export async function getCredentialAccess(
     },
   })
 
-  if (!grant || (ownerId === null && legacyWorkspaceId !== workspaceId)) {
+  if (!grant) {
     throw new ORPCError("FORBIDDEN", { message: "You do not have access to this workspace." })
   }
 
-  if ((ownerId === null && role !== "member") || !grant.scopes.includes(scope)) {
+  if (!grant.scopes.includes(scope)) {
     throw new ORPCError("FORBIDDEN", { message: `This action needs the ${scope} scope.` })
   }
 
@@ -219,10 +215,7 @@ export async function getCredentialAccess(
     throw new ORPCError("FORBIDDEN", { message: "Access is limited to one domain." })
   }
 
-  const workspace =
-    ownerId === null
-      ? await db.workspace.findUniqueOrThrow({ where: { id: workspaceId } })
-      : (await getMembership(db, workspaceId, ownerId, role)).workspace
+  const { workspace } = await getMembership(db, workspaceId, ownerId, role)
 
   return { workspace, domainLimit: grant.domainId }
 }

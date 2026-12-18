@@ -10,7 +10,7 @@
 
 The `Domain_workspaceId_required` check lives only in the migration, because Prisma cannot express it. A non-shared domain must have a workspace.
 
-The migration for workspace grants adds three rules outside Prisma. `Credential_one_owner` requires either an account owner or the original workspace of a legacy key. The `revoke_member_grants` trigger removes access when a membership ends. The `delete_empty_credential` trigger locks the credential before checking for remaining grants. This also covers cascades from deleting a domain or workspace. Update a grant in place when changing its permissions. Deleting the last grant also deletes the key or OAuth connection.
+The migration for workspace grants adds two rules outside Prisma. The `revoke_member_grants` trigger removes access when a membership ends. The `delete_empty_credential` trigger locks the credential before checking for remaining grants. This also covers cascades from deleting a domain or workspace. Update a grant in place when changing its permissions. Deleting the last grant also deletes the key or OAuth connection.
 
 An OAuth connection stores the client ID on `Credential`. Better Auth uses the credential ID as `referenceId` for consent and tokens. Deleting the credential removes those records. Other connections to the same client keep their own credentials.
 

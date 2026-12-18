@@ -17,7 +17,6 @@ Slype is an open source link shortener. Self-hosting is the first-class option: 
 - **Workspaces and teams**: owners, admins and members, with invite links that need no email provider.
 - **[MCP server](docs/api.md#connect-an-mcp-client)** lets agents find links and compare click stats across selected workspaces with OAuth or a personal API key.
 - **[REST API](docs/api.md)**: manage links, tags and domains and read click stats. Give one API key different permissions in each workspace.
-- **Import from Dub**: bring your links and their lifetime click totals.
 
 ## Quickstart
 
@@ -74,7 +73,6 @@ This setup is for trying Slype on your own machine. For a server, [`deploy/`](de
 
 - [Self-hosting](docs/self-hosting.md)
 - [Custom domains](docs/custom-domains.md)
-- [Importing from Dub](docs/importing-from-dub.md)
 - [Cloud edge](docs/cloud-edge.md), the Cloudflare Worker that Slype Cloud uses for redirects
 
 ## Slype Cloud

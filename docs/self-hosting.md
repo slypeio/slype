@@ -180,7 +180,3 @@ To show site icons in the dashboard, the server asks Google's favicon service (`
 ## Stopping
 
 `docker stop` sends `SIGTERM` to the server. The server finishes its requests, closes connections that are still open after 5 seconds, and saves buffered clicks to Postgres. A background job still running after 4 seconds is stopped and runs again at its next scheduled time. That fits in Docker's default timeout of 10 seconds, so a running server never needs more. A migration at boot does, so keep the longer timeout from "Migrations and upgrades". The timeout is only an upper limit, and a running server still stops in about 5 seconds. A forced kill loses up to one second of clicks.
-
-## Importing from Dub
-
-The image has no `bun run import:dub`, so run that dry run from a checkout with `DATABASE_URL` set. The import itself goes through the running server. See [`importing-from-dub.md`](importing-from-dub.md).

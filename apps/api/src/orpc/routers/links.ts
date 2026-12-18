@@ -64,7 +64,7 @@ const SHARED_DOMAIN_RESERVED_SLUGS = new Set([
   "sitemap.xml",
 ])
 
-export const notesSchema = createTextSchema(LINK_NOTES_MAX_LENGTH).nullable()
+const notesSchema = createTextSchema(LINK_NOTES_MAX_LENGTH).nullable()
 
 const tagIdsSchema = z
   .array(z.uuid())
@@ -310,7 +310,7 @@ async function requireWorkspaceTags(
 }
 
 /** The row that queues a link for KV. Keys are lowercase, as hostnames and slugs ignore case. */
-export function getUpsertOutboxData(link: OutboxLink) {
+function getUpsertOutboxData(link: OutboxLink) {
   return {
     action: "upsert",
     hostname: foldCase(link.domain.hostname),

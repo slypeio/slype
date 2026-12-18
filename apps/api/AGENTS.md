@@ -16,11 +16,11 @@ src/orpc/           The router (`index.ts`), the procedures and their middleware
 src/lib/            Helpers: auth, sign-up rules, API keys, invites, hostnames, client IPs, host routing, shutdown
 src/services/       Units with state or outside I/O: redirect wiring, country lookup, favicons,
                     the dashboard's static files, Highseat analytics,
-                    domains (DNS, Caddy, verification, the TLS check, shared domains), the Dub importer
+                    domains (DNS, Caddy, verification, the TLS check, shared domains)
                     and `cloudflare/`, the KV client
 src/jobs/           Background work: the job list in `registry.ts`, the domain checker, the KV sync,
                     the `Outbox` purge and the hostname cleanup
-scripts/            `seed`, `geo:update`, `import:dub`, `kv:backfill` and the Docker image test
+scripts/            `seed`, `geo:update`, `kv:backfill` and the Docker image test
 Dockerfile          The self-hosted image, built from the repository root
 ```
 
@@ -112,7 +112,7 @@ Call `requireDomainAccess` before any read or write of one domain's data. Pass `
 
 Member changes live in `src/orpc/routers/members.ts`, and the role rules in `@slype/core/members`, which the dashboard also reads. Each change calls `lockWorkspace` in its transaction and reads roles again, because the role from `requireRole` can be out of date. Invites are signed links with no table: see `src/lib/invites.ts`, and never match one on email. A used invite leaves a row in `Verification`.
 
-`Credential` holds the account owner and name. `ApiKey` stores the SHA-256 hash and a short prefix under the same ID. Each `WorkspaceGrant` holds the scopes and optional domain limit for one workspace. A key with no recorded creator belongs to its original workspace through `legacyWorkspaceId`. It cannot gain another workspace. Account settings manage the owner's keys across workspaces. Workspace integrations list and revoke only the selected workspace's grant.
+`Credential` holds the account owner and name. `ApiKey` stores the SHA-256 hash and a short prefix under the same ID. Each `WorkspaceGrant` holds the scopes and optional domain limit for one workspace. Account settings manage the owner's keys across workspaces. Workspace integrations list and revoke only the selected workspace's grant.
 
 Successful calls update `ApiKey.lastUsedAt` in the background at most once a minute. Only the account owner can see activity across workspaces. Keys from older installs gain a prefix on first successful use.
 
@@ -180,17 +180,3 @@ Only raster images pass, by their first bytes, because an SVG can carry script. 
 
 `workspaces.setIcon` takes the icon as a `File`, which oRPC sends as multipart form data, and `workspaces.removeIcon` deletes it. Both need an admin. The dashboard scales the image to 128 pixels first, and the server keeps only PNG, JPEG and WebP up to `WORKSPACE_ICON_MAX_BYTES`, judged by `findImageType` from `@underpin/favicon`, never by the sent type. The bytes live in `WorkspaceIcon`, a table of their own, so no workspace query loads them. `GET /api/workspaces/:id/icon` serves the icon to the workspace's members, with the same security headers as a favicon. A request whose `v` matches the stored hash is cached for a year, and any other `v` must revalidate. In tests, `callWithFile` from `src/test-app.ts` sends a procedure a file the way the dashboard does.
 
-## Dub importer
-
-The steps are in [`docs/importing-from-dub.md`](../../docs/importing-from-dub.md). The code lives in `src/services/importers/dub`, and `src/orpc/routers/imports.ts` holds the procedures.
-
-- `client.ts` is the only code that reaches Dub, and it can only send `GET`. Agents never write to Dub.
-- Saving goes through the `imports/dub` procedure, because only the server process can clear its own redirect cache. `bun run import:dub` is a dry run and has no way to save.
-- A preview runs in a read-only Postgres transaction, so a write in that path fails.
-- Page through Dub with `page`. Its `startingAfter` cursor skipped 53 of 228 links.
-- Dub's `_root` link is a domain's root row, so it becomes `Domain.importedClicks` and never a `Link`.
-- Totals are replaced, never added, and a rerun matches a link by domain, slug and destination. Slype stores no Dub link ID, so a rerun brings back a link renamed or deleted in Slype.
-- A key must pass `dubApiKeySchema`, and `client.ts` turns every `fetch` failure into a `DubApiError` with no cause, because Bun's error quotes the Authorization header.
-- `imports/*` procedures call `context.keepRequestOpen()` after their access check, because Bun closes a request after 10 idle seconds.
-- Password-protected links and links with an expiry date import as `archived`, so they cannot become public.
-- Tests use `createFakeDub` from `test-dub.ts`. They never call Dub.

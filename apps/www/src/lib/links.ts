@@ -7,7 +7,6 @@ const DOCS_URL = `${GITHUB_URL}/blob/main/docs`
 
 export const SELF_HOSTING_URL = `${DOCS_URL}/self-hosting.md`
 export const CUSTOM_DOMAINS_URL = `${DOCS_URL}/custom-domains.md`
-export const DUB_IMPORT_URL = `${DOCS_URL}/importing-from-dub.md`
 const RELEASES_URL = `${GITHUB_URL}/releases`
 const CONTRIBUTING_URL = `${GITHUB_URL}/blob/main/CONTRIBUTING.md`
 export const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`
@@ -46,7 +45,6 @@ const FOOTER_COLUMNS: FooterColumn[] = [
       { label: "Features", href: `/#${SECTION_IDS.features}` },
       { label: "Self-hosting", href: SELF_HOSTING_URL },
       { label: "Cloud", href: `/#${SECTION_IDS.cloud}` },
-      { label: "Import from Dub", href: DUB_IMPORT_URL },
     ],
   },
   {

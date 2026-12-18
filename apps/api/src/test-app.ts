@@ -13,7 +13,6 @@ import { createLinkLookup } from "./services/cloudflare/kv-domain-sync"
 import { caddyDomainSetup } from "./services/domains/caddy-setup"
 import type { DomainServices } from "./services/domains/verification"
 import { createFaviconService } from "./services/favicons"
-import { createFakeDub } from "./services/importers/dub/test-dub"
 
 const BASE_URL = "http://localhost:6773"
 const PASSWORD = "correct-horse-battery"
@@ -113,7 +112,6 @@ export async function createTestApp({
     invalidateDomain: hostname => linkLookup.invalidateDomain(hostname),
     dashboardHostname: "app.slype.example",
   }
-  const dub = createFakeDub()
   const favicons = createFaviconService({
     provider: {
       name: "fake",
@@ -126,7 +124,6 @@ export async function createTestApp({
     auth,
     linkLookup,
     domains,
-    dubFetch: dub.fetch,
     signUpMode,
     analytics: tracked.analytics,
     favicons,
@@ -299,7 +296,6 @@ export async function createTestApp({
     createKey,
     dns,
     domains,
-    dub,
     tracked,
     handleRedirect,
     settleBackgroundTasks: backgroundTasks.settle,

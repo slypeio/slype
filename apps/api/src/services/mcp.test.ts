@@ -213,22 +213,6 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     ).toMatchObject({ clicks: 0 })
   })
 
-  it("should keep a legacy key in its original workspace", async () => {
-    const owner = await app.createOwner()
-    const key = await app.createKey(owner, { scopes: ["links:read"] })
-    await app.db.credential.updateMany({
-      where: { grants: { some: { workspaceId: owner.workspaceId } } },
-      data: { ownerId: null, legacyWorkspaceId: owner.workspaceId },
-    })
-    expect(await app.tool(key, "listWorkspaces")).toEqual([
-      { id: owner.workspaceId, name: "Acme", scopes: ["links:read"], domainId: null },
-    ])
-    expect(await app.tool(key, "listLinks")).toMatchObject({ total: 0 })
-    expect(
-      await app.tool(key, "listLinks", { workspaceId: (await app.createOwner()).workspaceId }),
-    ).toContain("FORBIDDEN")
-  })
-
   it("should refuse dashboard sessions, invalid tokens and revoked keys", async () => {
     const { cookie, workspaceId } = await app.createOwner()
     const { body } = await app.call<{ key: string; id: string }>(

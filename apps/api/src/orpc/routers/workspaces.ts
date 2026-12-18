@@ -4,49 +4,13 @@ import {
   WORKSPACE_ICON_MAX_BYTES,
   workspaceUpdateSchema,
 } from "@slype/core/workspace"
-import type { PrismaClient } from "@slype/database/client"
 import { findImageType } from "@underpin/favicon"
 import { z } from "zod"
-import type { Analytics } from "../../services/analytics/client"
-import type { EventProperties } from "../../services/analytics/events"
 import { removeFromSetup } from "../../services/domains/verification"
 import { authedProcedure, requireRole, withConflictMessage, workspaceInput } from "../procedures"
 import { getDeleteOutboxData } from "./links"
 
 const SLUG_TAKEN_MESSAGE = "That workspace slug is taken."
-
-interface WorkspaceCreator {
-  db: PrismaClient
-  analytics: Analytics
-  session: { id: string }
-  user: { id: string }
-}
-
-/** Creates a workspace with the caller as its owner, and switches their session to it. */
-export async function createOwnedWorkspace(
-  { db, analytics, session, user }: WorkspaceCreator,
-  input: z.infer<typeof newWorkspaceSchema>,
-  source: EventProperties["workspace_created"]["source"],
-) {
-  // One nested write, so a workspace never exists without its owner.
-  const workspace = await withConflictMessage(SLUG_TAKEN_MESSAGE, () =>
-    db.workspace.create({
-      data: {
-        ...input,
-        memberships: { create: { userId: user.id, role: "owner" } },
-        sessions: { connect: { id: session.id } },
-      },
-    }),
-  )
-
-  analytics.track({
-    event: "workspace_created",
-    userId: user.id,
-    properties: { workspaceId: workspace.id, source },
-  })
-
-  return workspace
-}
 
 const list = authedProcedure.handler(async ({ context }) => {
   const memberships = await context.db.membership.findMany({
@@ -71,9 +35,29 @@ const list = authedProcedure.handler(async ({ context }) => {
   }))
 })
 
+/** Creates a workspace with the caller as its owner, and switches their session to it. */
 const create = authedProcedure
   .input(newWorkspaceSchema)
-  .handler(({ context, input }) => createOwnedWorkspace(context, input, "dashboard"))
+  .handler(async ({ context: { db, analytics, session, user }, input }) => {
+    // One nested write, so a workspace never exists without its owner.
+    const workspace = await withConflictMessage(SLUG_TAKEN_MESSAGE, () =>
+      db.workspace.create({
+        data: {
+          ...input,
+          memberships: { create: { userId: user.id, role: "owner" } },
+          sessions: { connect: { id: session.id } },
+        },
+      }),
+    )
+
+    analytics.track({
+      event: "workspace_created",
+      userId: user.id,
+      properties: { workspaceId: workspace.id, source: "dashboard" },
+    })
+
+    return workspace
+  })
 
 const get = authedProcedure
   .input(workspaceInput)
