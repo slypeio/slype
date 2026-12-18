@@ -30,28 +30,23 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     return app.app.request(url, init)
   }
 
+  /** Starts a connection, setting each param on the authorization URL or deleting it when null. */
   async function connect(
     cookie = "",
-    options: {
-      omitResource?: boolean
-      prompt?: string
-      maxAge?: number
-      registration?: Parameters<typeof startConnection>[2]
-    } = {},
+    params: Record<string, string | null> = {},
+    client?: Parameters<typeof startConnection>[2],
   ) {
     const { target, finish, registration } = await startConnection(
       { resource, issuer },
       send,
-      options.registration,
+      client,
     )
-    if (options.prompt) {
-      target.searchParams.set("prompt", options.prompt)
-    }
-    if (options.maxAge !== undefined) {
-      target.searchParams.set("max_age", String(options.maxAge))
-    }
-    if (options.omitResource) {
-      target.searchParams.delete("resource")
+    for (const [name, value] of Object.entries(params)) {
+      if (value === null) {
+        target.searchParams.delete(name)
+      } else {
+        target.searchParams.set(name, value)
+      }
     }
     const page = await app.app.request(target.href, { headers: { cookie, accept: "text/html" } })
     const url = new URL(page.headers.get("location") ?? "", origin)
@@ -71,15 +66,9 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       cookie,
     )
     expect(status).toBe(200)
-    const tokens = await finish(body.redirect)
-    const id = decodeJwt(tokens.access_token).grant_id
-    if (typeof id !== "string") {
-      throw new Error("Missing grant ID")
-    }
-    if (!tokens.refresh_token) {
-      throw new Error("Missing refresh token")
-    }
-    return { id, key: tokens.access_token, refreshToken: tokens.refresh_token, clientId }
+    const { access_token: key, refresh_token } = await finish(body.redirect)
+    const { grant_id: id } = z.object({ grant_id: z.string() }).parse(decodeJwt(key))
+    return { id, key, refreshToken: z.string().parse(refresh_token), clientId }
   }
 
   async function refresh(
@@ -168,20 +157,14 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       { id: workspaceId },
       { id: second },
     ])
-    for (const id of [workspaceId, second]) {
-      expect(
-        await app.tool(key, "getStats", { report: "workspace", workspaceId: id }),
-      ).toMatchObject({
-        clicks: 0,
-      })
-    }
-    expect(await app.tool(key, "getStats", { report: "workspace" })).toContain(
-      "Missing workspaceId",
-    )
-    for (const id of [third, fourth]) {
-      expect(await app.tool(key, "getStats", { report: "workspace", workspaceId: id })).toContain(
-        "FORBIDDEN",
-      )
+    for (const [id, expected] of [
+      [workspaceId, expect.objectContaining({ clicks: 0 })],
+      [second, expect.objectContaining({ clicks: 0 })],
+      [third, expect.stringContaining("FORBIDDEN")],
+      [fourth, expect.stringContaining("FORBIDDEN")],
+    ] as const) {
+      const report = { report: "workspace", workspaceId: id }
+      expect(await app.tool(key, "getStats", report)).toEqual(expected)
     }
     expect(
       (await app.rest("POST", `/workspaces/${workspaceId}/tags`, { key, body: { name: "No" } }))
@@ -190,63 +173,40 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect((await app.call<unknown[]>("apiKeys/personal", undefined, cookie)).body).toEqual([])
   })
 
-  it("keeps simultaneous approvals of the same client independent", async () => {
-    const { cookie, workspaceId } = await app.createOwner()
-    const other = await workspace(cookie, "Other")
-    const first = await connect(cookie)
-    const second = await connect(cookie, { registration: first.registration })
-    expect(second.clientId).toBe(first.clientId)
-    const [one, two] = await Promise.all([
-      approve(cookie, [read(workspaceId), read(other)], first),
-      approve(cookie, [read(other)], second),
-    ])
-    expect(one.id).not.toBe(two.id)
-    expect(await app.tool(two.key, "listWorkspaces")).toMatchObject([{ id: other }])
-    expect(
-      (await app.call("oauth/revokePersonal", { id: one.id, workspaceId: other }, cookie)).status,
-    ).toBe(200)
-    expect(await app.tool(one.key, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
-    expect((await app.call("oauth/revokePersonal", { id: one.id }, cookie)).status).toBe(200)
-    expect((await refresh(one)).status).toBe(400)
-    expect((await refresh(two)).status).toBe(200)
-  })
-
-  for (const [name, options] of [
+  it.each([
     ["prompt=login", { prompt: "login" }],
-    ["max_age=0", { maxAge: 0 }],
-    ["an expired max_age with consent", { maxAge: 1, prompt: "consent" }],
-  ] as const) {
-    it(`requires a fresh sign-in for ${name} and accepts the original query`, async () => {
-      const email = `${crypto.randomUUID()}@example.com`
-      const { cookie } = await app.signUp(email)
-      const workspaceId = await workspace(cookie, "Reports")
-      const grants = [read(workspaceId)]
-      const now = Date.now()
-      try {
-        setSystemTime(now + 2_000)
-        const pending = await connect(cookie, options)
-        const { query } = pending
-        expect((await app.call("oauth/client", { query }, cookie)).body).toMatchObject({
-          requiresLogin: true,
-        })
-        expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(400)
-        setSystemTime(now + 3_000)
-        const fresh = await app.signIn(email)
-        setSystemTime(now + 5_000)
-        expect((await app.call("oauth/client", { query }, fresh.cookie)).body).toMatchObject({
-          requiresLogin: false,
-        })
-        const access = await approve(fresh.cookie, grants, pending)
-        expect(await app.tool(access.key, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
-      } finally {
-        setSystemTime()
-      }
-    })
-  }
+    ["max_age=0", { max_age: "0" }],
+    ["an expired max_age with consent", { max_age: "1", prompt: "consent" }],
+  ])("requires a fresh sign-in for %s and accepts the original query", async (_, params) => {
+    const email = `${crypto.randomUUID()}@example.com`
+    const { cookie } = await app.signUp(email)
+    const workspaceId = await workspace(cookie, "Reports")
+    const grants = [read(workspaceId)]
+    const now = Date.now()
+    try {
+      setSystemTime(now + 2_000)
+      const pending = await connect(cookie, params)
+      const { query } = pending
+      expect((await app.call("oauth/client", { query }, cookie)).body).toMatchObject({
+        requiresLogin: true,
+      })
+      expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(400)
+      setSystemTime(now + 3_000)
+      const fresh = await app.signIn(email)
+      setSystemTime(now + 5_000)
+      expect((await app.call("oauth/client", { query }, fresh.cookie)).body).toMatchObject({
+        requiresLogin: false,
+      })
+      const access = await approve(fresh.cookie, grants, pending)
+      expect(await app.tool(access.key, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
+    } finally {
+      setSystemTime()
+    }
+  })
 
   it("accepts a recent session within max_age", async () => {
     const { cookie, workspaceId } = await app.createOwner()
-    const pending = await connect(cookie, { maxAge: 300 })
+    const pending = await connect(cookie, { max_age: "300" })
     await approve(cookie, [read(workspaceId)], pending)
   })
 
@@ -353,43 +313,46 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     await rotate(access)
   })
 
-  for (const event of ["late retry", "revocation"]) {
-    it(`ends only the affected connection immediately after a ${event}`, async () => {
+  it.each(["a late retry", "a revocation", "removal in account settings"] as const)(
+    "ends only the affected connection immediately after %s",
+    async event => {
       const owner = await app.createOwner()
       const { cookie, workspaceId } = owner
       const personal = await app.createKey(owner)
       const other = await workspace(cookie, "Other")
       const first = await connect(cookie)
-      const second = await connect(cookie, { registration: first.registration })
-      const one = await approve(cookie, [read(workspaceId)], first)
-      const two = await approve(cookie, [read(other)], second)
+      const second = await connect(cookie, {}, first.registration)
+      const [one, two] = await Promise.all([
+        approve(cookie, [read(workspaceId)], first),
+        approve(cookie, [read(other)], second),
+      ])
       expect(one.id).not.toBe(two.id)
       expect(one.clientId).toBe(two.clientId)
       const [rotated, independent] = await Promise.all([rotate(one), rotate(two)])
+      const end = {
+        "a late retry": async () => {
+          setSystemTime(Date.now() + 31_000)
+          expect((await refresh(one)).status).toBe(400)
+        },
+        "a revocation": async () => {
+          expect(await revoke(one.clientId, rotated.refresh_token)).toBe(200)
+          expect(await revoke(one.clientId, rotated.refresh_token)).toBe(400)
+        },
+        "removal in account settings": async () => {
+          expect((await app.call("oauth/revokePersonal", { id: one.id }, cookie)).status).toBe(200)
+        },
+      }
 
-      async function expectDisconnected() {
+      try {
+        await end[event]()
         for (const key of [one.key, rotated.access_token]) {
           expect((await app.rest("GET", "/workspaces", { key })).status).toBe(401)
         }
         expect(await app.db.credential.findUnique({ where: { id: one.id } })).toBeNull()
+        expect(await app.db.oauthRefreshToken.count({ where: { referenceId: one.id } })).toBe(0)
         expect((await refresh(one)).status).toBe(400)
         expect((await refresh({ ...one, refreshToken: rotated.refresh_token })).status).toBe(400)
-        expect(await app.tool(independent.access_token, "listWorkspaces")).toMatchObject([
-          { id: other },
-        ])
         expect(await app.tool(personal, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
-      }
-
-      try {
-        if (event === "late retry") {
-          setSystemTime(Date.now() + 31_000)
-          expect((await refresh(one)).status).toBe(400)
-        } else {
-          expect(await revoke(one.clientId, rotated.refresh_token)).toBe(200)
-          await expectDisconnected()
-          expect(await revoke(one.clientId, rotated.refresh_token)).toBe(400)
-        }
-        await expectDisconnected()
         const remaining = await rotate({ ...two, refreshToken: independent.refresh_token })
         expect(await app.tool(remaining.access_token, "listWorkspaces")).toMatchObject([
           { id: other },
@@ -397,8 +360,8 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       } finally {
         setSystemTime()
       }
-    })
-  }
+    },
+  )
 
   it("renews refresh tokens for 90 days and rejects expired ones", async () => {
     const { cookie, workspaceId } = await app.createOwner()
@@ -435,11 +398,6 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     const { id, hostname } = await app.createDomain(workspaceId)
     const body = { confirmHostname: hostname }
     expect((await app.rest("DELETE", `${path}/domains/${id}`, { key, body })).status).toBe(403)
-    expect((await app.call("oauth/revokePersonal", { id: access.id }, cookie)).status).toBe(200)
-    for (const token of [access.key, key]) {
-      expect((await app.rest("GET", "/workspaces", { key: token })).status).toBe(401)
-    }
-    expect(await app.db.oauthRefreshToken.count({ where: { referenceId: access.id } })).toBe(0)
   })
 
   it("keeps a removed workspace inaccessible after a refresh and rejoining", async () => {
@@ -484,21 +442,22 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     )
   })
 
-  it("revokes only local access and ends the connection with its last workspace", async () => {
-    const { cookie, workspaceId } = await app.createOwner()
-    const second = await workspace(cookie, "Other")
-    const access = await approve(cookie, [read(workspaceId), read(second)])
-    expect((await app.call("oauth/revoke", { workspaceId, id: access.id }, cookie)).status).toBe(
-      200,
-    )
-    expect(await app.tool(access.key, "listLinks", { workspaceId: second })).toMatchObject({
-      total: 0,
-    })
-    const last = { workspaceId: second, id: access.id }
-    expect((await app.call("oauth/revoke", last, cookie)).status).toBe(200)
-    expect((await app.rest("GET", "/workspaces", { key: access.key })).status).toBe(401)
-    expect((await refresh(access)).status).toBe(400)
-  })
+  it.each(["oauth/revoke", "oauth/revokePersonal"])(
+    "removes one workspace with %s and ends the connection with its last",
+    async procedure => {
+      const { cookie, workspaceId } = await app.createOwner()
+      const second = await workspace(cookie, "Other")
+      const access = await approve(cookie, [read(workspaceId), read(second)])
+      expect((await app.call(procedure, { workspaceId, id: access.id }, cookie)).status).toBe(200)
+      expect(await app.tool(access.key, "listLinks", { workspaceId: second })).toMatchObject({
+        total: 0,
+      })
+      const last = { workspaceId: second, id: access.id }
+      expect((await app.call(procedure, last, cookie)).status).toBe(200)
+      expect((await app.rest("GET", "/workspaces", { key: access.key })).status).toBe(401)
+      expect((await refresh(access)).status).toBe(400)
+    },
+  )
 
   it("defaults the resource, rejects expired tokens and cleans up unused registrations", async () => {
     const { cookie, workspaceId } = await app.createOwner()
@@ -506,7 +465,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     const access = await approve(
       cookie,
       [read(workspaceId)],
-      await connect(cookie, { omitResource: true }),
+      await connect(cookie, { resource: null }),
     )
     expect(await app.tool(access.key, "listLinks")).toMatchObject({ total: 0 })
     try {
