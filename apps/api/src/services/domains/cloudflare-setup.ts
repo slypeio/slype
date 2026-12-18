@@ -6,7 +6,6 @@ const REQUEST_TIMEOUT_MS = 10_000
 const PAGE_SIZE = 50
 const MAX_PAGES = 1000
 
-// A hostname on its way out is gone for every purpose here: it serves nothing and needs no delete.
 const DELETED_STATUSES = new Set(["pending_deletion", "deleted"])
 
 /** The only way this setup reaches Cloudflare, so tests can answer for it. */
@@ -49,6 +48,11 @@ const customHostnameSchema = z.object({
 })
 
 type CustomHostname = z.infer<typeof customHostnameSchema>
+
+/** A hostname on its way out is gone for every purpose here: it serves nothing and needs no delete. */
+function isLive({ status }: CustomHostname) {
+  return !DELETED_STATUSES.has(status)
+}
 
 function describeStatus(status: string) {
   return status.replaceAll("_", " ")
@@ -123,7 +127,6 @@ export function createCloudflareDomainSetup({
     return envelope.data
   }
 
-  /** One page of custom hostnames, without those Cloudflare is deleting. */
   async function listCustomHostnames(query: URLSearchParams) {
     const { result, result_info } = await request(`${hostnamesUrl}?${query}`, { method: "GET" })
     const parsed = z.array(customHostnameSchema).safeParse(result)
@@ -132,17 +135,25 @@ export function createCloudflareDomainSetup({
       throw new CloudflareApiError("Cloudflare listed custom hostnames in an unknown shape")
     }
 
-    return {
-      hostnames: parsed.data.filter(({ status }) => !DELETED_STATUSES.has(status)),
-      totalPages: result_info?.total_pages ?? 1,
-    }
+    return { hostnames: parsed.data, totalPages: result_info?.total_pages ?? 1 }
   }
 
-  /** Cloudflare's filter can match more than one name, so the exact match is picked here. */
-  async function findCustomHostname(hostname: string) {
+  /** Cloudflare's filter can match more than one name, so the exact matches are picked here. */
+  async function getCustomHostnames(hostname: string) {
     const { hostnames } = await listCustomHostnames(new URLSearchParams({ hostname }))
 
-    return hostnames.find(entry => entry.hostname.toLowerCase() === hostname.toLowerCase())
+    return hostnames.filter(entry => entry.hostname.toLowerCase() === hostname.toLowerCase())
+  }
+
+  async function findCustomHostname(hostname: string) {
+    return (await getCustomHostnames(hostname)).find(isLive)
+  }
+
+  function createCustomHostname(hostname: string) {
+    return request(hostnamesUrl, {
+      method: "POST",
+      body: { hostname, ssl: { method: "http", type: "dv" } },
+    })
   }
 
   return {
@@ -152,17 +163,25 @@ export function createCloudflareDomainSetup({
       }
 
       try {
-        await request(hostnamesUrl, {
-          method: "POST",
-          body: { hostname, ssl: { method: "http", type: "dv" } },
-        })
+        await createCustomHostname(hostname)
       } catch (error) {
+        const matches = await getCustomHostnames(hostname)
+
         // Another check may have created it in the meantime, which is the outcome this call wants.
-        if (await findCustomHostname(hostname)) {
+        if (matches.some(isLive)) {
           return
         }
 
-        throw error
+        // Cloudflare refuses a new hostname while it still holds a deleted one with the same name.
+        if (matches.length === 0) {
+          throw error
+        }
+
+        for (const { id } of matches) {
+          await request(`${hostnamesUrl}/${encodeURIComponent(id)}`, { method: "DELETE" })
+        }
+
+        await createCustomHostname(hostname)
       }
     },
 
@@ -183,7 +202,7 @@ export function createCloudflareDomainSetup({
         const query = new URLSearchParams({ page: String(page), per_page: String(PAGE_SIZE) })
         const { hostnames, totalPages } = await listCustomHostnames(query)
 
-        found.push(...hostnames.map(({ hostname }) => hostname.toLowerCase()))
+        found.push(...hostnames.filter(isLive).map(({ hostname }) => hostname.toLowerCase()))
 
         if (page >= totalPages) {
           return found

@@ -332,6 +332,19 @@ describe("createCloudflareDomainSetup", () => {
       expect(await setup.findState("go.acme.com")).toMatchObject({ status: "pending" })
     })
 
+    it("should replace a deleted hostname that blocks a new one", async () => {
+      const deletedId = addHostname({
+        hostname: "go.acme.com",
+        status: "deleted",
+        ssl: { status: "pending_validation" },
+      })
+
+      await setup.addDomain("go.acme.com")
+
+      expect(cloudflare.hostnames.has(deletedId)).toBe(false)
+      expect(await setup.findState("go.acme.com")).toMatchObject({ status: "pending" })
+    })
+
     it("should list every hostname across pages, without those being deleted", async () => {
       for (let index = 1; index <= 120; index += 1) {
         addHostname({
