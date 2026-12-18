@@ -36,7 +36,7 @@ describe.skipIf(skipWithoutPostgres)("links", () => {
     await testApp?.drop()
   })
 
-  /** A workspace with a domain and a key that has every scope. */
+  /** A workspace with a domain and a key with write access. */
   async function createSetup() {
     const owner = await testApp.createOwner()
     const domain = await testApp.createDomain(owner.workspaceId)

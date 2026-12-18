@@ -103,11 +103,7 @@ function MembersPage() {
 
   /** Workspaces carry the caller's role, which a change to their own row alters. */
   async function refresh() {
-    await Promise.all([
-      invalidateApiKeys(queryClient),
-      invalidateConnectedApps(queryClient),
-      queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey }),
-    ])
+    await queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey })
   }
 
   function handleRoleChange(member: Member, role: MemberRole) {

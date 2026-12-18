@@ -6,7 +6,7 @@ export const ACCESS_LEVELS = ["read", "write"] as const
 
 export type AccessLevel = (typeof ACCESS_LEVELS)[number]
 
-export const workspaceGrantSchema = z.object({
+const workspaceGrantSchema = z.object({
   workspaceId: z.uuid(),
   access: z.enum(ACCESS_LEVELS),
 })

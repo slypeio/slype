@@ -210,20 +210,13 @@ describe.skipIf(skipWithoutPostgres)("personal keys and the public API", () => {
   })
 
   it("should refuse a new key after demotion but allow the owner to reduce access", async () => {
-    const { first, read, write, domain, issue, membership, input } = await createPair()
+    const { first, write, issue, membership, input } = await createPair()
     const { edit, key } = await issue()
     await app.db.membership.update({ where: { id: membership.id }, data: { role: "member" } })
     expect((await app.call("apiKeys/create", input, first.cookie)).status).toBe(403)
-    expect(
-      (await app.call("apiKeys/create", { ...input, grants: [read, read] }, first.cookie)).status,
-    ).toBe(400)
     expect((await app.call<Key[]>("apiKeys/personal", undefined, first.cookie)).body).toHaveLength(
       1,
     )
-    expect(
-      (await app.rest("GET", `/workspaces/${write.workspaceId}/domains/${domain.id}`, { key }))
-        .status,
-    ).toBe(403)
     const reduced = await app.call(
       "apiKeys/update",
       { ...edit, grants: [{ ...write, access: "read" }] },

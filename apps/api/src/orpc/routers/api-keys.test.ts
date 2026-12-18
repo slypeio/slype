@@ -158,8 +158,8 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
         )
       }
 
-      async function readStatus(workspace: typeof first, resource: "links" | "tags") {
-        const path = `/workspaces/${workspace.workspaceId}/${resource}`
+      async function readStatus(workspace: typeof first) {
+        const path = `/workspaces/${workspace.workspaceId}/links`
         const { status } = await testApp.rest("GET", path, { key })
 
         return status
@@ -184,11 +184,11 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
 
     it("should use only the selected workspace's access level", async () => {
       const { first, second, grant, readStatus, createTag } = await createWorkspacePair()
-      expect(await readStatus(second, "tags")).toBe(403)
+      expect(await readStatus(second)).toBe(403)
 
       await grant()
 
-      expect(await readStatus(second, "tags")).toBe(200)
+      expect(await readStatus(second)).toBe(200)
       expect(await createTag(first)).toBe(403)
       expect(await createTag(second)).toBe(201)
     })
@@ -222,12 +222,12 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       await grant()
 
       expect((await revoke(second)).status).toBe(200)
-      expect(await readStatus(second, "tags")).toBe(403)
-      expect(await readStatus(first, "links")).toBe(200)
+      expect(await readStatus(second)).toBe(403)
+      expect(await readStatus(first)).toBe(200)
 
       expect((await revoke(first)).status).toBe(200)
       expect(await testApp.db.credential.findUnique({ where: { id: credentialId } })).toBeNull()
-      expect(await readStatus(first, "links")).toBe(401)
+      expect(await readStatus(first)).toBe(401)
     })
 
     it("should delete the credential when two workspaces revoke it together", async () => {
@@ -244,7 +244,7 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       await grant()
       await testApp.db.workspace.delete({ where: { id: first.workspaceId } })
 
-      expect(await readStatus(second, "tags")).toBe(200)
+      expect(await readStatus(second)).toBe(200)
     })
 
     it("should not restore a grant when a member rejoins", async () => {
@@ -255,8 +255,8 @@ describe.skipIf(skipWithoutPostgres)("API keys", () => {
       expect(removed.status).toBe(200)
       await testApp.db.membership.create({ data: { userId, workspaceId, role: "member" } })
 
-      expect(await readStatus(second, "tags")).toBe(403)
-      expect(await readStatus(first, "links")).toBe(200)
+      expect(await readStatus(second)).toBe(403)
+      expect(await readStatus(first)).toBe(200)
       expect((await tryCatch(grant())).error).toMatchObject({ code: "FORBIDDEN" })
     })
   })

@@ -20,8 +20,7 @@ type StoredGrant = Pick<WorkspaceGrantModel, "workspaceId" | "access">
 export async function addWorkspaceGrant(transaction: Prisma.TransactionClient, input: GrantInput) {
   const { userId, credentialId, workspaceId, access } = input
   await lockMembership(transaction, workspaceId, userId, "admin")
-
-  return transaction.workspaceGrant.create({
+  await transaction.workspaceGrant.create({
     data: {
       credential: { connect: { id: credentialId, ownerId: userId } },
       workspace: { connect: { id: workspaceId } },

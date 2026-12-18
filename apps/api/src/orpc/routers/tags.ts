@@ -66,7 +66,6 @@ const create = accessProcedure
     )
   })
 
-// A tag can sit on links in any domain, so changing or deleting one needs a key without a limit.
 const update = accessProcedure
   .route({
     operationId: "updateTag",

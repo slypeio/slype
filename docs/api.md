@@ -27,7 +27,7 @@ Add a remote Model Context Protocol (MCP) server in your client. Choose Streamab
 
 Each refresh token lasts 90 days. A successful refresh starts a new 90-day period. If the response gets lost, retry the same request within 30 seconds to get the same tokens. Reusing the old token after that ends the connection. Other approvals for the same app stay active.
 
-Leave write access off for reporting. With write access, the app can also create and edit links, tags and, for an admin, domains. Apps can’t delete anything or issue keys.
+Choose Read for reporting. With Write, the app can also create and edit links, tags and, for an admin, domains. Apps can’t delete anything or issue keys.
 
 Open your account menu and choose **Connected apps**. Use **Remove workspace access** to remove one workspace or **Revoke connection** to remove all workspaces on that connection. Joining a workspace never adds it to an existing connection. To grant more access, connect again and approve a new selection. Revoke the old connection if you no longer need it.
 

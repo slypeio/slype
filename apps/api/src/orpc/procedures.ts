@@ -227,7 +227,7 @@ export function requireRole(minimumRole: MembershipRole) {
     })
 }
 
-/** An account credential needs both its owner's current role and a grant for the requested scope. */
+/** An account credential needs both its owner's current role and a grant with the required access. */
 export function requireAccess(rule: AccessRule) {
   return os
     .$context<CallerContext>()
