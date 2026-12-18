@@ -12,7 +12,7 @@ A change to the scope, the data model or the redirect path starts with a GitHub 
 - **Redirects use 302.** Browsers cache 301. Blocked links return 410 with no link to the destination.
 - **Clicks never delay a redirect.** Record the click after the response.
 - **Never store raw IP addresses.** Use the IP for the country lookup, then drop it.
-- **Copy no code from Dub.** The importer only needs Dub's API format.
+- **Copy no code from Dub.**
 
 ## Code Review Rules
 
@@ -53,7 +53,7 @@ The dashboard talks to the API only through oRPC. It imports types from `api/orp
 
 Read the file for the area you work in.
 
-- [`apps/api/AGENTS.md`](apps/api/AGENTS.md): file layout, auth and workspaces, the REST API, clicks and stats, custom domains, favicons, the Dub importer and the Docker image
+- [`apps/api/AGENTS.md`](apps/api/AGENTS.md): file layout, auth and workspaces, the REST API, clicks and stats, custom domains, favicons and the Docker image
 - [`apps/edge/AGENTS.md`](apps/edge/AGENTS.md): the cloud Worker, its config and its Miniflare tests
 - [`apps/web/AGENTS.md`](apps/web/AGENTS.md): file layout, component rules, formatting, routes and queries, and the type check without the UI link
 - [`apps/www/AGENTS.md`](apps/www/AGENTS.md): the marketing site, its Worker, the waitlist and what may appear on the page

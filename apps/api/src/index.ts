@@ -58,7 +58,6 @@ const app = createApp({
   auth,
   linkLookup,
   domains,
-  dubFetch: fetch,
   signUpMode: env.SIGN_UP,
   analytics,
   favicons,

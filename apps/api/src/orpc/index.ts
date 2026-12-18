@@ -1,6 +1,5 @@
 import { apiKeysRouter, discoverWorkspaces } from "./routers/api-keys"
 import { domainsRouter, domainSetup } from "./routers/domains"
-import { importsRouter } from "./routers/imports"
 import { instanceRouter } from "./routers/instance"
 import { linksRouter } from "./routers/links"
 import { membersRouter } from "./routers/members"
@@ -11,7 +10,6 @@ import { workspacesRouter } from "./routers/workspaces"
 export const appRouter = {
   apiKeys: apiKeysRouter,
   domains: domainsRouter,
-  imports: importsRouter,
   instance: instanceRouter,
   links: linksRouter,
   members: membersRouter,

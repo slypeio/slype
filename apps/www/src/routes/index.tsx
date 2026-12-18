@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { ClosingCta } from "~/components/closing-cta"
-import { DubBand } from "~/components/dub-band"
 import { FeaturesSection } from "~/components/features-section"
 import { Hero } from "~/components/hero"
 import { HostingSection } from "~/components/hosting-section"
@@ -21,7 +20,6 @@ function HomePage() {
       <PrivacySection />
       <SelfHostSection />
       <HostingSection />
-      <DubBand />
       <ClosingCta />
     </>
   )

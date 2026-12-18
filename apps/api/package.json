@@ -11,7 +11,6 @@
     "dev": "bun --watch --env-file=../../.env src/index.ts",
     "check-types": "tsc --noEmit",
     "geo:update": "bun --env-file=../../.env scripts/update-country-database.ts",
-    "import:dub": "bun --env-file=../../.env scripts/import-dub.ts",
     "seed": "bun --env-file=../../.env scripts/seed.ts",
     "test:docker": "bun --env-file=../../.env scripts/docker-image.e2e.ts",
     "kv:backfill": "bun --env-file=../../.env scripts/kv-backfill.ts"

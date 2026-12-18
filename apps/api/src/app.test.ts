@@ -25,7 +25,6 @@ const services = {
     invalidateDomain() {},
     dashboardHostname: "localhost",
   },
-  dubFetch: async () => new Response(null, { status: 500 }),
   analytics: createTestAnalytics().analytics,
   waitUntil: createBackgroundTasks().waitUntil,
   favicons: createFaviconService(),

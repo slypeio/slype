@@ -64,8 +64,6 @@ export const env = createEnv({
     // each one a verified shared domain. The operator points it at the server, or at the Worker in
     // the cloud. Unset, nothing changes.
     SHARED_DOMAINS: hostnameList,
-    // Dub API keys, one per Dub workspace, for `bun run import:dub`.
-    DUB_API_KEYS: list,
     // Cloudflare for SaaS, for the cloud instance. Without all three, custom domains use Caddy.
     CLOUDFLARE_SAAS_API_TOKEN: z.string().optional(),
     CLOUDFLARE_SAAS_ZONE_ID: z.string().optional(),

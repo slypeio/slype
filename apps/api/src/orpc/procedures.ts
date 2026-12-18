@@ -17,18 +17,15 @@ import { type Auth, findSession } from "../lib/auth"
 import type { SignUpMode } from "../lib/sign-up"
 import type { Analytics } from "../services/analytics/client"
 import type { DomainServices } from "../services/domains/verification"
-import type { DubFetch } from "../services/importers/dub/client"
 
 export interface Context {
   db: PrismaClient
   auth: Auth
   linkLookup: PostgresLinkLookup
   domains: DomainServices
-  dubFetch: DubFetch
   signUpMode?: SignUpMode // Defaults to `open`.
   analytics: Analytics
   waitUntil: WaitUntil
-  keepRequestOpen(): void // Lifts the idle limit, for a slow call from an authorized caller.
   headers: Headers
   retry?: { key: string; mcp: boolean; replayed: boolean }
   apiKeyOnly?: boolean // Set on the REST API, which takes no sessions.

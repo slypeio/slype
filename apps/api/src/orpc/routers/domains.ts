@@ -55,7 +55,7 @@ const hostnameSchema = z.string().transform((value, context) => {
   return hostname
 })
 
-export const urlSchema = domainUrlSchema.nullable().optional()
+const urlSchema = domainUrlSchema.nullable().optional()
 
 interface DomainActor {
   analytics: Analytics
