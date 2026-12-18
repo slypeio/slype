@@ -79,7 +79,7 @@ function trackDomainVerified({ analytics, caller, workspace }: DomainActor, doma
 }
 
 const domainInput = workspaceInput.extend({
-  domainId: z.uuid().describe("Domain ID returned by listDomains."),
+  domainId: z.uuid().describe("Domain ID from the domain list."),
 })
 
 /** The workspace's own order: placed domains first, then the rest by when they were added. */
