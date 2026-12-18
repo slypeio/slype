@@ -22,6 +22,8 @@ const REFERRERS = [
   { name: "Direct", share: 34 },
 ]
 
+const AGENT_TOOLS = ["listLinks", "getStats"]
+
 const API_SAMPLE = `curl https://app.slype.io/api/v1/workspaces/$WORKSPACE_ID/links \\
   -H "Authorization: Bearer $SLYPE_API_KEY" \\
   --json '{"domainId": "dom_...", "slug": "launch",
@@ -87,7 +89,7 @@ function AgentMock() {
         Which links got the most clicks last week?
       </p>
       <div className="flex flex-wrap gap-1.5">
-        {["listLinks", "getStats"].map(tool => (
+        {AGENT_TOOLS.map(tool => (
           <span
             key={tool}
             className="flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-xs text-ink-muted"
@@ -169,7 +171,7 @@ export function FeaturesSection() {
             <article
               key={title}
               className={cn(
-                "flex min-w-0 flex-col rounded-2xl border bg-canvas p-5 md:p-6",
+                "flex min-w-0 flex-col gap-5 rounded-2xl border bg-canvas p-5 md:p-6",
                 wide && "md:col-span-2 md:grid md:grid-cols-2 md:items-center md:gap-x-10",
               )}
             >
@@ -178,7 +180,7 @@ export function FeaturesSection() {
                 <h3 className="mt-4 font-display text-site-title text-ink">{title}</h3>
                 <p className="mt-1.5 text-site-body-card text-ink-secondary">{body}</p>
               </div>
-              <div aria-hidden="true" className={cn("mt-5 select-none", wide && "md:mt-0")}>
+              <div aria-hidden="true" className="select-none">
                 {visual}
               </div>
             </article>
