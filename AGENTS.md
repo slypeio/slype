@@ -12,13 +12,14 @@ A change to the scope, the data model or the redirect path starts with a GitHub 
 - **Redirects use 302.** Browsers cache 301. Blocked links return 410 with no link to the destination.
 - **Clicks never delay a redirect.** Record the click after the response.
 - **Never store raw IP addresses.** Use the IP for the country lookup, then drop it.
+- **The update check sends only an install id and the version.** It is the one request a self-hosted install makes on its own. `SLYPE_UPDATE_CHECK=off` or `DO_NOT_TRACK=1` stops it, and `docs/self-hosting.md` lists what it sends.
 - **Copy no code from Dub.**
 
 ## Code Review Rules
 
 These rules guide automated pull request reviews.
 
-- Report a change that breaks a rule above as high severity, even when the tests pass. Look for a redirect that returns 301 or sets a cache header, a click recorded before the response is sent, a raw IP address that is stored or logged, and a Cloudflare import outside `apps/edge` and `apps/www`.
+- Report a change that breaks a rule above as high severity, even when the tests pass. Look for a redirect that returns 301 or sets a cache header, a click recorded before the response is sent, a raw IP address that is stored or logged, a new field in the update check, and a Cloudflare import outside `apps/edge` and `apps/www`.
 - Report a new environment variable that is required or that stops the app from booting when it is missing. Only `DATABASE_URL` and the app's own secrets may be required.
 - Skip formatting, lint, naming and unused code. CI checks those.
 

@@ -8,6 +8,7 @@ import { createDomainChecker } from "./domain-checker"
 import { createKvSync } from "./kv-sync"
 import { purgeOutbox } from "./outbox-purge"
 import { createSetupReconciler } from "./setup-reconciler"
+import { createUpdateCheck } from "./update-check"
 
 interface JobsOptions {
   db: Prisma.TransactionClient
@@ -15,13 +16,15 @@ interface JobsOptions {
   analytics?: Pick<Analytics, "track">
   /** The Worker's KV namespace. Without it, the KV sync is off. */
   kv?: KvStore
+  /** The running release. Without it, the update check is off. */
+  version?: string
 }
 
 /**
  * Every background job, by the name of its pg-boss queue. A job whose feature is off is undefined,
  * so the runner removes a schedule that an earlier setup left behind.
  */
-export function createJobs({ db, domains, analytics, kv }: JobsOptions) {
+export function createJobs({ db, domains, analytics, kv, version }: JobsOptions) {
   const kvSync = kv && createKvSync({ db, kv })
 
   return {
@@ -51,5 +54,13 @@ export function createJobs({ db, domains, analytics, kv }: JobsOptions) {
       runAtStart: true,
       run: () => purgeOutbox(db, { isSyncOn: kv !== undefined }),
     },
+    // Daily, but the check itself asks slype.io only once a week.
+    "update-check": version
+      ? {
+          cron: "20 4 * * *",
+          runAtStart: true,
+          run: createUpdateCheck({ db, version }),
+        }
+      : undefined,
   } satisfies ScheduledJobs
 }

@@ -357,3 +357,12 @@ model Outbox {
 
   @@index([processedAt, createdAt])
 }
+
+// One row for the whole install. The update check creates it and sends only its random id and
+// the running version to slype.io.
+model Instance {
+  id            String    @id @default(uuid(4))
+  latestVersion String? // The newest release slype.io named at the last check.
+  checkedAt     DateTime? // When slype.io last answered.
+  createdAt     DateTime  @default(now())
+}

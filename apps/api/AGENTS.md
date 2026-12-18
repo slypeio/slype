@@ -19,7 +19,7 @@ src/services/       Units with state or outside I/O: redirect wiring, country lo
                     domains (DNS, Caddy, verification, the TLS check, shared domains)
                     and `cloudflare/`, the KV client
 src/jobs/           Background work: the job list in `registry.ts`, the domain checker, the KV sync,
-                    the `Outbox` purge and the hostname cleanup
+                    the `Outbox` purge, the hostname cleanup and the update check
 scripts/            `seed`, `geo:update`, `kv:backfill` and the Docker image test
 Dockerfile          The self-hosted image, built from the repository root
 ```
@@ -52,10 +52,12 @@ Every background job runs on pg-boss, in the app's own Postgres, so self-hosting
 | `kv-sync`          | every 2 seconds   | yes                | retries from 2 seconds, doubling to 5 minutes |
 | `receipt-purge`    | hourly, at :45    | yes                | waits for the next run                        |
 | `outbox-purge`     | hourly, at :15    | yes                | waits for the next run                        |
+| `update-check`     | daily, at 04:20   | yes                | warns and waits for the next run              |
 
 - The app runs as one instance, so a job may keep state between runs in memory. A restart forgets it, which only delays the next reconcile or cleanup by one run. Running a second instance needs that state moved to Postgres first.
 - Each queue is `exclusive`, so at most one run of a job is queued or active. A run that outlasts its interval makes the next one skip, and while a `kv-sync` retry waits, its schedule queues nothing.
 - A job whose feature is off is `undefined` in the registry, and the runner removes its schedule at start. That covers `kv-sync` without the KV variables, and `hostname-cleanup` on Caddy.
+- `update-check` runs only when `VERSION` is set, which only the release image does, and neither `SLYPE_UPDATE_CHECK=off` nor `DO_NOT_TRACK=1` is. It asks slype.io at most once a week, sending the random id from the `Instance` row and `VERSION`, and stores the newest release on that row. `instance.update` gives a signed-in user that release when it is newer, and the dashboard links to it. A new field in that request is a scope change, so it starts with a GitHub issue, and `docs/self-hosting.md` must list it.
 - A running job sends a heartbeat every 5 seconds. pg-boss checks heartbeats every 10 seconds, so after a crash the job's queue frees within about 20 seconds of the restart. A job that a shutdown cuts short fails: `kv-sync` retries after the restart, and the other jobs wait for their next run. Finished jobs, and queued jobs no worker took, are deleted after an hour, so the `pgboss` tables stay small.
 
 ## Analytics
