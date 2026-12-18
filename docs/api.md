@@ -37,11 +37,11 @@ For a client that supports custom headers, [create a personal key](#create-and-e
 
 ### Check access
 
-Ask your agent to list the workspaces it can access. `listWorkspaces` returns the workspace IDs, names and access levels for the connection. With one workspace, you can omit `workspaceId`. With several, pass the ID to each call. The dashboard’s active workspace has no effect.
+Ask your agent to list the workspaces it can access. `workspaces_read` returns the workspace IDs, names and access levels for the connection. With one workspace, you can omit `workspaceId`. With several, pass the ID to each call. The dashboard’s active workspace has no effect.
 
-For example, ask the agent to compare clicks on your launch links last week. It can use `listDomains` and `listTags` to find filters, search by slug or destination with `listLinks`, then call `getStats` for each link. Use the same dates for each workspace and label each result with its workspace name. Each workspace uses its own time zone.
+For example, ask the agent to compare clicks on your launch links last week. It can use `domains_read` and `tags_read` to find filters, search by slug or destination with `links_read`, then call `stats_read` for each link. Use the same dates for each workspace and label each result with its workspace name. Each workspace uses its own time zone.
 
-`getStats` accepts a `report` of `workspace`, `domain` or `link`. Supply `domainId` for a domain and `linkId` for a link. Credit country data to [DB-IP](https://db-ip.com).
+Each tool takes an `action`. The `list` action reads workspaces, domains, tags and links. `stats_read` takes `get_workspace`, `get_domain` or `get_link`, with `domainId` for a domain and `linkId` for a link. Credit country data to [DB-IP](https://db-ip.com).
 
 The MCP server exposes only read tools. Revoking a key or app connection stops access on the next request.
 

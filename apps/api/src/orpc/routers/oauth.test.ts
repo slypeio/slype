@@ -153,7 +153,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect(client.body).toMatchObject({ name: "Traffic reports", redirectHost: "127.0.0.1:4141" })
     const { key } = await approve(cookie, [read(workspaceId), read(second)], pending)
     const fourth = await workspace(cookie, "Fourth")
-    expect(await app.tool(key, "listWorkspaces")).toMatchObject([
+    expect(await app.tool(key, "workspaces_read", { action: "list" })).toMatchObject([
       { id: workspaceId },
       { id: second },
     ])
@@ -163,8 +163,8 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       [third, expect.stringContaining("FORBIDDEN")],
       [fourth, expect.stringContaining("FORBIDDEN")],
     ] as const) {
-      const report = { report: "workspace", workspaceId: id }
-      expect(await app.tool(key, "getStats", report)).toEqual(expected)
+      const report = { action: "get_workspace", workspaceId: id }
+      expect(await app.tool(key, "stats_read", report)).toEqual(expected)
     }
     expect(
       (await app.rest("POST", `/workspaces/${workspaceId}/tags`, { key, body: { name: "No" } }))
@@ -198,7 +198,9 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
         requiresLogin: false,
       })
       const access = await approve(fresh.cookie, grants, pending)
-      expect(await app.tool(access.key, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
+      expect(await app.tool(access.key, "workspaces_read", { action: "list" })).toMatchObject([
+        { id: workspaceId },
+      ])
     } finally {
       setSystemTime()
     }
@@ -285,7 +287,9 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       expect(await mismatch.json()).toMatchObject({ error: "invalid_grant" })
       setSystemTime(now + 29_000)
       expect(await rotate(access)).toEqual(tokens)
-      expect(await app.tool(tokens.access_token, "listLinks")).toMatchObject({ total: 0 })
+      expect(await app.tool(tokens.access_token, "links_read", { action: "list" })).toMatchObject({
+        total: 0,
+      })
       setSystemTime(now + 31_000)
       const expired = await refresh(access)
       expect(expired.status).toBe(400)
@@ -309,7 +313,9 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     const other = await connect(cookie)
     expect(other.clientId).not.toBe(access.clientId)
     expect(await revoke(other.clientId, access.refreshToken)).toBe(200)
-    expect(await app.tool(access.key, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
+    expect(await app.tool(access.key, "workspaces_read", { action: "list" })).toMatchObject([
+      { id: workspaceId },
+    ])
     await rotate(access)
   })
 
@@ -352,14 +358,16 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
         expect(await app.db.oauthRefreshToken.count({ where: { referenceId: one.id } })).toBe(0)
         expect((await refresh(one)).status).toBe(400)
         expect((await refresh({ ...one, refreshToken: rotated.refresh_token })).status).toBe(400)
-        expect(await app.tool(personal, "listWorkspaces")).toMatchObject([{ id: workspaceId }])
-        expect(await app.tool(independent.access_token, "listWorkspaces")).toMatchObject([
-          { id: other },
+        expect(await app.tool(personal, "workspaces_read", { action: "list" })).toMatchObject([
+          { id: workspaceId },
         ])
+        expect(
+          await app.tool(independent.access_token, "workspaces_read", { action: "list" }),
+        ).toMatchObject([{ id: other }])
         const remaining = await rotate({ ...two, refreshToken: independent.refresh_token })
-        expect(await app.tool(remaining.access_token, "listWorkspaces")).toMatchObject([
-          { id: other },
-        ])
+        expect(
+          await app.tool(remaining.access_token, "workspaces_read", { action: "list" }),
+        ).toMatchObject([{ id: other }])
       } finally {
         setSystemTime()
       }
@@ -426,7 +434,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       (await app.call("members/updateRole", { ...member, role: "member" }, other.cookie)).status,
     ).toBe(200)
     expect(
-      await app.tool(access.key, "listLinks", { workspaceId: other.workspaceId }),
+      await app.tool(access.key, "links_read", { action: "list", workspaceId: other.workspaceId }),
     ).toMatchObject({
       total: 0,
     })
@@ -443,11 +451,13 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect((await app.call("members/delete", member, other.cookie)).status).toBe(200)
     await app.db.membership.create({ data: { ...member, role: "admin" } })
     const { access_token: key } = await rotate(access)
-    expect(await app.tool(key, "listWorkspaces")).toMatchObject([{ id: owner.workspaceId }])
-    expect(await app.tool(key, "listLinks")).toMatchObject({ total: 0 })
-    expect(await app.tool(key, "listLinks", { workspaceId: other.workspaceId })).toContain(
-      "FORBIDDEN",
-    )
+    expect(await app.tool(key, "workspaces_read", { action: "list" })).toMatchObject([
+      { id: owner.workspaceId },
+    ])
+    expect(await app.tool(key, "links_read", { action: "list" })).toMatchObject({ total: 0 })
+    expect(
+      await app.tool(key, "links_read", { action: "list", workspaceId: other.workspaceId }),
+    ).toContain("FORBIDDEN")
   })
 
   it.each(["connections/delete", "connections/deleteOwn"])(
@@ -457,7 +467,9 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       const second = await workspace(cookie, "Other")
       const access = await approve(cookie, [read(workspaceId), read(second)])
       expect((await app.call(procedure, { workspaceId, id: access.id }, cookie)).status).toBe(200)
-      expect(await app.tool(access.key, "listLinks", { workspaceId: second })).toMatchObject({
+      expect(
+        await app.tool(access.key, "links_read", { action: "list", workspaceId: second }),
+      ).toMatchObject({
         total: 0,
       })
       const last = { workspaceId: second, id: access.id }
@@ -475,7 +487,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       [read(workspaceId)],
       await connect(cookie, { resource: null }),
     )
-    expect(await app.tool(access.key, "listLinks")).toMatchObject({ total: 0 })
+    expect(await app.tool(access.key, "links_read", { action: "list" })).toMatchObject({ total: 0 })
     try {
       setSystemTime(new Date(Date.now() + DAY_MS * 2))
       expect((await app.rest("GET", "/workspaces", { key: access.key })).status).toBe(401)

@@ -155,7 +155,7 @@ export const accessProcedure = publicProcedure.use(async ({ context, next }) => 
 
 /** The input every workspace procedure starts from. Extend it for procedures that take more. */
 export const workspaceInput = z.object({
-  workspaceId: z.uuid().describe("Workspace ID returned by listWorkspaces."),
+  workspaceId: z.uuid().describe("Workspace ID from the workspace list."),
 })
 
 async function getMembership(
