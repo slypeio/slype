@@ -1,7 +1,7 @@
 name: api contract
 
-# Shows a pull request's changes to the public API without a committed spec. Its own workflow, so
-# adding or removing the `api-breaking` label runs only this check again.
+# Shows a pull request's changes to the public API without a committed spec. It runs apart from
+# `ci`, so adding or removing the `api-breaking` label runs only this check again.
 
 on:
   pull_request:
