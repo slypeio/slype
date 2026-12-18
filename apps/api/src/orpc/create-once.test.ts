@@ -268,6 +268,42 @@ describe.skipIf(skipWithoutPostgres)("retrying creates", () => {
     })
   })
 
+  it("does not remove a newer receipt while replacing an expired one", async () => {
+    const who = await setup()
+    const { workspaceId } = who
+    function create() {
+      return post(who, "tags", { name: "Draft" }, "draft")
+    }
+    const first = await create()
+    await app.db.tag.delete({ where: { id: first.body.id } })
+    await app.db.createReceipt.updateMany({
+      where: { workspaceId },
+      data: { expiresAt: new Date(0) },
+    })
+    const newer = await app.db.tag.create({ data: { workspaceId, name: "Edited", color: "red" } })
+    const response = JSON.stringify({ ...newer, name: "Draft" })
+    await expectPrivateFailure(async () => {
+      const { pending } = await app.db.$transaction(async tx => {
+        // Pause the tag insert after the retry has read the expired receipt.
+        await tx.$executeRaw`LOCK TABLE "Tag" IN ACCESS EXCLUSIVE MODE`
+        const pending = create()
+        await waitForBlockedRequest()
+        await tx.createReceipt.updateMany({
+          where: { workspaceId },
+          data: { rowId: newer.id, response, expiresAt: new Date(Date.now() + 60_000) },
+        })
+        return { pending }
+      })
+      return pending
+    }, [who.key, "Draft"])
+    expect(await app.db.tag.count({ where: { workspaceId } })).toBe(1)
+    expect(await create()).toMatchObject({
+      status: 201,
+      replayed: "true",
+      body: { id: newer.id, name: "Draft" },
+    })
+  })
+
   it("commits one generated slug, sync row and event and replays the original response", async () => {
     const who = await setup()
     const { workspaceId, domainId } = who
