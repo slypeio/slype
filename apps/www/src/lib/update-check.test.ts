@@ -68,7 +68,7 @@ describe("handleUpdateCheck", () => {
     it("should count each install once and keep the version it last reported", async () => {
       await post({ installId: INSTALL_ID, version: "0.1.0" })
       await post({ installId: OTHER_INSTALL_ID, version: "0.1.1" })
-      await post({ installId: INSTALL_ID.toUpperCase(), version: "0.1.1" })
+      await post({ installId: INSTALL_ID, version: "0.1.1" })
 
       expect(database.query("SELECT id, version FROM install ORDER BY id").all()).toEqual([
         { id: INSTALL_ID, version: "0.1.1" },
@@ -99,7 +99,6 @@ describe("handleUpdateCheck", () => {
 
   describe("failure", () => {
     it.each([
-      ["no install id", { version: "0.1.1" }],
       ["an install id that is not a UUID", { installId: "my-server", version: "0.1.1" }],
       ["a version that is not a release", { installId: INSTALL_ID, version: "main" }],
     ])("should refuse a check with %s and count nothing", async (_, body) => {

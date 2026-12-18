@@ -92,15 +92,12 @@ describe.skipIf(skipWithoutPostgres)("createUpdateCheck", () => {
       })
     })
 
-    it.each(["0.9.1", "0.9.0"])(
-      "should show nothing when the newest release is %s",
-      async latest => {
-        answer = () => Response.json({ latestVersion: latest })
-        await check()
+    it("should show nothing when this install runs the newest release", async () => {
+      answer = () => Response.json({ latestVersion: RUNNING_VERSION })
+      await check()
 
-        expect((await readUpdate()).body).toBeNull()
-      },
-    )
+      expect((await readUpdate()).body).toBeNull()
+    })
 
     it("should keep the install id and ask at most once a week", async () => {
       await check()

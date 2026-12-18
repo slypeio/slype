@@ -4,7 +4,7 @@ export const UPDATE_CHECK_PATH = "/api/update-check"
 const LATEST_RELEASE_URL = "https://github.com/slypeio/slype/releases/latest"
 const RELEASE_TAG = /\/releases\/tag\/v(\d+\.\d+\.\d+)$/
 const RELEASE_TTL_MS = 60 * 60 * 1000
-const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/
 
 interface Check {
@@ -44,7 +44,7 @@ function parseCheck(body: unknown): Check | undefined {
     return undefined
   }
 
-  return { installId: installId.toLowerCase(), version }
+  return { installId, version }
 }
 
 /** The version of the newest GitHub release, read from where `releases/latest` redirects. */
