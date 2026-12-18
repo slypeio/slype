@@ -14,15 +14,9 @@ describe.skipIf(skipWithoutPostgres)("domains", () => {
   let sequence = 0
 
   async function createWorkspace(): Promise<Workspace> {
-    sequence += 1
-    const { cookie } = await testApp.signUp(`owner-${sequence}@acme.com`)
-    const { body } = await testApp.call(
-      "workspaces/create",
-      { name: "Acme", slug: `acme-${sequence}` },
-      cookie,
-    )
+    const { workspaceId, cookie } = await testApp.createOwner()
 
-    return { id: String(body.id), cookie }
+    return { id: workspaceId, cookie }
   }
 
   /** A second user, who holds `role` in the workspace. */

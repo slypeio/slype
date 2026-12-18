@@ -10,5 +10,4 @@ export const caddyDomainSetup: DomainSetup = {
   async removeDomain() {},
   findRoutingRecord: () => null,
   findState: async () => null,
-  findHostnames: async () => null,
 }

@@ -345,30 +345,6 @@ describe("createCloudflareDomainSetup", () => {
       expect(await setup.findState("go.acme.com")).toMatchObject({ status: "pending" })
     })
 
-    it("should list every hostname across pages, without those being deleted", async () => {
-      for (let index = 1; index <= 120; index += 1) {
-        addHostname({
-          hostname: `Go-${index}.acme.com`,
-          status: "active",
-          ssl: { status: "active" },
-        })
-      }
-
-      addHostname({
-        hostname: "old.acme.com",
-        status: "pending_deletion",
-        ssl: { status: "active" },
-      })
-
-      const hostnames = await setup.findHostnames()
-      const pages = cloudflare.requests.filter(({ search }) => search.includes("page="))
-
-      expect(hostnames).toHaveLength(120)
-      expect(hostnames).toContain("go-120.acme.com")
-      expect(hostnames).not.toContain("old.acme.com")
-      expect(pages).toHaveLength(3)
-    })
-
     it("should do nothing when it removes a hostname Cloudflare does not have", async () => {
       await setup.removeDomain("go.acme.com")
 
