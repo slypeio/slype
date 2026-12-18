@@ -48,14 +48,13 @@ Every background job runs on pg-boss, in the app's own Postgres, so self-hosting
 | Job                | Schedule          | Also runs at start | On failure                                    |
 | ------------------ | ----------------- | ------------------ | --------------------------------------------- |
 | `domain-checks`    | every 10 minutes  | no                 | waits for the next run                        |
-| `hostname-cleanup` | hourly, at :30    | no                 | waits for the next run                        |
 | `kv-sync`          | every 2 seconds   | yes                | retries from 2 seconds, doubling to 5 minutes |
 | `receipt-purge`    | hourly, at :45    | yes                | waits for the next run                        |
 | `outbox-purge`     | hourly, at :15    | yes                | waits for the next run                        |
 
-- The app runs as one instance, so a job may keep state between runs in memory. A restart forgets it, which only delays the next reconcile or cleanup by one run. Running a second instance needs that state moved to Postgres first.
+- The app runs as one instance, so a job may keep state between runs in memory. A restart forgets it, which only delays the next reconcile by one run. Running a second instance needs that state moved to Postgres first.
 - Each queue is `exclusive`, so at most one run of a job is queued or active. A run that outlasts its interval makes the next one skip, and while a `kv-sync` retry waits, its schedule queues nothing.
-- A job whose feature is off is `undefined` in the registry, and the runner removes its schedule at start. That covers `kv-sync` without the KV variables, and `hostname-cleanup` on Caddy.
+- A job whose feature is off is `undefined` in the registry, and the runner removes its schedule at start. That covers `kv-sync` without the KV variables, and the retired `hostname-cleanup`, whose old schedule it removes.
 - A running job sends a heartbeat every 5 seconds. pg-boss checks heartbeats every 10 seconds, so after a crash the job's queue frees within about 20 seconds of the restart. A job that a shutdown cuts short fails: `kv-sync` retries after the restart, and the other jobs wait for their next run. Finished jobs, and queued jobs no worker took, are deleted after an hour, so the `pgboss` tables stay small.
 
 ## Analytics
@@ -155,8 +154,7 @@ The setup steps are in [`docs/custom-domains.md`](../../docs/custom-domains.md).
 - Domain setup is Caddy (`caddy-setup.ts`) unless `CLOUDFLARE_SAAS_API_TOKEN`, `CLOUDFLARE_SAAS_ZONE_ID` and `CLOUDFLARE_SAAS_CNAME_TARGET` are all set, and then it is Cloudflare for SaaS (`cloudflare-setup.ts`). `domain-setup.ts` picks one at boot. A partial set logs a warning and uses Caddy.
 - The Cloudflare setup reaches Cloudflare with plain `fetch` and imports no Cloudflare package. Each verified domain is a custom hostname, found by its hostname, so Slype stores no Cloudflare ID. Every failure becomes a `CloudflareApiError` with no cause, because Bun's error can quote the token.
 - Call `addToSetup` and `removeFromSetup` rather than `setup.addDomain` and `setup.removeDomain`. The row is already committed when they run, so they log a refusal instead of failing the request. A refused add shows on the row as pending, and the background check adds the hostname again.
-- `jobs/setup-reconciler.ts` runs hourly and deletes every hostname the TLS server holds that no verified or shared domain claims, which retries a failed removal. It assumes the Cloudflare zone holds only Slype's hostnames. It fails safe: a run with more than 10 leftovers, or with leftovers in more than half of the list, deletes nothing and warns, a hostname goes only after two runs in a row found it, and each delete goes through `removeFromSetup`, which reads the database again. Caddy keeps no list, so the job is off there. A restart forgets the previous run's leftovers, which only delays a delete by one run.
-- A refused add counts in `Domain.setupFailures`, and `setupDetail` shows the server's reason with the attempt count. After three refusals the message stops promising a retry, though the background check keeps trying. Any successful report resets the count.
+- A refused add sets `setupDetail` to the server's reason, and the background check keeps trying. A leftover hostname after a refused removal answers 404, and the error log names it.
 - `refreshSetupState` stores what the TLS server reports in `Domain.setupStatus` and `setupDetail`, and adds a hostname the server lost, after it checks that the row is still verified. The background check calls it for every verified domain, and `domains.verify` calls it on a verified domain. Caddy reports nothing, so both columns stay null on a self-hosted install. The columns never gate redirects.
 - Tests use `createFakeDomainSetup` from `test-domain-setup.ts`, passed to `createTestApp({ domainSetup })`. They never call Cloudflare.
 - Any other write to a domain must call `context.domains.invalidateDomain(hostname)`.

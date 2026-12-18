@@ -2,12 +2,10 @@ import type { Prisma } from "@slype/database/client"
 import type { ScheduledJobs } from "../lib/job-runner"
 import type { Analytics } from "../services/analytics/client"
 import type { KvStore } from "../services/cloudflare/kv"
-import { caddyDomainSetup } from "../services/domains/caddy-setup"
 import type { DomainServices } from "../services/domains/verification"
 import { createDomainChecker } from "./domain-checker"
 import { createKvSync } from "./kv-sync"
 import { purgeOutbox } from "./outbox-purge"
-import { createSetupReconciler } from "./setup-reconciler"
 
 interface JobsOptions {
   db: Prisma.TransactionClient
@@ -29,11 +27,8 @@ export function createJobs({ db, domains, analytics, kv }: JobsOptions) {
       cron: "*/10 * * * *",
       run: createDomainChecker({ db, domains, analytics }),
     },
-    // Caddy keeps no list of hostnames, so a self-hosted install has nothing to clean up.
-    "hostname-cleanup":
-      domains.setup === caddyDomainSetup
-        ? undefined
-        : { cron: "30 * * * *", run: createSetupReconciler({ db, domains }) },
+    // Retired. Left undefined so the runner removes the schedule an older version created.
+    "hostname-cleanup": undefined,
     "kv-sync": kvSync && {
       cron: "*/2 * * * * *",
       runAtStart: true,
