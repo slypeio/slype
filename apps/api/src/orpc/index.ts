@@ -26,7 +26,6 @@ export const restRouter = {
     list: domainsRouter.listForLinks,
     get: domainSetup,
     create: domainsRouter.create,
-    verify: domainsRouter.verify,
     update: domainsRouter.update,
     delete: domainsRouter.delete,
   },
