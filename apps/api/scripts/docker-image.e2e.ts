@@ -377,12 +377,12 @@ async function checkMcp(key: string, domainId: string) {
 
   try {
     await client.connect(transport)
-    const domains = await call("listDomains", {})
+    const domains = await call("domains_read", { action: "list" })
     assert.equal(domains[0].id, domainId)
-    const links = await call("listLinks", { search: "mcp", domainId })
+    const links = await call("links_read", { action: "list", search: "mcp", domainId })
     assert.equal(links.items[0].slug, "mcp")
     const linkId = links.items[0].id
-    const stats = await call("getStats", { report: "link", linkId })
+    const stats = await call("stats_read", { action: "get_link", linkId })
     assert.equal(stats.link.slug, "mcp")
   } finally {
     await client.close()

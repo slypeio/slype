@@ -51,7 +51,7 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     return { key, cookie, workspaceId, secondId: second.id }
   }
 
-  it("should match all five public reads across two workspaces and a local clock change", async () => {
+  it("should match every read action across two workspaces and a local clock change", async () => {
     const { key, cookie, workspaceId, secondId } = await pair()
     await app.db.workspace.update({
       where: { id: workspaceId },
@@ -90,9 +90,14 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     }
 
     const base = `/workspaces/${workspaceId}`
-    await compare("listWorkspaces", {}, "/workspaces")
-    await compare("listDomains", { workspaceId: secondId }, `/workspaces/${secondId}/domains`)
-    await compare("listTags", { workspaceId }, `${base}/tags`)
+    const list = { action: "list" }
+    await compare("workspaces_read", list, "/workspaces")
+    await compare(
+      "domains_read",
+      { ...list, workspaceId: secondId },
+      `/workspaces/${secondId}/domains`,
+    )
+    await compare("tags_read", { ...list, workspaceId }, `${base}/tags`)
     const filters = {
       search: "launch",
       domainId,
@@ -102,18 +107,22 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
       perPage: "5",
     }
     await compare(
-      "listLinks",
-      { workspaceId, ...filters },
+      "links_read",
+      { ...list, workspaceId, ...filters },
       `${base}/links?${new URLSearchParams(filters)}`,
     )
     const dates = new URLSearchParams(range)
-    for (const [report, procedure, ids, path] of [
-      ["workspace", "getWorkspace", {}, ""],
-      ["domain", "getDomain", { domainId }, `/domains/${domainId}`],
-      ["link", "getLink", { linkId }, `/links/${linkId}`],
+    for (const [action, procedure, ids, path] of [
+      ["get_workspace", "getWorkspace", {}, ""],
+      ["get_domain", "getDomain", { domainId }, `/domains/${domainId}`],
+      ["get_link", "getLink", { linkId }, `/links/${linkId}`],
     ] as const) {
       const args = { workspaceId, ...ids, ...range }
-      const stats = await compare("getStats", { report, ...args }, `${base}${path}/stats?${dates}`)
+      const stats = await compare(
+        "stats_read",
+        { action, ...args },
+        `${base}${path}/stats?${dates}`,
+      )
       const dashboard = await app.call(`stats/${procedure}`, args, cookie)
       expect(stats).toEqual(dashboard.body)
       expect(stats).toMatchObject({
@@ -124,8 +133,8 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
       })
     }
     const second = await compare(
-      "getStats",
-      { report: "domain", workspaceId: secondId, domainId, ...range },
+      "stats_read",
+      { action: "get_domain", workspaceId: secondId, domainId, ...range },
       `/workspaces/${secondId}/domains/${domainId}/stats?${dates}`,
     )
     expect(second.clicks).toBe(1)
@@ -133,23 +142,23 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
 
   it("should require an explicit authorized workspace and preserve public errors", async () => {
     const { key, workspaceId } = await pair()
-    const missing = "BAD_REQUEST: Missing workspaceId."
-    expect(await app.tool(key, "listLinks")).toBe(missing)
-    expect(await app.tool(key, "getStats", { report: "link", linkId: crypto.randomUUID() })).toBe(
-      missing,
-    )
-    const outside = await app.createOwner()
-    expect(await app.tool(key, "listDomains", { workspaceId: outside.workspaceId })).toBe(
-      "FORBIDDEN: You do not have access to this workspace.",
-    )
+    const missing = "BAD_REQUEST: Missing `workspaceId`."
+    expect(await app.tool(key, "links_read", { action: "list" })).toStartWith(missing)
     expect(
-      await app.tool(key, "getStats", {
+      await app.tool(key, "stats_read", { action: "get_link", linkId: crypto.randomUUID() }),
+    ).toStartWith(missing)
+    const outside = await app.createOwner()
+    expect(
+      await app.tool(key, "domains_read", { action: "list", workspaceId: outside.workspaceId }),
+    ).toBe("FORBIDDEN: You do not have access to this workspace.")
+    expect(
+      await app.tool(key, "stats_read", {
+        action: "get_workspace",
         workspaceId,
-        report: "workspace",
         from: range.to,
         to: range.from,
       }),
-    ).toBe("BAD_REQUEST: Pick a range of 1 to 366 days.")
+    ).toBe("BAD_REQUEST: Pick a range of 1 to 366 days.\n`get_workspace` requires `workspaceId`.")
   })
 
   it("should default only omitted IDs and list shared domains before the first link", async () => {
@@ -158,18 +167,23 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     const domain = await app.db.domain.create({
       data: { hostname: "available.example.com", shared: true, verificationStatus: "verified" },
     })
-    expect(await app.tool(key, "listLinks")).toMatchObject({ items: [], total: 0 })
-    expect(await app.tool(key, "listDomains")).toContainEqual({
+    expect(await app.tool(key, "links_read", { action: "list" })).toMatchObject({
+      items: [],
+      total: 0,
+    })
+    expect(await app.tool(key, "domains_read", { action: "list" })).toContainEqual({
       id: domain.id,
       hostname: domain.hostname,
       shared: true,
       verificationStatus: "verified",
     })
-    expect(await app.tool(key, "getStats", { report: "workspace" })).toMatchObject({ clicks: 0 })
-    expect(await app.tool(key, "listLinks", { workspaceId: crypto.randomUUID() })).toContain(
-      "FORBIDDEN",
-    )
-    expect(await app.tool(key, "createLink")).toContain("createLink")
+    expect(await app.tool(key, "stats_read", { action: "get_workspace" })).toMatchObject({
+      clicks: 0,
+    })
+    expect(
+      await app.tool(key, "links_read", { action: "list", workspaceId: crypto.randomUUID() }),
+    ).toContain("FORBIDDEN")
+    expect(await app.tool(key, "links_write", { action: "create" })).toContain("links_write")
   })
 
   it("should refuse dashboard sessions, invalid tokens and revoked keys", async () => {
@@ -179,7 +193,7 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
       { name: "Temporary", grants: [{ workspaceId, access: "read" }] },
       cookie,
     )
-    expect(await app.tool(body.key, "listTags")).toEqual([])
+    expect(await app.tool(body.key, "tags_read", { action: "list" })).toEqual([])
     expect((await app.call("apiKeys/deleteOwn", { apiKeyId: body.id }, cookie)).status).toBe(200)
     for (const authorization of ["", "Bearer invalid", `Bearer ${body.key}`]) {
       const response = await app.app.request("/mcp", {
@@ -196,14 +210,20 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     const owner = await app.createOwner()
     const single = await app.createKey(owner)
     for (const [token, maxLegacy, maxCurrent] of [
-      [key, 3308, 3447],
-      [single, 3213, 3352],
+      [key, 3541, 3680],
+      [single, 3495, 3634],
     ] as const) {
-      for (const { count, tools, bytes, version: protocol } of await measureToolsList(
+      for (const { tools, bytes, version: protocol } of await measureToolsList(
         app.mcpRequest,
         token,
       )) {
-        expect(count).toBe(5)
+        expect(tools.map(entry => entry.name).sort()).toEqual([
+          "domains_read",
+          "links_read",
+          "stats_read",
+          "tags_read",
+          "workspaces_read",
+        ])
         expect(bytes).toBeLessThanOrEqual(protocol === version ? maxCurrent : maxLegacy)
         expectDescriptionsWithin(tools)
         expectAnnotationsStated(tools)
@@ -220,8 +240,11 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
           for (const union of ["oneOf", "allOf", "anyOf"]) {
             expect(schema).not.toHaveProperty(union)
           }
-          expect(schema.required?.includes("workspaceId") ?? false).toBe(
-            token === key && entry.name !== "listWorkspaces",
+          expect(schema.required).toEqual(["action"])
+          expect(Reflect.get(entry, "description")).toEqual(
+            token === key && entry.name !== "workspaces_read"
+              ? expect.stringContaining("`workspaceId`")
+              : expect.not.stringContaining("workspaceId"),
           )
         }
       }

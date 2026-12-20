@@ -4,7 +4,7 @@ import { z } from "zod"
 import { accessProcedure, requireAccess, withConflictMessage, workspaceInput } from "../procedures"
 import { tagResponse } from "../responses"
 
-const tagInput = workspaceInput.extend({ tagId: z.uuid().describe("Tag ID from listTags.") })
+const tagInput = workspaceInput.extend({ tagId: z.uuid().describe("Tag ID from the tag list.") })
 
 const CONFLICT_MESSAGE = "That tag already exists."
 
