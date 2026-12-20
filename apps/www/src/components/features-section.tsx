@@ -150,7 +150,7 @@ const FEATURES: Feature[] = [
   },
   {
     title: "An MCP server for your agent",
-    body: "Add your dashboard's /mcp address to Claude Code or another MCP client and sign in once. Pick the workspaces it can see, then ask it to find links and compare clicks.",
+    body: "Add your dashboard's /mcp address to Claude Code or another MCP client and sign in once. Pick the workspaces it can see, then ask it to create links, find them and compare clicks.",
     icon: McpIcon,
     visual: <AgentMock />,
     wide: true,
