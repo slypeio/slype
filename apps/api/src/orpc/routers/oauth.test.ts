@@ -61,7 +61,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
   ) {
     const { query, finish, clientId } = request ?? (await connect(cookie))
     const { body, status } = await app.call<{ redirect: string }>(
-      "oauth/decide",
+      "consents/submit",
       { query, grants },
       cookie,
     )
@@ -149,7 +149,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     const { cookie, workspaceId } = await app.createOwner()
     const second = await workspace(cookie, "Second")
     const third = await workspace(cookie, "Third")
-    const client = await app.call("oauth/client", { query: pending.query }, cookie)
+    const client = await app.call("consents/get", { query: pending.query }, cookie)
     expect(client.body).toMatchObject({ name: "Traffic reports", redirectHost: "127.0.0.1:4141" })
     const { key } = await approve(cookie, [read(workspaceId), read(second)], pending)
     const fourth = await workspace(cookie, "Fourth")
@@ -170,7 +170,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       (await app.rest("POST", `/workspaces/${workspaceId}/tags`, { key, body: { name: "No" } }))
         .status,
     ).toBe(403)
-    expect((await app.call<unknown[]>("apiKeys/personal", undefined, cookie)).body).toEqual([])
+    expect((await app.call<unknown[]>("apiKeys/listOwn", undefined, cookie)).body).toEqual([])
   })
 
   it.each([
@@ -187,14 +187,14 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       setSystemTime(now + 2_000)
       const pending = await connect(cookie, params)
       const { query } = pending
-      expect((await app.call("oauth/client", { query }, cookie)).body).toMatchObject({
+      expect((await app.call("consents/get", { query }, cookie)).body).toMatchObject({
         requiresLogin: true,
       })
-      expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(400)
+      expect((await app.call("consents/submit", { query, grants }, cookie)).status).toBe(400)
       setSystemTime(now + 3_000)
       const fresh = await app.signIn(email)
       setSystemTime(now + 5_000)
-      expect((await app.call("oauth/client", { query }, fresh.cookie)).body).toMatchObject({
+      expect((await app.call("consents/get", { query }, fresh.cookie)).body).toMatchObject({
         requiresLogin: false,
       })
       const access = await approve(fresh.cookie, grants, pending)
@@ -238,24 +238,24 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     const { cookie, workspaceId } = await app.createOwner()
     const { query } = await connect(cookie)
     const invalid = query.replace("4141", "4142")
-    expect((await app.call("oauth/client", { query: invalid }, cookie)).status).toBe(400)
+    expect((await app.call("consents/get", { query: invalid }, cookie)).status).toBe(400)
     expect(
-      (await app.call("oauth/decide", { query: invalid, grants: [read(workspaceId)] }, cookie))
+      (await app.call("consents/submit", { query: invalid, grants: [read(workspaceId)] }, cookie))
         .status,
     ).toBe(400)
     for (const grants of [[], [read(workspaceId), read(workspaceId)]]) {
-      expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(400)
+      expect((await app.call("consents/submit", { query, grants }, cookie)).status).toBe(400)
     }
     const other = await app.createOwner()
     const grants = [read(workspaceId), read(other.workspaceId)]
-    expect((await app.call("oauth/decide", { query, grants }, cookie)).status).toBe(403)
+    expect((await app.call("consents/submit", { query, grants }, cookie)).status).toBe(403)
     const denied = await app.call<{ redirect: string }>(
-      "oauth/decide",
+      "consents/submit",
       { query, grants: null },
       cookie,
     )
     expect(new URL(denied.body.redirect).searchParams.get("error")).toBe("access_denied")
-    expect((await app.call<unknown[]>("oauth/personal", undefined, cookie)).body).toEqual([])
+    expect((await app.call<unknown[]>("connections/listOwn", undefined, cookie)).body).toEqual([])
   })
 
   it("requires the dashboard audience and the account that approved the connection", async () => {
@@ -339,7 +339,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
           expect(await revoke(one.clientId, rotated.refresh_token)).toBe(400)
         },
         "removal in account settings": async () => {
-          expect((await app.call("oauth/revokePersonal", { id: one.id }, cookie)).status).toBe(200)
+          expect((await app.call("connections/deleteOwn", { id: one.id }, cookie)).status).toBe(200)
         },
       }
 
@@ -413,13 +413,13 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     await app.db.membership.create({ data: { ...member, role: "admin" } })
     const access = await approve(owner.cookie, [read(owner.workspaceId), read(other.workspaceId)])
     const { body } = await app.call<unknown[]>(
-      "oauth/list",
+      "connections/list",
       { workspaceId: other.workspaceId },
       other.cookie,
     )
     expect(body).toMatchObject([{ id: access.id, name: "Traffic reports" }])
     expect(JSON.stringify(body)).not.toContain(owner.workspaceId)
-    expect((await app.call("oauth/revokePersonal", { id: access.id }, other.cookie)).status).toBe(
+    expect((await app.call("connections/deleteOwn", { id: access.id }, other.cookie)).status).toBe(
       404,
     )
     expect(
@@ -432,10 +432,15 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     })
     const { query } = await connect(owner.cookie)
     expect(
-      (await app.call("oauth/decide", { query, grants: [read(other.workspaceId)] }, owner.cookie))
-        .status,
+      (
+        await app.call(
+          "consents/submit",
+          { query, grants: [read(other.workspaceId)] },
+          owner.cookie,
+        )
+      ).status,
     ).toBe(403)
-    expect((await app.call("members/remove", member, other.cookie)).status).toBe(200)
+    expect((await app.call("members/delete", member, other.cookie)).status).toBe(200)
     await app.db.membership.create({ data: { ...member, role: "admin" } })
     const { access_token: key } = await rotate(access)
     expect(await app.tool(key, "listWorkspaces")).toMatchObject([{ id: owner.workspaceId }])
@@ -445,7 +450,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     )
   })
 
-  it.each(["oauth/revoke", "oauth/revokePersonal"])(
+  it.each(["connections/delete", "connections/deleteOwn"])(
     "removes one workspace with %s and ends the connection with its last workspace",
     async procedure => {
       const { cookie, workspaceId } = await app.createOwner()
@@ -474,7 +479,7 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     try {
       setSystemTime(new Date(Date.now() + DAY_MS * 2))
       expect((await app.rest("GET", "/workspaces", { key: access.key })).status).toBe(401)
-      expect((await app.call("oauth/client", { query: unused.query }, cookie)).status).toBe(400)
+      expect((await app.call("consents/get", { query: unused.query }, cookie)).status).toBe(400)
       await createJobs(app)["oauth-cleanup"].run()
       expect(await app.db.oauthClient.count({ where: { clientId: unused.clientId } })).toBe(0)
       expect(await app.db.oauthClient.count({ where: { clientId: access.clientId } })).toBe(1)

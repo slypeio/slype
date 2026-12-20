@@ -120,8 +120,8 @@ function WorkspaceIconCard() {
   const workspace = useActiveWorkspace()
   const queryClient = useQueryClient()
   const inputRef = useRef<HTMLInputElement>(null)
-  const setIcon = useMutation(orpc.workspaces.setIcon.mutationOptions())
-  const removeIcon = useMutation(orpc.workspaces.removeIcon.mutationOptions())
+  const setIcon = useMutation(orpc.workspaces.updateIcon.mutationOptions())
+  const removeIcon = useMutation(orpc.workspaces.deleteIcon.mutationOptions())
   const canManage = hasRole(workspace.role, "admin")
   const iconUrl = findWorkspaceIconUrl(workspace)
 

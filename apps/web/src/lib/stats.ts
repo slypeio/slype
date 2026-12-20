@@ -3,7 +3,7 @@ import { dayIn, formatCount, formatDate, formatNumber, shiftDayKey, ucFirst } fr
 import type { AppRouter } from "api/orpc"
 import { DISPLAY_LOCALE } from "~/lib/dates"
 
-export type Stats = InferRouterOutputs<AppRouter>["stats"]["workspace"]
+export type Stats = InferRouterOutputs<AppRouter>["stats"]["getWorkspace"]
 
 type StatsTotals = Pick<Stats, "clicks" | "lifetimeClicks" | "importedClicks">
 

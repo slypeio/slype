@@ -92,7 +92,7 @@ describe.skipIf(skipWithoutPostgres)("sign-in", () => {
 
       await testApp.postAuth("/sign-out", {}, { cookie })
 
-      const { status } = await testApp.call("workspaces/list", undefined, cookie)
+      const { status } = await testApp.call("workspaces/listOwn", undefined, cookie)
 
       expect(status).toBe(401)
     })

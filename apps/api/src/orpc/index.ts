@@ -1,20 +1,21 @@
 import { apiKeysRouter, discoverWorkspaces } from "./routers/api-keys"
-import { domainsRouter, domainSetup } from "./routers/domains"
+import { domainsRouter } from "./routers/domains"
 import { instanceRouter } from "./routers/instance"
 import { linksRouter } from "./routers/links"
 import { membersRouter } from "./routers/members"
-import { oauthRouter } from "./routers/oauth"
+import { connectionsRouter, consentsRouter } from "./routers/oauth"
 import { statsRouter } from "./routers/stats"
 import { tagsRouter } from "./routers/tags"
 import { workspacesRouter } from "./routers/workspaces"
 
 export const appRouter = {
   apiKeys: apiKeysRouter,
+  connections: connectionsRouter,
+  consents: consentsRouter,
   domains: domainsRouter,
   instance: instanceRouter,
   links: linksRouter,
   members: membersRouter,
-  oauth: oauthRouter,
   stats: statsRouter,
   tags: tagsRouter,
   workspaces: workspacesRouter,
@@ -23,8 +24,8 @@ export const appRouter = {
 export const restRouter = {
   workspaces: { list: discoverWorkspaces },
   domains: {
-    list: domainsRouter.listForLinks,
-    get: domainSetup,
+    list: domainsRouter.list,
+    getSetup: domainsRouter.getSetup,
     create: domainsRouter.create,
     verify: domainsRouter.verify,
     update: domainsRouter.update,

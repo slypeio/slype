@@ -301,6 +301,6 @@ export const membersRouter = {
   getInvite,
   acceptInvite,
   updateRole,
-  remove,
+  delete: remove,
   leave,
 }

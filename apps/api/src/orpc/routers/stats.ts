@@ -236,7 +236,7 @@ async function sumLinkImports(db: PrismaClient, where: Prisma.LinkWhereInput) {
   return _sum.importedClicks ?? 0
 }
 
-const link = accessProcedure
+const getLink = accessProcedure
   .route({
     method: "GET",
     path: "/workspaces/{workspaceId}/links/{linkId}/stats",
@@ -285,7 +285,7 @@ const link = accessProcedure
     }
   })
 
-const domain = accessProcedure
+const getDomain = accessProcedure
   .route({
     method: "GET",
     path: "/workspaces/{workspaceId}/domains/{domainId}/stats",
@@ -334,7 +334,7 @@ const domain = accessProcedure
     return { ...(await getStats(context.db, scope, importedClicks, input, timeZone)), domain }
   })
 
-const workspace = accessProcedure
+const getWorkspace = accessProcedure
   .route({
     method: "GET",
     path: "/workspaces/{workspaceId}/stats",
@@ -364,4 +364,4 @@ const workspace = accessProcedure
     )
   })
 
-export const statsRouter = { link, domain, workspace }
+export const statsRouter = { getLink, getDomain, getWorkspace }

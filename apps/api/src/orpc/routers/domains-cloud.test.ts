@@ -162,7 +162,7 @@ describe.skipIf(skipWithoutPostgres)("domains with a TLS server that reports sta
       tls.state.failure = undefined
       await checkDomains()
       const { body: after } = await testApp.call(
-        "domains/get",
+        "domains/getSetup",
         { workspaceId: workspace.id, domainId: id },
         workspace.cookie,
       )

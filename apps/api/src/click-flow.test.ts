@@ -199,9 +199,9 @@ describe.skipIf(skipWithoutPostgres)("click flow", () => {
     await visit("/", { "user-agent": GOOGLEBOT, "x-forwarded-for": VISITOR_IP })
 
     const bots = await testApp.db.click.count({ where: { isBot: true } })
-    const linkStats = await testApp.call("stats/link", { workspaceId, linkId }, cookie)
-    const domainStats = await testApp.call("stats/domain", { workspaceId, domainId }, cookie)
-    const workspaceStats = await testApp.call("stats/workspace", { workspaceId }, cookie)
+    const linkStats = await testApp.call("stats/getLink", { workspaceId, linkId }, cookie)
+    const domainStats = await testApp.call("stats/getDomain", { workspaceId, domainId }, cookie)
+    const workspaceStats = await testApp.call("stats/getWorkspace", { workspaceId }, cookie)
 
     expect(botResponse.status).toBe(302)
     expect(bots).toBe(2)

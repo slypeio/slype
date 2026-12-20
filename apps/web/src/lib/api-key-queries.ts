@@ -4,10 +4,10 @@ import type { AppRouter } from "api/orpc"
 import { orpc } from "~/lib/api"
 
 type ApiKeys = InferRouterOutputs<AppRouter>["apiKeys"]
-export type PersonalKey = ApiKeys["personal"][number]
+export type PersonalKey = ApiKeys["listOwn"][number]
 export type WorkspaceKey = ApiKeys["list"][number]
 
-export const personalKeysQuery = orpc.apiKeys.personal.queryOptions()
+export const personalKeysQuery = orpc.apiKeys.listOwn.queryOptions()
 
 export function getApiKeysQuery(workspaceId: string) {
   return orpc.apiKeys.list.queryOptions({ input: { workspaceId } })
