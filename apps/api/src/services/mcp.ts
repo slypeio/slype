@@ -92,16 +92,7 @@ export function createMcpHandler(
         baseUrl: API,
         token,
       })
-      return tools.map(tool => {
-        if (tool.name === "stats_read") {
-          return withGeoCredit(tool)
-        }
-        if (tool.annotations.readOnlyHint) {
-          return tool
-        }
-        // The API reads no retry key, so a repeated create without a slug adds a second link.
-        return { ...tool, annotations: { ...tool.annotations, idempotentHint: false } }
-      })
+      return tools.map(tool => (tool.name === "stats_read" ? withGeoCredit(tool) : tool))
     },
   })
 
