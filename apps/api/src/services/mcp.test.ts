@@ -216,6 +216,8 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     expect(await app.tool(key, "links_write", create)).toBe(
       "CONFLICT: That slug is taken on this domain.",
     )
+    const before = await app.handleRedirect(new Request(`http://${hostname}/pricing`))
+    expect(before.headers.get("location")).toBe("https://acme.com/pricing")
     expect(
       await app.tool(key, "links_write", {
         action: "update",
@@ -271,27 +273,26 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     const { id: userId } = await app.db.user.findUniqueOrThrow({
       where: { email: "demoted-admin@acme.com" },
     })
-    const membership = { userId, workspaceId: owner.workspaceId }
-    await app.db.membership.create({ data: { ...membership, role: "admin" } })
+    const { id } = await app.db.membership.create({
+      data: { userId, workspaceId: owner.workspaceId, role: "admin" },
+    })
     const member = await app.createKey({ cookie, workspaceId: owner.workspaceId })
-    await app.db.membership.updateMany({ where: membership, data: { role: "member" } })
-    expect(
-      await app.tool(member, "domains_read", { action: "get_setup", domainId: domain.id }),
-    ).toMatchObject({ hostname: domain.hostname })
+    await app.db.membership.update({ where: { id }, data: { role: "member" } })
+    const reader = await app.createKey(owner, "read")
+    for (const token of [member, reader]) {
+      expect(
+        await app.tool(token, "domains_read", { action: "get_setup", domainId: domain.id }),
+      ).toMatchObject({ hostname: domain.hostname })
+    }
     expect(await app.tool(member, "domains_write", { action: "verify", domainId: domain.id })).toBe(
       "FORBIDDEN: This action needs the admin role.",
     )
-
-    const reader = await app.createKey(owner, "read")
-    expect(
-      await app.tool(reader, "domains_read", { action: "get_setup", domainId: domain.id }),
-    ).toMatchObject({ hostname: domain.hostname })
     expect(await app.tool(reader, "tags_write", { action: "create", name: "Read" })).toBe(
       "Tool tags_write not found",
     )
   })
 
-  it("should create a deleted row again and keep one row from concurrent creates", async () => {
+  it("should keep one row from concurrent creates and create a deleted row again", async () => {
     const owner = await app.createOwner()
     const key = await app.createKey(owner)
     const domain = await app.createDomain(owner.workspaceId)
@@ -314,18 +315,20 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
       "CONFLICT: That slug is taken on this domain.",
       "CONFLICT: That tag already exists.",
     ])
+    const [oldTag, oldLink] = results.filter(result => typeof result !== "string")
+    expect([oldTag, oldLink]).toMatchObject([{ name: "Retry" }, { slug: "retry" }])
     expect(await app.db.tag.count({ where })).toBe(1)
     expect(await app.db.link.count({ where })).toBe(1)
 
     const base = `/workspaces/${owner.workspaceId}`
-    const first = await app.db.tag.findFirstOrThrow({ where })
-    const saved = await app.db.link.findFirstOrThrow({ where })
-    expect((await app.rest("DELETE", `${base}/tags/${first.id}`, { key })).status).toBe(204)
-    expect((await app.rest("DELETE", `${base}/links/${saved.id}`, { key })).status).toBe(204)
-    expect(await app.tool(key, "tags_write", tag)).toMatchObject({ name: "Retry" })
-    expect(await app.tool(key, "links_write", link)).toMatchObject({ slug: "retry" })
-    expect(await app.db.tag.findFirstOrThrow({ where })).not.toMatchObject({ id: first.id })
-    expect(await app.db.link.findFirstOrThrow({ where })).not.toMatchObject({ id: saved.id })
+    expect((await app.rest("DELETE", `${base}/tags/${oldTag.id}`, { key })).status).toBe(204)
+    expect((await app.rest("DELETE", `${base}/links/${oldLink.id}`, { key })).status).toBe(204)
+    const newTag = await app.tool(key, "tags_write", tag)
+    const newLink = await app.tool(key, "links_write", link)
+    expect(newTag).toMatchObject({ name: "Retry" })
+    expect(newLink).toMatchObject({ slug: "retry" })
+    expect(newTag.id).not.toBe(oldTag.id)
+    expect(newLink.id).not.toBe(oldLink.id)
   })
 
   it("should refuse dashboard sessions, invalid tokens and revoked keys", async () => {
@@ -366,11 +369,11 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
         expectDescriptionsWithin(tools)
         expectAnnotationsStated(tools)
         for (const entry of tools) {
-          const reads = entry.name.endsWith("_read")
+          const readOnly = entry.name.endsWith("_read")
           expect(entry.annotations).toEqual({
-            readOnlyHint: reads,
-            destructiveHint: !reads,
-            idempotentHint: reads,
+            readOnlyHint: readOnly,
+            destructiveHint: !readOnly,
+            idempotentHint: readOnly,
             openWorldHint: false,
           })
           expect(entry).not.toHaveProperty("outputSchema")

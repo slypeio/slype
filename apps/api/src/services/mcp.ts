@@ -96,11 +96,11 @@ export function createMcpHandler(
         if (tool.name === "stats_read") {
           return withGeoCredit(tool)
         }
+        if (tool.annotations.readOnlyHint) {
+          return tool
+        }
         // The API reads no retry key, so a repeated create without a slug adds a second link.
-        const annotations = tool.annotations.readOnlyHint
-          ? tool.annotations
-          : { ...tool.annotations, idempotentHint: false }
-        return { ...tool, annotations }
+        return { ...tool, annotations: { ...tool.annotations, idempotentHint: false } }
       })
     },
   })

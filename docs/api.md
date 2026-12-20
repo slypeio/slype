@@ -51,7 +51,7 @@ A connection with Write access on any workspace also gets three write tools:
 | `tags_write` | `create`, `update` | Write |
 | `domains_write` | `create`, `update`, `verify` | Write, and an admin or owner |
 
-For example, ask the agent to add `go.example.com`. It adds the domain, reads its records with `get_setup` and publishes them at your DNS provider. Then it calls `verify`, which can fail for a few minutes while DNS propagates. Once the domain is verified, the agent can create tagged links on it. An `update` changes only the fields it sends, so a new destination keeps the short URL. With several workspaces, each write names its `workspaceId`, even when only one workspace allows writes.
+For example, ask the agent to add `go.example.com`. It adds the domain and reads its records with `get_setup`. It can publish them through your DNS provider's own MCP server, or show them to you to publish. Then it calls `verify`, which reports `missing` until DNS propagates, often for a few minutes. Once the domain is verified, the agent can create tagged links on it. An `update` changes only the fields it sends, so a new destination keeps the short URL. With several workspaces, each write names its `workspaceId`, even when only one workspace allows writes.
 
 The MCP server never deletes. A create that is sent twice adds a second link unless it names a `slug`, so ask the agent to choose one. A repeated slug or tag name then answers with a conflict. Revoking a key or app connection stops access on the next request.
 

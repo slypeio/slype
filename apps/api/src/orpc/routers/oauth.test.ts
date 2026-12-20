@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, setSystemTime } from "bun:test"
 import type { WorkspaceGrant } from "@slype/core/api-keys"
 import { skipWithoutPostgres } from "@slype/database/test-database"
+import { measureToolsList } from "@underpin/mcp/testing"
 import { startConnection } from "@underpin/mcp/testing/oauth"
 import { DAY_MS } from "@underpin/utils"
 import { decodeJwt } from "jose"
@@ -423,11 +424,14 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       { name: "Script", grants: [read(workspaceId), { workspaceId: second, access: "write" }] },
       cookie,
     )
-    for (const [key, target, other, otherTags] of [
-      [connection, workspaceId, second, 0],
-      [body.key, second, workspaceId, 1],
+    const tag = { action: "create", name: "Launch" }
+    for (const [key, target, other] of [
+      [connection, workspaceId, second],
+      [body.key, second, workspaceId],
     ] as const) {
-      const tag = { action: "create", name: "Launch" }
+      for (const { tools } of await measureToolsList(app.mcpRequest, key)) {
+        expect(tools).toHaveLength(8)
+      }
       expect(await app.tool(key, "tags_write", tag)).toStartWith(
         "BAD_REQUEST: Missing `workspaceId`.",
       )
@@ -437,8 +441,9 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
       expect(await app.tool(key, "tags_write", { ...tag, workspaceId: target })).toMatchObject({
         workspaceId: target,
       })
-      expect(await app.db.tag.count({ where: { workspaceId: target } })).toBe(1)
-      expect(await app.db.tag.count({ where: { workspaceId: other } })).toBe(otherTags)
+    }
+    for (const id of [workspaceId, second]) {
+      expect(await app.db.tag.count({ where: { workspaceId: id } })).toBe(1)
     }
   })
 
