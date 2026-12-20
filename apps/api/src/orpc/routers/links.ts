@@ -457,7 +457,8 @@ const create = accessProcedure
   .route({
     operationId: "createLink",
     summary: "Create a link.",
-    description: "Requires write access.",
+    description:
+      "Send a `slug` so a repeated call answers with a conflict instead of adding a second link. Requires write access.",
     method: "POST",
     path: "/workspaces/{workspaceId}/links",
     successStatus: 201,
@@ -537,7 +538,7 @@ const update = accessProcedure
   .route({
     operationId: "updateLink",
     summary: "Update a link.",
-    description: "Requires write access.",
+    description: "Changes only the fields you send. Requires write access.",
     method: "PATCH",
     path: "/workspaces/{workspaceId}/links/{linkId}",
   })

@@ -43,7 +43,8 @@ const create = accessProcedure
   .route({
     operationId: "createTag",
     summary: "Create a tag.",
-    description: "Requires write access.",
+    description:
+      "Tag names are unique, so a repeated call answers with a conflict. Requires write access.",
     method: "POST",
     path: "/workspaces/{workspaceId}/tags",
     successStatus: 201,
@@ -70,7 +71,7 @@ const update = accessProcedure
   .route({
     operationId: "updateTag",
     summary: "Update a tag.",
-    description: "Requires write access.",
+    description: "Changes only the fields you send. Requires write access.",
     method: "PATCH",
     path: "/workspaces/{workspaceId}/tags/{tagId}",
   })

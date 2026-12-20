@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, setSystemTime } from "bun:test"
 import type { WorkspaceGrant } from "@slype/core/api-keys"
 import { skipWithoutPostgres } from "@slype/database/test-database"
+import { measureToolsList } from "@underpin/mcp/testing"
 import { startConnection } from "@underpin/mcp/testing/oauth"
 import { DAY_MS } from "@underpin/utils"
 import { decodeJwt } from "jose"
@@ -409,6 +410,41 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     const { id, hostname } = await app.createDomain(workspaceId)
     const body = { confirmHostname: hostname }
     expect((await app.rest("DELETE", `${path}/domains/${id}`, { key, body })).status).toBe(403)
+  })
+
+  it("writes through MCP only to a named workspace with write access", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const second = await workspace(cookie, "Second")
+    const { key: connection } = await approve(cookie, [
+      { workspaceId, access: "write" },
+      read(second),
+    ])
+    const { body } = await app.call<{ key: string }>(
+      "apiKeys/create",
+      { name: "Script", grants: [read(workspaceId), { workspaceId: second, access: "write" }] },
+      cookie,
+    )
+    const tag = { action: "create", name: "Launch" }
+    for (const [key, target, other] of [
+      [connection, workspaceId, second],
+      [body.key, second, workspaceId],
+    ] as const) {
+      for (const { tools } of await measureToolsList(app.mcpRequest, key)) {
+        expect(tools).toHaveLength(8)
+      }
+      expect(await app.tool(key, "tags_write", tag)).toStartWith(
+        "BAD_REQUEST: Missing `workspaceId`.",
+      )
+      expect(await app.tool(key, "tags_write", { ...tag, workspaceId: other })).toBe(
+        "FORBIDDEN: This action needs write access.",
+      )
+      expect(await app.tool(key, "tags_write", { ...tag, workspaceId: target })).toMatchObject({
+        workspaceId: target,
+      })
+    }
+    for (const id of [workspaceId, second]) {
+      expect(await app.db.tag.count({ where: { workspaceId: id } })).toBe(1)
+    }
   })
 
   it("keeps a removed workspace inaccessible after a refresh and rejoining", async () => {

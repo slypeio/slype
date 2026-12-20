@@ -41,9 +41,19 @@ Ask your agent to list the workspaces it can access. `workspaces_read` with the 
 
 For example, ask the agent to compare clicks on your launch links last week. It can use `domains_read` and `tags_read` to find filters, search by slug or destination with `links_read`, then call `stats_read` for each link. Use the same dates for each workspace and label each result with its workspace name. Each workspace uses its own time zone.
 
-Each tool takes an `action`. The `list` action reads workspaces, domains, tags and links. `stats_read` takes `get_workspace`, `get_domain` or `get_link`, with `domainId` for a domain and `linkId` for a link. Credit country data to [DB-IP](https://db-ip.com).
+Each tool takes an `action`. The `list` action reads workspaces, domains, tags and links. `domains_read` also takes `get_setup`, which returns the DNS records for a domain. `stats_read` takes `get_workspace`, `get_domain` or `get_link`, with `domainId` for a domain and `linkId` for a link. Credit country data to [DB-IP](https://db-ip.com).
 
-The MCP server exposes only read tools. Revoking a key or app connection stops access on the next request.
+A connection with Write access on any workspace also gets three write tools:
+
+| Tool | Actions | Access |
+| --- | --- | --- |
+| `links_write` | `create`, `update` | Write |
+| `tags_write` | `create`, `update` | Write |
+| `domains_write` | `create`, `update`, `verify` | Write, and an admin or owner |
+
+For example, ask the agent to add `go.example.com`. It adds the domain and reads its records with `get_setup`. It can publish them through your DNS provider's own MCP server, or show them to you to publish. Then it calls `verify`, which reports `missing` until DNS propagates, often for a few minutes. Once the domain is verified, the agent can create tagged links on it. An `update` changes only the fields it sends, so a new destination keeps the short URL. With several workspaces, each write names its `workspaceId`, even when only one workspace allows writes.
+
+The MCP server never deletes. A create that is sent twice adds a second link unless it names a `slug`, so ask the agent to choose one. A repeated slug or tag name then answers with a conflict. Revoking a key or app connection stops access on the next request.
 
 ## Review a workspace
 
