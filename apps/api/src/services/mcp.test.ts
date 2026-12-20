@@ -183,7 +183,149 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     expect(
       await app.tool(key, "links_read", { action: "list", workspaceId: crypto.randomUUID() }),
     ).toContain("FORBIDDEN")
-    expect(await app.tool(key, "links_write", { action: "create" })).toContain("links_write")
+  })
+
+  it("should set up a domain and move a tagged link to a new destination behind the same short URL", async () => {
+    const owner = await app.createOwner()
+    const key = await app.createKey(owner)
+    const hostname = "launch.acme.com"
+    const domain = await app.tool(key, "domains_write", { action: "create", hostname })
+    expect(domain).toMatchObject({ hostname, verificationStatus: "pending" })
+    const setup = await app.tool(key, "domains_read", { action: "get_setup", domainId: domain.id })
+    expect(setup.record).toEqual(domain.record)
+    const verify = { action: "verify", domainId: domain.id }
+    expect(await app.tool(key, "domains_write", verify)).toMatchObject({ check: "missing" })
+    app.dns.records.set(setup.record.name, [setup.record.value])
+    expect(await app.tool(key, "domains_write", verify)).toMatchObject({
+      check: "found",
+      verificationStatus: "verified",
+    })
+
+    const tag = { action: "create", name: "Launch" }
+    const { id: tagId } = await app.tool(key, "tags_write", tag)
+    expect(await app.tool(key, "tags_write", tag)).toBe("CONFLICT: That tag already exists.")
+    const create = {
+      action: "create",
+      domainId: domain.id,
+      slug: "pricing",
+      destination: "https://acme.com/pricing",
+      tagIds: [tagId],
+    }
+    const link = await app.tool(key, "links_write", create)
+    expect(link).toMatchObject({ hostname, slug: "pricing", tags: [{ id: tagId }] })
+    expect(await app.tool(key, "links_write", create)).toBe(
+      "CONFLICT: That slug is taken on this domain.",
+    )
+    expect(
+      await app.tool(key, "links_write", {
+        action: "update",
+        linkId: link.id,
+        destination: "https://acme.com/plans",
+      }),
+    ).toMatchObject({
+      slug: "pricing",
+      tags: [{ id: tagId }],
+      destination: "https://acme.com/plans",
+    })
+
+    const response = await app.handleRedirect(new Request(`http://${hostname}/pricing`))
+    expect(response.status).toBe(302)
+    expect(response.headers.get("location")).toBe("https://acme.com/plans")
+    expect(await app.db.link.count({ where: { workspaceId: owner.workspaceId } })).toBe(1)
+    expect(await app.db.tag.count({ where: { workspaceId: owner.workspaceId } })).toBe(1)
+  })
+
+  it("should leave each write rule to its route", async () => {
+    const owner = await app.createOwner()
+    const key = await app.createKey(owner)
+    const domain = await app.createDomain(owner.workspaceId)
+    const { id: tagId } = await app.tool(key, "tags_write", { action: "create", name: "Launch" })
+    expect(
+      await app.tool(key, "tags_write", { action: "update", tagId, color: "gray" }),
+    ).toMatchObject({ name: "Launch", color: "gray" })
+    expect(
+      await app.tool(key, "tags_write", {
+        action: "update",
+        tagId: crypto.randomUUID(),
+        name: "New",
+      }),
+    ).toBe("NOT_FOUND: That tag does not exist.")
+    expect(await app.db.tag.count({ where: { workspaceId: owner.workspaceId } })).toBe(1)
+
+    const { id: linkId } = await app.tool(key, "links_write", {
+      action: "create",
+      domainId: domain.id,
+      slug: "blocked",
+      destination: "https://acme.com",
+    })
+    await app.db.link.update({ where: { id: linkId }, data: { status: "blocked" } })
+    expect(
+      await app.tool(key, "links_write", {
+        action: "update",
+        linkId,
+        destination: "https://acme.com/new",
+      }),
+    ).toBe("FORBIDDEN: This link is blocked and cannot change.")
+
+    const { cookie } = await app.signUp("demoted-admin@acme.com")
+    const { id: userId } = await app.db.user.findUniqueOrThrow({
+      where: { email: "demoted-admin@acme.com" },
+    })
+    const membership = { userId, workspaceId: owner.workspaceId }
+    await app.db.membership.create({ data: { ...membership, role: "admin" } })
+    const member = await app.createKey({ cookie, workspaceId: owner.workspaceId })
+    await app.db.membership.updateMany({ where: membership, data: { role: "member" } })
+    expect(
+      await app.tool(member, "domains_read", { action: "get_setup", domainId: domain.id }),
+    ).toMatchObject({ hostname: domain.hostname })
+    expect(await app.tool(member, "domains_write", { action: "verify", domainId: domain.id })).toBe(
+      "FORBIDDEN: This action needs the admin role.",
+    )
+
+    const reader = await app.createKey(owner, "read")
+    expect(
+      await app.tool(reader, "domains_read", { action: "get_setup", domainId: domain.id }),
+    ).toMatchObject({ hostname: domain.hostname })
+    expect(await app.tool(reader, "tags_write", { action: "create", name: "Read" })).toBe(
+      "Tool tags_write not found",
+    )
+  })
+
+  it("should create a deleted row again and keep one row from concurrent creates", async () => {
+    const owner = await app.createOwner()
+    const key = await app.createKey(owner)
+    const domain = await app.createDomain(owner.workspaceId)
+    const where = { workspaceId: owner.workspaceId }
+    const tag = { action: "create", name: "Retry" }
+    const link = {
+      action: "create",
+      domainId: domain.id,
+      slug: "retry",
+      destination: "https://acme.com",
+    }
+
+    const results = await Promise.all([
+      app.tool(key, "tags_write", tag),
+      app.tool(key, "tags_write", tag),
+      app.tool(key, "links_write", link),
+      app.tool(key, "links_write", link),
+    ])
+    expect(results.filter(result => typeof result === "string").sort()).toEqual([
+      "CONFLICT: That slug is taken on this domain.",
+      "CONFLICT: That tag already exists.",
+    ])
+    expect(await app.db.tag.count({ where })).toBe(1)
+    expect(await app.db.link.count({ where })).toBe(1)
+
+    const base = `/workspaces/${owner.workspaceId}`
+    const first = await app.db.tag.findFirstOrThrow({ where })
+    const saved = await app.db.link.findFirstOrThrow({ where })
+    expect((await app.rest("DELETE", `${base}/tags/${first.id}`, { key })).status).toBe(204)
+    expect((await app.rest("DELETE", `${base}/links/${saved.id}`, { key })).status).toBe(204)
+    expect(await app.tool(key, "tags_write", tag)).toMatchObject({ name: "Retry" })
+    expect(await app.tool(key, "links_write", link)).toMatchObject({ slug: "retry" })
+    expect(await app.db.tag.findFirstOrThrow({ where })).not.toMatchObject({ id: first.id })
+    expect(await app.db.link.findFirstOrThrow({ where })).not.toMatchObject({ id: saved.id })
   })
 
   it("should refuse dashboard sessions, invalid tokens and revoked keys", async () => {
@@ -205,33 +347,30 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
     }
   })
 
-  it("should keep discovery flat and read-only for both protocol versions", async () => {
+  it("should list five read tools for Read and eight tools for Write on both protocol versions", async () => {
     const { key } = await pair()
     const owner = await app.createOwner()
     const single = await app.createKey(owner)
-    for (const [token, maxLegacy, maxCurrent] of [
-      [key, 3541, 3680],
-      [single, 3495, 3634],
+    const reads = ["domains_read", "links_read", "stats_read", "tags_read", "workspaces_read"]
+    const writes = ["domains_write", "links_write", "tags_write"]
+    for (const [token, names, maxLegacy, maxCurrent] of [
+      [key, reads, 3770, 3909],
+      [single, [...reads, ...writes], 7189, 7328],
     ] as const) {
       for (const { tools, bytes, version: protocol } of await measureToolsList(
         app.mcpRequest,
         token,
       )) {
-        expect(tools.map(entry => entry.name).sort()).toEqual([
-          "domains_read",
-          "links_read",
-          "stats_read",
-          "tags_read",
-          "workspaces_read",
-        ])
+        expect(tools.map(entry => entry.name).sort()).toEqual([...names].sort())
         expect(bytes).toBeLessThanOrEqual(protocol === version ? maxCurrent : maxLegacy)
         expectDescriptionsWithin(tools)
         expectAnnotationsStated(tools)
         for (const entry of tools) {
+          const reads = entry.name.endsWith("_read")
           expect(entry.annotations).toEqual({
-            readOnlyHint: true,
-            destructiveHint: false,
-            idempotentHint: true,
+            readOnlyHint: reads,
+            destructiveHint: !reads,
+            idempotentHint: reads,
             openWorldHint: false,
           })
           expect(entry).not.toHaveProperty("outputSchema")

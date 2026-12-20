@@ -411,6 +411,37 @@ describe.skipIf(skipWithoutPostgres)("Connected apps", () => {
     expect((await app.rest("DELETE", `${path}/domains/${id}`, { key, body })).status).toBe(403)
   })
 
+  it("writes through MCP only to a named workspace with write access", async () => {
+    const { cookie, workspaceId } = await app.createOwner()
+    const second = await workspace(cookie, "Second")
+    const { key: connection } = await approve(cookie, [
+      { workspaceId, access: "write" },
+      read(second),
+    ])
+    const { body } = await app.call<{ key: string }>(
+      "apiKeys/create",
+      { name: "Script", grants: [read(workspaceId), { workspaceId: second, access: "write" }] },
+      cookie,
+    )
+    for (const [key, target, other, otherTags] of [
+      [connection, workspaceId, second, 0],
+      [body.key, second, workspaceId, 1],
+    ] as const) {
+      const tag = { action: "create", name: "Launch" }
+      expect(await app.tool(key, "tags_write", tag)).toStartWith(
+        "BAD_REQUEST: Missing `workspaceId`.",
+      )
+      expect(await app.tool(key, "tags_write", { ...tag, workspaceId: other })).toBe(
+        "FORBIDDEN: This action needs write access.",
+      )
+      expect(await app.tool(key, "tags_write", { ...tag, workspaceId: target })).toMatchObject({
+        workspaceId: target,
+      })
+      expect(await app.db.tag.count({ where: { workspaceId: target } })).toBe(1)
+      expect(await app.db.tag.count({ where: { workspaceId: other } })).toBe(otherTags)
+    }
+  })
+
   it("keeps a removed workspace inaccessible after a refresh and rejoining", async () => {
     const owner = await app.createOwner()
     const other = await app.createOwner()

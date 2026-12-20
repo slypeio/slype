@@ -222,7 +222,8 @@ const create = accessProcedure
     path: "/workspaces/{workspaceId}/domains",
     operationId: "createDomain",
     summary: "Add a domain to the workspace.",
-    description: "Requires write access and an admin or owner.",
+    description:
+      "Publish the returned records, then verify the domain. Requires write access and an admin or owner.",
     successStatus: 201,
   })
   .input(
@@ -315,7 +316,8 @@ const verify = accessProcedure
     path: "/workspaces/{workspaceId}/domains/{domainId}/verify",
     operationId: "verifyDomain",
     summary: "Check domain ownership and refresh routing.",
-    description: "Requires write access and an admin or owner.",
+    description:
+      "Publish the records from the domain setup first. DNS can take a few minutes to propagate. Requires write access and an admin or owner.",
   })
   .input(domainInput)
   .use(requireAccess({ role: "admin", access: "write" }))
@@ -364,7 +366,7 @@ const update = accessProcedure
     path: "/workspaces/{workspaceId}/domains/{domainId}",
     operationId: "updateDomain",
     summary: "Set the root and missing link redirects.",
-    description: "Requires write access and an admin or owner.",
+    description: "Changes only the fields you send. Requires write access and an admin or owner.",
   })
   .input(domainInput.extend(redirectFields))
   .use(requireAccess({ role: "admin", access: "write" }))

@@ -15,9 +15,9 @@ interface Session {
   grants: Workspaces
 }
 
-const write = { hidden: "The MCP server only reads." }
+const deletion = { hidden: "MCP never deletes." }
 
-// Every grant can read, so every read tool is listed.
+// The routes check each grant and role, so the tools add no checks of their own.
 export const exposure: Record<string, ToolExposure> = {
   listWorkspaces: "tool",
   listDomains: "tool",
@@ -26,18 +26,18 @@ export const exposure: Record<string, ToolExposure> = {
   getWorkspaceStats: "tool",
   getDomainStats: "tool",
   getLinkStats: "tool",
-  getDomainSetup: { hidden: "Only the dashboard needs domain setup instructions." },
+  getDomainSetup: "tool",
   getLink: { hidden: "The list action returns the link details." },
-  createLink: write,
-  updateLink: write,
-  deleteLink: write,
-  createTag: write,
-  updateTag: write,
-  deleteTag: write,
-  createDomain: write,
-  updateDomain: write,
-  verifyDomain: write,
-  deleteDomain: write,
+  createLink: "tool",
+  updateLink: "tool",
+  deleteLink: deletion,
+  createTag: "tool",
+  updateTag: "tool",
+  deleteTag: deletion,
+  createDomain: "tool",
+  updateDomain: "tool",
+  verifyDomain: "tool",
+  deleteDomain: deletion,
 }
 
 function withGeoCredit(tool: McpTool): McpTool {
@@ -85,14 +85,23 @@ export function createMcpHandler(
         document: await getOpenApiDocument(),
         exposure,
         sharedParameters: ["workspaceId"],
-        descriptionCuts: [" for up to 366 days"],
+        descriptionCuts: [" for up to 366 days", /Requires write access\.|write access and /],
         pathDefaults: first && grants.length === 1 ? { workspaceId: first.id } : undefined,
-        readOnly: true,
+        readOnly: grants.every(grant => grant.access === "read"),
         fetchApi,
         baseUrl: API,
         token,
       })
-      return tools.map(tool => (tool.name === "stats_read" ? withGeoCredit(tool) : tool))
+      return tools.map(tool => {
+        if (tool.name === "stats_read") {
+          return withGeoCredit(tool)
+        }
+        // The API reads no retry key, so a repeated create without a slug adds a second link.
+        const annotations = tool.annotations.readOnlyHint
+          ? tool.annotations
+          : { ...tool.annotations, idempotentHint: false }
+        return { ...tool, annotations }
+      })
     },
   })
 
