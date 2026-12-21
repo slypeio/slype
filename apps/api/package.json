@@ -29,7 +29,7 @@
     "@t3-oss/env-core": "^0.13.11",
     "@underpin/analytics": "^0.4.1",
     "@underpin/favicon": "^0.1.1",
-    "@underpin/mcp": "^1.1.0",
+    "@underpin/mcp": "^1.3.0",
     "@underpin/utils": "^3.8.3",
     "better-auth": "^1.7.30",
     "highseat": "^0.13.0",
@@ -44,7 +44,7 @@
     "@modelcontextprotocol/client": "^2.6.0",
     "@slype/tsconfig": "workspace:*",
     "@types/bun": "^1.4.5",
-    "@underpin/orpc": "^0.1.0",
+    "@underpin/orpc": "^0.3.0",
     "typescript": "^7.1.2"
   }
 }
