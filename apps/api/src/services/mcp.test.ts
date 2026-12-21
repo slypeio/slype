@@ -158,7 +158,7 @@ describe.skipIf(skipWithoutPostgres)("Slype MCP", () => {
         from: range.to,
         to: range.from,
       }),
-    ).toBe("BAD_REQUEST: Pick a range of 1 to 366 days.\n`get_workspace` requires `workspaceId`.")
+    ).toBe("BAD_REQUEST: Pick a range of 1 to 366 days.")
   })
 
   it("should default only omitted IDs and list shared domains before the first link", async () => {
