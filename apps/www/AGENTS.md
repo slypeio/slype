@@ -13,7 +13,7 @@ src/worker.ts        The Worker: `/api/waitlist`, `/api/update-check`, and the p
 wrangler.jsonc       The Worker's config, with the list of its optional secrets
 ```
 
-The favicons come from `apps/web/public`, which is this app's `publicDir`. `components/logo.tsx` is a copy of the dashboard's, and `src/styles.css` repeats the brand tokens from `apps/web/src/app.css`. Both follow the "Slype · Brand" Figma file, so a change there goes to both apps.
+The favicons come from `apps/web/public`, which is this app's `publicDir`. `email-wordmark-ink.png` there is the logo that emails about Slype load from `slype.io`, so no code in this repo refers to it. `components/logo.tsx` is a copy of the dashboard's, and `src/styles.css` repeats the brand tokens from `apps/web/src/app.css`. Both follow the "Slype · Brand" Figma file, so a change there goes to both apps.
 
 ## Type
 
