@@ -2,39 +2,31 @@ import { describe, expect, it } from "bun:test"
 import { findCheckMessage, getDomainStatus, getRoutingStatus } from "~/lib/domains"
 
 describe("getDomainStatus", () => {
-  it("should show a verified domain as verified", () => {
-    expect(getDomainStatus({ verificationStatus: "verified", isDnsLost: false })).toEqual({
-      label: "Verified",
-      tone: "success",
-    })
-  })
-
-  it("should show a new domain as pending", () => {
-    expect(getDomainStatus({ verificationStatus: "pending", isDnsLost: false })).toEqual({
-      label: "Pending",
-      tone: "warning",
-    })
-  })
-
-  it("should warn when a verified domain lost its record", () => {
-    expect(getDomainStatus({ verificationStatus: "pending", isDnsLost: true })).toEqual({
-      label: "DNS record lost",
-      tone: "danger",
-    })
+  it.each([
+    [
+      { verificationStatus: "verified", isDnsLost: false },
+      { label: "Verified", tone: "success" },
+    ],
+    [
+      { verificationStatus: "pending", isDnsLost: false },
+      { label: "Pending", tone: "warning" },
+    ],
+    [
+      { verificationStatus: "pending", isDnsLost: true },
+      { label: "DNS record lost", tone: "danger" },
+    ],
+  ] as const)("should show %j as %j", (domain, status) => {
+    expect(getDomainStatus(domain)).toEqual(status)
   })
 })
 
 describe("getRoutingStatus", () => {
-  it("should show a hostname the TLS server serves as active", () => {
-    expect(getRoutingStatus("verified")).toEqual({ label: "Active", tone: "success" })
-  })
-
-  it("should show a hostname the TLS server is still validating as pending", () => {
-    expect(getRoutingStatus("pending")).toEqual({ label: "Pending", tone: "warning" })
-  })
-
-  it("should show an unverified domain as not started", () => {
-    expect(getRoutingStatus(null)).toEqual({ label: "Not started", tone: "neutral" })
+  it.each([
+    ["verified", { label: "Active", tone: "success" }],
+    ["pending", { label: "Pending", tone: "warning" }],
+    [null, { label: "Not started", tone: "neutral" }],
+  ] as const)("should show %p as %j", (status, badge) => {
+    expect(getRoutingStatus(status)).toEqual(badge)
   })
 })
 

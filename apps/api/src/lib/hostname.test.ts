@@ -2,24 +2,14 @@ import { describe, expect, it } from "bun:test"
 import { parseHostname } from "./hostname"
 
 describe("parseHostname", () => {
-  it("should accept a subdomain", () => {
-    expect(parseHostname("go.acme.com")).toBe("go.acme.com")
-  })
-
-  it("should accept an apex domain", () => {
-    expect(parseHostname("acme.io")).toBe("acme.io")
-  })
-
-  it("should lowercase the hostname", () => {
-    expect(parseHostname("Go.ACME.com")).toBe("go.acme.com")
-  })
-
-  it("should drop surrounding spaces and a trailing dot", () => {
-    expect(parseHostname(" go.acme.com. ")).toBe("go.acme.com")
-  })
-
-  it("should convert an international name to punycode", () => {
-    expect(parseHostname("bücher.example")).toBe("xn--bcher-kva.example")
+  it.each([
+    ["go.acme.com", "go.acme.com"],
+    ["acme.io", "acme.io"],
+    ["Go.ACME.com", "go.acme.com"],
+    [" go.acme.com. ", "go.acme.com"],
+    ["bücher.example", "xn--bcher-kva.example"],
+  ])("should normalize %p to %s", (hostname, expected) => {
+    expect(parseHostname(hostname)).toBe(expected)
   })
 
   it("should accept a name of 236 characters", () => {

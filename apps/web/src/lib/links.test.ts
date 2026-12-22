@@ -417,30 +417,15 @@ describe("getLinkFormValues and getLinkUpdateInput", () => {
 })
 
 describe("getDestinationLabel", () => {
-  it("should drop the scheme", () => {
-    expect(getDestinationLabel("http://acme.com/launch")).toBe("acme.com/launch")
-  })
-
-  it("should keep the query and the fragment", () => {
-    expect(getDestinationLabel("https://acme.com/launch?ref=1#top")).toBe(
-      "acme.com/launch?ref=1#top",
-    )
-    expect(getDestinationLabel("https://acme.com/?ref=1")).toBe("acme.com/?ref=1")
-  })
-
-  it("should drop a leading www", () => {
-    expect(getDestinationLabel("https://www.acme.com/launch")).toBe("acme.com/launch")
-  })
-
-  it("should drop the slash of a bare site", () => {
-    expect(getDestinationLabel("https://acme.com/")).toBe("acme.com")
-  })
-
-  it("should keep a port", () => {
-    expect(getDestinationLabel("https://acme.com:8443/a")).toBe("acme.com:8443/a")
-  })
-
-  it("should return a value that is not a URL as it is", () => {
-    expect(getDestinationLabel("not a url")).toBe("not a url")
+  it.each([
+    ["http://acme.com/launch", "acme.com/launch"],
+    ["https://acme.com/launch?ref=1#top", "acme.com/launch?ref=1#top"],
+    ["https://acme.com/?ref=1", "acme.com/?ref=1"],
+    ["https://www.acme.com/launch", "acme.com/launch"],
+    ["https://acme.com/", "acme.com"],
+    ["https://acme.com:8443/a", "acme.com:8443/a"],
+    ["not a url", "not a url"],
+  ])("should display %p as %p", (destination, label) => {
+    expect(getDestinationLabel(destination)).toBe(label)
   })
 })

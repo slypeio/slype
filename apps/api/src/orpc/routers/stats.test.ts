@@ -361,31 +361,9 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       expect(statuses.map(({ status }) => status)).toEqual([404, 404])
     })
 
-    it("should answer 400 for a range that ends before it starts", async () => {
-      const { cookie, workspaceId } = await createOwner()
-
-      const { status } = await callStats(
-        "getWorkspace",
-        { workspaceId, from: "2026-11-03", to: "2026-11-01" },
-        cookie,
-      )
-
-      expect(status).toBe(400)
-    })
-
-    it("should answer 400 for a range over 366 days", async () => {
-      const { cookie, workspaceId } = await createOwner()
-
-      const { status } = await callStats(
-        "getWorkspace",
-        { workspaceId, from: "2025-01-01", to: "2026-01-03" },
-        cookie,
-      )
-
-      expect(status).toBe(400)
-    })
-
     it.each([
+      [{ from: "2026-11-03", to: "2026-11-01" }],
+      [{ from: "2025-01-01", to: "2026-01-03" }],
       [{ from: "0000-01-01" }],
       [{ to: "0000-01-01" }],
       [{ from: "9999-12-31" }],
@@ -395,7 +373,7 @@ describe.skipIf(skipWithoutPostgres)("stats", () => {
       [{ from: "9999-12-30", to: "9999-12-31" }],
       [{ from: "1999-12-31", to: "2000-01-01" }],
       [{ from: "2099-12-31", to: "2100-01-01" }],
-    ])("should answer 400 for the extreme range %j", async range => {
+    ])("should answer 400 for the invalid range %j", async range => {
       const { cookie, workspaceId } = await createOwner()
 
       const { status } = await callStats("getWorkspace", { workspaceId, ...range }, cookie)
