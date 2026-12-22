@@ -46,8 +46,7 @@ export const cloudflareCountryLookup: CountryLookup = {
   },
 }
 
-/** Returns how long a message waits before its next try, from how many tries it has had. */
-export function getRetryDelay(attempts: number) {
+function getRetryDelay(attempts: number) {
   const delay = FIRST_RETRY_SECONDS * 2 ** Math.max(attempts - 1, 0)
 
   return Math.min(delay, MAX_RETRY_SECONDS)
