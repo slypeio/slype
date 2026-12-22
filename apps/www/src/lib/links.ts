@@ -13,6 +13,8 @@ export const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`
 
 export const CLOUD_URL = "https://app.slype.io"
 
+export const DEVTOOL_URL = "https://devtool.io"
+
 export const SECTION_IDS = {
   features: "features",
   selfHost: "self-host",

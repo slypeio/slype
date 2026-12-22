@@ -1,5 +1,5 @@
 import { Logo } from "~/components/logo"
-import { getFooterColumns, LICENSE_URL } from "~/lib/links"
+import { DEVTOOL_URL, getFooterColumns, LICENSE_URL } from "~/lib/links"
 
 // The year the page was built, which for a prerendered page is the year it was deployed.
 const YEAR = new Date().getFullYear()
@@ -43,9 +43,13 @@ export function Footer() {
           </div>
         </div>
 
-        <p className="mt-12 border-t border-edge-subtle pt-6 text-site-caption text-ink-muted">
-          © {YEAR} Slype
-        </p>
+        <div className="mt-12 flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-edge-subtle pt-6 text-site-caption text-ink-muted">
+          <p>© {YEAR} Slype</p>
+          {/* DevTool.io checks for this link before it approves a free listing. */}
+          <a href={DEVTOOL_URL} className="transition-colors hover:text-ink">
+            Listed on DevTool.io
+          </a>
+        </div>
       </div>
     </footer>
   )
