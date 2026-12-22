@@ -20,45 +20,21 @@ describe("createHostRouter", () => {
     handleRedirect: () => new Response("redirect"),
   })
 
-  async function getTarget(url: string) {
+  it.each([
+    ["https://app.slype.example/api/health", "app"],
+    ["http://app.slype.example:6773/", "app"],
+    ["http://127.0.0.1:6771/api/health", "app"],
+    ["http://localhost:6771/api/health", "app"],
+    ["http://[::1]:6771/api/health", "app"],
+    ["https://go.acme.com/api/health", "redirect"],
+    ["http://slype:6771/.well-known/slype/tls-check?domain=go.acme.com", "app"],
+    ["https://app.slype.example/api/edge/clicks", "app"],
+    ["https://go.acme.com/api/edge/clicks", "redirect"],
+    ["https://go.app.slype.example/launch", "redirect"],
+  ])("should route %s to %s", async (url, target) => {
     const response = await routeByHost(new Request(url), undefined)
 
-    return response.text()
-  }
-
-  it("should send the dashboard host to the app", async () => {
-    expect(await getTarget("https://app.slype.example/api/health")).toBe("app")
-  })
-
-  it("should send the dashboard host to the app on any port", async () => {
-    expect(await getTarget("http://app.slype.example:6773/")).toBe("app")
-  })
-
-  it("should send a loopback host to the app", async () => {
-    expect(await getTarget("http://127.0.0.1:6771/api/health")).toBe("app")
-    expect(await getTarget("http://localhost:6771/api/health")).toBe("app")
-    expect(await getTarget("http://[::1]:6771/api/health")).toBe("app")
-  })
-
-  it("should send every other host to the redirect handler", async () => {
-    expect(await getTarget("https://go.acme.com/api/health")).toBe("redirect")
-  })
-
-  it("should send the TLS check to the app on any host", async () => {
-    const target = await getTarget(
-      "http://slype:6771/.well-known/slype/tls-check?domain=go.acme.com",
-    )
-
-    expect(target).toBe("app")
-  })
-
-  it("should send the cloud Worker's routes to the app on the dashboard host only", async () => {
-    expect(await getTarget("https://app.slype.example/api/edge/clicks")).toBe("app")
-    expect(await getTarget("https://go.acme.com/api/edge/clicks")).toBe("redirect")
-  })
-
-  it("should treat a subdomain of the dashboard host as another host", async () => {
-    expect(await getTarget("https://go.app.slype.example/launch")).toBe("redirect")
+    expect(await response.text()).toBe(target)
   })
 })
 

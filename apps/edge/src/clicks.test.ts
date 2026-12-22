@@ -2,7 +2,7 @@ import { describe, expect, it, mock, spyOn } from "bun:test"
 import type { MessageBatch } from "@cloudflare/workers-types"
 import type { ClickMessage } from "@slype/redirect/edge"
 import { AppResponseError } from "./app-client"
-import { cloudflareCountryLookup, forwardClicks, getRetryDelay } from "./clicks"
+import { cloudflareCountryLookup, forwardClicks } from "./clicks"
 
 const CLICK: ClickMessage = {
   id: "0198f1d2-0000-7000-8000-000000000003",
@@ -54,14 +54,19 @@ describe("forwardClicks", () => {
 
   it("should retry each message with a delay that grows with its attempts", async () => {
     const consoleError = spyOn(console, "error").mockImplementation(() => {})
-    const { batch, ackAll, messages } = createBatch([1, 3])
+    const { batch, ackAll, messages } = createBatch(Array.from({ length: 20 }, (_, i) => i + 1))
 
     await forwardClicks(batch, failWith(new AppResponseError(503, "/clicks")))
     consoleError.mockRestore()
 
     expect(ackAll).not.toHaveBeenCalled()
-    expect(messages[0]?.retry).toHaveBeenCalledWith({ delaySeconds: 60 })
-    expect(messages[1]?.retry).toHaveBeenCalledWith({ delaySeconds: 240 })
+
+    const delays = messages.map(message => message.retry.mock.calls[0]?.[0]?.delaySeconds ?? 0)
+    expect(delays.slice(0, 9)).toEqual([60, 120, 240, 480, 960, 1920, 3840, 7680, 15_360])
+    expect(delays.slice(9)).toEqual(Array(11).fill(21_600))
+
+    // The 20 retries in wrangler.jsonc must cover more than three days of downtime.
+    expect(delays.reduce((sum, delay) => sum + delay, 0)).toBeGreaterThan(72 * 3600)
   })
 
   it("should retry when the app cannot be reached", async () => {
@@ -101,21 +106,6 @@ describe("forwardClicks", () => {
       expect(messages[0]?.retry).toHaveBeenCalledWith({ delaySeconds: 60 })
     },
   )
-})
-
-describe("getRetryDelay", () => {
-  it("should double from 1 minute and stop at 6 hours", () => {
-    expect([1, 2, 3, 9, 10, 20].map(getRetryDelay)).toEqual([60, 120, 240, 15_360, 21_600, 21_600])
-  })
-
-  it("should cover about 3 days over the 20 retries in wrangler.jsonc", () => {
-    const total = Array.from({ length: 20 }, (_, index) => getRetryDelay(index + 1)).reduce(
-      (sum, delay) => sum + delay,
-      0,
-    )
-
-    expect(total / 3600).toBeGreaterThan(72)
-  })
 })
 
 describe("cloudflareCountryLookup", () => {

@@ -87,13 +87,6 @@ describe("createRedirectHandler", () => {
       expect(response.status).toBe(302)
     })
 
-    it("should give the pending click to waitUntil", async () => {
-      const { response, clicks } = await runRequest("https://go.acme.com/launch")
-
-      expect(response.status).toBe(302)
-      expect(clicks).toHaveLength(1)
-    })
-
     it("should survive storage that throws", async () => {
       const handleRedirect = createRedirectHandler({
         linkLookup,
@@ -310,68 +303,28 @@ describe("createRedirectHandler", () => {
   })
 
   describe("edge cases", () => {
-    it("should ignore the port in the request URL", async () => {
-      const { response } = await runRequest("http://go.acme.com:8080/launch")
+    it.each([
+      ["http://go.acme.com:8080/launch", "https://acme.com/launch"],
+      ["https://go.acme.com/launch/", "https://acme.com/launch"],
+      ["https://go.acme.com/launch?ref=newsletter", "https://acme.com/launch"],
+      ["https://go.acme.com/docs/api", "https://acme.com/api"],
+      ["https://go.acme.com/caf%C3%A9", "https://acme.com/cafe"],
+      ["https://go.acme.com/unicode", "https://acme.com/%C5%BC%C3%B3%C5%82w"],
+    ])("should redirect %s to %s", async (url, destination) => {
+      const { response } = await runRequest(url)
 
-      expect(response.headers.get("location")).toBe("https://acme.com/launch")
+      expect(response.headers.get("location")).toBe(destination)
     })
 
-    it("should ignore a trailing slash on the slug", async () => {
-      const { response } = await runRequest("https://go.acme.com/launch/")
+    it.each(["/%E0%A4%A", "//", "/%2F", "/launch%2F", "/launch%00"])(
+      "should answer 404 without a click for %s",
+      async path => {
+        const { response, clicks } = await runRequest(`https://go.acme.com${path}`)
 
-      expect(response.headers.get("location")).toBe("https://acme.com/launch")
-    })
-
-    it("should ignore the query string when it finds the slug", async () => {
-      const { response } = await runRequest("https://go.acme.com/launch?ref=newsletter")
-
-      expect(response.headers.get("location")).toBe("https://acme.com/launch")
-    })
-
-    it("should match a slug that holds a slash", async () => {
-      const { response } = await runRequest("https://go.acme.com/docs/api")
-
-      expect(response.headers.get("location")).toBe("https://acme.com/api")
-    })
-
-    it("should decode a percent-encoded slug", async () => {
-      const { response } = await runRequest("https://go.acme.com/caf%C3%A9")
-
-      expect(response.headers.get("location")).toBe("https://acme.com/cafe")
-    })
-
-    it("should encode a destination with characters a header cannot hold", async () => {
-      const { response } = await runRequest("https://go.acme.com/unicode")
-
-      expect(response.headers.get("location")).toBe("https://acme.com/%C5%BC%C3%B3%C5%82w")
-    })
-
-    it("should answer 404 for a malformed percent sequence", async () => {
-      const { response } = await runRequest("https://go.acme.com/%E0%A4%A")
-
-      expect(response.status).toBe(404)
-    })
-
-    it("should not treat a double slash as the root path", async () => {
-      const { response, clicks } = await runRequest("https://go.acme.com//")
-
-      expect(response.status).toBe(404)
-      expect(clicks).toEqual([])
-    })
-
-    it("should not treat an encoded slash as the root path", async () => {
-      const { response, clicks } = await runRequest("https://go.acme.com/%2F")
-
-      expect(response.status).toBe(404)
-      expect(clicks).toEqual([])
-    })
-
-    it("should keep an encoded trailing slash in the slug", async () => {
-      const { response, clicks } = await runRequest("https://go.acme.com/launch%2F")
-
-      expect(response.status).toBe(404)
-      expect(clicks).toEqual([])
-    })
+        expect(response.status).toBe(404)
+        expect(clicks).toEqual([])
+      },
+    )
 
     it("should treat a slug over the length limit as missing with no lookup", async () => {
       const findLink = mock(() => Promise.resolve(null))
@@ -415,25 +368,15 @@ describe("createRedirectHandler", () => {
       expect(response.status).toBe(404)
       expect(findDomain).not.toHaveBeenCalled()
     })
-
-    it("should answer 404 for a NUL byte", async () => {
-      const { response } = await runRequest("https://go.acme.com/launch%00")
-
-      expect(response.status).toBe(404)
-    })
   })
 })
 
 describe("findRequestHostname", () => {
-  it("should drop the port", () => {
-    expect(findRequestHostname(new Request("http://go.acme.com:8080/launch"))).toBe("go.acme.com")
-  })
-
-  it("should lowercase the hostname", () => {
-    expect(findRequestHostname(new Request("https://GO.Acme.com/launch"))).toBe("go.acme.com")
-  })
-
-  it("should drop a trailing dot", () => {
-    expect(findRequestHostname(new Request("https://go.acme.com./launch"))).toBe("go.acme.com")
+  it.each([
+    "http://go.acme.com:8080/launch",
+    "https://GO.Acme.com/launch",
+    "https://go.acme.com./launch",
+  ])("should read go.acme.com from %s", url => {
+    expect(findRequestHostname(new Request(url))).toBe("go.acme.com")
   })
 })

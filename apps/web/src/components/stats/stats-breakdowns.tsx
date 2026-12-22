@@ -12,7 +12,6 @@ import { getLinkLabel } from "~/lib/links"
 import {
   formatExactCount,
   formatShare,
-  getBrowserName,
   getCountryName,
   getDeviceName,
   getReferrerName,
@@ -212,7 +211,7 @@ export function StatsBreakdowns({ stats, search, showLinks }: StatsBreakdownsPro
         title="Browsers"
         rows={stats.browsers.map(({ value, clicks }) => ({
           key: value ?? "none",
-          label: getBrowserName(value),
+          label: value ?? "Unknown",
           clicks,
           icon: <BrowserIcon name={value} className="text-ink-muted" />,
         }))}
