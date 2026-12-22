@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
-import { getGrantableRoles, MEMBER_ROLES, type MemberRole } from "@slype/core/members"
+import { getGrantableRoles, MEMBER_ROLES } from "@slype/core/members"
 import type { Prisma } from "@slype/database/client"
 import { DAY_MS } from "@underpin/utils"
 import { z } from "zod"
@@ -19,11 +19,7 @@ const inviteSchema = z.object({
 
 export type Invite = z.infer<typeof inviteSchema>
 
-interface NewInvite {
-  workspaceId: string
-  invitedById: string
-  role: MemberRole
-}
+type NewInvite = Omit<Invite, "id" | "expiresAt">
 
 function sign(secret: string, payload: string) {
   return createHmac("sha256", secret).update(`${SIGNATURE_CONTEXT}:${payload}`).digest()

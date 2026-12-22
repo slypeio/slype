@@ -9,7 +9,7 @@ import {
   type LinkSort,
   slugSchema,
 } from "@slype/core/links"
-import { type LinkModel, LinkStatus, Prisma } from "@slype/database/client"
+import { LinkStatus, Prisma } from "@slype/database/client"
 import { foldCase, toKvLink } from "@slype/redirect/edge"
 import { DAY_MS, dayIn, shiftDayKey, uniq } from "@underpin/utils"
 import { z } from "zod"
@@ -40,13 +40,6 @@ const linkInclude = {
 } as const
 
 type LinkWithRelations = Prisma.LinkGetPayload<{ include: typeof linkInclude }>
-
-interface OutboxLink extends Pick<
-  LinkModel,
-  "id" | "domainId" | "destination" | "status" | "slug"
-> {
-  domain: { hostname: string }
-}
 
 // Paths that other services read from a domain. On a shared domain, a workspace that claimed one
 // would speak for every workspace there.
@@ -300,7 +293,7 @@ async function requireWorkspaceTags(
 }
 
 /** The row that queues a link for KV. Keys are lowercase, as hostnames and slugs ignore case. */
-function getUpsertOutboxData(link: OutboxLink) {
+function getUpsertOutboxData(link: LinkWithRelations) {
   return {
     action: "upsert",
     hostname: foldCase(link.domain.hostname),

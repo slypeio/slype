@@ -6,15 +6,11 @@ export function findBearerToken(authorization: string | null) {
   return authorization?.match(/^Bearer (\S+)$/i)?.[1]
 }
 
-function getKeyPrefix(key: string) {
-  return key.slice(0, KEY_PREFIX.length + 6)
-}
-
 /** Issue a random key for one-time display and its lookup hash for storage. */
 export function generateApiKey() {
   const key = `${KEY_PREFIX}${randomBytes(32).toString("base64url")}`
 
-  return { key, hashedKey: hashApiKey(key), prefix: getKeyPrefix(key) }
+  return { key, hashedKey: hashApiKey(key), prefix: key.slice(0, KEY_PREFIX.length + 6) }
 }
 
 /** Keys have 256 random bits. Keep the SHA-256 lookup compatible with existing keys. */

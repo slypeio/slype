@@ -157,10 +157,6 @@ export function getDeviceName(device: string | null) {
   return device ? ucFirst(device) : "Unknown"
 }
 
-export function getBrowserName(browser: string | null) {
-  return browser ?? "Unknown"
-}
-
 export function getReferrerName(referrer: string | null) {
   return referrer ?? "Direct"
 }
