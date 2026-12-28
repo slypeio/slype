@@ -11,29 +11,29 @@
     "deploy": "vite build && wrangler deploy"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
-    "@hugeicons/core-free-icons": "^4.5.0",
+    "@base-ui/react": "^1.10.0",
+    "@hugeicons/core-free-icons": "^4.5.1",
     "@marsidev/react-turnstile": "^1.7.0",
-    "@tanstack/react-router": "^1.171.0",
-    "@tanstack/react-start": "^1.170.0",
-    "@underpin/email": "^0.17.2",
-    "@underpin/ui": "^3.12.0",
+    "@tanstack/react-router": "^1.172.1",
+    "@tanstack/react-start": "^1.170.3",
+    "@underpin/email": "^0.19.0",
+    "@underpin/ui": "^3.15.0",
     "cn": "^0.5.2",
-    "highseat": "^0.13.0",
+    "highseat": "^0.15.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwind-variants": "^4.1.0"
+    "tailwind-variants": "^4.2.1"
   },
   "devDependencies": {
     "@slype/tsconfig": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4",
-    "wrangler": "^4.176.0"
+    "vite": "^8.4.6",
+    "wrangler": "^4.177.0"
   }
 }
