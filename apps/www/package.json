@@ -12,17 +12,17 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
-    "@hugeicons/core-free-icons": "^4.5.1",
-    "@marsidev/react-turnstile": "^1.7.0",
+    "@hugeicons/core-free-icons": "^4.5.2",
+    "@marsidev/react-turnstile": "^1.8.0",
     "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-start": "^1.170.3",
     "@underpin/email": "^0.19.0",
-    "@underpin/ui": "^3.15.0",
+    "@underpin/ui": "^3.16.1",
     "cn": "^0.5.2",
     "highseat": "^0.15.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwind-variants": "^4.2.1"
+    "tailwind-variants": "^4.2.2"
   },
   "devDependencies": {
     "@slype/tsconfig": "workspace:*",
