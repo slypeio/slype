@@ -12,7 +12,7 @@
     "@slype/redirect": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261223.1",
+    "@cloudflare/workers-types": "^5.20261225.1",
     "@slype/database": "workspace:*",
     "@slype/tsconfig": "workspace:*",
     "@types/bun": "^1.5.0",
