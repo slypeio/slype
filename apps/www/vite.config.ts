@@ -91,4 +91,7 @@ export default defineConfig({
     alias: { "~": fileURLToPath(new URL("src", import.meta.url)) },
   },
   server: { port: WWW_PORT, strictPort: true },
+  // The build prerenders through a preview server in its own process. On `localhost`, Node gives each
+  // address 500 ms to connect, and a busy build can miss that. A single address has no such limit.
+  preview: { host: "127.0.0.1" },
 })
